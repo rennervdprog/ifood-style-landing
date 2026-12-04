@@ -97,7 +97,7 @@ export default function PdvMigratePlanCard({ storeId }: { storeId: string }) {
           {[
             "O PDV não para: ele vira um adicional do plano e segue liberado",
             "Seus produtos, estoque, operadores e histórico continuam os mesmos",
-            "No delivery valem as taxas do Essencial: R$ 0,99 por entrega e R$ 1,99 por pedido pago no PIX",
+            "No delivery valem as taxas do Essencial: R$ 0,99 por entrega",
           ].map((t) => (
             <li key={t} className="flex gap-2 items-start">
               <Check className="h-4 w-4 text-green-600 shrink-0 mt-0.5" strokeWidth={3} />
