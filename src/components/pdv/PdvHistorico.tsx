@@ -480,14 +480,14 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
     },
   });
 
-  if (movL || ordL) return <div className="flex items-center justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-primary" /></div>;
-
   // Conferência de caixa — mesma lógica do relatório do turno (usePdvTurnoResumo).
   // Vendas canceladas: excluídas dos totais (continuam com type='sale' no movimento).
   const canceledOrderIds = useMemo(
     () => new Set((orders || []).filter((o: any) => o.status === "cancelado").map((o: any) => o.id)),
     [orders]
   );
+
+  if (movL || ordL) return <div className="flex items-center justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-primary" /></div>;
   const {
     opening,
     closing,
