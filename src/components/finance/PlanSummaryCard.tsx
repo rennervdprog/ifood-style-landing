@@ -49,8 +49,11 @@ export default function PlanSummaryCard({ storeId }: Props) {
   const effectiveNextBilling = inTrial ? (plan as any).trial_ends_at : plan.next_billing_date;
   const deliverySplit = plan.platform_delivery_split_override ?? globalSplit ?? 0.99;
   const showDelivery = plan.plan_type !== "autonomy" && (plan.plan_type as string) !== "pdv_only";
-  const isFixedPlan = ["fixed", "supporter", "autonomy"].includes(plan.plan_type);
-  const pixFeePerOrder = isFixedPlan ? 1.99 : 0;
+  // C4: Pix online não existe mais — só Pix Direto, sem taxa por pedido.
+  // O Financeiro exibia R$ 1,99 enquanto o Meu Plano mostra "Grátis"
+  // (pix_operational_fee_override ?? 0). Valor zerado: a linha some
+  // pelo padrão do componente (só renderiza quando > 0).
+  const pixFeePerOrder = 0;
 
   return (
     <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
