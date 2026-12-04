@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useUserRouting } from "@/hooks/useUserRouting";
-import { useStorePlan } from "@/hooks/useStorePlan";
+import { useStorePdvAccess } from "@/hooks/useStorePdvAccess";
 import { Loader2 } from "lucide-react";
 
 /**
@@ -18,16 +18,19 @@ function PdvLoadingFallback() {
 
 /**
  * Gate do módulo PDV (add-on pago).
- * Só libera /admin/pdv* e /admin/cardapio para lojas com `pdv_enabled`
- * ou plano `pdv_only`. Admin da plataforma passa direto.
+ * Libera /admin/pdv* e /admin/cardapio com o MESMO critério da página
+ * (useStorePdvAccess): `legacy_pdv`, add-on `pdv` ativo ou plano
+ * `pdv_only`. Antes a rota lia `store_plans.pdv_enabled`, que divergia
+ * da página — loja com add-on ativo era barrada na rota e liberada na
+ * página (e vice-versa). Admin da plataforma passa direto.
  */
 export function PdvAccessLayout() {
   const { loading, isAdmin, isPdvOnly, storeId } = useUserRouting();
-  const plan = useStorePlan(storeId);
+  const pdvAccess = useStorePdvAccess(storeId);
 
   if (isAdmin) return <Outlet />;
-  if (loading || plan.isLoading) return <PdvLoadingFallback />;
-  if (isPdvOnly || plan.pdvEnabled || plan.planType === "pdv_only") return <Outlet />;
+  if (loading || pdvAccess.isLoading) return <PdvLoadingFallback />;
+  if (isPdvOnly || pdvAccess.enabled) return <Outlet />;
   return <Navigate to="/admin" replace />;
 }
 
