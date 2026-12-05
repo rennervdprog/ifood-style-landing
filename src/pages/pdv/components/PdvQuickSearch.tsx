@@ -185,7 +185,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                             {" "}· {isOutOfStock ? "esgotado" : `${stockQty} un`}
                           </span>
                         )}
-                        {isLowStock && <span className="font-bold text-orange-600"> · baixo!</span>}
+                        {isLowStock && <span className="font-bold text-primary"> · baixo!</span>}
                       </p>
                       {p.pdv_short_code && (
                         <p className="text-[10.5px] text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono">

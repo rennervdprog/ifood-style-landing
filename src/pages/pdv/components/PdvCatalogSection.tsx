@@ -88,7 +88,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
         <p className={`text-[15px] font-extrabold mt-0.5 ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
           {priceStr}
           {stockStr && <span className="font-medium text-muted-foreground"> · {stockStr}</span>}
-          {isLowStock && <span className="font-bold text-orange-600"> · baixo!</span>}
+          {isLowStock && <span className="font-bold text-primary"> · baixo!</span>}
         </p>
         {product.pdv_short_code && (
           <p className="text-[10.5px] text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono mt-0.5">
