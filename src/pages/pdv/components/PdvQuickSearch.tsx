@@ -188,7 +188,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                         {isLowStock && <span className="font-bold text-orange-600"> · baixo!</span>}
                       </p>
                       {p.pdv_short_code && (
-                        <p className="text-[10.5px] text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono">
+                        <p className="text-xs text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono">
                           CÓD · {p.pdv_short_code}
                         </p>
                       )}
@@ -229,7 +229,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                 );
               })}
               {results.length > MAX_RESULTS && (
-                <p className="px-3 py-2 text-[11px] text-muted-foreground border-t border-border/60">
+                <p className="px-3 py-2 text-xs text-muted-foreground border-t border-border/60">
                   + {results.length - MAX_RESULTS} produtos — continue digitando pra refinar a busca
                 </p>
               )}
