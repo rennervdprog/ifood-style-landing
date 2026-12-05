@@ -51,10 +51,10 @@ const STATUS_META: Record<StatusKey, {
   occupied: {
     label: "Ocupada",
     icon: Utensils,
-    border: "border-l-amber-500",
-    bg: "bg-amber-500/5 hover:bg-amber-500/10 border-amber-500/30",
-    chip: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-    dot: "bg-amber-500",
+    border: "border-l-primary",
+    bg: "bg-primary/5 hover:bg-primary/10 border-primary/30",
+    chip: "bg-primary/15 text-primary",
+    dot: "bg-primary",
   },
   billing: {
     label: "Fechando",
@@ -137,7 +137,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border">
         <div className="grid grid-cols-3 gap-2 p-3">
           <KpiChip label="Livres" value={String(freeCount)} tone="emerald" />
-          <KpiChip label="Ocupadas" value={String(occupiedCount)} tone="amber" />
+          <KpiChip label="Ocupadas" value={String(occupiedCount)} tone="primary" />
           <KpiChip label="Aberto" value={formatBRL(totalOpenValue)} tone="primary" />
         </div>
       </div>
@@ -344,10 +344,9 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
   );
 };
 
-function KpiChip({ label, value, tone }: { label: string; value: string; tone: "emerald" | "amber" | "primary" }) {
+function KpiChip({ label, value, tone }: { label: string; value: string; tone: "emerald" | "primary" }) {
   const toneClass =
     tone === "emerald" ? "text-emerald-600 dark:text-emerald-400"
-    : tone === "amber" ? "text-amber-600 dark:text-amber-400"
     : "text-primary";
   return (
     <div className="rounded-lg bg-card border border-border px-2 py-1.5">

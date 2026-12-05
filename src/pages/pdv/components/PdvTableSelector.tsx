@@ -99,7 +99,7 @@ export const PdvTableSelector = ({
           type="button"
           className={`text-[11px] font-bold rounded-lg px-2.5 py-1.5 border flex items-center gap-1.5 transition-colors ${
             active
-              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40"
+              ? "bg-primary/15 text-primary border-primary/40"
               : "bg-muted/40 text-muted-foreground border-border/50 hover:bg-muted"
           }`}
         >
@@ -132,9 +132,9 @@ export const PdvTableSelector = ({
                     onClick={() => pickTable(t)}
                     className={`text-xs font-bold px-2 py-2 rounded-md border transition-all ${
                       sel
-                        ? "bg-amber-500 text-white border-amber-600"
+                        ? "bg-primary text-primary-foreground border-primary"
                         : hasTab
-                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                          ? "bg-primary/10 text-primary border-primary/30"
                           : "bg-muted/40 border-border hover:bg-muted"
                     }`}
                     title={hasTab ? "Comanda aberta" : "Livre"}
@@ -163,7 +163,7 @@ export const PdvTableSelector = ({
                     key={t.id}
                     onClick={() => pickLooseTab(t)}
                     className={`w-full text-left text-xs px-2 py-1.5 rounded-md flex items-center gap-2 ${
-                      sel ? "bg-amber-500/20" : "hover:bg-muted"
+                      sel ? "bg-primary/20" : "hover:bg-muted"
                     }`}
                   >
                     <Receipt className="h-3 w-3 opacity-70" />

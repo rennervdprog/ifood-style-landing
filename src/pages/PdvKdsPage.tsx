@@ -57,7 +57,7 @@ function statusLabel(s: string): string {
 function urgencyClass(mins: number, status: string): string {
   if (status === "pronto_para_entrega") return "border-emerald-500/60 bg-emerald-500/5";
   if (mins >= 20) return "border-red-500/70 bg-red-500/10 animate-pulse";
-  if (mins >= 10) return "border-amber-500/60 bg-amber-500/5";
+  if (mins >= 10) return "border-primary/60 bg-primary/5";
   return "border-border/50 bg-card";
 }
 
@@ -189,7 +189,7 @@ export default function PdvKdsPage() {
 
   const columns: Array<{ key: keyof typeof grouped; title: string; icon: any; accent: string }> = [
     { key: "novos", title: "Novos", icon: Clock, accent: "text-blue-500" },
-    { key: "preparo", title: "Em preparo", icon: ChefHat, accent: "text-amber-500" },
+    { key: "preparo", title: "Em preparo", icon: ChefHat, accent: "text-primary" },
     { key: "prontos", title: "Prontos", icon: CheckCircle2, accent: "text-emerald-500" },
   ];
 
@@ -255,7 +255,7 @@ export default function PdvKdsPage() {
                       <div className="text-[10px] font-black uppercase text-muted-foreground">
                         {getOrderDisplayNumber(o)} · {source}
                       </div>
-                      <div className={`text-xs font-black pdv-mono ${mins >= 20 ? "text-red-500" : mins >= 10 ? "text-amber-500" : "text-muted-foreground"}`}>
+                      <div className={`text-xs font-black pdv-mono ${mins >= 20 ? "text-red-500" : mins >= 10 ? "text-primary" : "text-muted-foreground"}`}>
                         {mins}min
                       </div>
                     </div>
