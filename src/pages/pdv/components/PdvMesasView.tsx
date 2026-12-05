@@ -153,7 +153,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
 
         {!loading && tables.length === 0 && looseTabs.length === 0 && (
           <div className="text-center py-12 px-4">
-            <div className="mx-auto w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-3">
+            <div className="mx-auto w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-3">
               <Utensils className="h-6 w-6 text-primary" />
             </div>
             <p className="font-bold text-sm mb-1">Nenhuma mesa cadastrada</p>
@@ -229,7 +229,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                   <button
                     key={tab.id}
                     onClick={() => { haptic.light(); setSelectedTabId(tab.id); }}
-                    className="snap-start shrink-0 w-[160px] text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-primary/5 p-3"
+                    className="snap-start shrink-0 w-[160px] text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-card p-3"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-black text-sm">{tab.code ? `#${tab.code}` : "Comanda"}</span>
@@ -265,7 +265,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
         <ActionSheet onClose={() => setShowAddSheet(false)}>
           <button
             onClick={() => { setShowAddSheet(false); setShowNewTable(true); }}
-            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent text-left"
+            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted text-left"
           >
             <div className="h-10 w-10 rounded-full bg-emerald-500/15 flex items-center justify-center">
               <Utensils className="h-5 w-5 text-emerald-600" />
@@ -277,7 +277,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
           </button>
           <button
             onClick={() => { setShowAddSheet(false); setShowQuickTab(true); }}
-            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent text-left"
+            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted text-left"
           >
             <div className="h-10 w-10 rounded-full bg-primary/15 flex items-center justify-center">
               <Receipt className="h-5 w-5 text-primary" />
@@ -571,7 +571,7 @@ function TabDrawer({
             <button
               key={p.id}
               onClick={() => addProduct(p)}
-              className="w-full text-left px-3 py-2.5 rounded-md hover:bg-accent active:bg-accent border border-transparent hover:border-border flex items-center gap-2"
+              className="w-full text-left px-3 py-2.5 rounded-md hover:bg-muted active:bg-muted border border-transparent hover:border-border flex items-center gap-2"
             >
               {q > 0 && (
                 <span className="shrink-0 h-6 min-w-6 px-1.5 rounded-full bg-primary text-primary-foreground text-[11px] font-black flex items-center justify-center tabular-nums">
@@ -607,7 +607,7 @@ function TabDrawer({
         {items.map((it) => (
           <div key={it.id} className="flex items-center justify-between gap-2 p-2.5 rounded-md bg-card border border-border">
             <div className="flex items-center gap-2 flex-1 min-w-0">
-              <span className="shrink-0 h-7 min-w-7 px-1.5 rounded-md bg-primary/10 text-primary text-xs font-black flex items-center justify-center tabular-nums">
+              <span className="shrink-0 h-7 min-w-7 px-1.5 rounded-md bg-muted text-primary text-xs font-black flex items-center justify-center tabular-nums">
                 {it.quantity}×
               </span>
               <div className="flex-1 min-w-0">
@@ -646,7 +646,7 @@ function TabDrawer({
               {tab?.customer_name && <span>· {tab.customer_name}</span>}
             </div>
           </div>
-          <button onClick={onClose} className="h-9 w-9 rounded-md hover:bg-accent flex items-center justify-center shrink-0">
+          <button onClick={onClose} className="h-9 w-9 rounded-md hover:bg-muted flex items-center justify-center shrink-0">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -698,7 +698,7 @@ function TabDrawer({
           <div className="grid grid-cols-5 gap-1.5">
             <button
               onClick={() => setShowTransfer(true)}
-              className="col-span-1 h-11 rounded-md border border-border hover:bg-accent flex items-center justify-center"
+              className="col-span-1 h-11 rounded-md border border-border hover:bg-muted flex items-center justify-center"
               aria-label="Transferir"
             >
               <ArrowRightLeft className="h-4 w-4" />
@@ -846,7 +846,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
             onClick={() => setMethod(m.id)}
             className={`text-xs font-bold px-3 py-2 rounded-md border-2 uppercase ${
               method === m.id
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-primary bg-card text-primary"
                 : "border-border text-muted-foreground"
             }`}
           >
@@ -949,7 +949,7 @@ function TransferDialog({ tabId, tables, currentTableId, occupiedTableIds, onClo
             key={t.id}
             onClick={() => setSelected(t.id)}
             className={`p-2 rounded-md border-2 text-xs font-bold ${
-              selected === t.id ? "border-primary bg-primary/10" : "border-border"
+              selected === t.id ? "border-primary bg-card text-primary" : "border-border"
             }`}
           >
             {t.label}

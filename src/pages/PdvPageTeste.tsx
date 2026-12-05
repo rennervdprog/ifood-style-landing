@@ -1105,7 +1105,7 @@ const PdvPageTeste = () => {
       {storeFetched && !store ? (
         isAdmin ? (
           <div className="max-w-sm w-full px-6 py-8">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary/10 flex items-center justify-center">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-muted flex items-center justify-center">
               <Layers className="h-7 w-7 text-primary" />
             </div>
             <h1 className="text-lg font-black text-foreground mb-1 text-center">Escolher loja</h1>
@@ -1513,7 +1513,7 @@ const PdvPageTeste = () => {
         <div className="flex-1 overflow-y-auto flex flex-col">
           {/* Breadcrumb quando vindo de um turno específico */}
           {selectedSessionId && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-primary/5 border-b border-primary/10 shrink-0">
+            <div className="flex items-center gap-2 px-3 py-2 bg-card border-b border-border shrink-0">
               <button
                 onClick={goToTurnos}
                 className="flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors"
@@ -1809,7 +1809,7 @@ const PdvPageTeste = () => {
               {mobileStep === "cart" && checkoutStep === "cart" && (
                 <>
                   {/* Total fixo no topo (PDV de mão — Fase 5) */}
-                  <div className="border-b border-border bg-primary/5 px-3 py-2 flex items-center justify-between shrink-0">
+                  <div className="border-b border-border bg-card px-3 py-2 flex items-center justify-between shrink-0">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                       Total · {totalItems} {totalItems === 1 ? "item" : "itens"}
                     </span>
