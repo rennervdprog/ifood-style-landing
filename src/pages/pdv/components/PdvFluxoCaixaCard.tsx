@@ -43,13 +43,13 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
   });
 
   return (
-    <Card className="rounded-none border-0 border-l-4 border-l-blue-500 bg-card shadow-none">
+    <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
           <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
             Fluxo de caixa (PDV)
           </div>
-          <Wallet className="h-4 w-4 text-blue-500" />
+          <Wallet className="h-4 w-4 text-primary" />
         </div>
         {isLoading ? (
           <div className="space-y-2">
@@ -63,7 +63,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
               <span
                 className={`text-3xl font-black tabular-nums ${
                   (data?.saldo ?? 0) >= 0
-                    ? "text-blue-600 dark:text-blue-400"
+                    ? "text-foreground"
                     : "text-red-500"
                 }`}
               >

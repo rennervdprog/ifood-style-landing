@@ -220,7 +220,7 @@ export const PdvFechamentoScreen = ({
                 </div>
               )}
               {hasAmount && blindClose && (
-                <p className="text-xs text-purple-600 dark:text-purple-400 font-bold mt-2">
+                <p className="text-xs text-muted-foreground font-bold mt-2">
                   A diferença será calculada após confirmar.
                 </p>
               )}
@@ -264,9 +264,9 @@ export const PdvFechamentoScreen = ({
           </summary>
           <div className="px-4 pb-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3">
+              <div className="bg-muted/40 rounded-xl p-3">
                 <p className="text-[10px] text-muted-foreground uppercase font-semibold">Total vendido</p>
-                <p className="text-xl font-extrabold text-emerald-600">{formatBRL(sessionSummary?.total_sales ?? 0)}</p>
+                <p className="text-xl font-extrabold">{formatBRL(sessionSummary?.total_sales ?? 0)}</p>
                 <p className="text-[10px] text-muted-foreground">{sessionSummary?.total_orders ?? 0} vendas</p>
               </div>
               <div className="bg-muted/40 rounded-xl p-3">
@@ -281,9 +281,9 @@ export const PdvFechamentoScreen = ({
                 </div>
               )}
               {turnoSuprimentos > 0 && (
-                <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3">
+                <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3">
                   <p className="text-[10px] text-muted-foreground uppercase font-semibold">Suprimentos</p>
-                  <p className="text-lg font-extrabold text-blue-500">+{formatBRL(turnoSuprimentos)}</p>
+                  <p className="text-lg font-extrabold text-emerald-600">+{formatBRL(turnoSuprimentos)}</p>
                 </div>
               )}
             </div>

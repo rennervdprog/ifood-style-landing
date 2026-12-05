@@ -720,7 +720,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <Receipt className="h-3.5 w-3.5 text-blue-500" />
+                  <Receipt className="h-3.5 w-3.5 text-primary" />
                   <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Ticket Médio</p>
                   {!sessionId && (
                     <span className="ml-auto">
@@ -728,7 +728,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                     </span>
                   )}
                 </div>
-                <p className="text-xl font-black tabular-nums text-blue-500">{formatBRL(stats.avgTicket)}</p>
+                <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.avgTicket)}</p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">por venda</p>
               </div>
 
@@ -743,10 +743,10 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-primary" />
                   <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Comissão</p>
                 </div>
-                <p className="text-xl font-black tabular-nums text-emerald-500">{formatBRL(stats.totalCommission)}</p>
+                <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalCommission)}</p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">plataforma</p>
               </div>
             </div>
@@ -780,7 +780,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                       content={<PdvChartTooltip formatter={(v) => formatBRL(v)} />}
                       cursor={{ fill: "hsl(var(--muted))", opacity: 0.35 }}
                     />
-                    <Bar dataKey="total" name="Faturamento" fill="#3b82f6" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="total" name="Faturamento" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -886,7 +886,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         {hourData.map((d, i) => (
                           <Cell
                             key={i}
-                            fill={d.hour === `${String(stats.peakHour!.hour).padStart(2, "0")}h` ? "#FF6A00" : "#FF6A0055"}
+                            fill={d.hour === `${String(stats.peakHour!.hour).padStart(2, "0")}h` ? "hsl(var(--primary))" : "hsl(var(--primary) / 0.25)"}
                           />
                         ))}
                       </Bar>
