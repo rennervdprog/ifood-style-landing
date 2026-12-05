@@ -47,7 +47,11 @@ const JuridicoTab = () => {
     setUpdatingLgpdId(id);
     try {
       const patch: any = { status, updated_at: new Date().toISOString() };
-      if (status !== "pendente") patch.handled_at = new Date().toISOString();
+      // "pendente" nunca chega aqui: o tipo do parâmetro e os 3 botões que
+      // chamam esta função só usam em_atendimento/concluido/recusado — o
+      // handled_at é sempre preenchido (o `if` anterior era morto e o tsc
+      // o sinalizava como comparação sem overlap, TS2367).
+      patch.handled_at = new Date().toISOString();
       const { error } = await (supabase as any).from("lgpd_requests").update(patch).eq("id", id);
       if (error) throw error;
       toast.success(`Solicitação marcada como ${LGPD_STATUS_LABELS[status]}.`);

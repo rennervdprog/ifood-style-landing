@@ -1044,6 +1044,7 @@ export type Database = {
           id: string
           is_active: boolean
           is_online: boolean
+          last_seen_at: string | null
           name: string
           user_id: string
         }
@@ -2087,6 +2088,7 @@ export type Database = {
           asaas_payment_id: string | null
           asaas_split_native: boolean
           assigned_driver_id: string | null
+          cancel_reason: string | null
           change_for: number | null
           client_id: string
           client_lat: number | null
@@ -2103,6 +2105,7 @@ export type Database = {
           id: string
           needs_change: boolean
           neighborhood: string
+          order_number: number | null
           order_source: string | null
           payment_method: string
           payments: Json | null
@@ -3542,6 +3545,8 @@ export type Database = {
           asaas_pix_key_type: string | null
           asaas_subaccount_api_key: string | null
           asaas_wallet_id: string | null
+          billing_blocked_at: string | null
+          billing_block_reason: string | null
           categories: Database["public"]["Enums"]["store_category"][]
           category: Database["public"]["Enums"]["store_category"]
           commission_rate: number

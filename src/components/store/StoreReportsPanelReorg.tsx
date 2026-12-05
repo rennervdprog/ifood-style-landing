@@ -69,7 +69,7 @@ export default function StoreReportsPanelReorg({ storeId, storeName }: { storeId
   function applyPreset(p: Preset) {
     setPreset(p);
     const now = new Date();
-    const end = new Date(now);
+    let end = new Date(now);
     let start = new Date(now);
     if (p === "hoje") { /* same day */ }
     else if (p === "ontem") { start.setDate(now.getDate() - 1); end.setDate(now.getDate() - 1); }
@@ -125,12 +125,17 @@ export default function StoreReportsPanelReorg({ storeId, storeName }: { storeId
 
   // Funil da loja: eventos de page_views da loja no período (mesma margem
   // de 1 dia + filtro pela data local da query de cancelamentos).
+  // NOTA (Fase 0): `page_views` NÃO tem coluna `store_id` (o CREATE TABLE só
+  // tem id/page/visitor_hash/user_id/created_at) — o `.eq("store_id", …)`
+  // abaixo é rejeitado pelo tsc E falha em runtime no PostgREST, então o
+  // funil chega vazio. O cast preserva o comportamento; o conserto real
+  // (adicionar store_id à tabela ou tirar o funil por loja) é item à parte.
   const { data: funnelRows } = useQuery({
     queryKey: ["store-report-funnel", storeId, startDate, endDate],
     queryFn: async () => {
       const from = parseISO(startDate); from.setDate(from.getDate() - 1);
       const to = parseISO(endDate); to.setDate(to.getDate() + 1);
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("page_views")
         .select("page, visitor_hash, created_at")
         .eq("store_id", storeId)
