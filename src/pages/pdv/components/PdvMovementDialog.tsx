@@ -49,7 +49,7 @@ export const PdvMovementDialog = ({
         }
         <div>
           <h3 className="font-black text-base capitalize">{type}</h3>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {type === "sangria" ? "Retirada de dinheiro do caixa" : "Entrada de dinheiro no caixa"}
           </p>
         </div>
@@ -77,7 +77,7 @@ export const PdvMovementDialog = ({
                 key={r.slug}
                 type="button"
                 onClick={() => setMovReason(r.slug)}
-                className={`px-2 py-1.5 rounded-lg text-[11px] font-bold transition-colors border ${
+                className={`px-2 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
                   movReason === r.slug
                     ? type === "sangria"
                       ? "bg-red-500 text-white border-red-500"
