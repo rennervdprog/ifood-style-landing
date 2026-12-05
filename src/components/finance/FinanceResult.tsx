@@ -54,7 +54,7 @@ export default function FinanceResult({ storeId, storeName }: { storeId: string;
   function applyPreset(p: Preset) {
     setPreset(p);
     const now = new Date();
-    const end = new Date(now);
+    let end = new Date(now);
     let start = new Date(now);
     if (p === "hoje") { /* mesmo dia */ }
     else if (p === "ontem") { start.setDate(now.getDate() - 1); end.setDate(now.getDate() - 1); }

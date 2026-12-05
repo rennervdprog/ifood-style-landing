@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "fs";
@@ -134,7 +134,10 @@ describe("Item 13 — botão PDF do PdvRelatorios real", () => {
     expect(printSpy).not.toHaveBeenCalled();
 
     // 2) Um PDF de verdade foi gerado e o download disparado.
-    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    // O handler é async (import() dinâmico da pilha jspdf desde o perf
+    // item 2, 2026-11-09): o clique resolve antes do download terminar,
+    // então espera-se o download em vez de afirmar no mesmo tick.
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     const blobArg = createObjectURL.mock.calls[0][0] as Blob;
     expect(blobArg).toBeInstanceOf(Blob);
     expect(blobArg.type).toBe("application/pdf");
@@ -146,7 +149,7 @@ describe("Item 13 — botão PDF do PdvRelatorios real", () => {
     // responde de novo (segundo clique → segundo download).
     expect(screen.getByText("Faturamento")).toBeInTheDocument();
     await user.click(pdfButton);
-    expect(createObjectURL).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(2));
     expect(downloads).toHaveLength(2);
     expect(printSpy).not.toHaveBeenCalled();
   });
