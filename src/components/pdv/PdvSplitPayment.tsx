@@ -117,15 +117,15 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
         className={`rounded-xl px-3 py-2.5 flex items-center justify-between border ${
           isComplete
             ? "bg-emerald-500/10 border-emerald-500/30"
-            : "bg-amber-500/10 border-amber-500/30"
+            : "bg-primary/10 border-primary/30"
         }`}
       >
-        <span className={`text-xs font-bold ${isComplete ? "text-emerald-600" : "text-amber-700 dark:text-amber-400"}`}>
+        <span className={`text-xs font-bold ${isComplete ? "text-emerald-600" : "text-primary"}`}>
           {isComplete ? "✓ Pagamento completo" : "Falta receber"}
         </span>
         <span
           className={`text-base font-black ${
-            isComplete ? "text-emerald-600" : "text-amber-600"
+            isComplete ? "text-emerald-600" : "text-primary"
           }`}
         >
           {isComplete ? formatBRL(total) : formatBRL(remaining)}

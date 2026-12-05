@@ -224,11 +224,11 @@ export const PdvCartSectionTeste = ({
           <kbd className="ml-1 px-1.5 py-0.5 rounded bg-muted text-xs font-black text-muted-foreground">F3</kbd>
           <ChevronDown className={`h-3 w-3 ml-auto transition-transform ${showDiscount ? "rotate-180" : ""}`} />
         </button>
-        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+        <p className="mt-1 text-xs text-foreground">
           Acima de 10% de desconto, o sistema pede o PIN do gerente antes de aplicar.
         </p>
         {showDiscount && (
-          <div className="mt-2 rounded-xl border border-warning/30 bg-warning/10 px-2.5 py-2">
+          <div className="mt-2 rounded-xl border border-border bg-muted px-2.5 py-2">
             <p className="text-xs font-bold text-foreground">
               Acima de 10%, o PIN do gerente será pedido
             </p>

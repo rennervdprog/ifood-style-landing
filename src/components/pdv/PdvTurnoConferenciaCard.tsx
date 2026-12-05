@@ -70,13 +70,13 @@ export default function PdvTurnoConferenciaCard({
   const payEntries = resumo ? Object.entries(resumo.byPayment).sort((a, b) => b[1] - a[1]) : [];
 
   return (
-    <Card className="rounded-none border-0 border-l-4 border-l-amber-500 bg-card shadow-none">
+    <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
           <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
             Conferência do turno
           </div>
-          <Scale className="h-4 w-4 text-amber-500" />
+          <Scale className="h-4 w-4 text-primary" />
         </div>
 
         {isLoading ? (
@@ -119,7 +119,7 @@ export default function PdvTurnoConferenciaCard({
                     resumo.isOk
                       ? "text-emerald-600 dark:text-emerald-400"
                       : resumo.diff > 0
-                        ? "text-amber-600 dark:text-amber-400"
+                        ? "text-foreground"
                         : "text-red-500"
                   }`}
                 >
@@ -130,7 +130,7 @@ export default function PdvTurnoConferenciaCard({
                       : `Falta ${formatBRL(Math.abs(resumo.diff))}`}
                 </span>
               ) : (
-                <span className="text-3xl font-black tabular-nums text-amber-600 dark:text-amber-400">
+                <span className="text-3xl font-black tabular-nums text-primary">
                   {formatBRL(resumo.saldoEsperado)}
                 </span>
               )}
@@ -190,11 +190,11 @@ export default function PdvTurnoConferenciaCard({
 
               <div className="flex items-center justify-between text-[11px]">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
-                  <Banknote className="h-3 w-3 text-amber-500" />
+                  <Banknote className="h-3 w-3 text-primary" />
                   Saldo esperado
                   <span className="text-muted-foreground/70">(abertura + dinheiro + suprimentos − sangrias)</span>
                 </span>
-                <span className="font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                <span className="font-bold tabular-nums text-primary">
                   {formatBRL(resumo.saldoEsperado)}
                 </span>
               </div>

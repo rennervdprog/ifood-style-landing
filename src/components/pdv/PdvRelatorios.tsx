@@ -734,10 +734,10 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <Percent className="h-3.5 w-3.5 text-amber-500" />
+                  <Percent className="h-3.5 w-3.5 text-muted-foreground" />
                   <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Descontos</p>
                 </div>
-                <p className="text-xl font-black tabular-nums text-amber-500">{formatBRL(stats.totalDiscount)}</p>
+                <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalDiscount)}</p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">{stats.discountRate.toFixed(1)}% do total</p>
               </div>
 

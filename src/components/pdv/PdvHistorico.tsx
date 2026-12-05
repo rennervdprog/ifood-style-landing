@@ -541,14 +541,14 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
             <p className="text-lg font-black text-blue-500">+{formatBRL(totalSuprimentos)}</p>
           </div>
         )}
-        <div className="bg-amber-500/8 border border-amber-500/20 rounded-xl p-3">
+        <div className="bg-card border border-border rounded-xl p-3">
           <p className="text-[10px] text-muted-foreground uppercase font-bold">Saldo esperado</p>
-          <p className="text-lg font-black text-amber-500">{formatBRL(saldoEsperado)}</p>
+          <p className="text-lg font-black text-primary">{formatBRL(saldoEsperado)}</p>
         </div>
         {closing > 0 && (
-          <div className={`rounded-xl p-3 border ${isOk ? "bg-emerald-500/8 border-emerald-500/15" : "bg-amber-500/8 border-amber-500/20"}`}>
+          <div className={`rounded-xl p-3 border ${isOk ? "bg-emerald-500/8 border-emerald-500/15" : "bg-card border-border"}`}>
             <p className="text-[10px] text-muted-foreground uppercase font-bold">Conferência</p>
-            <p className={`text-lg font-black ${isOk ? "text-emerald-500" : "text-amber-500"}`}>
+            <p className={`text-lg font-black ${isOk ? "text-emerald-500" : "text-foreground"}`}>
               {isOk ? "✅ OK" : diff! > 0 ? `Sobra ${formatBRL(diff!)}` : `Falta ${formatBRL(Math.abs(diff!))}`}
             </p>
           </div>
