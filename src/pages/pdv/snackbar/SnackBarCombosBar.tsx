@@ -67,7 +67,7 @@ export default function SnackBarCombosBar({ storeId, addItem }: Props) {
     <div className="border-b border-border bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 px-3 py-2">
       <div className="flex items-center gap-1.5 mb-2">
         <Layers className="h-3.5 w-3.5 text-primary" />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+        <span className="text-xs font-bold uppercase tracking-wider text-primary">
           Combos
         </span>
       </div>
@@ -92,7 +92,7 @@ export default function SnackBarCombosBar({ storeId, addItem }: Props) {
             )}
             <p className="text-xs font-bold text-foreground line-clamp-1">{c.name}</p>
             {c.description && (
-              <p className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5">
+              <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
                 {c.description}
               </p>
             )}
