@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { PdvRelatorios } from "../PdvRelatorios";
 
@@ -165,11 +165,18 @@ describe("Item 13 — guarda de fidelidade nas fontes reais", () => {
     expect(src).not.toContain("PdvRelatorioPrint");
   });
 
-  it("PdvPage e PdvPageTeste montam o MESMO PdvRelatorios (correção cura os dois painéis)", () => {
-    for (const rel of ["../../../pages/PdvPage.tsx", "../../../pages/PdvPageTeste.tsx"]) {
-      const page = read(rel);
-      expect(page).toContain("PdvRelatorios");
-      expect(page).not.toContain("PdvRelatoriosTeste");
-    }
+  // A7 (2026-12-05, PR #857) apagou a página morta PdvPage.tsx: o painel
+  // vivo é só o PdvPageTeste. O guarda passa a afirmar só ele monta o
+  // mesmo PdvRelatorios — e que a página morta não voltou.
+  it("PdvPageTeste (painel vivo) monta o MESMO PdvRelatorios", () => {
+    const page = read("../../../pages/PdvPageTeste.tsx");
+    expect(page).toContain("PdvRelatorios");
+    expect(page).not.toContain("PdvRelatoriosTeste");
+  });
+
+  it("PdvPage.tsx NÃO existe mais (página morta apagada pela A7 — não recriar)", () => {
+    const rel = "../../../pages/PdvPage.tsx";
+    expect(existsSync(join(__dirname, rel))).toBe(false);
+    expect(() => read(rel)).toThrow(/ENOENT/);
   });
 });
