@@ -49,7 +49,7 @@ const PAYMENT_COLORS: Record<string, string> = {
   dinheiro: "#10b981",
   maquininha_credito: "#3b82f6",
   maquininha_debito: "#6366f1",
-  maquininha_pix: "#f97316",
+  maquininha_pix: "#FF6A00",
 };
 const PAYMENT_FALLBACK_COLORS = ["#6b7280", "#a855f7", "#ec4899", "#14b8a6", "#eab308"];
 
@@ -886,7 +886,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         {hourData.map((d, i) => (
                           <Cell
                             key={i}
-                            fill={d.hour === `${String(stats.peakHour!.hour).padStart(2, "0")}h` ? "#f97316" : "#f9731655"}
+                            fill={d.hour === `${String(stats.peakHour!.hour).padStart(2, "0")}h` ? "#FF6A00" : "#FF6A0055"}
                           />
                         ))}
                       </Bar>
