@@ -17,6 +17,8 @@ import { ArrowLeft, ChefHat, Clock, CheckCircle2, Loader2, Volume2, VolumeX } fr
 import { getOrderItemDisplayName, getOrderItemFlavors, getOrderItemExtraAddons, getOrderDisplayNumber } from "@/lib/orderItemName";
 import { useKdsNewOrderSound } from "@/hooks/useKdsNewOrderSound";
 import QueryErrorState from "@/components/QueryErrorState";
+import { useStorePdvAccess } from "@/hooks/useStorePdvAccess";
+import PdvUpsellScreen from "@/components/pdv/PdvUpsellScreen";
 
 type KdsOrder = {
   id: string;
@@ -75,6 +77,11 @@ export default function PdvKdsPage() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [, forceTick] = useState(0);
   const pollRef = useRef<number | null>(null);
+  // 2ª camada de checagem de acesso (item 2.15): o guard da rota
+  // (PdvAccessLayout) já barra sem acesso, mas a página não pode depender
+  // só dele — mesmo hook e mesmo comportamento de negação do PDV
+  // (PdvPage → PdvUpsellScreen).
+  const pdvAccess = useStorePdvAccess(storeId);
 
   // Descobre store_id do lojista logado.
   useEffect(() => {
@@ -192,6 +199,20 @@ export default function PdvKdsPage() {
           Ir para o PDV
         </button>
       </div>
+    );
+  }
+  // 2ª camada de checagem (item 2.15): loja sem acesso ao PDV (Essencial
+  // sem add-on, sem legacy, sem pdv_only) vê o upsell — não o KDS.
+  // Vem depois do `!storeId` (sem loja nem há o que checar) e antes do
+  // `loading` (enquanto o acesso carrega, não expulsar por engano; quando
+  // resolve negado, o upsell aparece sem esperar o fetch de pedidos).
+  if (!pdvAccess.isLoading && !pdvAccess.enabled) {
+    return (
+      <PdvUpsellScreen
+        storeId={storeId}
+        monthlyPrice={pdvAccess.monthlyPrice}
+        onBack={() => navigate("/admin/pdv")}
+      />
     );
   }
   if (loading) {

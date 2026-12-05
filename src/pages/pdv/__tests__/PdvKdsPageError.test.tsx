@@ -57,6 +57,23 @@ vi.mock("@/hooks/useKdsNewOrderSound", () => ({
   }),
 }));
 
+// KDS órfão (#866): a página ganhou a 2ª camada de acesso
+// (useStorePdvAccess → PdvUpsellScreen), e o hook real usa useQuery —
+// sem QueryClientProvider ele estoura antes do estado de erro. Estes
+// testes são sobre o erro+retry, não sobre o portão: o acesso é mockado
+// como liberado (o portão em si é coberto por PdvKdsAccess.test.tsx).
+vi.mock("@/hooks/useStorePdvAccess", () => ({
+  useStorePdvAccess: () => ({
+    enabled: true,
+    source: "legacy",
+    pricePerOrder: 1,
+    monthlyPrice: 0,
+    cancelsAt: null,
+    canReactivate: false,
+    isLoading: false,
+  }),
+}));
+
 const orderFixture = () => ({
   id: "7e311067-0459-4265-a3db-e7fe56c596bc",
   order_number: 992038,
