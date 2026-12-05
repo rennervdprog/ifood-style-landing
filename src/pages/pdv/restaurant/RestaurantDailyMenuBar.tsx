@@ -48,7 +48,7 @@ export default function RestaurantDailyMenuBar({ storeId, addItem }: Props) {
     <div className="border-b border-border bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 px-3 py-2">
       <div className="flex items-center gap-1.5 mb-2">
         <UtensilsCrossed className="h-3.5 w-3.5 text-emerald-600" />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+        <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
           Prato do Dia
         </span>
       </div>
@@ -78,7 +78,7 @@ export default function RestaurantDailyMenuBar({ storeId, addItem }: Props) {
             )}
             <p className="text-xs font-bold text-foreground line-clamp-1">{m.name}</p>
             {m.description && (
-              <p className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5">{m.description}</p>
+              <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{m.description}</p>
             )}
             <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-1">
               {formatBRL(Number(m.price))}

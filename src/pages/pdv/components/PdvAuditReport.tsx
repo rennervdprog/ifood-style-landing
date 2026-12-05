@@ -157,7 +157,7 @@ export function PdvAuditReport({ storeId }: Props) {
         </div>
         <div>
           <h2 className="text-base font-black leading-tight">Auditoria</h2>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Ações sensíveis do caixa
           </p>
         </div>
@@ -195,7 +195,7 @@ export function PdvAuditReport({ storeId }: Props) {
           <p className="text-sm font-bold text-muted-foreground">
             Nenhum registro encontrado
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Cancelamentos e sangrias autorizadas aparecem aqui.
           </p>
         </div>
@@ -222,19 +222,19 @@ export function PdvAuditReport({ storeId }: Props) {
                     {brl(it.amount)}
                   </p>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
+                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                   {it.detail}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
-                  <span className="text-[10px] font-bold text-foreground">
+                  <span className="text-xs font-bold text-foreground">
                     {it.operatorName}
                   </span>
                   {it.authorizedByName && (
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       · autorizada por <b className="text-foreground">{it.authorizedByName}</b>
                     </span>
                   )}
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     · {fmtDate(it.at)}
                   </span>
                 </div>
@@ -244,7 +244,7 @@ export function PdvAuditReport({ storeId }: Props) {
         </div>
       )}
 
-      <p className="text-[10px] text-muted-foreground text-center leading-relaxed">
+      <p className="text-xs text-muted-foreground text-center leading-relaxed">
         Mostrando até 100 registros mais recentes de cada tipo.
       </p>
     </div>

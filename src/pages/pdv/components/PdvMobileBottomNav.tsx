@@ -82,7 +82,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-primary" />
                 )}
                 <Icon className={`h-[22px] w-[22px] ${active ? "stroke-[2.5]" : ""}`} />
-                <span className={`text-[10px] leading-none ${active ? "font-black" : "font-semibold"}`}>
+                <span className={`text-xs leading-none ${active ? "font-black" : "font-semibold"}`}>
                   {label}
                 </span>
               </button>
@@ -100,7 +100,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
               <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-primary" />
             )}
             <MoreHorizontal className="h-[22px] w-[22px]" />
-            <span className={`text-[10px] leading-none ${moreActive ? "font-black" : "font-semibold"}`}>
+            <span className={`text-xs leading-none ${moreActive ? "font-black" : "font-semibold"}`}>
               Mais
             </span>
           </button>

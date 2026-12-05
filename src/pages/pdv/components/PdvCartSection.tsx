@@ -130,7 +130,7 @@ export const PdvCartSection = ({
           setSelectedTabId={setSelectedTabId}
         />
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-muted-foreground">{totalItems} itens</span>
+          <span className="text-xs text-muted-foreground">{totalItems} itens</span>
           {/* 2a: o botão aparece também com a venda vazia quando há comanda
               selecionada — sem ele, a mesa ocupada só pela seleção ficava presa. */}
           {(!cartEmpty || selectedTabId) && (
@@ -142,7 +142,7 @@ export const PdvCartSection = ({
         </div>
       </div>
       {inTabMode && (
-        <p className="text-[10px] text-amber-700 dark:text-amber-300 mt-1.5 font-semibold">
+        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1.5 font-semibold">
           Modo comanda — itens serão acumulados sem cobrar.
         </p>
       )}
@@ -161,7 +161,7 @@ export const PdvCartSection = ({
         <div key={`${item.id}__${(item.addons||[]).map(a=>a.name).join(",")}__${item.metadata?.weight_grams ?? ""}__${idx}`} className="px-2.5 py-2 rounded-xl hover:bg-muted/30 group transition-colors">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-              <span className="text-[11px] font-black text-primary">
+              <span className="text-xs font-black text-primary">
                 {item.metadata?.weight_grams
                   ? `${item.metadata.weight_grams}g`
                   : item.quantity}
@@ -170,17 +170,17 @@ export const PdvCartSection = ({
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-foreground truncate">{item.name}</p>
               {item.metadata?.weight_grams && item.metadata?.price_per_kg ? (
-                <p className="text-[10px] text-muted-foreground truncate">
+                <p className="text-xs text-muted-foreground truncate">
                   {item.metadata.weight_grams} g × {formatBRL(Number(item.metadata.price_per_kg))}/kg
                 </p>
               ) : null}
               {item.addons && item.addons.length > 0 && (
-                <p className="text-[10px] text-muted-foreground truncate">
+                <p className="text-xs text-muted-foreground truncate">
                   {item.addons.map(a => a.name).join(", ")}
                 </p>
               )}
               {item.observations && !item.metadata?.weight_grams && (
-                <p className="text-[10px] text-amber-600 italic truncate">"{item.observations}"</p>
+                <p className="text-xs text-amber-600 italic truncate">"{item.observations}"</p>
               )}
             </div>
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>
@@ -200,19 +200,19 @@ export const PdvCartSection = ({
       <div className="px-3 pt-2.5">
         <button onClick={() => setShowDiscount(!showDiscount)}
           title="Desconto (F3)"
-          className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors w-full">
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors w-full">
           <Tag className="h-3 w-3" />
           {discountAmount > 0
             ? <span className="text-emerald-500 font-bold">Desconto: −{formatBRL(discountAmount)}</span>
             : <span>Desconto</span>}
-          <kbd className="ml-1 px-1.5 py-0.5 rounded bg-muted text-[9px] font-black text-muted-foreground">F3</kbd>
+          <kbd className="ml-1 px-1.5 py-0.5 rounded bg-muted text-xs font-black text-muted-foreground">F3</kbd>
           <ChevronDown className={`h-3 w-3 ml-auto transition-transform ${showDiscount ? "rotate-180" : ""}`} />
         </button>
         {showDiscount && (
           <div className="mt-2 flex items-center gap-1.5">
             <div className="flex rounded-lg overflow-hidden border border-border shrink-0">
-              <button onClick={() => setDiscountType("R$")} className={`px-2.5 py-1.5 text-[11px] font-bold transition-colors ${discountType === "R$" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>R$</button>
-              <button onClick={() => setDiscountType("%")} className={`px-2.5 py-1.5 text-[11px] font-bold transition-colors ${discountType === "%" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>%</button>
+              <button onClick={() => setDiscountType("R$")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "R$" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>R$</button>
+              <button onClick={() => setDiscountType("%")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "%" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>%</button>
             </div>
             <input type="text" inputMode="decimal"
               placeholder={discountType === "%" ? "10" : "5,00"}

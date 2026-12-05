@@ -155,14 +155,14 @@ export const PdvHistorico = ({
                 <Unlock className="h-4 w-4 text-emerald-500" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[9px] text-muted-foreground uppercase font-bold tracking-wider">Turno atual</p>
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Turno atual</p>
                 <p className="text-sm font-bold text-foreground truncate">
                   {operatorName || "Operador"} · aberto há {durStr}
                 </p>
               </div>
               {onViewTurnos && (
                 <button onClick={onViewTurnos}
-                  className="shrink-0 text-[10px] font-bold text-primary bg-primary/10 hover:bg-primary/15 px-2 py-1 rounded-lg">
+                  className="shrink-0 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/15 px-2 py-1 rounded-lg">
                   Turnos anteriores
                 </button>
               )}
@@ -211,7 +211,7 @@ export const PdvHistorico = ({
               { id: "canceladas", label: "Canceladas" },
             ] as { id: FilterType; label: string }[]).map(f => (
               <button key={f.id} onClick={() => { setFilter(f.id); if (f.id !== "all" && f.id !== "sale") setMethodFilter(null); }}
-                className={`shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
+                className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-full border transition-colors ${
                   filter === f.id
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-card text-muted-foreground border-border/50 hover:text-foreground"
@@ -223,7 +223,7 @@ export const PdvHistorico = ({
               const Icon = pm.icon;
               return (
                 <button key={id} onClick={() => setMethodFilter(active ? null : id)}
-                  className={`shrink-0 text-[10px] font-bold px-2 py-1 rounded-full border inline-flex items-center gap-1 transition-colors ${
+                  className={`shrink-0 text-xs font-bold px-2 py-1 rounded-full border inline-flex items-center gap-1 transition-colors ${
                     active
                       ? "bg-primary/15 text-primary border-primary/30"
                       : "bg-card text-muted-foreground border-border/50 hover:text-foreground"
@@ -258,10 +258,10 @@ export const PdvHistorico = ({
             return (
               <div key={hour} className="space-y-1.5">
                 <div className="flex items-center gap-2 px-1">
-                  <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider tabular-nums">{hour}</span>
+                  <span className="text-xs font-black text-muted-foreground uppercase tracking-wider tabular-nums">{hour}</span>
                   <span className="h-px flex-1 bg-border/40" />
                   {hourSales.length > 0 && (
-                    <span className="text-[10px] font-bold text-muted-foreground">
+                    <span className="text-xs font-bold text-muted-foreground">
                       {hourSales.length} venda{hourSales.length !== 1 ? "s" : ""} · {formatBRL(hourTotal)}
                     </span>
                   )}
@@ -322,7 +322,7 @@ const Kpi = ({
     : "text-foreground";
   return (
     <div className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-[74px]">
-      <p className="text-[9px] text-muted-foreground uppercase font-bold leading-none">{label}</p>
+      <p className="text-xs text-muted-foreground uppercase font-bold leading-none">{label}</p>
       <p className={`text-xs font-black tabular-nums mt-0.5 ${cls}`}>{value}</p>
     </div>
   );
@@ -388,17 +388,17 @@ const MovementRow = ({
               {isSale ? "Venda" : isSangria ? "Sangria" : "Suprimento"}
             </p>
             {canceled && (
-              <span className="inline-flex items-center gap-1 text-[9px] font-black text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded">
+              <span className="inline-flex items-center gap-1 text-xs font-black text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded">
                 <Ban className="h-2.5 w-2.5" />CANCELADA
               </span>
             )}
             {pm && MethodIcon && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">
                 <MethodIcon className={`h-2.5 w-2.5 ${pm.color}`} />{pm.label}
               </span>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground truncate mt-0.5 flex items-center gap-1">
+          <p className="text-xs text-muted-foreground truncate mt-0.5 flex items-center gap-1">
             <Clock className="h-3 w-3 shrink-0" />{formatTime(m.created_at)}
             {itemsPreview && <><span>·</span><span className="truncate">{itemsPreview}</span></>}
             {!itemsPreview && m.description && <><span>·</span><span className="truncate">{m.description}</span></>}
@@ -419,7 +419,7 @@ const MovementRow = ({
           {order?.order_items?.length ? (
             <ul className="space-y-1">
               {order.order_items.map((it: any, i: number) => (
-                <li key={i} className="flex items-center gap-2 text-[11px]">
+                <li key={i} className="flex items-center gap-2 text-xs">
                   <span className="font-bold text-muted-foreground w-6 tabular-nums">{it.quantity}x</span>
                   <span className="flex-1 truncate text-foreground">{it.products?.name || "Item"}</span>
                   {it.unit_price != null && (
@@ -429,10 +429,10 @@ const MovementRow = ({
               ))}
             </ul>
           ) : (
-            <p className="text-[11px] text-muted-foreground italic">Sem itens registrados nesta venda.</p>
+            <p className="text-xs text-muted-foreground italic">Sem itens registrados nesta venda.</p>
           )}
           {canceled && order?.metadata?.canceled_reason && (
-            <p className="text-[10px] text-red-500">
+            <p className="text-xs text-red-500">
               Motivo: {order.metadata.canceled_reason}
               {order.metadata.canceled_by_operator ? ` · ${order.metadata.canceled_by_operator}` : ""}
             </p>
@@ -442,14 +442,14 @@ const MovementRow = ({
               {onReturn && (
                 <button
                   onClick={(e) => { e.stopPropagation(); onReturn(m.order_id); }}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 hover:bg-primary/15 px-2 py-1 rounded-lg"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/15 px-2 py-1 rounded-lg"
                 >
                   <Undo2 className="h-3 w-3" /> Trocar/Devolver
                 </button>
               )}
               <button
                 onClick={(e) => { e.stopPropagation(); onCancel(m.order_id, Number(m.amount)); }}
-                className="inline-flex items-center gap-1 text-[10px] font-bold text-red-500 bg-red-500/10 hover:bg-red-500/15 px-2 py-1 rounded-lg"
+                className="inline-flex items-center gap-1 text-xs font-bold text-red-500 bg-red-500/10 hover:bg-red-500/15 px-2 py-1 rounded-lg"
               >
                 <XCircle className="h-3 w-3" /> Cancelar venda
               </button>
@@ -521,33 +521,33 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-2">
         <div className="bg-emerald-500/8 border border-emerald-500/15 rounded-xl p-3">
-          <p className="text-[10px] text-muted-foreground uppercase font-bold">Total vendido</p>
+          <p className="text-xs text-muted-foreground uppercase font-bold">Total vendido</p>
           <p className="text-lg font-black text-emerald-500">{formatBRL(totalVendido)}</p>
-          <p className="text-[10px] text-muted-foreground">{sales.length} venda{sales.length !== 1 ? "s" : ""}</p>
+          <p className="text-xs text-muted-foreground">{sales.length} venda{sales.length !== 1 ? "s" : ""}</p>
         </div>
         <div className="bg-muted/40 rounded-xl p-3">
-          <p className="text-[10px] text-muted-foreground uppercase font-bold">Ticket médio</p>
+          <p className="text-xs text-muted-foreground uppercase font-bold">Ticket médio</p>
           <p className="text-lg font-black text-foreground">{formatBRL(sales.length > 0 ? totalVendido / sales.length : 0)}</p>
         </div>
         {totalSangrias > 0 && (
           <div className="bg-red-500/8 border border-red-500/15 rounded-xl p-3">
-            <p className="text-[10px] text-muted-foreground uppercase font-bold">Sangrias</p>
+            <p className="text-xs text-muted-foreground uppercase font-bold">Sangrias</p>
             <p className="text-lg font-black text-red-500">−{formatBRL(totalSangrias)}</p>
           </div>
         )}
         {totalSuprimentos > 0 && (
           <div className="bg-blue-500/8 border border-blue-500/15 rounded-xl p-3">
-            <p className="text-[10px] text-muted-foreground uppercase font-bold">Suprimentos</p>
+            <p className="text-xs text-muted-foreground uppercase font-bold">Suprimentos</p>
             <p className="text-lg font-black text-blue-500">+{formatBRL(totalSuprimentos)}</p>
           </div>
         )}
         <div className="bg-amber-500/8 border border-amber-500/20 rounded-xl p-3">
-          <p className="text-[10px] text-muted-foreground uppercase font-bold">Saldo esperado</p>
+          <p className="text-xs text-muted-foreground uppercase font-bold">Saldo esperado</p>
           <p className="text-lg font-black text-amber-500">{formatBRL(saldoEsperado)}</p>
         </div>
         {closing > 0 && (
           <div className={`rounded-xl p-3 border ${isOk ? "bg-emerald-500/8 border-emerald-500/15" : "bg-amber-500/8 border-amber-500/20"}`}>
-            <p className="text-[10px] text-muted-foreground uppercase font-bold">Conferência</p>
+            <p className="text-xs text-muted-foreground uppercase font-bold">Conferência</p>
             <p className={`text-lg font-black ${isOk ? "text-emerald-500" : "text-amber-500"}`}>
               {isOk ? "✅ OK" : diff! > 0 ? `Sobra ${formatBRL(diff!)}` : `Falta ${formatBRL(Math.abs(diff!))}`}
             </p>
@@ -558,7 +558,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
       {/* Por pagamento */}
       {Object.keys(byPayment).length > 0 && (
         <div className="space-y-2">
-          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Por pagamento</p>
+          <p className="text-xs font-black text-muted-foreground uppercase tracking-wider">Por pagamento</p>
           {Object.entries(byPayment).sort((a, b) => b[1] - a[1]).map(([method, amount]) => {
             const pm = PAYMENT_LABELS[method] || { label: method, icon: Receipt, color: "text-muted-foreground" };
             const Icon = pm.icon;
@@ -569,7 +569,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
                   <Icon className={`h-3.5 w-3.5 ${pm.color}`} />
                   <span className="text-xs text-foreground flex-1">{pm.label}</span>
                   <span className="text-xs font-black">{formatBRL(amount)}</span>
-                  <span className="text-[10px] text-muted-foreground w-8 text-right">{pct.toFixed(0)}%</span>
+                  <span className="text-xs text-muted-foreground w-8 text-right">{pct.toFixed(0)}%</span>
                 </div>
                 <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
                   <div className="h-full bg-primary/60 rounded-full" style={{ width: `${pct}%` }} />
@@ -583,14 +583,14 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
       {/* Produtos do turno */}
       {topProducts.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+          <p className="text-xs font-black text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
             <Package className="h-3 w-3" /> Produtos vendidos
           </p>
           {topProducts.map((p, i) => (
             <div key={p.name} className="flex items-center gap-2 bg-card border border-border/50 rounded-xl px-3 py-2">
-              <span className="text-[10px] font-black text-muted-foreground w-4">{i + 1}</span>
+              <span className="text-xs font-black text-muted-foreground w-4">{i + 1}</span>
               <p className="flex-1 text-xs font-semibold text-foreground truncate">{p.name}</p>
-              <span className="text-[10px] text-muted-foreground">{p.qty}x</span>
+              <span className="text-xs text-muted-foreground">{p.qty}x</span>
               <span className="text-xs font-black text-foreground">{formatBRL(p.revenue)}</span>
             </div>
           ))}
@@ -600,7 +600,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
       {/* Vendas individuais */}
       {orders.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Vendas</p>
+          <p className="text-xs font-black text-muted-foreground uppercase tracking-wider">Vendas</p>
           {orders.map((o: any) => {
             const pm = PAYMENT_LABELS[o.payment_method] || { label: o.payment_method || "—", icon: Receipt, color: "text-muted-foreground" };
             const Icon = pm.icon;
@@ -610,11 +610,11 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
               <div key={o.id} className={`bg-card border rounded-xl px-3 py-2.5 ${canceled ? "border-red-500/30 opacity-70" : "border-border/50"}`}>
                 <div className="flex items-center gap-2">
                   <Icon className={`h-3.5 w-3.5 ${pm.color} shrink-0`} />
-                  <p className={`flex-1 text-[11px] truncate ${canceled ? "line-through text-muted-foreground" : "text-muted-foreground"}`}>{itemNames || "Sem itens"}</p>
-                  <span className="text-[10px] text-muted-foreground">{formatTime(o.created_at)}</span>
+                  <p className={`flex-1 text-xs truncate ${canceled ? "line-through text-muted-foreground" : "text-muted-foreground"}`}>{itemNames || "Sem itens"}</p>
+                  <span className="text-xs text-muted-foreground">{formatTime(o.created_at)}</span>
                   <p className={`text-xs font-black shrink-0 ${canceled ? "text-muted-foreground line-through" : "text-foreground"}`}>{formatBRL(Number(o.total_price))}</p>
                   {canceled ? (
-                    <span className="inline-flex items-center gap-1 text-[9px] font-black text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded"><Ban className="h-2.5 w-2.5" />CANCELADA</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded"><Ban className="h-2.5 w-2.5" />CANCELADA</span>
                   ) : (
                     <button onClick={() => setCancelTarget({ id: o.id, total: Number(o.total_price) })}
                       className="p-1 rounded hover:bg-red-500/10 text-red-500" title="Cancelar venda">
@@ -623,10 +623,10 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
                   )}
                 </div>
                 {Number(o.pdv_discount) > 0 && (
-                  <p className="text-[10px] text-emerald-600 mt-0.5 ml-5">Desconto: −{formatBRL(Number(o.pdv_discount))}</p>
+                  <p className="text-sm text-emerald-600 mt-0.5 ml-5">Desconto: −{formatBRL(Number(o.pdv_discount))}</p>
                 )}
                 {canceled && o.metadata?.canceled_reason && (
-                  <p className="text-[10px] text-red-500 mt-1 ml-5">
+                  <p className="text-xs text-red-500 mt-1 ml-5">
                     Motivo: {o.metadata.canceled_reason}{o.metadata.canceled_by_operator ? ` · ${o.metadata.canceled_by_operator}` : ""}
                   </p>
                 )}
@@ -703,11 +703,11 @@ export const PdvSessionsList = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-bold text-foreground">{opened}</p>
-                  <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full ${isOpen ? "bg-emerald-500/10 text-emerald-600" : "bg-muted/60 text-muted-foreground"}`}>
+                  <span className={`text-xs font-black px-1.5 py-0.5 rounded-full ${isOpen ? "bg-emerald-500/10 text-emerald-600" : "bg-muted/60 text-muted-foreground"}`}>
                     {isOpen ? "● Aberto" : "Fechado"}
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Abertura: {formatBRL(Number(s.opening_amount || 0))} · {durStr}
                   {closed && ` · Fechado: ${closed}`}
                 </p>
@@ -721,7 +721,7 @@ export const PdvSessionsList = ({
                   title="Ver relatório deste turno"
                 >
                   <BarChart3 className="h-4 w-4" />
-                  <span className="text-[9px] font-bold">Relatório</span>
+                  <span className="text-xs font-bold">Relatório</span>
                 </button>
               )}
             </div>

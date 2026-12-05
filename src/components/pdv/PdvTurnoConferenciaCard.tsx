@@ -73,7 +73,7 @@ export default function PdvTurnoConferenciaCard({
     <Card className="rounded-none border-0 border-l-4 border-l-amber-500 bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Conferência do turno
           </div>
           <Scale className="h-4 w-4 text-amber-500" />
@@ -96,12 +96,12 @@ export default function PdvTurnoConferenciaCard({
           />
         ) : (
           <>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {operatorName || "Operador"} · {formatPdvDateTime(session.opened_at)}
               {" → "}
               {isOpen ? "agora" : formatPdvDateTime(session.closed_at)}{" "}
               <span
-                className={`text-[9px] font-black px-1.5 py-0.5 rounded-full ml-1 ${
+                className={`text-xs font-black px-1.5 py-0.5 rounded-full ml-1 ${
                   isOpen ? "bg-emerald-500/10 text-emerald-600" : "bg-muted/60 text-muted-foreground"
                 }`}
               >
@@ -110,7 +110,7 @@ export default function PdvTurnoConferenciaCard({
             </p>
 
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {resumo.diff !== null ? "Diferença" : "Saldo esperado"}
               </span>
               {resumo.diff !== null ? (
@@ -137,15 +137,15 @@ export default function PdvTurnoConferenciaCard({
             </div>
 
             <div className="pt-1 space-y-1.5 border-t border-border/50">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <Wallet className="h-3 w-3 text-muted-foreground" />
                   Abertura
                 </span>
-                <span className="font-bold tabular-nums">{formatBRL(resumo.opening)}</span>
+                <span className="font-bold tabular-nums text-sm">{formatBRL(resumo.opening)}</span>
               </div>
 
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowDownLeft className="h-3 w-3 text-emerald-500" />
                   Vendas
@@ -153,56 +153,56 @@ export default function PdvTurnoConferenciaCard({
                     ({resumo.salesCount} venda{resumo.salesCount !== 1 ? "s" : ""})
                   </span>
                 </span>
-                <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                <span className="font-bold tabular-nums text-sm text-emerald-600 dark:text-emerald-400">
                   +{formatBRL(resumo.totalVendido)}
                 </span>
               </div>
               {payEntries.map(([method, value]) => (
-                <div key={method} className="flex items-center justify-between text-[10px] pl-5">
+                <div key={method} className="flex items-center justify-between text-xs pl-5">
                   <span className="text-muted-foreground">{PAYMENT_LABELS[method] || method}</span>
-                  <span className="tabular-nums text-muted-foreground">{formatBRL(value)}</span>
+                  <span className="tabular-nums text-sm text-muted-foreground">{formatBRL(value)}</span>
                 </div>
               ))}
 
               {resumo.totalSuprimentos > 0 && (
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     <ArrowDownLeft className="h-3 w-3 text-blue-500" />
                     Suprimentos
                   </span>
-                  <span className="font-bold tabular-nums text-blue-600 dark:text-blue-400">
+                  <span className="font-bold tabular-nums text-sm text-blue-600 dark:text-blue-400">
                     +{formatBRL(resumo.totalSuprimentos)}
                   </span>
                 </div>
               )}
 
               {resumo.totalSangrias > 0 && (
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     <ArrowUpRight className="h-3 w-3 text-red-500" />
                     Sangrias
                   </span>
-                  <span className="font-bold tabular-nums text-red-500">
+                  <span className="font-bold tabular-nums text-sm text-red-500">
                     −{formatBRL(resumo.totalSangrias)}
                   </span>
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <Banknote className="h-3 w-3 text-amber-500" />
                   Saldo esperado
                   <span className="text-muted-foreground/70">(abertura + dinheiro + suprimentos − sangrias)</span>
                 </span>
-                <span className="font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                <span className="font-bold tabular-nums text-sm text-amber-600 dark:text-amber-400">
                   {formatBRL(resumo.saldoEsperado)}
                 </span>
               </div>
 
               {!isOpen && (
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Valor contado no fechamento</span>
-                  <span className="font-bold tabular-nums">{formatBRL(resumo.closing)}</span>
+                  <span className="font-bold tabular-nums text-sm">{formatBRL(resumo.closing)}</span>
                 </div>
               )}
             </div>
