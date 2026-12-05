@@ -24,7 +24,9 @@ interface Props {
   setBlindClose: (v: boolean | ((p: boolean) => boolean)) => void;
   setDenominationCounts: (v: Record<string, number>) => void;
   onBack: () => void;
-  onConfirm: () => void;
+  /** A3: recebe o PIN do gerente, já validado no diálogo, para que o
+   * fechamento o revalide no servidor (RPC pdv_close_session). */
+  onConfirm: (managerPin: string) => void;
   loading: boolean;
   storeId?: string;
 }
@@ -337,10 +339,11 @@ export const PdvFechamentoScreen = ({
           requiredRole="gerente"
           title="Gerente: autorize o fechamento"
           onClose={() => setManagerGateOpen(false)}
-          onLogin={(op) => {
+          onLogin={(op, pin) => {
             setManagerGateOpen(false);
             toast.success(`Fechamento autorizado por ${op.name}`);
-            onConfirm();
+            // A3: o PIN segue direto para o fechamento — não é guardado.
+            onConfirm(pin || "");
           }}
         />
       )}

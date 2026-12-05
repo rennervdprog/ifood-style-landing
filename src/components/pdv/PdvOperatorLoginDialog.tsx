@@ -10,7 +10,13 @@ interface Props {
   open: boolean;
   storeId: string;
   onClose: () => void;
-  onLogin: (op: PdvOperator) => void;
+  /**
+   * Chamado após o PIN ser validado no servidor. O 2º argumento é o PIN
+   * digitado, entregue só nesta chamada para que o chamador o revalide
+   * no servidor dentro da ação autorizada (A3: fechamento) — nunca é
+   * guardado em estado, storage ou log.
+   */
+  onLogin: (op: PdvOperator, pin?: string) => void;
   /**
    * Se definido como 'gerente', a lista só mostra operadores com role='gerente'
    * e a validação usa `pdv_verify_manager_pin` (nega qualquer operador comum).
@@ -162,7 +168,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
         setPin(""); return;
       }
       clearPinFails(selected.id);
-      onLogin({ id: r.operator_id, name: r.operator_name, loggedAt: Date.now() });
+      onLogin({ id: r.operator_id, name: r.operator_name, loggedAt: Date.now() }, pin);
     } catch (e: any) {
       toast.error(e.message || "Erro ao validar PIN");
     } finally { setBusy(false); }
