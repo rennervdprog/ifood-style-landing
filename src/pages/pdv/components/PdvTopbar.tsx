@@ -126,7 +126,7 @@ export const PdvTopbar = ({
             onClick={onSyncOutbox}
             disabled={outboxFlushing}
             title={`${outboxCount} venda(s) offline aguardando sincronização`}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-500/10 hover:bg-amber-500/20 transition-colors border border-amber-500/30"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
           >
             {outboxFlushing
               ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -160,7 +160,7 @@ export const PdvTopbar = ({
         <button
           onClick={onSuprimento}
           title="Suprimento"
-          className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-blue-600 bg-blue-500/8 hover:bg-blue-500/15 transition-colors border border-blue-500/20"
+          className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
         >
           <ArrowUpCircle className="h-3.5 w-3.5" />
           <span className="hidden sm:block">Suprimento</span>
@@ -168,7 +168,7 @@ export const PdvTopbar = ({
         <button
           onClick={onSangria}
           title="Sangria"
-          className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-red-600 bg-red-500/8 hover:bg-red-500/15 transition-colors border border-red-500/20"
+          className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
         >
           <ArrowDownCircle className="h-3.5 w-3.5" />
           <span className="hidden sm:block">Sangria</span>
