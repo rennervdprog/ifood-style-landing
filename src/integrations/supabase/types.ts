@@ -4420,6 +4420,7 @@ export type Database = {
         | "store_payout"
         | "driver_payout"
       order_status:
+        | "aguardando_comprovante"
         | "aguardando_pagamento"
         | "pendente"
         | "preparando"
@@ -4609,6 +4610,7 @@ export const Constants = {
         "driver_payout",
       ],
       order_status: [
+        "aguardando_comprovante",
         "aguardando_pagamento",
         "pendente",
         "preparando",
