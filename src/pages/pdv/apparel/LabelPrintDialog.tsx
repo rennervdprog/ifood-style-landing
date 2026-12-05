@@ -69,11 +69,11 @@ export default function LabelPrintDialog({ items, onClose }: Props) {
             {items.map((it, i) => (
               <div
                 key={i}
-                className={`border border-dashed border-border rounded-md p-1.5 text-center text-[10px] break-inside-avoid print:border-none ${i < items.length - 1 ? "print:page-break-after-always" : ""}`}
+                className={`border border-dashed border-border rounded-md p-1.5 text-center text-xs break-inside-avoid print:border-none ${i < items.length - 1 ? "print:page-break-after-always" : ""}`}
                 style={{ width: "50mm", minHeight: "30mm" }}
               >
-                <p className="font-bold truncate leading-tight text-[11px]">{it.productName}</p>
-                <p className="text-[9px] text-muted-foreground truncate">
+                <p className="font-bold truncate leading-tight text-xs">{it.productName}</p>
+                <p className="text-xs text-muted-foreground truncate">
                   {[it.size, it.color].filter(Boolean).join(" · ")}
                 </p>
                 <p className="font-black text-[12px]">{formatBRL(it.price)}</p>

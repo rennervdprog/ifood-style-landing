@@ -269,7 +269,7 @@ export function PdvDeliveryManualDialog({
                 {done && !active ? "✓" : s.n}
               </span>
               <span
-                className={`text-[11px] leading-tight ${
+                className={`text-xs leading-tight ${
                   active ? "font-bold text-primary" : done ? "font-semibold text-success" : "font-semibold text-muted-foreground"
                 }`}
               >
@@ -549,7 +549,7 @@ export function PdvDeliveryManualDialog({
                       {wizardSteps ? "Gerar outro" : "Gerar"}
                     </Button>
                   </div>
-                  <p className="text-[10px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     {wizardSteps
                       ? "Passe esse código para o cliente. Na hora da entrega, o motoboy pede o código para confirmar que entregou para a pessoa certa."
                       : "Informe este PIN ao cliente — o motoboy vai confirmar na entrega."}
@@ -575,13 +575,13 @@ export function PdvDeliveryManualDialog({
                 <MapPin className="h-4 w-4" /> Endereço de entrega
               </h3>
               {wizardSteps && (
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Comece pelo CEP: a rua, o bairro e a cidade preenchem sozinhos. A taxa de entrega é calculada automaticamente com o endereço.
                 </p>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-1">
-                  <Label>{wizardSteps ? "CEP" : <>CEP <span className="text-muted-foreground text-[10px]">(opcional)</span></>}</Label>
+                  <Label>{wizardSteps ? "CEP" : <>CEP <span className="text-muted-foreground text-xs">(opcional)</span></>}</Label>
                   <div className="flex gap-2">
                     <Input
                       value={cep}
@@ -624,15 +624,15 @@ export function PdvDeliveryManualDialog({
                   </span>
                 </div>
                 {feeBreakdown && (
-                  <p className="text-[11px] text-muted-foreground mt-1">{feeBreakdown}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{feeBreakdown}</p>
                 )}
                 {quoteError && (
-                  <p className="text-[11px] font-semibold text-foreground mt-1">{quoteError}</p>
+                  <p className="text-xs font-semibold text-foreground mt-1">{quoteError}</p>
                 )}
                 {quoteGuidance && (
-                  <p className="text-[11px] text-muted-foreground mt-1">{quoteGuidance}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{quoteGuidance}</p>
                 )}
-                <p className="mt-2 text-[11px] text-muted-foreground">{wizardSteps ? "A taxa é calculada pelo sistema com o endereço do cliente — não dá para mudar neste pedido." : "A taxa é definida pela cotação central da loja e não pode ser alterada manualmente neste pedido."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{wizardSteps ? "A taxa é calculada pelo sistema com o endereço do cliente — não dá para mudar neste pedido." : "A taxa é definida pela cotação central da loja e não pode ser alterada manualmente neste pedido."}</p>
               </div>
             </section>
 

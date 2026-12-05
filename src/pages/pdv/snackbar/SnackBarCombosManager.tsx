@@ -82,7 +82,7 @@ export default function SnackBarCombosManager({ storeId }: { storeId: string }) 
           <h2 className="text-sm font-black flex items-center gap-1.5">
             <Layers className="h-4 w-4 text-primary" /> Combos
           </h2>
-          <p className="text-[11px] text-muted-foreground">Combos aparecem no topo do catálogo do PDV.</p>
+          <p className="text-xs text-muted-foreground">Combos aparecem no topo do catálogo do PDV.</p>
         </div>
         <button
           onClick={() => setCreating(true)}
@@ -106,11 +106,11 @@ export default function SnackBarCombosManager({ storeId }: { storeId: string }) 
               : <div className="w-14 h-14 rounded-lg bg-primary/10 flex items-center justify-center"><Layers className="h-5 w-5 text-primary/40" /></div>}
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold truncate">{c.name}</p>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {formatBRL(Number(c.price))} · {Array.isArray(c.slots) ? c.slots.length : 0} etapa(s)
               </p>
             </div>
-            <button onClick={() => toggleActive(c)} className={`text-[10px] font-bold px-2 py-1 rounded ${c.active ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
+            <button onClick={() => toggleActive(c)} className={`text-xs font-bold px-2 py-1 rounded ${c.active ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
               {c.active ? "ATIVO" : "OFF"}
             </button>
             <button onClick={() => setEditing(c)} className="p-1.5 rounded hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
@@ -212,9 +212,9 @@ function ComboForm({ storeId, combo, products, onClose, onSaved }: {
           <div className="pt-2 border-t border-border">
             <div className="flex items-center justify-between mb-2">
               <p className="text-xs font-bold">Etapas do combo</p>
-              <button onClick={addSlot} className="text-[10px] font-bold text-primary flex items-center gap-1"><Plus className="h-3 w-3" />Etapa</button>
+              <button onClick={addSlot} className="text-xs font-bold text-primary flex items-center gap-1"><Plus className="h-3 w-3" />Etapa</button>
             </div>
-            <p className="text-[10px] text-muted-foreground mb-2">O operador escolhe UM item por etapa ao vender.</p>
+            <p className="text-xs text-muted-foreground mb-2">O operador escolhe UM item por etapa ao vender.</p>
             <div className="space-y-3">
               {slots.map((sl, i) => (
                 <div key={i} className="rounded-lg border border-border p-2 bg-card">
@@ -234,7 +234,7 @@ function ComboForm({ storeId, combo, products, onClose, onSaved }: {
                         </label>
                       );
                     })}
-                    {products.length === 0 && <p className="text-[11px] text-muted-foreground italic p-2">Cadastre produtos primeiro.</p>}
+                    {products.length === 0 && <p className="text-xs text-muted-foreground italic p-2">Cadastre produtos primeiro.</p>}
                   </div>
                 </div>
               ))}
@@ -255,7 +255,7 @@ function ComboForm({ storeId, combo, products, onClose, onSaved }: {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1 block">{label}</label>
+      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">{label}</label>
       {children}
     </div>
   );

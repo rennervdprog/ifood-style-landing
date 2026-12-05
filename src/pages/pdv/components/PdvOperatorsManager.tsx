@@ -268,7 +268,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
       <div className="bg-card rounded-2xl border border-border p-4 space-y-3">
         <div>
           <p className="text-sm font-black">Sangria sem PIN do gerente até</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Valores acima exigem autorização do gerente. Vazio = usa o padrão (R$ 200).
           </p>
         </div>
@@ -386,7 +386,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   Nome
                 </label>
                 <input
@@ -397,7 +397,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   PIN (4 a 8 dígitos) {editing && "(deixe vazio para manter)"}
                 </label>
                 <input
@@ -411,7 +411,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   Cargo
                 </label>
                 <div className="flex gap-2 mt-1">
@@ -461,7 +461,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   Novo PIN (4 a 8 dígitos)
                 </label>
                 <input

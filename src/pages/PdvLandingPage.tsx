@@ -117,7 +117,7 @@ function PhoneMock() {
     <div className="bg-neutral-900 rounded-[2rem] p-3 shadow-2xl max-w-[320px] w-full mx-auto">
       <div className="bg-white rounded-[1.6rem] overflow-hidden flex flex-col min-h-[540px]">
         <div className="bg-primary text-white px-5 py-4">
-          <p className="text-[11px] opacity-80 uppercase tracking-wide">ItaSuper PDV · Turno manhã</p>
+          <p className="text-xs opacity-80 uppercase tracking-wide">ItaSuper PDV · Turno manhã</p>
           <h3 className="text-xl font-extrabold">Nova venda</h3>
         </div>
         <div className="p-4 flex-1 bg-neutral-50 space-y-2.5">
@@ -396,7 +396,7 @@ export default function PdvLandingPage() {
               {FAQS.map((f, i) => (
                 <AccordionItem key={i} value={`q${i}`} className="border-[1.5px] border-neutral-200 rounded-2xl px-5 sm:px-6 bg-white data-[state=open]:border-primary">
                   <AccordionTrigger className="font-bold text-left text-[15px] sm:text-base py-4 sm:py-5 hover:no-underline">{f.q}</AccordionTrigger>
-                  <AccordionContent className="text-muted-foreground text-[14.5px] sm:text-[15px] pb-5">
+                  <AccordionContent className="text-muted-foreground text-sm sm:text-[15px] pb-5">
                     {/* Item 7 (auditoria 40 itens): seguro — `f.a` vem do
                         literal estático FAQS no topo deste arquivo; o replace
                         só envolve `**texto**` em <b>, sem inserir dado de

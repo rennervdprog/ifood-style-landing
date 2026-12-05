@@ -44,7 +44,7 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
         aria-selected={tab === id}
         aria-label={label}
         onClick={() => onChange(id)}
-        className={`flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
+        className={`flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-xs sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
           tab === id
             ? "border-primary text-primary"
             : "border-transparent text-muted-foreground hover:text-foreground"

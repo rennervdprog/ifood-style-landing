@@ -121,7 +121,7 @@ export const PdvWeightDialog = ({ product, open, onClose, onAdd }: Props) => {
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="font-black text-base truncate">{product.name}</h3>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {formatBRL(pricePerKg)} / kg ·{" "}
               <span className="text-foreground/70">{formatBRL(per100g)} a cada 100 g</span>
             </p>
@@ -169,7 +169,7 @@ export const PdvWeightDialog = ({ product, open, onClose, onAdd }: Props) => {
                 key={g}
                 type="button"
                 onClick={() => setGrams(String(g))}
-                className="text-[11px] font-bold bg-muted/60 hover:bg-muted px-2.5 py-1 rounded-lg transition-colors"
+                className="text-xs font-bold bg-muted/60 hover:bg-muted px-2.5 py-1 rounded-lg transition-colors"
               >
                 {g >= 1000 ? `${(g / 1000).toFixed(g % 1000 ? 2 : 0)} kg` : `${g} g`}
               </button>

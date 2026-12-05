@@ -100,7 +100,7 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
                   <div key={it.id} className="flex items-center gap-2 bg-muted/30 rounded-lg p-2">
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-foreground truncate">{label}</p>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {variant || "Sem variante"} · {formatBRL(Number(it.unit_price))}
                       </p>
                     </div>
@@ -115,7 +115,7 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
                         className="w-6 h-6 rounded bg-card border border-border text-sm font-bold"
                         disabled={qty >= it.quantity}
                       >+</button>
-                      <span className="text-[9px] text-muted-foreground ml-1">/{it.quantity}</span>
+                      <span className="text-xs text-muted-foreground ml-1">/{it.quantity}</span>
                     </div>
                   </div>
                 );
@@ -131,14 +131,14 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
                 className={`flex flex-col items-center gap-1 p-3 rounded-lg border transition ${mode === "credit" ? "border-primary bg-primary/10" : "border-border bg-card"}`}
               >
                 <Wallet className={`h-4 w-4 ${mode === "credit" ? "text-primary" : "text-muted-foreground"}`} />
-                <span className="text-[11px] font-bold">Vale-crédito</span>
+                <span className="text-xs font-bold">Vale-crédito</span>
               </button>
               <button
                 onClick={() => setMode("refund")}
                 className={`flex flex-col items-center gap-1 p-3 rounded-lg border transition ${mode === "refund" ? "border-primary bg-primary/10" : "border-border bg-card"}`}
               >
                 <Banknote className={`h-4 w-4 ${mode === "refund" ? "text-primary" : "text-muted-foreground"}`} />
-                <span className="text-[11px] font-bold">Reembolso</span>
+                <span className="text-xs font-bold">Reembolso</span>
               </button>
             </div>
 
