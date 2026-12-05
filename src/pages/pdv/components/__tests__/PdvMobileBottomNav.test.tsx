@@ -18,6 +18,7 @@ function renderNav() {
           element={<PdvMobileBottomNav tab="venda" onChange={() => {}} />}
         />
         <Route path="/admin/cardapio" element={<LocationProbe />} />
+        <Route path="/admin/pdv/kds" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>
   );
@@ -43,5 +44,22 @@ describe("PdvMobileBottomNav — Cardápio no mobile", () => {
     await user.click(cardapio);
 
     expect(await screen.findByTestId("location")).toHaveTextContent("/admin/cardapio");
+  });
+});
+
+describe("PdvMobileBottomNav — Cozinha (KDS) no mobile (item 2.15)", () => {
+  it("mostra 'Cozinha (KDS)' no sheet 'Mais' e navega para /admin/pdv/kds", async () => {
+    // Regressão: o KDS era órfão — zero links no app, só por URL digitada.
+    // Mesmo padrão do teste do Cardápio acima: o link vive no sheet "Mais".
+    const user = userEvent.setup();
+    renderNav();
+
+    expect(screen.queryByRole("button", { name: "Cozinha (KDS)" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Mais opções" }));
+    const kds = await screen.findByRole("button", { name: "Cozinha (KDS)" });
+    await user.click(kds);
+
+    expect(await screen.findByTestId("location")).toHaveTextContent("/admin/pdv/kds");
   });
 });

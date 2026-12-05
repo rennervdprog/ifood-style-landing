@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ShoppingCart, LayoutGrid, History, BarChart3, MoreHorizontal,
   Receipt, CreditCard, Settings, X, Wallet, Package,
-  Users, FileText, UtensilsCrossed
+  Users, FileText, UtensilsCrossed, ChefHat
 } from "lucide-react";
 import type { PdvTab } from "@/pages/pdv/types";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -36,6 +36,9 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
   // Por isso o item carrega `href` e navega em vez de trocar de aba.
   const secondary: { id: PdvTab; label: string; icon: any; href?: string }[] = [
     { id: "cardapio" as PdvTab, label: "Cardápio", icon: UtensilsCrossed, href: "/admin/cardapio" },
+    // Item 2.15: o KDS era órfão — zero links no app, só por URL digitada.
+    // Mesmo padrão do "Cardápio": não é aba do PDV, carrega `href` e navega.
+    { id: "kds" as PdvTab, label: "Cozinha (KDS)", icon: ChefHat, href: "/admin/pdv/kds" },
     { id: "turnos", label: "Turnos", icon: Receipt },
     { id: "estoque" as PdvTab, label: "Estoque", icon: Package },
     { id: "financeiro" as PdvTab, label: "Financeiro", icon: Wallet },
