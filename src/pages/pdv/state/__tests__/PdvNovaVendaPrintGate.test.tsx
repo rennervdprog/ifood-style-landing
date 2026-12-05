@@ -136,7 +136,7 @@ const prod = (over: Partial<any> = {}): any => ({
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Réplica da fiação do PdvPage/PdvPageTeste no pós-venda, com os hooks
+ * Réplica da fiação do PdvPageTeste no pós-venda, com os hooks
  * REAIS (usePdvCart + usePdvCheckout) e a tela de sucesso REAL.
  * handleNewSale/clearSale/onSuccess copiam as chamadas das páginas;
  * o ctx do checkout é montado como `any` para o mesmo harness rodar
@@ -437,13 +437,12 @@ describe("Item 12 reaberto — fiação presente nas páginas reais (guarda de f
     expect(hook).toContain("onAutoPrintReady");
   });
 
-  it("PdvPage e PdvPageTeste guardam o job e imprimem no 'Nova venda'", () => {
-    for (const rel of ["../../../PdvPage.tsx", "../../../PdvPageTeste.tsx"]) {
-      const page = read(rel);
-      expect(page).toContain("onAutoPrintReady");
-      expect(page).toContain("stashPendingReceipt");
-      expect(page).toContain("flushPendingReceipt");
-    }
+  it("PdvPageTeste guarda o job e imprime no 'Nova venda'", () => {
+    // O PdvPage morto foi apagado na Fase 2 (A7, 2026-12-05); só o vivo resta.
+    const page = read("../../../PdvPageTeste.tsx");
+    expect(page).toContain("onAutoPrintReady");
+    expect(page).toContain("stashPendingReceipt");
+    expect(page).toContain("flushPendingReceipt");
   });
 
   it("Follow-up P9: o flush honra a configuração (autoPrint no job), mostra o toast no navegador com ela desligada e só imprime sempre com a ponte do Electron", () => {
