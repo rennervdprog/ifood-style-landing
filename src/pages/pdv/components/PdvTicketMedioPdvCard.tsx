@@ -35,7 +35,7 @@ export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) 
     <Card className="rounded-none border-0 border-l-4 border-l-violet-500 bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Ticket médio (PDV)
           </div>
           <Receipt className="h-4 w-4 text-violet-500" />
@@ -50,7 +50,7 @@ export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) 
             <div className="text-3xl font-black tabular-nums text-violet-600 dark:text-violet-400">
               {formatBRL(data?.avg ?? 0)}
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               por venda no balcão · {data?.count ?? 0} vendas no mês
             </div>
           </>
