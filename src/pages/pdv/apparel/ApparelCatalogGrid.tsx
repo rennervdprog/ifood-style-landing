@@ -147,11 +147,11 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
                           />
                         ))}
                         {colors.length > 4 && (
-                          <span className="text-[9px] text-muted-foreground ml-1">+{colors.length - 4}</span>
+                          <span className="text-xs text-muted-foreground ml-1">+{colors.length - 4}</span>
                         )}
                       </div>
                       <span
-                        className={`text-[10px] font-extrabold uppercase tracking-wide px-2 py-1 rounded-full ${
+                        className={`text-xs font-extrabold uppercase tracking-wide px-2 py-1 rounded-full ${
                           stock === 0
                             ? "bg-red-600 text-white"
                             : stock < 5
@@ -261,7 +261,7 @@ function VariantMatrixSheet({
                   })),
               )
             }
-            className="flex items-center gap-1 text-[11px] font-bold bg-muted/60 hover:bg-muted rounded-lg px-2 py-1.5"
+            className="flex items-center gap-1 text-xs font-bold bg-muted/60 hover:bg-muted rounded-lg px-2 py-1.5"
             title="Imprimir etiquetas"
           >
             <Tag className="h-3.5 w-3.5" /> Etiquetas
@@ -310,7 +310,7 @@ function VariantMatrixSheet({
                         >
                           <span className="pdv-mono text-base leading-tight">{v.stock_qty}</span>
                           {inCart > 0 && (
-                            <span className="text-[9px] opacity-90">+{inCart} carrinho</span>
+                            <span className="text-xs opacity-90">+{inCart} carrinho</span>
                           )}
                         </button>
                       </td>
@@ -321,7 +321,7 @@ function VariantMatrixSheet({
             </tbody>
           </table>
 
-          <p className="text-[11px] text-muted-foreground mt-4 text-center">
+          <p className="text-xs text-muted-foreground mt-4 text-center">
             Toque numa célula pra adicionar. Vermelho = sem estoque.
           </p>
         </div>

@@ -97,7 +97,7 @@ export const PdvTableSelector = ({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`text-[11px] font-bold rounded-lg px-2.5 py-1.5 border flex items-center gap-1.5 transition-colors ${
+          className={`text-xs font-bold rounded-lg px-2.5 py-1.5 border flex items-center gap-1.5 transition-colors ${
             active
               ? "bg-primary/15 text-primary border-primary/40"
               : "bg-muted/40 text-muted-foreground border-border/50 hover:bg-muted"
@@ -119,7 +119,7 @@ export const PdvTableSelector = ({
 
         {tables.length > 0 && (
           <div className="p-2 border-b">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
               Mesas
             </p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -140,7 +140,7 @@ export const PdvTableSelector = ({
                     title={hasTab ? "Comanda aberta" : "Livre"}
                   >
                     <div>{t.label}</div>
-                    <div className="text-[9px] font-normal opacity-70 flex items-center justify-center gap-0.5">
+                    <div className="text-xs font-normal opacity-70 flex items-center justify-center gap-0.5">
                       <Users className="h-2.5 w-2.5" />{t.seats}
                     </div>
                   </button>
@@ -152,7 +152,7 @@ export const PdvTableSelector = ({
 
         {looseTabs.length > 0 && (
           <div className="p-2 border-b">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
               Comandas avulsas abertas
             </p>
             <div className="space-y-1">
@@ -177,7 +177,7 @@ export const PdvTableSelector = ({
         )}
 
         <div className="p-2">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
             Nova comanda avulsa
           </p>
           <div className="flex gap-1.5">

@@ -22,10 +22,10 @@ export const PdvStatusBar = () => (
         key={k}
         className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-muted/40 border border-border/70 whitespace-nowrap"
       >
-        <kbd className="px-1.5 py-0.5 rounded bg-background border border-border text-[10px] font-black text-foreground pdv-mono leading-none">
+        <kbd className="px-1.5 py-0.5 rounded bg-background border border-border text-xs font-black text-foreground pdv-mono leading-none">
           {k}
         </kbd>
-        <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           {label}
         </span>
       </div>

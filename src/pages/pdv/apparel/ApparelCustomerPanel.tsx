@@ -91,7 +91,7 @@ export default function ApparelCustomerPanel({
 
   return (
     <div className="px-3 py-2 border-b border-border/40 bg-muted/20 space-y-2">
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         <User className="h-3 w-3" /> Cliente da venda
       </div>
       <div className="flex items-center gap-1.5">
@@ -105,7 +105,7 @@ export default function ApparelCustomerPanel({
         <button
           onClick={buscar}
           disabled={loading || !customer.phone.trim()}
-          className="px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold flex items-center gap-1 disabled:opacity-40"
+          className="px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1 disabled:opacity-40"
         >
           {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
         </button>
@@ -119,7 +119,7 @@ export default function ApparelCustomerPanel({
       />
 
       {crm && (
-        <div className="text-[10px] text-muted-foreground flex flex-wrap gap-1.5">
+        <div className="text-xs text-muted-foreground flex flex-wrap gap-1.5">
           {crm.preferred_size && <span className="px-1.5 py-0.5 rounded bg-card border border-border">Tam. {crm.preferred_size}</span>}
           {typeof crm.total_spent === "number" && <span className="px-1.5 py-0.5 rounded bg-card border border-border">Gastou {formatBRL(Number(crm.total_spent))}</span>}
           {typeof crm.purchases_count === "number" && <span className="px-1.5 py-0.5 rounded bg-card border border-border">{crm.purchases_count} compras</span>}
@@ -128,7 +128,7 @@ export default function ApparelCustomerPanel({
 
       {credits.length > 0 && (
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
             <Wallet className="h-3 w-3" /> Vales disponíveis
           </p>
           <div className="space-y-1 max-h-32 overflow-y-auto">
@@ -144,18 +144,18 @@ export default function ApparelCustomerPanel({
                     <span className={`w-4 h-4 rounded-full flex items-center justify-center border ${sel ? "bg-primary border-primary" : "border-border"}`}>
                       {sel && <Check className="h-2.5 w-2.5 text-primary-foreground" />}
                     </span>
-                    <span className="text-[11px] font-bold truncate">Vale-crédito</span>
+                    <span className="text-xs font-bold truncate">Vale-crédito</span>
                   </div>
-                  <span className="text-[11px] font-black text-emerald-500 tabular-nums">{formatBRL(Number(r.balance))}</span>
+                  <span className="text-sm font-black text-emerald-500 tabular-nums">{formatBRL(Number(r.balance))}</span>
                 </button>
               );
             })}
           </div>
           {credit && (
             <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2 py-1.5">
-              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Vale aplicado</span>
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Vale aplicado</span>
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-black text-emerald-600 tabular-nums">−{formatBRL(credit.amount)}</span>
+                <span className="text-sm font-black text-emerald-600 tabular-nums">−{formatBRL(credit.amount)}</span>
                 <button onClick={() => onCreditChange(null)} className="p-0.5 rounded hover:bg-emerald-500/10">
                   <X className="h-3 w-3 text-emerald-600" />
                 </button>

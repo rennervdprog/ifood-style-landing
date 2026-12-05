@@ -74,7 +74,7 @@ export default function PdvUpsellScreen({ storeId, monthlyPrice, onBack }: Props
               R$ {monthlyPrice.toFixed(2).replace(".", ",")}
               <span className="text-sm font-medium text-muted-foreground">/mês</span>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Cobrança proporcional aos dias restantes na primeira fatura. Cancele quando quiser.
             </p>
           </div>
@@ -82,7 +82,7 @@ export default function PdvUpsellScreen({ storeId, monthlyPrice, onBack }: Props
           <Button className="w-full h-12 text-base font-bold" onClick={activate} disabled={loading}>
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Ativar PDV agora"}
           </Button>
-          <p className="text-[11px] text-center text-muted-foreground">
+          <p className="text-xs text-center text-muted-foreground">
             A ativação libera o PDV imediatamente.
           </p>
         </div>

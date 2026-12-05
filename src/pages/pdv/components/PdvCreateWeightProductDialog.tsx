@@ -79,7 +79,7 @@ export const PdvCreateWeightProductDialog = ({ open, onClose, storeId, onCreated
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="font-black text-base">Novo produto por peso</h3>
-            <p className="text-[11px] text-muted-foreground">Exclusivo do PDV · não aparece no cardápio</p>
+            <p className="text-xs text-muted-foreground">Exclusivo do PDV · não aparece no cardápio</p>
           </div>
         </div>
 
@@ -107,7 +107,7 @@ export const PdvCreateWeightProductDialog = ({ open, onClose, storeId, onCreated
               onChange={(e) => handlePrice(e.target.value)}
               className="flex-1 bg-transparent text-sm font-bold focus:outline-none"
             />
-            <span className="text-[11px] font-bold text-muted-foreground">/ kg</span>
+            <span className="text-xs font-bold text-muted-foreground">/ kg</span>
           </div>
         </div>
 

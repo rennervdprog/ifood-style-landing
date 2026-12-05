@@ -318,7 +318,7 @@ export default function PdvKdsPage() {
                     className={`rounded-xl border-2 p-3 transition-colors ${urgencyClass(mins, o.status)}`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="text-[10px] font-black uppercase text-muted-foreground">
+                      <div className="text-xs font-black uppercase text-muted-foreground">
                         {getOrderDisplayNumber(o)} · {source}
                       </div>
                       <div className={`text-xs font-black pdv-mono ${mins >= 20 ? "text-red-500" : mins >= 10 ? "text-primary" : "text-muted-foreground"}`}>
@@ -337,12 +337,12 @@ export default function PdvKdsPage() {
                               <div key={`${f}-${i}`} className="text-[13px] font-semibold ml-4">{f}</div>
                             ))}
                             {extras.length > 0 && (
-                              <div className="text-[11px] text-muted-foreground ml-4">
+                              <div className="text-xs text-muted-foreground ml-4">
                                 + {extras.join(", ")}
                               </div>
                             )}
                             {it.observations && (
-                              <div className="text-[11px] text-muted-foreground italic ml-4">↳ {it.observations}</div>
+                              <div className="text-xs text-muted-foreground italic ml-4">↳ {it.observations}</div>
                             )}
                           </li>
                         );

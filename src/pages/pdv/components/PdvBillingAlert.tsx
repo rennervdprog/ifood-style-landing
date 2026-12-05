@@ -44,7 +44,7 @@ export default function PdvBillingAlert({ storeId, onOpenFinanceiro }: Props) {
       <span className="flex-1 min-w-0 text-xs font-semibold text-primary truncate">
         Cobrança em aberto: <span className="font-black">{formatBRL(total)}</span>
       </span>
-      <span className="flex items-center gap-1 text-[11px] font-bold text-primary shrink-0">
+      <span className="flex items-center gap-1 text-xs font-bold text-primary shrink-0">
         Ver financeiro <ArrowRight className="h-3.5 w-3.5" />
       </span>
     </button>
