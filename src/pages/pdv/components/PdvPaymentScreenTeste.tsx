@@ -121,7 +121,7 @@ export const PdvPaymentScreenTeste = ({
                 aria-pressed={selected}
                 className={`flex min-h-[118px] flex-col items-center justify-center gap-3 rounded-2xl border-2 px-3 py-4 transition-colors ${
                   selected
-                    ? "border-primary bg-primary/10"
+                    ? "border-primary bg-card"
                     : "border-border bg-card active:bg-muted"
                 }`}
               >
@@ -130,7 +130,7 @@ export const PdvPaymentScreenTeste = ({
                 >
                   <Icon size={28} strokeWidth={2} />
                 </span>
-                <span className="text-sm font-extrabold text-foreground">{m.label}</span>
+                <span className={`text-sm font-extrabold ${selected ? "text-primary" : "text-foreground"}`}>{m.label}</span>
               </button>
             );
           })}
@@ -155,7 +155,7 @@ export const PdvPaymentScreenTeste = ({
                     onClick={() => setCashReceived(String(v))}
                     className={`min-h-[48px] rounded-xl border-2 text-sm font-extrabold ${
                       active
-                        ? "border-primary bg-primary/10 text-primary"
+                        ? "border-primary bg-card text-primary"
                         : "border-border bg-card text-foreground active:bg-muted"
                     }`}
                   >

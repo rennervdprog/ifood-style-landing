@@ -23,7 +23,7 @@ export const PdvCategoriesRail = ({ sections, activeSection, setActiveSection }:
           onClick={() => setActiveSection(null)}
           className={`w-full text-left px-2 py-2 rounded-lg text-xs font-black transition-all border-l-4 ${
             !activeSection
-              ? "bg-primary/10 border-primary text-foreground"
+              ? "bg-card border-primary text-primary"
               : "bg-card border-transparent hover:bg-muted/40 text-muted-foreground"
           }`}
         >
@@ -38,7 +38,7 @@ export const PdvCategoriesRail = ({ sections, activeSection, setActiveSection }:
               onClick={() => setActiveSection(active ? null : s.id)}
               style={{ borderLeftColor: active ? color : "transparent" }}
               className={`w-full text-left px-2 py-2 rounded-lg text-xs font-black transition-all border-l-4 ${
-                active ? "bg-primary/10 text-foreground" : "bg-card hover:bg-muted/40 text-muted-foreground"
+                active ? "bg-card text-primary" : "bg-card hover:bg-muted/40 text-muted-foreground"
               }`}
             >
               <span
