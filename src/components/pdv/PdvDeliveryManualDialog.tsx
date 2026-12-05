@@ -434,7 +434,7 @@ export function PdvDeliveryManualDialog({
         console.warn("Erro ao imprimir:", e);
       }
 
-      toast.success(`✅ Pedido manual criado! PIN: ${pin}`);
+      toast.success(`Pedido manual criado! PIN: ${pin}`);
       onSuccess();
       onClose();
     } catch (e: any) {
@@ -698,9 +698,10 @@ export function PdvDeliveryManualDialog({
             {/* Só "pronto" com cotação válida (item 3b): antes a caixa aparecia
                 com a taxa falhada e o botão desabilitado. */}
             {wizardSteps && canSave && (
-              <div className="rounded-xl border border-success/40 bg-success/5 p-3 text-xs leading-relaxed">
-                ✅ <strong>Pronto para criar.</strong> Ao tocar em “Criar pedido”, ele aparece na tela de Pedidos como{" "}
-                <strong>Preparando</strong>, a notinha imprime e o motoboy confirma a entrega com o PIN <strong>{pin}</strong>.
+              <div className="rounded-xl border border-success/40 bg-success/5 p-3 text-xs leading-relaxed flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-success mt-px" />
+                <span><strong>Pronto para criar.</strong> Ao tocar em “Criar pedido”, ele aparece na tela de Pedidos como{" "}
+                <strong>Preparando</strong>, a notinha imprime e o motoboy confirma a entrega com o PIN <strong>{pin}</strong>.</span>
               </div>
             )}
             </>

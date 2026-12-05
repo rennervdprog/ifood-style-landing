@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Scale, ArrowDownLeft, ArrowUpRight, Wallet, Banknote } from "lucide-react";
+import { Scale, ArrowDownLeft, ArrowUpRight, Wallet, Banknote, CheckCircle2 } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import QueryErrorState from "@/components/QueryErrorState";
 import {
@@ -124,7 +124,7 @@ export default function PdvTurnoConferenciaCard({
                   }`}
                 >
                   {resumo.isOk
-                    ? "✅ Conferido"
+                    ? (<span className="inline-flex items-center gap-2"><CheckCircle2 className="h-7 w-7" />Conferido</span>)
                     : resumo.diff > 0
                       ? `Sobra ${formatBRL(resumo.diff)}`
                       : `Falta ${formatBRL(Math.abs(resumo.diff))}`}

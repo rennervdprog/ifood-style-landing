@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Loader2, Plus, X, Trash2, ArrowRightLeft, XCircle, Receipt, CheckCircle2,
-  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight,
+  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight, AlertTriangle,
 } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
@@ -880,7 +880,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
           {cashReceived && (
             <div className={`flex justify-between items-center rounded-xl px-3 py-2 mb-4 ${troco < 0 ? "bg-red-500/10" : "bg-emerald-500/15"}`}>
               <span className={`text-xs font-bold ${troco < 0 ? "text-red-500" : "text-emerald-700"}`}>
-                {troco < 0 ? "⚠️ Falta" : "Troco"}
+                {troco < 0 ? (<span className="inline-flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" />Falta</span>) : "Troco"}
               </span>
               <span className={`text-xl font-black ${troco < 0 ? "text-red-500" : "text-emerald-600"}`}>
                 {formatBRL(Math.abs(troco))}
