@@ -10,7 +10,10 @@ import QueryErrorState from "@/components/QueryErrorState";
 /**
  * Fluxo de caixa (PDV) — mês corrente.
  * Entradas = vendas do balcão + suprimentos · Saídas = sangrias.
- * Fonte: pdv_movements por tipo.
+ * Fonte: pdv_movements por tipo, com a venda cruzada com orders.status —
+ * só conta o pedido `finalizado` do balcão (mesma base do Recebido,
+ * `PdvRecebidoMesCard`). Venda cancelada fica fora do fluxo; movimento
+ * `cancellation` não é somado.
  */
 export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
   const { data, isLoading, isSuccess, refetch } = useQuery({
@@ -18,22 +21,36 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
     queryFn: async () => {
       const start = startOfMonth(new Date()).toISOString();
       const end = endOfMonth(new Date()).toISOString();
-      const { data, error } = await supabase
-        .from("pdv_movements")
-        .select("amount, type")
+      // D3 (2026-12-04): o fluxo somava todo movimento `sale` e ainda
+      // somava `cancellation` como venda — mês com R$ 100 válida +
+      // R$ 80 cancelada mostrava R$ 180, enquanto o Recebido (mesma aba)
+      // mostrava R$ 100. A causa real: o movimento `sale` do pedido
+      // cancelado continua em pdv_movements (nenhum código do repo cria
+      // movimento `cancellation` — D2), então somar por tipo não basta.
+      // A correção usa a mesma base do Recebido (`PdvRecebidoMesCard`):
+      // cruza o movimento com `orders.status` e só conta a venda quando
+      // o pedido segue `finalizado` no balcão. `cancellation` sai da
+      // consulta e da soma: a venda cancelada já fica fora pelo status
+      // do pedido. Sangria/suprimento não têm pedido e entram direto.
+      // Nada aqui toca nos cálculos da taxa Pix (item 22, decisões pendentes).
+      const { data, error } = await (supabase.from("pdv_movements" as any) as any)
+        .select("amount, type, orders(status, order_source)")
         .eq("store_id", storeId)
-        .in("type", ["sale", "sangria", "suprimento", "cancellation"])
+        .in("type", ["sale", "sangria", "suprimento"])
         .gte("created_at", start)
         .lte("created_at", end);
       if (error) throw error;
       let vendas = 0;
       let sangrias = 0;
       let suprimentos = 0;
-      (data ?? []).forEach((m) => {
+      const rows = (data ?? []) as any[];
+      rows.forEach((m) => {
         const v = Number(m.amount ?? 0);
-        if (m.type === "sale") vendas += v;
-        else if (m.type === "cancellation") vendas += v; // valor negativo, abate das vendas
-        else if (m.type === "sangria") sangrias += v;
+        if (m.type === "sale") {
+          const order = m.orders as { status?: string; order_source?: string } | null;
+          if (order?.status !== "finalizado" || order?.order_source !== "pdv") return;
+          vendas += v;
+        } else if (m.type === "sangria") sangrias += v;
         else if (m.type === "suprimento") suprimentos += v;
       });
       const entradas = vendas + suprimentos;
