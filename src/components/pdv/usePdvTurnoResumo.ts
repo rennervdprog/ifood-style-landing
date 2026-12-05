@@ -54,11 +54,23 @@ export function calcPdvTurnoResumo(
     const k = m.payment_method || "outros";
     byPayment[k] = (byPayment[k] || 0) + Number(m.amount);
   });
+  // D1 (Fase 2): conta PEDIDOS, não movimentos — a venda dividida gera um
+  // movimento por forma de pagamento, mas é uma venda só. Mesma regra de
+  // turnoVendasCount (PdvPageTeste) e de total_orders da RPC
+  // get_pdv_session_summary: pedidos distintos + movimentos sem order_id.
+  const orderIds = new Set<string>();
+  let semPedido = 0;
+  sales.forEach((m: any) => {
+    const oid = m.order_id as string | null;
+    if (oid) orderIds.add(oid);
+    else semPedido += 1;
+  });
+  const salesCount = orderIds.size + semPedido;
   return {
     opening,
     closing,
     totalVendido,
-    salesCount: sales.length,
+    salesCount,
     totalSangrias,
     totalSuprimentos,
     dinheiro,

@@ -945,12 +945,18 @@ const PdvPageTeste = () => {
   const handleFecharCaixa = async () => {
     if (!currentSession) return;
     // Snapshot dos dados ANTES de fechar (a sessão some do estado após ok).
+    // D1: o Relatório Z usa a MESMA fonte da tela de fechamento — a RPC
+    // get_pdv_session_summary (sessionSummary). Sem fallback para os totais
+    // do PdvPage (turnoVendido/turnoVendasCount): eles contam diferente
+    // (movimentos) e o Z saía se contradizendo com o fechamento
+    // (total R$ 150 / 3 vendas / esperado R$ 140). Se a RPC falhou, a tela
+    // de fechamento nem abre — aqui, 0 é falha visível, não número errado.
     const snapshot = {
       sessionId: currentSession.id,
       openedAt: currentSession.opened_at,
       openingAmount: Number(currentSession.opening_amount) || 0,
-      totalSales: Number(sessionSummary?.total_sales ?? turnoVendido) || 0,
-      totalOrders: Number(sessionSummary?.total_orders ?? turnoVendasCount) || 0,
+      totalSales: Number(sessionSummary?.total_sales) || 0,
+      totalOrders: Number(sessionSummary?.total_orders) || 0,
       byPayment: (sessionSummary?.by_payment as Record<string, number>) || {},
       sangrias: turnoSangrias,
       suprimentos: turnoSuprimentos,
