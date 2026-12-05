@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { ArrowLeft, ChefHat, Clock, CheckCircle2, Loader2, Volume2, VolumeX } from "lucide-react";
 import { getOrderItemDisplayName, getOrderItemFlavors, getOrderItemExtraAddons, getOrderDisplayNumber } from "@/lib/orderItemName";
 import { useKdsNewOrderSound } from "@/hooks/useKdsNewOrderSound";
+import QueryErrorState from "@/components/QueryErrorState";
 
 type KdsOrder = {
   id: string;
@@ -67,6 +68,10 @@ export default function PdvKdsPage() {
   const [storeId, setStoreId] = useState<string | null>(null);
   const [orders, setOrders] = useState<KdsOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  // A14: falha de rede no carregamento. Sem este estado, o erro caía no
+  // `console.error` e a tela mostrava as colunas vazias com "—",
+  // indistinguível de "sem pedidos".
+  const [loadError, setLoadError] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [, forceTick] = useState(0);
   const pollRef = useRef<number | null>(null);
@@ -109,7 +114,8 @@ export default function PdvKdsPage() {
       .in("status", ACTIVE_STATUSES as any)
       .order("created_at", { ascending: false })
       .limit(80);
-    if (error) { console.error("[KDS] fetch:", error); setLoading(false); return; }
+    if (error) { console.error("[KDS] fetch:", error); setLoadError(true); setLoading(false); return; }
+    setLoadError(false);
     setOrders((data as any[])?.map((o) => ({ ...o, order_items: o.order_items || [] })) || []);
     setLoading(false);
   }, [storeId]);
@@ -164,6 +170,15 @@ export default function PdvKdsPage() {
     return g;
   }, [orders]);
 
+  // A14: retry visível quando o carregamento falha. Volta a carregar
+  // (o spinner aparece durante a nova tentativa) em vez de deixar as
+  // colunas vazias com "—".
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadError(false);
+    fetchOrders();
+  };
+
   if (!storeId) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 text-muted-foreground p-6 text-center">
@@ -183,6 +198,36 @@ export default function PdvKdsPage() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">
         <Loader2 className="h-6 w-6 animate-spin mr-2" /> Carregando KDS…
+      </div>
+    );
+  }
+  // A14: erro de rede com lista vazia — mostra o erro + retry, não as
+  // colunas vazias. Se já há pedidos na tela, uma falha do polling não
+  // apaga a lista (só o próximo polling bem-sucedido limpa o erro).
+  if (loadError && orders.length === 0) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex flex-col">
+        <header className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-card">
+          <button
+            onClick={() => navigate("/admin/pdv")}
+            className="flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" /> Voltar
+          </button>
+          <div className="flex items-center gap-2">
+            <ChefHat className="h-5 w-5 text-primary" />
+            <h1 className="text-lg font-black tracking-tight">Cozinha (KDS)</h1>
+          </div>
+          <div className="w-16" />
+        </header>
+        <main className="flex-1 flex items-center justify-center p-4">
+          <QueryErrorState
+            title="Não foi possível carregar os pedidos da cozinha"
+            message="Verifique sua conexão e tente novamente. A tela vazia não significa que não há pedidos."
+            onRetry={retryLoad}
+            className="w-full max-w-md"
+          />
+        </main>
       </div>
     );
   }
