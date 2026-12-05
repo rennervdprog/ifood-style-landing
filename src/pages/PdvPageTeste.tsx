@@ -70,6 +70,8 @@ import { usePdvCheckout } from "@/pages/pdv/state/usePdvCheckout";
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { usePdvOutbox } from "@/pages/pdv/state/usePdvOutbox";
+// Fase 2 item 2.2 (A2, F9): sangria/suprimento pela RPC pdv_record_movement.
+import { recordMovement, movementKeyFor } from "@/pages/pdv/state/pdvMovement";
 import {
   stashPendingReceipt,
   flushPendingReceipt,
@@ -286,7 +288,12 @@ const PdvPageTeste = () => {
   // Fase 2 item 8 — alçada de gerente para sangria acima do limite.
   const [managerGateOpen, setManagerGateOpen] = useState(false);
   const [clearGateOpen, setClearGateOpen] = useState(false);
-  const pendingSangria = useRef<null | ((mgrId: string) => void)>(null);
+  // A2: o gate devolve (gerente, PIN) — o PIN é reapresentado à RPC no mesmo
+  // gesto e nunca guardado em state (ver PdvOperatorLoginDialog).
+  const pendingSangria = useRef<null | ((mgrId: string, managerPin?: string) => void)>(null);
+  // A2: chave de idempotência do movimento em andamento — um retry do mesmo
+  // gesto reutiliza a chave; o sucesso ou o cancelamento do modal a limpa.
+  const movementKeyRef = useRef<{ sig: string; uuid: string } | null>(null);
 
   // Fechamento
   const [closingAmount, setClosingAmount] = useState("");
@@ -871,36 +878,60 @@ const PdvPageTeste = () => {
       toast.error(`Selecione o motivo do ${type === "sangria" ? "sangria" : "suprimento"}.`); return;
     }
 
+    // A2: chave de idempotência estável por gesto — duplo clique/retry do
+    // mesmo movimento (tipo/valor/motivo/descrição/turno) reutiliza a chave
+    // e o servidor devolve o movimento já criado em vez de duplicar.
+    const sig = [type, amount, movReason, movDesc, currentSession.id].join("|");
+    const key = movementKeyFor(sig, movementKeyRef.current);
+    movementKeyRef.current = key;
+
     // Fase 2 item 8 — sangria acima do limite exige PIN de um gerente.
+    // O gate só abre a UI; o limite e o PIN são verificados NO SERVIDOR
+    // pela RPC pdv_record_movement (o PIN volta do diálogo e é reapresentado).
     const limit = Number(sangriaLimit ?? 200);
     if (type === "sangria" && limit > 0 && amount > limit) {
-      pendingSangria.current = (managerId: string) => {
-        void doInsertMovement(type, amount, managerId);
+      pendingSangria.current = (_managerId: string, managerPin?: string) => {
+        void doInsertMovement(type, amount, managerPin ?? null, key.uuid);
       };
       setManagerGateOpen(true);
       return;
     }
 
-    await doInsertMovement(type, amount, null);
+    await doInsertMovement(type, amount, null, key.uuid);
   };
 
   const doInsertMovement = async (
     type: "sangria" | "suprimento",
     amount: number,
-    authorizedByManagerId: string | null,
+    managerPin: string | null,
+    clientUuid: string,
   ) => {
     if (!currentSession || !store?.id) return;
     setLoading(true);
     try {
       const fullDesc = [movReason, movDesc].filter(Boolean).join(" — ") ||
         (type === "sangria" ? "Sangria" : "Suprimento");
-      await supabase.from("pdv_movements" as any).insert({
-        session_id: currentSession.id, store_id: store.id,
-        type, amount, description: fullDesc,
-        reason_category: movReason || null,
-        operator_id: pdvOperator?.id ?? null,
-        authorized_by_operator_id: authorizedByManagerId,
-      });
+      // A2/F9: sangria/suprimento pela RPC pdv_record_movement — idempotência
+      // por client_uuid + limite e PIN de gerente verificados no servidor.
+      // recordMovement LANÇA quando o banco recusa: sem aceite, sem
+      // confirmação, sem comprovante e sem fechar o modal.
+      await recordMovement(
+        async (payload) => {
+          const { data, error } = await supabase.rpc("pdv_record_movement" as any, { _payload: payload } as any);
+          return { data, error };
+        },
+        {
+          storeId: store.id,
+          sessionId: currentSession.id,
+          type,
+          amount,
+          description: fullDesc,
+          reasonCategory: movReason || null,
+          operatorId: pdvOperator?.id ?? null,
+          managerPin,
+          clientUuid,
+        },
+      );
       queryClient.invalidateQueries({ queryKey: ["pdv-movements", currentSession.id] });
       toast.success(type === "sangria" ? `Sangria de ${formatBRL(amount)}` : `Suprimento de ${formatBRL(amount)}`);
       // Comprovante impresso — auditoria física ao lado do caixa.
@@ -924,6 +955,7 @@ const PdvPageTeste = () => {
         );
       } catch (e) { console.warn("print movement receipt", e); }
       setMovModal(null); setMovValue(""); setMovDesc(""); setMovReason("");
+      movementKeyRef.current = null;
     } catch (e: any) { toast.error(e.message); }
     finally { setLoading(false); }
   };
@@ -1969,7 +2001,7 @@ const PdvPageTeste = () => {
           movDesc={movDesc} setMovDesc={setMovDesc}
           movReason={movReason} setMovReason={setMovReason}
           loading={loading}
-          onCancel={() => { setMovModal(null); setMovValue(""); setMovDesc(""); setMovReason(""); }}
+          onCancel={() => { setMovModal(null); setMovValue(""); setMovDesc(""); setMovReason(""); movementKeyRef.current = null; }}
           onConfirm={() => handleMoviment(movModal)}
         />
       )}
@@ -1982,11 +2014,11 @@ const PdvPageTeste = () => {
           requiredRole="gerente"
           title="Autorização de gerente"
           onClose={() => { setManagerGateOpen(false); pendingSangria.current = null; }}
-          onLogin={(mgr) => {
+          onLogin={(mgr, pin) => {
             setManagerGateOpen(false);
             const fn = pendingSangria.current;
             pendingSangria.current = null;
-            if (fn) fn(mgr.id);
+            if (fn) fn(mgr.id, pin);
           }}
         />
       )}
