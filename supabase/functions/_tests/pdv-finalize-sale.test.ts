@@ -182,3 +182,107 @@ Deno.test({ name: "pdv_finalize_sale: split gera 1 movement por pagamento", ...o
     await cleanup();
   }
 }});
+
+// ── Fase 2, item 2.1 (A1): dono/valores verificados no servidor ──
+// Estes testes rodam com a service key (service_role passa direto no
+// dono — padrão L-06), então provam a validação de VALORES; a prova de
+// dono (venda de outra loja recusada como authenticated não-dono) é o
+// passo P1 da Fase 5, manual, com a sessão do dono de outra loja.
+
+Deno.test({ name: "pdv_finalize_sale: rejeita subtotal forjado", ...opts, fn: async () => {
+  await openSession();
+  try {
+    const p = payload({ subtotal: 1 }); // itens somam 7
+    const { error } = await sb!.rpc("pdv_finalize_sale", { _payload: p });
+    assert(error, "deveria retornar erro");
+    assert(/subtotal_mismatch/i.test(error!.message));
+    // Nada foi criado: a transação abortou.
+    const { data: orders } = await sb!.from("orders").select("id").eq("client_uuid", p.client_uuid);
+    assertEquals(orders!.length, 0);
+  } finally {
+    await cleanup();
+  }
+}});
+
+Deno.test({ name: "pdv_finalize_sale: rejeita total forjado", ...opts, fn: async () => {
+  await openSession();
+  try {
+    const { error } = await sb!.rpc("pdv_finalize_sale", { _payload: payload({ total_price: 1 }) });
+    assert(error, "deveria retornar erro");
+    assert(/total_mismatch/i.test(error!.message));
+  } finally {
+    await cleanup();
+  }
+}});
+
+Deno.test({ name: "pdv_finalize_sale: rejeita soma de pagamentos divergente", ...opts, fn: async () => {
+  await openSession();
+  try {
+    const { error } = await sb!.rpc("pdv_finalize_sale", {
+      _payload: payload({ payments: [{ method: "dinheiro", amount: 5 }] }),
+    });
+    assert(error, "deveria retornar erro");
+    assert(/payments_mismatch/i.test(error!.message));
+  } finally {
+    await cleanup();
+  }
+}});
+
+Deno.test({ name: "pdv_finalize_sale: rejeita commission_rate fora de 0–100", ...opts, fn: async () => {
+  await openSession();
+  try {
+    const { error } = await sb!.rpc("pdv_finalize_sale", { _payload: payload({ commission_rate: 150 }) });
+    assert(error, "deveria retornar erro");
+    assert(/invalid_commission_rate/i.test(error!.message));
+  } finally {
+    await cleanup();
+  }
+}});
+
+Deno.test({ name: "pdv_finalize_sale: rejeita item de outra loja", ...opts, fn: async () => {
+  await openSession();
+  try {
+    const { data: other } = await sb!.from("products").select("id").neq("store_id", STORE_ID).limit(1).single();
+    const otherId = (other as any)?.id as string | undefined;
+    if (!otherId) return; // sem 2ª loja com produto no banco de teste
+    const { error } = await sb!.rpc("pdv_finalize_sale", {
+      _payload: payload({ items: [{ product_id: otherId, quantity: 1, unit_price: 7 }] }),
+    });
+    assert(error, "deveria retornar erro");
+    assert(/other_store/i.test(error!.message));
+  } finally {
+    await cleanup();
+  }
+}});
+
+Deno.test({ name: "pdv_finalize_sale: rejeita operator_id inexistente", ...opts, fn: async () => {
+  await openSession();
+  try {
+    const { error } = await sb!.rpc("pdv_finalize_sale", {
+      _payload: payload({ operator_id: crypto.randomUUID() }),
+    });
+    assert(error, "deveria retornar erro");
+    assert(/invalid_operator/i.test(error!.message));
+  } finally {
+    await cleanup();
+  }
+}});
+
+Deno.test({ name: "pdv_finalize_sale: created_by forjado é ignorado", ...opts, fn: async () => {
+  await openSession();
+  try {
+    const forged = crypto.randomUUID();
+    const { data, error } = await sb!.rpc("pdv_finalize_sale", {
+      _payload: payload({ created_by: forged }),
+    });
+    assertEquals(error, null);
+    const orderId = (data as any).order_id as string;
+    createdOrders.push(orderId);
+    const { data: movs } = await sb!.from("pdv_movements").select("created_by").eq("order_id", orderId);
+    assertEquals(movs!.length, 1);
+    // created_by vem de auth.uid() (NULL via service_role), nunca do payload.
+    assert((movs![0] as any).created_by !== forged);
+  } finally {
+    await cleanup();
+  }
+}});
