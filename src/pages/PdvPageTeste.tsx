@@ -32,6 +32,7 @@ import {
   Receipt, ChevronDown, ChevronRight, RotateCcw,
   Layers, ShoppingCart, ChevronLeft, Calculator, Wallet,
   History, Printer, BarChart3, Split, EyeOff, Eye, Keyboard, BookOpen, LayoutGrid,
+  Pizza, Scale, Bike, UtensilsCrossed,
 } from "lucide-react";
 import { PdvHistorico, PdvSessionsList } from "@/components/pdv/PdvHistorico";
 import ProductDetailModal from "@/components/ProductDetailModal";
@@ -1343,7 +1344,7 @@ const PdvPageTeste = () => {
           onClick={() => setShowHalfHalf(true)}
           className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
-          <span className="text-lg">🍕</span>
+          <Pizza className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-black text-foreground leading-tight">Monte a Pizza</p>
             <p className="text-[10px] text-muted-foreground leading-tight">Meio a meio · bordas</p>
@@ -1357,7 +1358,7 @@ const PdvPageTeste = () => {
           onClick={() => setShowPastelBuilder(true)}
           className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
-          <span className="text-lg">🥟</span>
+          <UtensilsCrossed className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-black text-foreground leading-tight">Monte o Pastel</p>
             <p className="text-[10px] text-muted-foreground leading-tight">Sabores · adicionais</p>
@@ -1370,7 +1371,7 @@ const PdvPageTeste = () => {
         onClick={() => setShowCreateWeight(true)}
         className="w-full bg-muted/40 hover:bg-muted/60 border border-dashed border-border rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
       >
-        <span className="text-lg">⚖️</span>
+        <Scale className="h-5 w-5 text-muted-foreground shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-black text-foreground leading-tight">Novo produto por peso</p>
           <p className="text-[10px] text-muted-foreground leading-tight">Exclusivo do PDV · não vai pro cardápio</p>
@@ -1383,7 +1384,7 @@ const PdvPageTeste = () => {
         onClick={() => setShowManualDelivery(true)}
         className="w-full bg-gradient-to-r from-success/15 to-success/5 border border-success/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
       >
-        <span className="text-lg">🛵</span>
+        <Bike className="h-5 w-5 text-success shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-black text-foreground leading-tight">Pedido Delivery Manual</p>
           <p className="text-[10px] text-muted-foreground leading-tight">

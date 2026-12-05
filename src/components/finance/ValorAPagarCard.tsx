@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Lock } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { REPASSE_RULES } from "@/lib/repasseRules";
 import { FINANCE_COPY } from "@/lib/financeCommunication";
@@ -102,14 +102,16 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
         )}
 
         {blocked && (
-          <div className="text-xs text-destructive font-semibold border-t border-destructive/30 pt-2">
-            🔒 Loja bloqueada: as vendas estão pausadas até quitar os valores. A reativação é automática após o pagamento.
+          <div className="text-xs text-destructive font-semibold border-t border-destructive/30 pt-2 flex items-start gap-1.5">
+            <Lock className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span>Loja bloqueada: as vendas estão pausadas até quitar os valores. A reativação é automática após o pagamento.</span>
           </div>
         )}
 
         {aboveCeiling && (
-          <div className="text-xs font-semibold border-t pt-2 text-foreground">
-            ⚠️ Repasse acima do teto de {formatBRL(REPASSE_RULES.BLOCK_THRESHOLD_BRL)}: se continuar assim na segunda-feira, as vendas pausam até quitar.
+          <div className="text-xs font-semibold border-t pt-2 text-foreground flex items-start gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span>Repasse acima do teto de {formatBRL(REPASSE_RULES.BLOCK_THRESHOLD_BRL)}: se continuar assim na segunda-feira, as vendas pausam até quitar.</span>
           </div>
         )}
 

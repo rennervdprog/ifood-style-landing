@@ -89,7 +89,8 @@ export const PdvDeliveryAlerts = ({ storeId }: Props) => {
           if (isNew) {
             setDismissed(false);
             try { audioRef.current?.play().catch(() => {}); } catch { /* ignore */ }
-            toast.success("🔔 Novo pedido no Delivery!", {
+            toast.success("Novo pedido no Delivery!", {
+              icon: <Bell className="h-4 w-4" />,
               description: "Toque para abrir a tela de pedidos.",
               action: { label: "Abrir", onClick: () => navigate("/admin?tab=orders") },
             });
