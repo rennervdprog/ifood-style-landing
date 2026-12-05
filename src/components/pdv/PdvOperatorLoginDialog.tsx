@@ -10,7 +10,14 @@ interface Props {
   open: boolean;
   storeId: string;
   onClose: () => void;
-  onLogin: (op: PdvOperator) => void;
+  /**
+   * Chamado com o operador autenticado e o PIN que acabou de ser verificado
+   * no servidor. O PIN só volta para o chamador reapresentá-lo a uma RPC no
+   * mesmo gesto (ex.: `pdv_record_movement` verifica o PIN de gerente no
+   * servidor) — nunca guardado em state. Chamadores que não precisam do PIN
+   * ignoram o 2º argumento.
+   */
+  onLogin: (op: PdvOperator, pin?: string) => void;
   /**
    * Se definido como 'gerente', a lista só mostra operadores com role='gerente'
    * e a validação usa `pdv_verify_manager_pin` (nega qualquer operador comum).
@@ -25,7 +32,9 @@ interface Props {
  * Dialog de login por PIN do operador do PDV.
  * - Lista operadores ativos; ao selecionar, mostra teclado numérico.
  * - Se não há operadores, permite criar o primeiro inline (dono da loja).
- * - Nunca guarda o PIN em memória além do submit.
+ * - Nunca guarda o PIN em memória além do submit: o PIN verificado é
+ *   devolvido ao chamador (2º arg de onLogin) só para ser reapresentado
+ *   a uma RPC no mesmo gesto — nunca persistido em state ou storage.
  */
 
 /* ── Fase 3: bloqueio após 5 PINs errados (15 min) ── */
@@ -162,7 +171,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
         setPin(""); return;
       }
       clearPinFails(selected.id);
-      onLogin({ id: r.operator_id, name: r.operator_name, loggedAt: Date.now() });
+      onLogin({ id: r.operator_id, name: r.operator_name, loggedAt: Date.now() }, pin);
     } catch (e: any) {
       toast.error(e.message || "Erro ao validar PIN");
     } finally { setBusy(false); }
