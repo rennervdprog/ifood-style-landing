@@ -207,8 +207,8 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 <Shield className="h-4 w-4 text-primary" />
               </div>
               <div className="flex-1 min-w-0 space-y-1">
-                <p className="text-[11px] font-black uppercase tracking-wider text-primary">Primeiro acesso? Comece aqui</p>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs font-black uppercase tracking-wider text-primary">Primeiro acesso? Comece aqui</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Cadastre um <b>gerente</b> antes de tudo. Ele autoriza sangrias e libera o cadastro dos operadores do caixa.
                 </p>
               </div>
@@ -246,7 +246,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground text-center">Deixe 0,00 se não tiver troco inicial</p>
+              <p className="text-xs text-muted-foreground text-center">Deixe 0,00 se não tiver troco inicial</p>
             </div>
           </div>
 
@@ -264,7 +264,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             <>
               <div className="flex items-center gap-3">
                 <div className="flex-1 h-px bg-border" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">ou</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">ou</span>
                 <div className="flex-1 h-px bg-border" />
               </div>
               <button
@@ -275,7 +275,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 <BarChart3 className="h-5 w-5 text-primary" />
                 Ver relatórios
               </button>
-              <p className="text-[11px] text-center text-muted-foreground -mt-2">
+              <p className="text-xs text-center text-muted-foreground -mt-2">
                 Consultar vendas anteriores sem abrir o caixa
               </p>
             </>
@@ -317,7 +317,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             </div>
             <div className="p-5 space-y-4">
               <div className="space-y-2">
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">Nome</label>
+                <label className="text-xs font-bold uppercase text-muted-foreground">Nome</label>
                 <input
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
@@ -326,7 +326,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">Cargo</label>
+                <label className="text-xs font-bold uppercase text-muted-foreground">Cargo</label>
                 <div className="grid grid-cols-2 gap-2">
                   {([["operador", "Operador"], ["gerente", "Gerente"]] as const).map(([r, label]) => (
                     <button
@@ -344,7 +344,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                     </button>
                   ))}
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   O PIN não muda aqui — para trocar o PIN, use a aba Operadores.
                 </p>
               </div>
