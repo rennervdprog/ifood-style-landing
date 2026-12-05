@@ -31,7 +31,6 @@ export const AdminDashboardReorg = lazy(() => import("@/pages/AdminDashboardReor
 export const MatrizDashboard = lazy(() => import("@/pages/MatrizDashboard"));
 export const MatrizDashboardV2 = lazy(() => import("@/pages/MatrizDashboardV2"));
 export const ConviteRede = lazy(() => import("@/pages/ConviteRede"));
-export const PdvPage = lazy(() => import("@/pages/PdvPage"));
 export const PdvPageTeste = lazy(() => import("@/pages/PdvPageTeste"));
 export const PdvKdsPage = lazy(() => import("@/pages/PdvKdsPage"));
 export const PdvCardapioPage = lazy(() => import("@/pages/PdvCardapioPage"));
