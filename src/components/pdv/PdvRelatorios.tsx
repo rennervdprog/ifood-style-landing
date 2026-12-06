@@ -51,7 +51,7 @@ const PAYMENT_COLORS: Record<string, string> = {
   maquininha_debito: "#6366f1",
   maquininha_pix: "#FF6A00",
 };
-const PAYMENT_FALLBACK_COLORS = ["#6b7280", "#a855f7", "#ec4899", "#14b8a6", "#eab308"];
+const PAYMENT_FALLBACK_COLORS = ["#6b7280", "#737373", "#ec4899", "#14b8a6", "#FF6A00"];
 
 const getDateRange = (period: Period, custom?: { start: string; end: string }) => {
   const now = new Date();
