@@ -56,6 +56,12 @@ const FluxoCaixaPanel = () => {
 
   return (
     <div className="space-y-4">
+      <div>
+        <h2 className="text-base font-bold">Fluxo de caixa — Financeiro</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Transações financeiras da plataforma: cobranças e pagamentos
+        </p>
+      </div>
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex gap-2">
           {(["7", "30", "90"] as Period[]).map((p) => (
