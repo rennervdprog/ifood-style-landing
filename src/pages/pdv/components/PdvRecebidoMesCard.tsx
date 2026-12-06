@@ -9,7 +9,7 @@ import { startOfMonth, endOfMonth } from "date-fns";
 import QueryErrorState from "@/components/QueryErrorState";
 
 /**
- * Recebido no mês (PDV) — soma das vendas do balcão no mês corrente.
+ * Recebido no mês (bruto) — soma das vendas do balcão no mês corrente.
  * Nativo do PDV: usa orders com order_source='pdv' (não inclui delivery),
  * ao contrário do RecebidoNoMesCard do dashboard, que conta só delivery.
  */
@@ -66,7 +66,7 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
-            Recebido no mês (PDV)
+            Recebido no mês (bruto)
           </div>
           <ShoppingBag className="h-4 w-4 text-primary" />
         </div>
