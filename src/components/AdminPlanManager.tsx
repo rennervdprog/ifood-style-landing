@@ -58,7 +58,7 @@ const FALLBACK_DEFAULTS: Record<DisplayPlan, { monthly_fee: number; commission_r
 const FALLBACK_FEATURES: Record<DisplayPlan, string[]> = {
   supporter: ["Preço vitalício R$75", "Sem comissão", "Tudo incluso", "PIX, Fidelidade, Banners", "Apenas 10 vagas"],
   fixed: ["Cardápio digital", "Pedidos online", "Dinheiro/Cartão", "Até 3 cupons"],
-  hybrid: ["Tudo do Fixo +", "PIX Online", "Entrega plataforma*", "Fidelidade", "Banners", "Relatórios completos", "Cupons ilimitados"],
+  hybrid: ["Tudo do Fixo +", "Entrega plataforma*", "Fidelidade", "Banners", "Relatórios completos", "Cupons ilimitados"],
   commission_only: ["Tudo do Híbrido", "Sem mensalidade"],
   autonomy: ["Tudo do Essencial", "Sem taxa R$2 da plataforma", "Cliente paga a taxa exata"],
 };
@@ -1095,33 +1095,9 @@ function CustomPlanEditor({ storeId, currentFee, currentRate, currentPixOverride
           <div>
             <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-2">⚡ Taxas por transação</p>
             <div className="space-y-3">
-              {/* PIX */}
-              <div className="bg-muted/20 rounded-xl p-3 space-y-2">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <div>
-                    <p className="text-xs font-bold text-foreground">Taxa PIX personalizada</p>
-                    <p className="text-[10px] text-muted-foreground">Padrão: R$ 1,99 por transação</p>
-                  </div>
-                  <button
-                    onClick={() => setPixOverrideEnabled(!pixOverrideEnabled)}
-                    className={`relative w-10 h-5 rounded-full transition-colors ${pixOverrideEnabled ? "bg-primary" : "bg-muted-foreground/30"}`}
-                  >
-                    <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${pixOverrideEnabled ? "left-5" : "left-0.5"}`} />
-                  </button>
-                </label>
-                {pixOverrideEnabled && (
-                  <div className="flex items-center gap-2 bg-muted/40 rounded-lg px-3 py-2">
-                    <span className="text-xs text-muted-foreground">R$</span>
-                    <input type="number" min="0" step="0.10" value={pixOverride}
-                      onChange={e => setPixOverride(Number(e.target.value))}
-                      className="flex-1 bg-transparent text-sm font-bold text-foreground focus:outline-none" />
-                    <span className="text-[10px] text-muted-foreground">por transação</span>
-                  </div>
-                )}
-                {pixOverrideEnabled && pixOverride === 0 && (
-                  <p className="text-[10px] text-emerald-500">✓ PIX isento para esta loja</p>
-                )}
-              </div>
+              {/* Taxa PIX extinta (item 22): controle "Taxa PIX personalizada"
+                  removido — o Pix é 100% da loja. Overrides antigos no banco
+                  ficam inertes (nada mais lê o valor). */}
 
               {/* Taxa de entrega */}
               <div className="bg-muted/20 rounded-xl p-3 space-y-2">
@@ -1170,12 +1146,6 @@ function CustomPlanEditor({ storeId, currentFee, currentRate, currentPixOverride
                 <span className="text-muted-foreground">Taxa fixa PDV</span>
                 <span className={`font-bold ${pdvFixedFee === 0 ? "text-emerald-500" : "text-foreground"}`}>
                   {pdvFixedFee === 0 ? "Isento" : `R$ ${pdvFixedFee.toFixed(2).replace(".", ",")} /venda`}
-                </span>
-              </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground">Taxa PIX</span>
-                <span className="font-bold text-foreground">
-                  {finalPix === null ? "R$ 1,99 (padrão)" : finalPix === 0 ? <span className="text-emerald-500">Isento</span> : `R$ ${Number(finalPix).toFixed(2).replace(".", ",")}`}
                 </span>
               </div>
               <div className="flex justify-between text-xs">
