@@ -242,7 +242,7 @@ const PdvPageTeste = () => {
     splitMode, setSplitMode,
     splitPayments, setSplitPayments,
     productModal, setProductModal,
-    subtotal, totalItems, discountAmount, finalTotal, cashVal, troco, trocoNegativo,
+    subtotal, totalItems, discountAmount, finalTotal, cashVal, troco, trocoNegativo, valorFaltante,
     getQty,
     openProduct, handleModalAdd, addScannedProduct, decItem, removeItem,
     clearSale: clearSaleCart, restoreCart, clearSaleIfUnchanged, setCartScope,
@@ -1421,7 +1421,7 @@ const PdvPageTeste = () => {
       finalTotal={finalTotal}
       paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
       cashReceived={cashReceived} setCashReceived={setCashReceived}
-      troco={troco} trocoNegativo={trocoNegativo}
+      troco={troco} trocoNegativo={trocoNegativo} valorFaltante={valorFaltante}
       splitMode={splitMode} setSplitMode={setSplitMode}
       splitPayments={splitPayments} setSplitPayments={setSplitPayments}
       onBack={handleBackToCart}
