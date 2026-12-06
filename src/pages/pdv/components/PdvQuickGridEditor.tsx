@@ -8,7 +8,7 @@ interface Section { id: string; name: string; sort_order: number; pdv_color: str
 interface Product { id: string; name: string; section_id: string | null; pdv_short_code: string | null; pdv_sort_order: number | null }
 
 const COLOR_PRESETS = [
-  "#ef4444", "#f97316", "#eab308", "#22c55e",
+  "#ef4444", "#f97316", "#78716c", "#22c55e",
   "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899",
 ];
 

@@ -81,13 +81,13 @@ export const PdvPaymentScreenTeste = ({
             type="button"
             onClick={onBack}
             aria-label="Voltar para a venda"
-            className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl text-muted-foreground active:bg-muted"
+            className="flex min-h-12 min-w-12 items-center justify-center rounded-xl text-muted-foreground active:bg-muted"
           >
             <ArrowLeft size={22} strokeWidth={2.4} />
           </button>
           <h1 className="text-base font-extrabold text-foreground">Pagamento</h1>
         </div>
-        <span className="inline-flex min-h-[32px] items-center gap-2 rounded-full bg-success/10 px-3 text-xs font-bold text-success">
+        <span className="inline-flex min-h-8 items-center gap-2 rounded-full bg-success/10 px-3 text-xs font-bold text-success">
           <span className="h-2.5 w-2.5 rounded-full bg-success" />
           Caixa aberto
         </span>
@@ -123,7 +123,7 @@ export const PdvPaymentScreenTeste = ({
                 }`}
               >
                 <span
-                  className={`flex h-[52px] w-[52px] items-center justify-center rounded-xl ${ICON_TILE[m.color] ?? "bg-muted text-muted-foreground"}`}
+                  className={`flex h-12 w-12 items-center justify-center rounded-xl ${ICON_TILE[m.color] ?? "bg-muted text-muted-foreground"}`}
                 >
                   <Icon size={28} strokeWidth={2} />
                 </span>
@@ -150,7 +150,7 @@ export const PdvPaymentScreenTeste = ({
                     key={v}
                     type="button"
                     onClick={() => setCashReceived(String(v))}
-                    className={`min-h-[48px] rounded-xl border-2 text-sm font-extrabold ${
+                    className={`min-h-12 rounded-xl border-2 text-sm font-extrabold ${
                       active
                         ? "border-primary bg-card text-primary"
                         : "border-border bg-card text-foreground active:bg-muted"
@@ -163,7 +163,7 @@ export const PdvPaymentScreenTeste = ({
               <button
                 type="button"
                 onClick={() => setCashReceived(String(finalTotal))}
-                className="min-h-[48px] rounded-xl border-2 border-border bg-card text-sm font-extrabold text-foreground active:bg-muted"
+                className="min-h-12 rounded-xl border-2 border-border bg-card text-sm font-extrabold text-foreground active:bg-muted"
               >
                 Exato
               </button>
@@ -177,7 +177,7 @@ export const PdvPaymentScreenTeste = ({
               onChange={(e) => setCashReceived(e.target.value)}
               placeholder="0,00"
               aria-label="Valor recebido em dinheiro"
-              className="mt-3 min-h-[52px] w-full rounded-xl border-2 border-border bg-card px-4 text-center text-xl font-extrabold text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              className="mt-3 min-h-12 w-full rounded-xl border-2 border-border bg-card px-4 text-center text-xl font-extrabold text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
 
             {/* Troco / Falta */}
@@ -222,7 +222,7 @@ export const PdvPaymentScreenTeste = ({
           onClick={() => setSplitMode(!splitMode)}
           role="switch"
           aria-checked={splitMode}
-          className="mt-4 flex min-h-[48px] w-full items-center justify-between rounded-xl bg-muted/50 px-4"
+          className="mt-4 flex min-h-12 w-full items-center justify-between rounded-xl bg-muted/50 px-4"
         >
           <span className="flex items-center gap-2 text-sm font-bold text-foreground">
             <Split size={18} className="text-muted-foreground" />
