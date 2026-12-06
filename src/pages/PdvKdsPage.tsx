@@ -253,10 +253,10 @@ export default function PdvKdsPage() {
     );
   }
 
-  const columns: Array<{ key: keyof typeof grouped; title: string; icon: any; accent: string }> = [
-    { key: "novos", title: "Novos", icon: Clock, accent: "text-blue-500" },
-    { key: "preparo", title: "Em preparo", icon: ChefHat, accent: "text-primary" },
-    { key: "prontos", title: "Prontos", icon: CheckCircle2, accent: "text-emerald-500" },
+  const columns: Array<{ key: keyof typeof grouped; title: string; icon: any; accent: string; empty: string }> = [
+    { key: "novos", title: "Novos", icon: Clock, accent: "text-blue-500", empty: "Sem pedidos novos" },
+    { key: "preparo", title: "Em preparo", icon: ChefHat, accent: "text-primary", empty: "Sem pedidos em preparo" },
+    { key: "prontos", title: "Prontos", icon: CheckCircle2, accent: "text-emerald-500", empty: "Sem pedidos prontos" },
   ];
 
   return (
@@ -297,7 +297,7 @@ export default function PdvKdsPage() {
       </header>
 
       <main className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-3 overflow-auto">
-        {columns.map(({ key, title, icon: Icon, accent }) => (
+        {columns.map(({ key, title, icon: Icon, accent, empty }) => (
           <section key={key} className="flex flex-col min-h-0">
             <div className={`flex items-center gap-2 mb-2 ${accent}`}>
               <Icon className="h-4 w-4" />
@@ -306,7 +306,7 @@ export default function PdvKdsPage() {
             </div>
             <div className="flex-1 overflow-auto space-y-2 pr-1">
               {grouped[key].length === 0 && (
-                <div className="text-xs text-muted-foreground/60 text-center py-8">—</div>
+                <div className="text-xs text-muted-foreground text-center py-8">{empty}</div>
               )}
               {grouped[key].map((o) => {
                 const mins = minutesSince(o.confirmed_at || o.created_at);

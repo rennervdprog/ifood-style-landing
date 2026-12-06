@@ -44,7 +44,7 @@ const ICON_TILE: Record<string, string> = {
   emerald: "bg-success/10 text-success",
   blue: "bg-blue-500/10 text-blue-600",
   indigo: "bg-indigo-500/10 text-indigo-600",
-  orange: "bg-primary/10 text-primary",
+  orange: "bg-muted text-primary",
 };
 
 const CASH_SHORTCUTS = [10, 20, 50];
