@@ -85,7 +85,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
               key={p.id}
               type="button"
               onClick={() => addItem(p)}
-              className={`relative shrink-0 w-[104px] rounded-xl border px-2 py-1.5 text-left transition-all active:scale-[0.97] ${
+              className={`relative shrink-0 w-28 rounded-xl border px-2 py-1.5 text-left transition-all active:scale-[0.97] ${
                 qty > 0
                   ? "bg-primary/10 border-primary/40 shadow-sm"
                   : "bg-card border-border/70 hover:bg-muted/30"
@@ -101,7 +101,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
                   </span>
                 )}
               </div>
-              <p className="text-xs font-bold text-foreground leading-tight line-clamp-2 min-h-[26px]">
+              <p className="text-xs font-bold text-foreground leading-tight line-clamp-2 min-h-6">
                 {p.name}
               </p>
               <p className={`text-sm font-black pdv-mono mt-0.5 ${qty > 0 ? "text-primary" : "text-foreground/70"}`}>

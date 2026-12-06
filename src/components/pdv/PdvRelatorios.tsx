@@ -122,7 +122,7 @@ function PdvChartTooltip({ active, payload, label, formatter }: {
 }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="bg-card border border-border rounded-xl shadow-xl px-3 py-2 min-w-[130px]">
+    <div className="bg-card border border-border rounded-xl shadow-xl px-3 py-2 min-w-32">
       {label !== undefined && label !== "" && (
         <p className="text-xs text-muted-foreground font-semibold mb-1">{label}</p>
       )}

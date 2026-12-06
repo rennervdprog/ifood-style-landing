@@ -142,7 +142,7 @@ export const PdvTopbar = ({
             <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center justify-center">
               {initial}
             </span>
-            <span className="text-xs font-bold text-foreground max-w-[120px] truncate">{operatorName}</span>
+            <span className="text-xs font-bold text-foreground max-w-32 truncate">{operatorName}</span>
           </div>
         )}
         {operatorName && (

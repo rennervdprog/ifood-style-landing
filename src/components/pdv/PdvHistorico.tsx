@@ -173,7 +173,7 @@ export const PdvHistorico = ({
             {isLoading ? (
               <>
                 {[0, 1, 2, 3].map(i => (
-                  <div key={i} className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-[74px] animate-pulse">
+                  <div key={i} className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-20 animate-pulse">
                     <div className="h-2 w-10 rounded bg-muted/60" />
                     <div className="h-3.5 w-14 rounded bg-muted/60 mt-1.5" />
                   </div>
@@ -331,7 +331,7 @@ const Kpi = ({
     : tone === "blue" ? "text-blue-500"
     : "text-foreground";
   return (
-    <div className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-[74px]">
+    <div className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-20">
       <p className="text-xs text-muted-foreground uppercase font-bold leading-none">{label}</p>
       <p className={`text-xs font-black tabular-nums mt-0.5 ${cls}`}>{value}</p>
     </div>

@@ -37,7 +37,7 @@ export default function PdvBillingAlert({ storeId, onOpenFinanceiro }: Props) {
   return (
     <button
       onClick={onOpenFinanceiro}
-      className="shrink-0 w-full flex items-center gap-2.5 px-3 sm:px-4 py-2 bg-primary/10 border-b border-primary/30 text-left hover:bg-primary/15 transition-colors"
+      className="shrink-0 w-full flex items-center gap-3 px-3 sm:px-4 py-2 bg-primary/10 border-b border-primary/30 text-left hover:bg-primary/15 transition-colors"
       aria-label={`Cobrança em aberto de ${formatBRL(total)}. Ver financeiro.`}
     >
       <AlertTriangle className="h-4 w-4 text-primary shrink-0" />
