@@ -103,7 +103,7 @@ const faqs = [
   { q: "Preciso de computador para gerenciar?", a: "Não! Tudo funciona perfeitamente pelo celular. O painel é 100% responsivo e otimizado para mobile." },
   { q: "Posso trocar de plano depois?", a: "Sim! Você pode mudar de plano a qualquer momento, sem multa ou fidelidade. Basta solicitar pelo painel." },
   { q: "Como funciona o período inicial?", a: "As condições dependem do plano e da oferta apresentada no cadastro. Confira duração, gatilho, valor mensal e início da cobrança antes de aceitar; o ItaSuper não deve cobrar regra diferente da oferta confirmada." },
-  { q: "Como funcionam pagamentos e repasses?", a: "No checkout do Cliente, a loja pode disponibilizar Pix online, Pix direto, Pix em maquininha, cartão e dinheiro. Na relação ItaSuper–Lojista, o PIX é usado para mensalidades e repasses: a taxa ItaSuper de R$ 0,99 acrescentada à taxa de entrega acumula no painel quando o Lojista recebe em dinheiro ou PIX direto, e a cobrança do acumulado é gerada toda segunda-feira." },
+  { q: "Como funcionam pagamentos e repasses?", a: "No checkout do Cliente, a loja pode disponibilizar Pix Direto com comprovante, cartão e dinheiro. Na relação ItaSuper–Lojista, o PIX é usado para mensalidades e repasses: a taxa ItaSuper de R$ 0,99 acrescentada à taxa de entrega acumula no painel quando o Lojista recebe em dinheiro ou PIX direto, e a cobrança do acumulado é gerada toda segunda-feira." },
 ];
 
 const PartnerOnboarding = () => {
