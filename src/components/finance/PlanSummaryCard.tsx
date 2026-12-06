@@ -63,7 +63,7 @@ export default function PlanSummaryCard({ storeId }: Props) {
             <Crown className="h-5 w-5 text-primary" />
             <span className="font-bold">{PLAN_LABEL[plan.plan_type] ?? plan.plan_type}</span>
           </div>
-          <Badge variant="outline" className="text-[10px]">Plano ativo</Badge>
+          <Badge variant="outline" className="text-xs">Plano ativo</Badge>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
@@ -83,7 +83,7 @@ export default function PlanSummaryCard({ storeId }: Props) {
         </div>
 
         {effectiveNextBilling && Number(plan.monthly_fee) > 0 && (
-          <div className="text-[11px] text-muted-foreground border-t pt-2">
+          <div className="text-xs text-muted-foreground border-t pt-2">
             {inTrial ? "Primeira cobrança (fim do período grátis): " : "Próximo vencimento: "}
             <strong className="text-foreground">{format(new Date(effectiveNextBilling), "dd 'de' MMMM", { locale: ptBR })}</strong>
           </div>
@@ -96,7 +96,7 @@ export default function PlanSummaryCard({ storeId }: Props) {
 function Row({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
   return (
     <div className="space-y-0.5">
-      <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">{icon}{label}</div>
+      <div className="flex items-center gap-1 text-xs uppercase tracking-wide text-muted-foreground font-semibold">{icon}{label}</div>
       <div className="font-bold text-foreground">{value}</div>
       {hint && <div className="text-[10px] leading-snug text-muted-foreground">{hint}</div>}
     </div>

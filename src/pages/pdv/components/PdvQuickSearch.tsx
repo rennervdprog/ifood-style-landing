@@ -179,7 +179,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-foreground leading-tight truncate">{p.name}</p>
-                      <p className={`text-[13px] font-extrabold ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
+                      <p className={`text-sm font-extrabold ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
                         {priceStr}
                         {hasStockControl && (
                           <span className="font-medium text-muted-foreground">

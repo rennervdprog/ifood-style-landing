@@ -158,8 +158,8 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(1)}
             <div className="flex-1 pb-6">
-              <p className="text-[15px] font-bold">Quanto tem na gaveta?</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">Conte o dinheiro e digite o valor.</p>
+              <p className="text-base font-bold">Quanto tem na gaveta?</p>
+              <p className="text-sm text-muted-foreground mt-0.5">Conte o dinheiro e digite o valor.</p>
               {!managerGateOpen && (
                 <div className="mt-3 space-y-3">
                   <div className="relative">
@@ -195,13 +195,13 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(2)}
             <div className="flex-1 pb-6">
-              <p className="text-[15px] font-bold">Confere com o esperado?</p>
+              <p className="text-base font-bold">Confere com o esperado?</p>
               {!blindClose ? (
-                <p className="text-[13px] text-muted-foreground mt-0.5">
+                <p className="text-sm text-muted-foreground mt-0.5">
                   O sistema esperava <b className="text-foreground">{formatBRL(saldoEsperado)}</b>.
                 </p>
               ) : (
-                <p className="text-[13px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-1.5">
                   <EyeOff className="h-3.5 w-3.5" /> Fechamento cego: o esperado está oculto.
                 </p>
               )}
@@ -240,8 +240,8 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(3)}
             <div className="flex-1 pb-6">
-              <p className="text-[15px] font-bold">Gerente autoriza</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">PIN do gerente pra confirmar o fechamento.</p>
+              <p className="text-base font-bold">Gerente autoriza</p>
+              <p className="text-sm text-muted-foreground mt-0.5">PIN do gerente pra confirmar o fechamento.</p>
             </div>
           </div>
           <div className="w-0.5 bg-border ml-[27px] -mt-4 mb-0 h-4" />
@@ -250,8 +250,8 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(4)}
             <div className="flex-1">
-              <p className="text-[15px] font-bold">Pronto!</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">Resumo do turno salvo.</p>
+              <p className="text-base font-bold">Pronto!</p>
+              <p className="text-sm text-muted-foreground mt-0.5">Resumo do turno salvo.</p>
             </div>
           </div>
         </div>

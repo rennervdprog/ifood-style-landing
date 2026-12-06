@@ -123,7 +123,7 @@ export default function PdvMigratePlanCard({ storeId }: { storeId: string }) {
             <span className="font-bold">Novo total</span>
             <b className="text-primary text-base">{formatBRL(total)}/mês</b>
           </div>
-          <p className="text-[12px] text-muted-foreground pt-1">
+          <p className="text-xs text-muted-foreground pt-1">
             A troca vale a partir da próxima fatura. No primeiro mês, o adicional do PDV é cobrado proporcional aos dias.
           </p>
         </div>
@@ -131,7 +131,7 @@ export default function PdvMigratePlanCard({ storeId }: { storeId: string }) {
         {!confirming ? (
           <button
             onClick={() => setPinOpen(true)}
-            className="w-full bg-primary text-primary-foreground font-bold rounded-xl py-3 text-[15px] hover:bg-primary/90 transition-colors"
+            className="w-full bg-primary text-primary-foreground font-bold rounded-xl py-3 text-base hover:bg-primary/90 transition-colors"
           >
             Migrar para o Essencial mantendo o PDV
           </button>

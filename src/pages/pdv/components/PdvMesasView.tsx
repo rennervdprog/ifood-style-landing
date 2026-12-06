@@ -193,7 +193,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
 
                     {tab ? (
                       <div className="space-y-0.5">
-                        <div className="text-[15px] font-black tabular-nums leading-tight">
+                        <div className="text-base font-black tabular-nums leading-tight">
                           {formatBRL(tot?.total ?? 0)}
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -235,7 +235,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                       <span className="font-black text-sm">{tab.code ? `#${tab.code}` : "Comanda"}</span>
                       <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                     </div>
-                    <div className="text-[15px] font-black tabular-nums mt-1">
+                    <div className="text-base font-black tabular-nums mt-1">
                       {formatBRL(tot?.total ?? 0)}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
