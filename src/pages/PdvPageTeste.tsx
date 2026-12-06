@@ -1138,8 +1138,8 @@ const PdvPageTeste = () => {
           </div>
         ) : (
           <div className="max-w-sm text-center px-6 py-10">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-500/10 flex items-center justify-center">
-              <Lock className="h-8 w-8 text-amber-500" />
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-muted flex items-center justify-center">
+              <Lock className="h-8 w-8 text-muted-foreground" />
             </div>
             <h1 className="text-lg font-black text-foreground mb-1">PDV indisponível</h1>
             <p className="text-sm text-muted-foreground mb-5">

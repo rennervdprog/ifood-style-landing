@@ -68,7 +68,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
   return (
     <div className="px-3 pt-2.5 shrink-0">
       <div className="flex items-center gap-1.5 mb-1.5">
-        <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
+        <Star className="h-3 w-3 text-primary fill-primary" />
         <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
           Mais vendidos (30d)
         </span>

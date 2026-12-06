@@ -196,7 +196,7 @@ export const PdvCartSectionTeste = ({
                 </p>
               )}
               {item.observations && !item.metadata?.weight_grams && (
-                <p className="text-xs text-amber-600 italic truncate">"{item.observations}"</p>
+                <p className="text-xs text-muted-foreground italic truncate">"{item.observations}"</p>
               )}
             </div>
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>

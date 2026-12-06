@@ -669,7 +669,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 <p className="text-xs font-bold text-red-500">Data inicial maior que a final.</p>
               )}
               {period === "custom" && (!customStart || !customEnd) && (
-                <p className="text-xs font-bold text-amber-600">Selecione as duas datas — sem elas, são exibidos os dados de hoje.</p>
+                <p className="text-xs font-bold text-primary">Selecione as duas datas — sem elas, são exibidos os dados de hoje.</p>
               )}
             </div>
           )}
@@ -900,13 +900,13 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
             {stats.topProducts.length > 0 && (
               <div className="bg-card border border-border rounded-2xl p-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <Trophy className="h-4 w-4 text-amber-500" />
+                  <Trophy className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Ranking de Produtos</h3>
                   <span className="text-xs text-muted-foreground ml-auto">Curva ABC</span>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
                   <span className="text-emerald-600 font-bold">A</span> = 80% da receita ·{" "}
-                  <span className="text-amber-500 font-bold">B</span> = 15% ·{" "}
+                  <span className="text-foreground font-bold">B</span> = 15% ·{" "}
                   <span className="text-red-400 font-bold">C</span> = 5%
                 </p>
 
@@ -914,7 +914,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   {(expandProducts ? stats.topProducts : stats.topProducts.slice(0, 5)).map((p, i) => {
                     const abcColors: Record<string, string> = {
                       A: "bg-emerald-500/15 text-emerald-600 border-emerald-500/30",
-                      B: "bg-amber-500/15 text-amber-600 border-amber-500/30",
+                      B: "bg-muted text-foreground border-border",
                       C: "bg-red-400/15 text-red-500 border-red-400/30",
                     };
                     const maxRevenue = stats.topProducts[0]?.revenue || 1;
@@ -929,7 +929,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                             <span className={`text-xs font-black px-1 py-0.5 rounded border ${abcColors[p.abc]}`}>{p.abc}</span>
                           </div>
                           <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
-                            <div className="h-full bg-amber-500/70 rounded-full" style={{ width: `${pct}%` }} />
+                            <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
                           </div>
                         </div>
                         <div className="text-right shrink-0">
