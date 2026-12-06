@@ -111,7 +111,7 @@ describe("F10 — PINs com type=password", () => {
         onLogin={() => {}}
       />,
     );
-    await screen.findByText("Gerente");
+    await screen.findByRole("button", { name: /Gerente/ });
     await user.click(
       screen.getByRole("button", { name: /Adicionar operador/ }),
     );
@@ -124,7 +124,9 @@ describe("F10 — PINs com type=password", () => {
     mockListOperatorsResult = [MANAGER];
     render(<PdvOperatorsManager storeId="store-f10" />);
     // Gate do gerente: escolhe o gerente e digita o PIN no teclado.
-    await user.click(await screen.findByText("Gerente"));
+    await user.click(
+      await screen.findByRole("button", { name: /Gerente/ }),
+    );
     for (const d of ["1", "2", "3", "4"]) {
       await user.click(screen.getByRole("button", { name: d }));
     }
@@ -139,7 +141,9 @@ describe("F10 — PINs com type=password", () => {
     const user = userEvent.setup();
     mockListOperatorsResult = [MANAGER];
     render(<PdvOperatorsManager storeId="store-f10" />);
-    await user.click(await screen.findByText("Gerente"));
+    await user.click(
+      await screen.findByRole("button", { name: /Gerente/ }),
+    );
     for (const d of ["1", "2", "3", "4"]) {
       await user.click(screen.getByRole("button", { name: d }));
     }
