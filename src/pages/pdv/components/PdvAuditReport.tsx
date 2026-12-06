@@ -207,11 +207,11 @@ export function PdvAuditReport({ storeId }: Props) {
               className="rounded-2xl border border-border bg-card p-3 flex gap-3"
             >
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                it.kind === "cancelamento" ? "bg-destructive/10" : "bg-amber-500/10"
+                it.kind === "cancelamento" ? "bg-destructive/10" : "bg-muted/50"
               }`}>
                 {it.kind === "cancelamento"
                   ? <XCircle className="h-5 w-5 text-destructive" />
-                  : <ArrowUpFromLine className="h-5 w-5 text-amber-600" />}
+                  : <ArrowUpFromLine className="h-5 w-5 text-primary" />}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
