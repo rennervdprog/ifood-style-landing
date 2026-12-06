@@ -72,7 +72,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
         <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
           Mais vendidos (30d)
         </span>
-        <span className="text-xs text-muted-foreground/70">
+        <span className="text-xs text-muted-foreground">
           · toque para adicionar
         </span>
       </div>
