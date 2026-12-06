@@ -104,7 +104,7 @@ export const PdvTopbar = ({
       <div className="flex-1 min-w-0">
         <span className="block text-xs font-bold text-foreground truncate">{storeName}</span>
         <span className="text-xs text-emerald-500 font-semibold ml-2 hidden sm:inline">
-          ● {turnoVendasCount} vendas · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
+          ● {turnoVendasCount} pedidos · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
           {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· tkt <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}
         </span>
       </div>

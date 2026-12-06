@@ -218,7 +218,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           <div className="bg-card rounded-2xl border border-border p-5 space-y-4">
             <div className="space-y-3">
               <label className="text-sm font-bold text-foreground">
-                Fundo de troco
+                Troco inicial
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-bold text-muted-foreground">R$</span>
@@ -230,7 +230,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                     setOpeningAmount(n > 0 ? formatBRLDisplay(n) : "");
                   }}
                   placeholder="0,00"
-                  aria-label="Fundo de troco"
+                  aria-label="Troco inicial"
                   className="w-full pl-10 pr-4 py-4 bg-muted/40 rounded-xl text-[22px] font-extrabold text-center text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>

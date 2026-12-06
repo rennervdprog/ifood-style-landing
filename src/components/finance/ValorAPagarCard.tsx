@@ -96,7 +96,7 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
           <div className="space-y-1 text-xs border-t pt-2">
             {data.mensalidade > 0 && <Line label="Mensalidade pendente" value={data.mensalidade} />}
             {data.repasse > 0 && <Line label="Taxa de plataforma nas entregas" value={data.repasse} />}
-            {data.comissao > 0 && <Line label="Comissão sobre vendas" value={data.comissao} />}
+            {data.comissao > 0 && <Line label="Comissão da plataforma" value={data.comissao} />}
             {data.pdv > 0 && <Line label="Taxa PDV por venda" value={data.pdv} />}
           </div>
         )}

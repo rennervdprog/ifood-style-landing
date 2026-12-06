@@ -143,7 +143,7 @@ export const PdvFechamentoScreen = ({
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="flex-1">
-          <p className="text-base font-bold">Fechar o caixa</p>
+          <p className="text-base font-bold">Fechar caixa</p>
           <p className="text-xs text-muted-foreground">
             Aberto às {currentSession && new Date(currentSession.opened_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </p>
@@ -267,12 +267,11 @@ export const PdvFechamentoScreen = ({
               <div className="bg-muted/40 rounded-xl p-3">
                 <p className="text-xs text-muted-foreground uppercase font-semibold">Total vendido</p>
                 <p className="text-xl font-extrabold">{formatBRL(sessionSummary?.total_sales ?? 0)}</p>
-                <p className="text-xs text-muted-foreground">{sessionSummary?.total_orders ?? 0} vendas</p>
+                <p className="text-xs text-muted-foreground">{sessionSummary?.total_orders ?? 0} pedido{sessionSummary?.total_orders !== 1 ? "s" : ""}</p>
               </div>
               <div className="bg-muted/40 rounded-xl p-3">
-                <p className="text-xs text-muted-foreground uppercase font-semibold">Abertura</p>
+                <p className="text-xs text-muted-foreground uppercase font-semibold">Troco inicial</p>
                 <p className="text-xl font-extrabold">{formatBRL(currentSession?.opening_amount ?? 0)}</p>
-                <p className="text-xs text-muted-foreground">troco inicial</p>
               </div>
               {turnoSangrias > 0 && (
                 <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3">
