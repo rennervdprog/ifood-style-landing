@@ -34,12 +34,12 @@ export function useStorePdvAccess(storeId: string | undefined | null): PdvAccess
         supabase
           .from("stores" as any)
           .select("legacy_pdv, plan_type")
-          .eq("id", storeId!)
+          .eq("id", storeId)
           .maybeSingle(),
         supabase
           .from("store_addons" as any)
           .select("enabled, price_override, cancels_at")
-          .eq("store_id", storeId!)
+          .eq("store_id", storeId)
           .eq("addon_code", "pdv")
           .maybeSingle(),
         supabase

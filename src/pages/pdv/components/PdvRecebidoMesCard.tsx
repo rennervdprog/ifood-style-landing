@@ -85,7 +85,7 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
             </div>
             {(data?.top?.length ?? 0) > 0 && (
               <div className="pt-1 space-y-1 border-t border-border/50">
-                {data!.top.map(([method, value]) => (
+                {data.top.map(([method, value]) => (
                   <div key={method} className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">
                       {paymentMethodLabel(method)}
