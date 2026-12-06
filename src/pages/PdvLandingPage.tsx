@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Check, X, ShieldCheck, WifiOff, Receipt, ChefHat, Lock, BarChart3, Users, ArrowRight, MessageCircle } from "lucide-react";
+import { AlertTriangle, Banknote, BarChart3, Bean, Check, Cloud, CreditCard, CupSoda, Drumstick, HardDrive, Lock, MessageCircle, Monitor, NotebookPen, Receipt, Salad, ShieldCheck, Tag, Users, Wheat, WifiOff, X, Zap, ArrowRight, ChefHat } from "lucide-react";
 
 const FAQS = [
   {
@@ -122,13 +122,13 @@ function PhoneMock() {
         </div>
         <div className="p-4 flex-1 bg-neutral-50 space-y-2.5">
           <div className="bg-white rounded-xl px-3.5 py-3 flex justify-between items-center shadow-sm text-sm">
-            <span>🍗 Marmita P — Frango</span><b>R$ 18,00</b>
+            <span className="flex items-center gap-2"><Drumstick className="h-4 w-4 shrink-0 text-muted-foreground" />Marmita P — Frango</span><b>R$ 18,00</b>
           </div>
           <div className="bg-white rounded-xl px-3.5 py-3 flex justify-between items-center shadow-sm text-sm">
-            <span>🧃 Suco natural 500ml</span><b>R$ 8,00</b>
+            <span className="flex items-center gap-2"><CupSoda className="h-4 w-4 shrink-0 text-muted-foreground" />Suco natural 500ml</span><b>R$ 8,00</b>
           </div>
           <div className="bg-white rounded-xl px-3.5 py-3 flex justify-between items-center shadow-sm text-sm">
-            <span>🏷️ Desconto 5%</span><b className="text-green-600">−R$ 1,30</b>
+            <span className="flex items-center gap-2"><Tag className="h-4 w-4 shrink-0 text-muted-foreground" />Desconto 5%</span><b className="text-green-600">−R$ 1,30</b>
           </div>
           <div className="bg-white rounded-xl p-4 shadow-sm">
             <div className="flex justify-between text-sm text-muted-foreground py-0.5"><span>Subtotal</span><span>R$ 26,00</span></div>
@@ -136,8 +136,13 @@ function PhoneMock() {
             <div className="flex justify-between text-xl font-extrabold mt-2 pt-2 border-t-2 border-dashed"><span>Total</span><span>R$ 24,70</span></div>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
-            {["💵 Dinheiro", "⚡ Pix", "💳 Crédito", "💳 Débito"].map((m, i) => (
-              <div key={m} className={`rounded-xl py-3 text-center text-sm font-bold border-2 ${i === 1 ? "border-primary bg-white text-primary" : "bg-white border-neutral-200"}`}>{m}</div>
+            {[
+              { icon: Banknote, label: "Dinheiro" },
+              { icon: Zap, label: "Pix" },
+              { icon: CreditCard, label: "Crédito" },
+              { icon: CreditCard, label: "Débito" },
+            ].map(({ icon: Icon, label }, i) => (
+              <div key={label} className={`rounded-xl py-3 text-center text-sm font-bold border-2 ${i === 1 ? "border-primary bg-white text-primary" : "bg-white border-neutral-200"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icon className="h-4 w-4" />{label}</span></div>
             ))}
           </div>
         </div>
@@ -172,7 +177,7 @@ export default function PdvLandingPage() {
         <header className="py-12 sm:py-16 md:py-20">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 grid md:grid-cols-2 gap-10 md:gap-14 items-center">
             <div className="text-center md:text-left">
-              <span className="inline-block bg-neutral-900 text-white text-xs font-bold px-4 py-1.5 rounded-full mb-5">🖥️ SISTEMA PDV PARA O PEQUENO COMÉRCIO</span>
+              <span className="inline-flex items-center gap-2 bg-neutral-900 text-white text-xs font-bold px-4 py-1.5 rounded-full mb-5"><Monitor className="h-3.5 w-3.5" />SISTEMA PDV PARA O PEQUENO COMÉRCIO</span>
               <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.1] mb-5">
                 O caixa da sua loja sob controle por <span className="text-primary">R$ 120/mês.</span> Sem taxa por venda: vendeu R$ 100, fica R$ 100.
               </h1>
@@ -206,7 +211,7 @@ export default function PdvLandingPage() {
             </p>
             <div className="grid md:grid-cols-2 gap-5 max-w-4xl mx-auto">
               <div className="rounded-2xl p-6 sm:p-8 bg-[#231a14] border-[1.5px] border-[#4a2f1d]">
-                <h3 className="text-lg font-bold mb-4">📓 Sem o ItaSuper PDV</h3>
+                <h3 className="text-lg font-bold mb-4 flex items-center gap-2"><NotebookPen className="h-5 w-5 shrink-0 text-neutral-400" />Sem o ItaSuper PDV</h3>
                 <ul className="space-y-2.5 text-base text-neutral-300">
                   {["Dinheiro não bate no fim do dia — e ninguém sabe por quê", "Estoque contado no \"olhômetro\", no fim do mês", "Desconto dado sem controle, sangria sem registro", "Ingredientes acabam no meio do rush", "Qualquer um cancela venda, ninguém responde por nada"].map((t) => (
                     <li key={t} className="flex gap-2.5"><X className="h-5 w-5 text-red-500 shrink-0 mt-0.5" strokeWidth={3} />{t}</li>
@@ -214,7 +219,7 @@ export default function PdvLandingPage() {
                 </ul>
               </div>
               <div className="rounded-2xl p-6 sm:p-8 bg-[#12241a] border-[1.5px] border-[#1f5c36]">
-                <h3 className="text-lg font-bold mb-4">🖥️ Com o ItaSuper PDV</h3>
+                <h3 className="text-lg font-bold mb-4 flex items-center gap-2"><Monitor className="h-5 w-5 shrink-0 text-green-400" />Com o ItaSuper PDV</h3>
                 <ul className="space-y-2.5 text-base text-green-100">
                   {["Fechamento mostra sobra ou falta — por turno, por operador", "Estoque baixa sozinho a cada venda", "Desconto alto e sangria exigem PIN do gerente", "Alerta na hora quando o ingrediente zera", "Cancelamento com motivo + auditoria completa"].map((t) => (
                     <li key={t} className="flex gap-2.5"><Check className="h-5 w-5 text-green-500 shrink-0 mt-0.5" strokeWidth={3} />{t}</li>
@@ -259,8 +264,13 @@ export default function PdvLandingPage() {
                         {f.num === "1" && (
                           <>
                             <div className="grid grid-cols-2 gap-2 mb-3">
-                              {["💵 Dinheiro", "⚡ Pix", "💳 Crédito", "💳 Débito"].map((m, j) => (
-                                <div key={m} className={`rounded-lg py-2.5 text-center text-sm font-bold border-2 ${j === 1 ? "border-primary bg-white text-primary" : "border-neutral-200"}`}>{m}</div>
+                              {[
+                                { icon: Banknote, label: "Dinheiro" },
+                                { icon: Zap, label: "Pix" },
+                                { icon: CreditCard, label: "Crédito" },
+                                { icon: CreditCard, label: "Débito" },
+                              ].map(({ icon: Icon, label }, j) => (
+                                <div key={label} className={`rounded-lg py-2.5 text-center text-sm font-bold border-2 ${j === 1 ? "border-primary bg-white text-primary" : "border-neutral-200"}`}><span className="inline-flex items-center justify-center gap-1"><Icon className="h-3.5 w-3.5" />{label}</span></div>
                               ))}
                             </div>
                             <div className="flex gap-1.5 mb-3 flex-wrap">
@@ -274,12 +284,17 @@ export default function PdvLandingPage() {
                         {f.num === "2" && (
                           <>
                             <div className="flex flex-wrap gap-1.5 mb-3">
-                              {["🍚 Arroz 150g", "🫘 Feijão 100g", "🍗 Frango 120g", "🥗 Salada 50g"].map((p) => (
-                                <span key={p} className="text-xs font-semibold bg-green-50 text-green-800 rounded-full px-3 py-1.5">{p}</span>
+                              {[
+                                { icon: Wheat, label: "Arroz 150g" },
+                                { icon: Bean, label: "Feijão 100g" },
+                                { icon: Drumstick, label: "Frango 120g" },
+                                { icon: Salad, label: "Salada 50g" },
+                              ].map(({ icon: Icon, label }) => (
+                                <span key={label} className="inline-flex items-center gap-1.5 text-xs font-semibold bg-green-50 text-green-800 rounded-full px-3 py-1.5"><Icon className="h-3.5 w-3.5" />{label}</span>
                               ))}
                             </div>
                             <div className="bg-neutral-100 rounded-lg p-3 text-sm mb-2.5"><b>↓ Vendeu 1 marmita</b><br />Estoque: Arroz −150g · Feijão −100g · Frango −120g</div>
-                            <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700 font-semibold">⚠️ Frango atingiu o estoque mínimo (0,8 kg)</div>
+                            <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700 font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />Frango atingiu o estoque mínimo (0,8 kg)</div>
                           </>
                         )}
                         {f.num === "3" && (
@@ -289,14 +304,14 @@ export default function PdvLandingPage() {
                                 <div key={l} className="bg-neutral-100 rounded-lg p-3 text-center"><b className="text-base">{v}</b><br /><span className="text-xs text-muted-foreground">{l}</span></div>
                               ))}
                             </div>
-                            <p className="text-center text-sm">🔐 Aguardando PIN do gerente…</p>
+                            <p className="text-center text-sm flex items-center justify-center gap-1.5"><Lock className="h-4 w-4 text-muted-foreground" />Aguardando PIN do gerente…</p>
                           </>
                         )}
                         {f.num === "4" && (
                           <>
                             <div className="space-y-2 mb-3">
                               {[["#141", "R$ 32,00"], ["#142", "R$ 24,70"], ["#143", "R$ 15,00"]].map(([n, v]) => (
-                                <div key={n} className="bg-neutral-100 rounded-lg px-3 py-2.5 flex justify-between text-sm"><span>🧾 Venda {n}</span><b>{v}</b></div>
+                                <div key={n} className="bg-neutral-100 rounded-lg px-3 py-2.5 flex justify-between items-center text-sm"><span className="inline-flex items-center gap-1.5"><Receipt className="h-4 w-4 text-muted-foreground" />Venda {n}</span><b>{v}</b></div>
                               ))}
                             </div>
                             <div className="bg-green-50 rounded-lg p-3 text-center text-sm text-green-700 font-bold">✓ Sincronizado — 0 duplicadas</div>
@@ -425,7 +440,11 @@ export default function PdvLandingPage() {
 
         <footer className="py-8 px-6 text-center text-muted-foreground text-sm bg-neutral-50">
           ItaSuper PDV — feito para quem vende de verdade.<br />
-          <span className="text-xs">🔒 Dados protegidos (LGPD) · ☁️ 100% em nuvem · 💾 Backup automático</span>
+          <span className="text-xs inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" />Dados protegidos (LGPD)</span>
+            <span className="inline-flex items-center gap-1.5"><Cloud className="h-3.5 w-3.5" />100% em nuvem</span>
+            <span className="inline-flex items-center gap-1.5"><HardDrive className="h-3.5 w-3.5" />Backup automático</span>
+          </span>
         </footer>
       </div>
     </>
