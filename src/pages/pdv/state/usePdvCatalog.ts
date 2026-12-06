@@ -11,6 +11,9 @@ import type { MenuSection, Product } from "../types";
  * TTL de 24h — se ficar velho, é ignorado.
  */
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+/** Fase 4 item 4.8 (F6-estática): TTLs das queries. */
+const PRODUCTS_STALE_MS = 60_000;
+const STOCK_STALE_MS = 30_000;
 function cacheKey(kind: "products" | "sections", storeId: string) {
   return `pdv_catalog_v1:${kind}:${storeId}`;
 }
@@ -89,7 +92,7 @@ export function usePdvCatalog(params: {
       return list;
     },
     enabled: !!storeId,
-    staleTime: 60_000,
+    staleTime: PRODUCTS_STALE_MS,
     initialData: () => readCache<Product[]>("products", storeId),
     initialDataUpdatedAt: 0,
   });
@@ -127,7 +130,7 @@ export function usePdvCatalog(params: {
       return new Map((data || []).map((s: any) => [s.product_id, s]));
     },
     enabled: !!storeId,
-    staleTime: 30_000,
+    staleTime: STOCK_STALE_MS,
   });
 
   return { sections, products, prodLoading, sectionMap, filtered, grouped, stockMap };

@@ -39,6 +39,11 @@ type KdsOrder = {
 
 const ACTIVE_STATUSES = ["pendente", "preparando", "pronto_para_entrega"];
 
+/** Fase 4 item 4.8 (F6-estática): intervalos e limite antes hardcoded. */
+const KDS_TICK_MS = 30_000;
+const KDS_POLL_MS = 60_000;
+const KDS_ORDERS_LIMIT = 80;
+
 function minutesSince(iso: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
 }
@@ -108,7 +113,7 @@ export default function PdvKdsPage() {
 
   // Recarrega tempo a cada 30s (para atualizar contadores).
   useEffect(() => {
-    const t = window.setInterval(() => forceTick((n) => n + 1), 30000);
+    const t = window.setInterval(() => forceTick((n) => n + 1), KDS_TICK_MS);
     return () => window.clearInterval(t);
   }, []);
 
@@ -120,7 +125,7 @@ export default function PdvKdsPage() {
       .eq("store_id", storeId)
       .in("status", ACTIVE_STATUSES as any)
       .order("created_at", { ascending: false })
-      .limit(80);
+      .limit(KDS_ORDERS_LIMIT);
     if (error) { console.error("[KDS] fetch:", error); setLoadError(true); setLoading(false); return; }
     setLoadError(false);
     setOrders((data as any[])?.map((o) => ({ ...o, order_items: o.order_items || [] })) || []);
@@ -131,7 +136,7 @@ export default function PdvKdsPage() {
     if (!storeId) return;
     fetchOrders();
     // Polling backup — 60s (o realtime acima é a fonte principal).
-    pollRef.current = window.setInterval(fetchOrders, 60000);
+    pollRef.current = window.setInterval(fetchOrders, KDS_POLL_MS);
     // Realtime — pode falhar silenciosamente; o polling cobre.
     const ch = supabase
       .channel(`kds-${storeId}`)

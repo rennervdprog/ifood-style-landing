@@ -63,11 +63,18 @@ import type {
   PdvTab as Tab,
   PdvCheckoutStep,
 } from "@/pages/pdv/types";
-import { PDV_METHODS, COLOR_MAP } from "@/pages/pdv/constants";
+import { PDV_METHODS, COLOR_MAP, DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
 import { usePdvCatalog } from "@/pages/pdv/state/usePdvCatalog";
 import { usePdvSession } from "@/pages/pdv/state/usePdvSession";
 import { usePdvCart } from "@/pages/pdv/state/usePdvCart";
 import { usePdvCheckout } from "@/pages/pdv/state/usePdvCheckout";
+
+/** Fase 4 item 4.8 (F6-estática): defaults antes hardcoded no uso. */
+const PDV_QUERY_STALE_MS = 5 * 60_000;
+const PDV_STORES_STALE_MS = 60_000;
+const PDV_MOVEMENTS_REFETCH_MS = 30_000;
+const STOCK_DECREMENT_MAX_ATTEMPTS = 3;
+const STOCK_DECREMENT_RETRY_BASE_MS = 500;
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { usePdvOutbox } from "@/pages/pdv/state/usePdvOutbox";
@@ -308,7 +315,7 @@ const PdvPageTeste = () => {
       return v;
     },
     enabled: !!user,
-    staleTime: 5 * 60_000,
+    staleTime: PDV_QUERY_STALE_MS,
     initialData: () => {
       if (!user?.id) return undefined;
       try {
@@ -404,7 +411,7 @@ const PdvPageTeste = () => {
       return data || [];
     },
     enabled: !!isAdmin && storeFetched && !store,
-    staleTime: 60_000,
+    staleTime: PDV_STORES_STALE_MS,
   });
 
   // ── Operador (Fase 4) ──
@@ -417,7 +424,7 @@ const PdvPageTeste = () => {
       return data;
     },
     enabled: !!user,
-    staleTime: 5 * 60_000,
+    staleTime: PDV_QUERY_STALE_MS,
   });
   const operatorName = (operatorProfile as any)?.full_name || user?.email?.split("@")[0];
 
@@ -426,19 +433,19 @@ const PdvPageTeste = () => {
   const addonsFlag = useAddonsFlag();
   // Operador logado por PIN (Fase 1) — usado como operator_id nas movimentações.
   const { operator: pdvOperator, setOperator: setPdvOperator } = usePdvOperator(store?.id);
-  // Limite de sangria sem alçada de gerente. Default R$ 200.
+  // Limite de sangria sem alçada de gerente (default: DEFAULT_SANGRIA_MANAGER_LIMIT).
   // Fase 2: limite por loja (stores.settings.pdv_sangria_manager_limit)
   // tem prioridade sobre o global (admin_settings).
   const { data: sangriaLimit } = useQuery({
     queryKey: ["pdv-sangria-manager-limit", store?.id, (store as any)?.settings?.pdv_sangria_manager_limit],
-    staleTime: 5 * 60_000,
+    staleTime: PDV_QUERY_STALE_MS,
     queryFn: async () => {
       const storeVal = Number((store as any)?.settings?.pdv_sangria_manager_limit);
       if (Number.isFinite(storeVal) && storeVal >= 0) return storeVal;
       const { data } = await supabase.from("admin_settings")
         .select("value").eq("key", "pdv_sangria_manager_limit").maybeSingle();
-      const v = Number((data?.value as any) ?? 200);
-      return Number.isFinite(v) && v >= 0 ? v : 200;
+      const v = Number((data?.value as any) ?? DEFAULT_SANGRIA_MANAGER_LIMIT);
+      return Number.isFinite(v) && v >= 0 ? v : DEFAULT_SANGRIA_MANAGER_LIMIT;
     },
   });
   // Bloqueia PDV sempre que a loja NÃO tem acesso (não-legacy, sem add-on, não pdv_only).
@@ -506,7 +513,7 @@ const PdvPageTeste = () => {
       return (data || []) as any[];
     },
     enabled: !!currentSession?.id,
-    refetchInterval: 30_000,
+    refetchInterval: PDV_MOVEMENTS_REFETCH_MS,
   });
 
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
@@ -729,7 +736,7 @@ const PdvPageTeste = () => {
         params: Record<string, any>,
         itemName: string
       ): Promise<boolean> => {
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        for (let attempt = 1; attempt <= STOCK_DECREMENT_MAX_ATTEMPTS; attempt++) {
           try {
             const { data: ok, error } = await supabase.rpc(rpcName as any, params);
             if (error) throw error;
@@ -739,12 +746,12 @@ const PdvPageTeste = () => {
             }
             return true;
           } catch (e) {
-            console.error(`[PDV] Falha na baixa de estoque (tentativa ${attempt}/3):`, itemName, e);
-            if (attempt === 3) {
+            console.error(`[PDV] Falha na baixa de estoque (tentativa ${attempt}/${STOCK_DECREMENT_MAX_ATTEMPTS}):`, itemName, e);
+            if (attempt === STOCK_DECREMENT_MAX_ATTEMPTS) {
               toast.error(`Não foi possível baixar o estoque de "${itemName}". Verifique manualmente.`);
               return false;
             }
-            await new Promise((r) => setTimeout(r, 500 * attempt));
+            await new Promise((r) => setTimeout(r, STOCK_DECREMENT_RETRY_BASE_MS * attempt));
           }
         }
         return false;
@@ -873,7 +880,7 @@ const PdvPageTeste = () => {
     }
 
     // Fase 2 item 8 — sangria acima do limite exige PIN de um gerente.
-    const limit = Number(sangriaLimit ?? 200);
+    const limit = Number(sangriaLimit ?? DEFAULT_SANGRIA_MANAGER_LIMIT);
     if (type === "sangria" && limit > 0 && amount > limit) {
       pendingSangria.current = (managerId: string) => {
         void doInsertMovement(type, amount, managerId);

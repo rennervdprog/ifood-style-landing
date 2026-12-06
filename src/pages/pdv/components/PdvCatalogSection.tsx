@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { useState, type RefObject, type ReactNode } from "react";
 import type { Product, MenuSection } from "@/pages/pdv/types";
 
+/** Tempo que o destaque "adicionado" fica visível no card — Fase 4 item 4.8. */
+const JUST_ADDED_HIGHLIGHT_MS = 350;
+
 interface Props {
   search: string;
   setSearch: (v: string) => void;
@@ -63,7 +66,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
     }
     addItem(product);
     setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 350);
+    setTimeout(() => setJustAdded(false), JUST_ADDED_HIGHLIGHT_MS);
   };
 
   const priceStr = formatBRL(Number(product.price));

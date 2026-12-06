@@ -4,6 +4,10 @@ import { AlertTriangle, ArrowRight } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { usePendingRepasse } from "@/hooks/usePendingRepasse";
 
+/** Fase 4 item 4.8 (F6-estática). */
+const MONTHLY_CHARGES_LIMIT = 50;
+const BILLING_REFETCH_MS = 60_000;
+
 interface Props {
   storeId: string;
   onOpenFinanceiro: () => void;
@@ -19,10 +23,10 @@ export default function PdvBillingAlert({ storeId, onOpenFinanceiro }: Props) {
   const { data: mensalidadeData, isLoading: mensalidadeLoading } = useQuery({
     queryKey: ["valor-a-pagar-mensalidade", storeId],
     queryFn: async () => {
-      const { data: monthlyCharges } = await (supabase as any).from("financial_transactions").select("amount").eq("store_id", storeId).eq("transaction_kind", "commission_charge").or("reference_code.like.#MENS-*,reference_code.like.#ASSIN-*").eq("status", "pending").limit(50);
+      const { data: monthlyCharges } = await (supabase as any).from("financial_transactions").select("amount").eq("store_id", storeId).eq("transaction_kind", "commission_charge").or("reference_code.like.#MENS-*,reference_code.like.#ASSIN-*").eq("status", "pending").limit(MONTHLY_CHARGES_LIMIT);
       return (monthlyCharges || []).reduce((sum: number, charge: any) => sum + Number(charge.amount || 0), 0);
     },
-    refetchInterval: 60_000,
+    refetchInterval: BILLING_REFETCH_MS,
   });
 
   // Enquanto qualquer fonte carrega, o hook devolve totais parciais (plano

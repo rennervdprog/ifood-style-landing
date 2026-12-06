@@ -5,6 +5,10 @@ import { chunk } from "@/lib/batch";
 import { formatBRL } from "@/lib/utils";
 import type { Product } from "@/pages/pdv/types";
 
+/** Fase 4 item 4.8 (F6-estática). */
+const FAVORITES_STALE_MS = 5 * 60_000;
+const FAVORITES_ORDERS_LIMIT = 500;
+
 interface Props {
   storeId?: string | null;
   products: Product[];
@@ -24,7 +28,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
   const { data: favIds = [] } = useQuery({
     queryKey: ["pdv-favorites", storeId],
     enabled: !!storeId,
-    staleTime: 5 * 60_000,
+    staleTime: FAVORITES_STALE_MS,
     queryFn: async () => {
       const since = new Date();
       since.setDate(since.getDate() - 30);
@@ -34,7 +38,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
         .eq("store_id", storeId!)
         .gte("created_at", since.toISOString())
         .neq("status", "cancelado")
-        .limit(500);
+        .limit(FAVORITES_ORDERS_LIMIT);
       const ids = (orders || []).map((o: any) => o.id);
       if (!ids.length) return [] as string[];
       const batches = await Promise.all(
