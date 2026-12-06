@@ -632,7 +632,7 @@ export function PdvDeliveryManualDialog({
                 {quoteGuidance && (
                   <p className="text-xs text-muted-foreground mt-1">{quoteGuidance}</p>
                 )}
-                <p className="mt-2 text-xs text-muted-foreground">{wizardSteps ? "A taxa é calculada pelo sistema com o endereço do cliente — não dá para mudar neste pedido." : "A taxa é definida pela cotação central da loja e não pode ser alterada manualmente neste pedido."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">A taxa é calculada pelo sistema com o endereço do cliente e não pode ser alterada neste pedido.</p>
               </div>
             </section>
 

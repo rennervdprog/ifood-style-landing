@@ -98,6 +98,11 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
             {data.repasse > 0 && <Line label="Taxa de plataforma nas entregas" value={data.repasse} />}
             {data.comissao > 0 && <Line label="Comissão sobre vendas" value={data.comissao} />}
             {data.pdv > 0 && <Line label="Taxa PDV por venda" value={data.pdv} />}
+            {data.repasse > 0 && (
+              <p className="text-[11px] leading-relaxed text-muted-foreground pt-1">
+                A taxa da plataforma nas entregas é paga pelo cliente, não sai do seu caixa. Ex.: você cobra R$ 5 de entrega, o cliente paga R$ 5,99.
+              </p>
+            )}
           </div>
         )}
 

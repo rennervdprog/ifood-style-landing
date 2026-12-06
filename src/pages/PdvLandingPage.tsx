@@ -174,7 +174,7 @@ export default function PdvLandingPage() {
             <div className="text-center md:text-left">
               <span className="inline-block bg-neutral-900 text-white text-xs font-bold px-4 py-1.5 rounded-full mb-5">🖥️ SISTEMA PDV PARA O PEQUENO COMÉRCIO</span>
               <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.1] mb-5">
-                O caixa da sua loja sob controle por <span className="text-primary">R$ 120/mês.</span> Sem taxa por venda.
+                O caixa da sua loja sob controle por <span className="text-primary">R$ 120/mês.</span> Sem taxa por venda: vendeu R$ 100, fica R$ 100.
               </h1>
               <p className="text-lg text-muted-foreground mb-6 max-w-xl mx-auto md:mx-0">
                 Frente de caixa no navegador, <b className="text-neutral-900">estoque que baixa sozinho</b> e fechamento de caixa à prova de desvio. <b className="text-neutral-900">Venda em segundos</b> — do jeito que o balcão pede.
@@ -370,7 +370,7 @@ export default function PdvLandingPage() {
               <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white font-extrabold text-sm px-6 py-1.5 rounded-full whitespace-nowrap shadow-lg">SOMENTE PDV</span>
               <h3 className="text-xl font-bold mb-1">Plano único, sem pegadinha</h3>
               <div className="text-6xl font-black tracking-tight my-2">R$ 120<small className="text-lg text-muted-foreground font-semibold">/mês</small></div>
-              <p className="text-green-600 font-extrabold text-lg mb-1">R$ 0 de taxa por venda</p>
+              <p className="text-green-600 font-extrabold text-lg mb-1">R$ 0 de taxa por venda — vendeu R$ 100, fica R$ 100.</p>
               <p className="text-muted-foreground text-sm mb-6">Sem taxa de adesão · Sem fidelidade · Sem multa</p>
               <ul className="text-left mb-7 space-y-0">
                 {PRICE_FEATURES.map((f) => (
