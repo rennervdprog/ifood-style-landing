@@ -405,6 +405,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
                   onChange={(e) =>
                     setFormPin(e.target.value.replace(/\D/g, "").slice(0, 8))
                   }
+                  type="password"
                   inputMode="numeric"
                   placeholder="••••"
                   className="w-full mt-1 px-3 py-2.5 bg-muted/40 rounded-xl text-center tracking-[0.5em] font-black focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -469,6 +470,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
                   onChange={(e) =>
                     setNewPin(e.target.value.replace(/\D/g, "").slice(0, 8))
                   }
+                  type="password"
                   inputMode="numeric"
                   placeholder="••••"
                   className="w-full mt-1 px-3 py-3 bg-muted/40 rounded-xl text-center tracking-[0.5em] text-lg font-black focus:outline-none focus:ring-2 focus:ring-primary/40"
