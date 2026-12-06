@@ -59,7 +59,7 @@ function statusLabel(s: string): string {
 
 function urgencyClass(mins: number, status: string): string {
   if (status === "pronto_para_entrega") return "border-emerald-500/60 bg-emerald-500/5";
-  if (mins >= 20) return "border-red-500/70 bg-red-500/10 animate-pulse";
+  if (mins >= 20) return "border-red-500/70 bg-red-500/10";
   if (mins >= 10) return "border-primary/60 bg-primary/5";
   return "border-border/50 bg-card";
 }

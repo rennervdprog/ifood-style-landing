@@ -88,10 +88,7 @@ export const PdvPaymentScreenTeste = ({
           <h1 className="text-base font-extrabold text-foreground">Pagamento</h1>
         </div>
         <span className="inline-flex min-h-[32px] items-center gap-2 rounded-full bg-success/10 px-3 text-xs font-bold text-success">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
-          </span>
+          <span className="h-2.5 w-2.5 rounded-full bg-success" />
           Caixa aberto
         </span>
       </header>

@@ -243,3 +243,29 @@ describe("PdvKdsPage — som de pedido novo (item 4)", () => {
     unmount();
   });
 });
+
+describe("PdvKdsPage — pedido com 20+ min não pulsa (Fase 3, grupo (e))", () => {
+  it("cartão de 25 min tem borda vermelha sólida, sem animate-pulse", async () => {
+    ordersResult = {
+      data: [
+        {
+          ...orderWith([
+            { id: "it1", quantity: 1, observations: null, addons: [], products: { name: "Lanche Teste" } },
+          ]),
+          order_number: 992038,
+          // 25 min atrás: cai na faixa de urgência máxima (mins >= 20).
+          created_at: new Date(Date.now() - 25 * 60_000).toISOString(),
+        },
+      ],
+      error: null,
+    };
+    const { unmount } = render(<PdvKdsPage />);
+    const title = await screen.findByText("Lanche Teste");
+    const card = title.closest("article");
+    expect(card).not.toBeNull();
+    expect(card).toHaveTextContent("25min");
+    expect(card).toHaveClass("border-red-500/70");
+    expect(card).not.toHaveClass("animate-pulse");
+    unmount();
+  });
+});
