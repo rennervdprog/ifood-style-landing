@@ -26,6 +26,36 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
+ * F4-seg (Fase 3): classificação do erro da RPC `pdv_finalize_sale`.
+ *
+ * - Rede/timeout → a venda cai na fila offline (ou no fallback, se a
+ *   fila estiver desligada): pode ser reenviada depois.
+ * - "Função inexistente" → a RPC ainda não foi aplicada no banco:
+ *   cai no fallback antigo de 3 inserts (backward-compat).
+ * - Qualquer outro erro é recusa de NEGÓCIO (ex.: sessão fechada,
+ *   estoque insuficiente): a venda é recusada com toast e NADA é
+ *   gravado — nem fallback, nem fila. Antes, a sessão fechada caía
+ *   no fallback e gravava pedido + itens + movimentos por inserts
+ *   diretos, contornando o fechamento do caixa.
+ */
+const RPC_NETWORK_ERROR = /fetch|network|timeout|failed to fetch/i;
+const RPC_FUNCTION_MISSING =
+  /could not find the function|function .* does not exist|PGRST202/i;
+const RPC_SESSION_CLOSED = /sessão de pdv não está aberta|session_not_open/i;
+
+function isRpcNetworkError(message: string): boolean {
+  return RPC_NETWORK_ERROR.test(message);
+}
+
+function isRpcFunctionMissing(message: string): boolean {
+  return RPC_FUNCTION_MISSING.test(message);
+}
+
+function isRpcSessionClosed(message: string): boolean {
+  return RPC_SESSION_CLOSED.test(message);
+}
+
+/**
  * Finalização da venda do PDV — extraído na Fase 1 da refatoração.
  *
  * Responsabilidades:
@@ -297,14 +327,43 @@ export function usePdvCheckout() {
                 toast.error("Estoque insuficiente para concluir a venda. Ajuste o carrinho e tente de novo.");
                 return;
               }
-              shouldQueueOffline = /fetch|network|timeout|failed to fetch/i.test(message);
-              if (!shouldQueueOffline) {
-                console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcErr);
+              // F4-seg (Fase 3): sessão fechada (e qualquer outra recusa de
+              // negócio) NÃO cai no fallback nem na fila — a venda é
+              // recusada e nada é gravado.
+              if (isRpcSessionClosed(message)) {
+                toast.error("Sessão de PDV não está aberta. Reabra o caixa e tente de novo.");
+                return;
+              }
+              if (isRpcNetworkError(message)) {
+                shouldQueueOffline = true;
+              } else if (isRpcFunctionMissing(message)) {
+                // RPC ainda não aplicada — fallback antigo (backward-compat).
+                console.warn("[PDV] RPC pdv_finalize_sale ausente, usando fallback:", rpcErr);
+              } else {
+                // Outro erro de negócio: recusa sem venda, sem fallback, sem fila.
+                toast.error("Não foi possível concluir a venda. Tente de novo.");
+                return;
               }
             }
           } catch (rpcCatch) {
-            shouldQueueOffline = true;
-            console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcCatch);
+            // F4-seg (Fase 3): nem todo throw é offline — o timeout do
+            // withTimeout ("rpc_timeout") e a falha de rede enfileiram;
+            // a recusa de negócio lançada como exceção recusa a venda.
+            const message = String((rpcCatch as any)?.message ?? rpcCatch);
+            if (isRpcNetworkError(message)) {
+              shouldQueueOffline = true;
+              console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcCatch);
+            } else if (isRpcFunctionMissing(message)) {
+              // RPC ainda não aplicada — fallback antigo (backward-compat).
+              console.warn("[PDV] RPC pdv_finalize_sale ausente, usando fallback:", rpcCatch);
+            } else {
+              toast.error(
+                isRpcSessionClosed(message)
+                  ? "Sessão de PDV não está aberta. Reabra o caixa e tente de novo."
+                  : "Não foi possível concluir a venda. Tente de novo.",
+              );
+              return;
+            }
           }
         }
 
