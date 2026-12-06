@@ -49,7 +49,7 @@ export function usePdvTables(storeId: string | undefined | null) {
       const { data, error } = await (supabase as any)
         .from("pdv_tables")
         .select("id,store_id,label,seats,status,sort_order,opened_at")
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .order("sort_order", { ascending: true })
         .order("label", { ascending: true });
       if (error) throw error;
@@ -65,7 +65,7 @@ export function usePdvTables(storeId: string | undefined | null) {
       const { data, error } = await (supabase as any)
         .from("pdv_tabs")
         .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at")
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .eq("status", "open")
         .order("opened_at", { ascending: true });
       if (error) throw error;
@@ -113,7 +113,7 @@ export function usePdvTabItems(tabId: string | null | undefined) {
       const { data, error } = await (supabase as any)
         .from("pdv_tab_items")
         .select("*")
-        .eq("tab_id", tabId!)
+        .eq("tab_id", tabId)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as PdvTabItemRow[];

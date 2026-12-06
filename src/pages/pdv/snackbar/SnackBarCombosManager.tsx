@@ -145,8 +145,8 @@ function ComboForm({ storeId, combo, products, onClose, onSaved }: {
   const [imageUrl, setImageUrl] = useState(combo?.image_url ?? "");
   const [printerTarget, setPrinterTarget] = useState<string>(combo?.printer_target ?? "both");
   const [slots, setSlots] = useState<Slot[]>(
-    Array.isArray(combo?.slots) && combo!.slots!.length > 0
-      ? (combo!.slots as Slot[])
+    Array.isArray(combo?.slots) && combo.slots.length > 0
+      ? (combo.slots as Slot[])
       : [{ name: "Lanche", product_ids: [] }],
   );
   const [saving, setSaving] = useState(false);

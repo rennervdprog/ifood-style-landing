@@ -421,7 +421,7 @@ export function usePdvCheckout() {
           cart.map((item) => {
             const split = splitCartItemId(item);
             return {
-              order_id: orderId!,
+              order_id: orderId,
               product_id: split.productId,
               quantity: item.quantity,
               unit_price: item.price,
@@ -438,7 +438,7 @@ export function usePdvCheckout() {
           // Nunca deixar um pedido oco: desfaz o pedido (best-effort) e
           // falha ruidosamente — o `catch` externo mostra o erro e a venda
           // NÃO conclui (mesmo padrão do pedido manual).
-          await supabase.from("orders").delete().eq("id", orderId!);
+          await supabase.from("orders").delete().eq("id", orderId);
           throw itemsError;
         }
 
@@ -451,7 +451,7 @@ export function usePdvCheckout() {
             amount: p.amount,
             payment_method: p.method,
             description: tableId || "Venda balcão",
-            order_id: orderId!,
+            order_id: orderId,
             created_by: createdBy,
             operator_id: operatorId ?? null,
           })),
@@ -489,7 +489,7 @@ export function usePdvCheckout() {
             );
             if (hasReturnable) {
               onEmptiesFlowStart({
-                orderId: orderId!,
+                orderId: orderId,
                 items: cart.map((i) => ({ product_id: i.id, quantity: i.quantity })),
               });
             }
@@ -507,7 +507,7 @@ export function usePdvCheckout() {
           const autoPrint = settingsObj.auto_print_pdv !== false;
           // Payload único do recibo (dedup — item 19 do relatório).
           const buildReceiptPayload = () => ({
-            id: orderId!,
+            id: orderId,
             created_at: new Date().toISOString(),
             subtotal,
             pdv_discount: discountAmount,

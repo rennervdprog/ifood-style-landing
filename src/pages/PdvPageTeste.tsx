@@ -302,9 +302,9 @@ const PdvPageTeste = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from("user_roles").select("role")
-        .eq("user_id", user!.id).eq("role", "admin").maybeSingle();
+        .eq("user_id", user.id).eq("role", "admin").maybeSingle();
       const v = !!data;
-      try { localStorage.setItem(`pdv_is_admin_v1:${user!.id}`, v ? "1" : "0"); } catch {}
+      try { localStorage.setItem(`pdv_is_admin_v1:${user.id}`, v ? "1" : "0"); } catch {}
       return v;
     },
     enabled: !!user,
@@ -349,7 +349,7 @@ const PdvPageTeste = () => {
       }
       const { data } = await supabase
         .from("stores").select("id, name, category, categories, settings, store_type")
-        .eq("owner_id", user!.id).eq("status", "ativo").maybeSingle();
+        .eq("owner_id", user.id).eq("status", "ativo").maybeSingle();
       try { if (data) localStorage.setItem("pdv_store_v1", JSON.stringify(data)); } catch {}
       return data;
     },
@@ -413,7 +413,7 @@ const PdvPageTeste = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from("profiles").select("full_name")
-        .eq("user_id", user!.id).maybeSingle();
+        .eq("user_id", user.id).maybeSingle();
       return data;
     },
     enabled: !!user,
@@ -501,7 +501,7 @@ const PdvPageTeste = () => {
     queryKey: ["pdv-movements", currentSession?.id],
     queryFn: async () => {
       const { data } = await supabase.from("pdv_movements" as any)
-        .select("*").eq("session_id", currentSession!.id)
+        .select("*").eq("session_id", currentSession.id)
         .order("created_at", { ascending: false });
       return (data || []) as any[];
     },
@@ -1163,7 +1163,7 @@ const PdvPageTeste = () => {
   if (showPdvUpsell) {
     return (
       <PdvUpsellScreen
-        storeId={store!.id}
+        storeId={store.id}
         monthlyPrice={pdvAccess.monthlyPrice}
         onBack={() => navigate("/admin")}
       />
@@ -1683,7 +1683,7 @@ const PdvPageTeste = () => {
                       />
                       {isApparel ? (
                         <ApparelCatalogGrid
-                          storeId={store!.id}
+                          storeId={store.id}
                           products={products}
                           addItem={addItem}
                           getQty={getQty}
@@ -1750,7 +1750,7 @@ const PdvPageTeste = () => {
                   <div className="flex-1 overflow-hidden flex flex-col">
                     {isApparel ? (
                       <ApparelCatalogGrid
-                        storeId={store!.id}
+                        storeId={store.id}
                         products={products}
                         addItem={addItem}
                         getQty={getQty}
