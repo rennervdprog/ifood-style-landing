@@ -64,7 +64,7 @@ export default function SnackBarCombosBar({ storeId, addItem }: Props) {
   };
 
   return (
-    <div className="border-b border-border bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 px-3 py-2">
+    <div className="border-b border-border bg-background px-3 py-2">
       <div className="flex items-center gap-1.5 mb-2">
         <Layers className="h-3.5 w-3.5 text-primary" />
         <span className="text-xs font-bold uppercase tracking-wider text-primary">

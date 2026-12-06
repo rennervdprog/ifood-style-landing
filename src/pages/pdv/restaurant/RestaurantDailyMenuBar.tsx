@@ -45,7 +45,7 @@ export default function RestaurantDailyMenuBar({ storeId, addItem }: Props) {
   if (!menus || menus.length === 0) return null;
 
   return (
-    <div className="border-b border-border bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 px-3 py-2">
+    <div className="border-b border-border bg-background px-3 py-2">
       <div className="flex items-center gap-1.5 mb-2">
         <UtensilsCrossed className="h-3.5 w-3.5 text-emerald-600" />
         <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">

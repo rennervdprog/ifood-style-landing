@@ -177,8 +177,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                           className="flex-1 min-w-0 p-3 flex items-center gap-3 text-left active:scale-[0.99] transition-all"
                         >
                           <div
-                            className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
-                            style={{ background: "linear-gradient(135deg,#FF6A00,#FF9A3D)" }}
+                            className="w-11 h-11 rounded-full bg-primary flex items-center justify-center shrink-0"
                           >
                             <span className="text-white text-lg font-extrabold">
                               {op.name.trim().charAt(0).toUpperCase()}
