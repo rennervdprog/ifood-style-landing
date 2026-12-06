@@ -29,11 +29,10 @@ export default function RepasseSection({ store, storePlan, setDashboardTab, pend
     (storePlan?.platformDeliverySplit ?? 0) > 0
       ? `Entrega ${formatBRL(storePlan.platformDeliverySplit)}`
       : "Sem taxa de entrega";
+  // Item 22: taxa PIX extinta — o Pix é 100% da loja, sem taxa.
   const pixTxt =
     storePlan?.isFixedPlan
-      ? ((storePlan?.pixOperationalFee ?? 0) > 0
-          ? `PIX ${formatBRL(storePlan.pixOperationalFee)}`
-          : "PIX Grátis")
+      ? "PIX Grátis"
       : ((storePlan?.commissionRate ?? 0) > 0
           ? `Comissão ${storePlan.commissionRate}%`
           : "Sem comissão");
@@ -71,7 +70,7 @@ export default function RepasseSection({ store, storePlan, setDashboardTab, pend
             <p className="text-sm font-bold text-foreground">Como funciona</p>
             <p className="text-sm text-muted-foreground mt-0.5">
               Durante a semana, tudo que você vende fica com você — só junta a parte do ItaSuper
-              (R$ 0,99 por entrega + R$ 1,99 por pedido em PIX). Toda segunda-feira, se o acumulado
+              (R$ 0,99 por entrega). Toda segunda-feira, se o acumulado
               passou de R$ 150, geramos o PIX pra você quitar. Se a segunda chegar com o saldo
               acima de R$ 500 e ele não for quitado, as vendas pausam até o pagamento. Cobrança
               sem pagar por 30 dias também pausa. Pagou, volta na hora. Hoje sua loja tem{" "}

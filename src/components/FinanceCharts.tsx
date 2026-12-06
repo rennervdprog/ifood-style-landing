@@ -307,7 +307,7 @@ export const CommissionSummary = ({
             <div>
               <p className="text-[11px] font-semibold text-foreground">Delivery</p>
               <p className="text-[10px] text-muted-foreground">
-                {isFixed ? "Taxa PIX R$1,99/transação" : `${deliveryRate}% sobre subtotal`}
+                {isFixed ? "Taxa da plataforma R$ 0,99/entrega" : `${deliveryRate}% sobre subtotal`}
               </p>
             </div>
           </div>
