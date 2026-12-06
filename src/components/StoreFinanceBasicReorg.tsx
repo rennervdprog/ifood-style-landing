@@ -266,7 +266,8 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
   // Fixed plan cost calculations
   const pixOrders = completedOrders.filter(o => o.payment_method === "pix");
   const ordersWithDelivery = completedOrders.filter(o => Number(o.delivery_fee) > 0);
-  const pixOperationalCost = pixOrders.length * (storePlan.pixOperationalFee || 1);
+  // Taxa PIX extinta (item 22): o Pix é 100% da loja — nenhum custo por pedido Pix.
+  const pixOperationalCost = 0;
   const deliveryPlatformCost = ordersWithDelivery.length * (storePlan.platformDeliverySplit || 2);
   const totalPlatformCosts = pixOperationalCost + deliveryPlatformCost;
   const netRevenue = totalRevenue - totalPlatformCosts;
@@ -482,7 +483,6 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
       `📦 Pedidos: ${completedOrders.length}\n` +
       `🎫 Ticket Médio: ${formatBRL(ticketMedio)}\n\n` +
       `--- Custos Plataforma ---\n` +
-      `Taxa PIX (${pixOrders.length}x R$${(storePlan.pixOperationalFee || 1.99).toFixed(2).replace(".", ",")}): ${formatBRL(pixOperationalCost)}\n` +
       `Taxa Entrega (${ordersWithDelivery.length}x R$${storePlan.platformDeliverySplit || 2}): ${formatBRL(deliveryPlatformCost)}\n\n` +
       `💵 Receita Líquida: ${formatBRL(netRevenue)}`;
     navigator.clipboard.writeText(text);
@@ -499,7 +499,6 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
       `TICKET MÉDIO: ${formatBRL(ticketMedio)}`,
       ``,
       `--- CUSTOS PLATAFORMA ---`,
-      `TAXA PIX: ${formatBRL(pixOperationalCost)} (${pixOrders.length} pedidos)`,
       `TAXA ENTREGA: ${formatBRL(deliveryPlatformCost)} (${ordersWithDelivery.length} entregas)`,
       `TOTAL CUSTOS: ${formatBRL(totalPlatformCosts)}`,
       ``,
@@ -544,7 +543,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
             <p className="text-xs text-muted-foreground">
               {formatBRL(storePlan.monthlyFee)}/mês
               {storePlan.isFixedPlan
-                ? ` • R$${(storePlan.pixOperationalFee ?? 1.99).toFixed(2).replace(".", ",")}/pedido PIX • R$${(storePlan.platformDeliverySplit ?? 0.99).toFixed(2).replace(".", ",")}/entrega`
+                ? ` • R$${(storePlan.platformDeliverySplit ?? 0.99).toFixed(2).replace(".", ",")}/entrega`
                 : storePlan.commissionRate > 0 ? ` + ${storePlan.commissionRate}% por pedido` : ""
               }
             </p>
@@ -728,7 +727,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
               </div>
               <p className="text-2xl font-black text-emerald-400">{formatBRL(paymentBreakdown.pix.total)}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {pixOrders.length} pedidos via PIX. Taxa operacional de R${(storePlan.pixOperationalFee ?? 1.99).toFixed(2).replace(".", ",")}/pedido (total: {formatBRL(pixOperationalCost)}) descontada automaticamente.
+                {pixOrders.length} pedidos via Pix Direto. O Pix é 100% da loja, sem taxa.
               </p>
               <div className="mt-2 rounded-xl bg-emerald-500/5 border border-emerald-500/10 p-2.5">
                 <p className="text-xs text-emerald-400 font-semibold">✅ Valor já depositado na sua conta — nada a fazer</p>
@@ -747,7 +746,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
                 <p className="text-sm font-bold text-foreground">Taxas em aberto — Entregas</p>
               </div>
               <p className="text-xs text-muted-foreground mb-1">
-                Taxa de plataforma de R${(storePlan.platformDeliverySplit ?? 0.99).toFixed(2).replace(".", ",")}/entrega em pedidos pagos fora do PIX online. O valor é detalhado por ciclo e só gera PIX quando atingir o mínimo aplicável.
+                Taxa de plataforma de R${(storePlan.platformDeliverySplit ?? 0.99).toFixed(2).replace(".", ",")}/entrega em pedidos recebidos direto pela loja. O valor é detalhado por ciclo e só gera PIX quando atingir o mínimo aplicável.
               </p>
               <p className="text-2xl font-black text-blue-400">
                 {formatBRL(pendingFee)}
@@ -904,10 +903,6 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
                 <span className="text-xs text-muted-foreground">Taxas de entrega</span>
                 <span className="text-sm font-bold text-foreground">{formatBRL(totalDeliveryFees)}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">Taxa operacional PIX ({pixOrders.length}x R${(storePlan.pixOperationalFee || 1.99).toFixed(2).replace(".", ",")})</span>
-                <span className="text-sm font-bold text-red-400">-{formatBRL(pixOperationalCost)}</span>
-              </div>
               {ordersWithDelivery.length > 0 && (
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">Split entrega plataforma ({ordersWithDelivery.length}x {formatBRL(storePlan.platformDeliverySplit ?? 0.99)})</span>
@@ -1053,8 +1048,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
                 {(() => {
                   const neg = completedOrders.filter(o => {
                     const sub = Number(o.subtotal);
-                    const isPix = o.payment_method === "pix";
-                    const fee = isPix ? (storePlan.pixOperationalFee || 1) : 0;
+                    const fee = 0; // Taxa PIX extinta (item 22).
                     const dFee = Number(o.delivery_fee) > 0 ? (storePlan.platformDeliverySplit || 2) : 0;
                     return sub - fee - dFee < 0;
                   }).length;
@@ -1070,7 +1064,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
                 {completedOrders.map(order => {
                   const sub = Number(order.subtotal);
                   const isPix = order.payment_method === "pix";
-                  const fee = isPix ? (storePlan.pixOperationalFee || 1) : 0;
+                  const fee = 0; // Taxa PIX extinta (item 22).
                   const deliveryFee = Number(order.delivery_fee) > 0 ? (storePlan.platformDeliverySplit || 2) : 0;
                   const totalFees = fee + deliveryFee;
                   const net = sub - totalFees;

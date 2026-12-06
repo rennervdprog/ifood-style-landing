@@ -4,6 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { chunk } from "@/lib/batch";
 import { formatBRL } from "@/lib/utils";
 
+/** Fase 4 item 4.8 (F6-estática): resumo do turno, sem atualização agressiva. */
+const NOW_REFETCH_MS = 60_000;
+const NOW_ORDERS_LIMIT = 200;
+
 interface Props {
   sessionId?: string | null;
   vendasTotal: number;
@@ -20,14 +24,14 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
     queryKey: ["pdv-now", sessionId],
     enabled: !!sessionId,
     // 60s: o card é resumo do turno, não precisa de atualização agressiva.
-    refetchInterval: 60_000,
+    refetchInterval: NOW_REFETCH_MS,
     queryFn: async () => {
       const { data: orders } = await supabase
         .from("orders")
         .select("id, total_price, created_at, status")
-        .eq("pdv_session_id", sessionId!)
+        .eq("pdv_session_id", sessionId)
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(NOW_ORDERS_LIMIT);
       const ok = (orders || []).filter((o: any) => o.status !== "cancelado");
       const ids = ok.map((o: any) => o.id);
       let topProducts: { name: string; qty: number }[] = [];

@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { useState, type RefObject, type ReactNode } from "react";
 import type { Product, MenuSection } from "@/pages/pdv/types";
 
+/** Tempo que o destaque "adicionado" fica visível no card — Fase 4 item 4.8. */
+const JUST_ADDED_HIGHLIGHT_MS = 350;
+
 interface Props {
   search: string;
   setSearch: (v: string) => void;
@@ -63,7 +66,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
     }
     addItem(product);
     setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 350);
+    setTimeout(() => setJustAdded(false), JUST_ADDED_HIGHLIGHT_MS);
   };
 
   const priceStr = formatBRL(Number(product.price));
@@ -74,13 +77,13 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
   return (
     <div
       onClick={handleAdd}
-      className={`relative flex flex-col gap-2 p-3 rounded-2xl border-[1.5px] min-h-[148px] bg-card cursor-pointer select-none transition-all duration-150 ${
+      className={`relative flex flex-col gap-2 p-3 rounded-2xl border-2 min-h-36 bg-card cursor-pointer select-none transition-all duration-150 ${
         justAdded
           ? "border-primary ring-2 ring-primary/25 scale-[0.97]"
           : "border-border"
       } ${isOutOfStock ? "opacity-50" : "active:scale-[0.97]"}`}>
       {/* Bloco neutro com a inicial (Y-01: sem gradiente, sem âmbar) */}
-      <div className="h-16 rounded-[10px] flex items-center justify-center bg-zinc-200 text-zinc-700 text-[26px] font-extrabold shrink-0">
+      <div className="h-16 rounded-xl flex items-center justify-center bg-zinc-200 text-zinc-700 text-2xl font-extrabold shrink-0">
         {product.name[0]?.toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
@@ -160,7 +163,7 @@ export const PdvCatalogSection = ({
     {topSlot && <div className="shrink-0">{topSlot}</div>}
     {/* Busca fixa + código curto */}
     <div className="px-4 pt-3 pb-2 shrink-0">
-      <div className="flex gap-2.5">
+      <div className="flex gap-3">
         <div className="relative shrink-0">
           <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
@@ -168,17 +171,17 @@ export const PdvCatalogSection = ({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submitCode(); }}
-            className="w-[76px] h-full min-h-[50px] pl-9 pr-2 bg-[#F4F4F5] rounded-[14px] text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-20 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             title="Código curto do produto (Enter pra adicionar)"
           />
         </div>
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <input
             ref={searchInputRef}
             type="text" placeholder="Buscar produto ou código…"
             value={search} onChange={(e) => setSearch(e.target.value)}
-            className="w-full py-[13px] pl-11 pr-10 bg-[#F4F4F5] rounded-[14px] text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full py-3 pl-11 pr-10 bg-[#F4F4F5] rounded-2xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
           {search && (
             <button onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-3 top-1/2 -translate-y-1/2 p-1">

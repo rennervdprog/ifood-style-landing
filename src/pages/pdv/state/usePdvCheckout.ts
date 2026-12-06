@@ -7,13 +7,15 @@ import { parseBRL } from "@/hooks/useBRLInput";
 import { printPdvReceipt } from "@/lib/thermalPrint";
 import type { CartItem, PdvSession } from "../types";
 import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
-import { enqueue as outboxEnqueue, isOfflineQueueEnabled } from "./pdvOutbox";
+import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./pdvOutbox";
 import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
 
 /** Timeout de rede para a RPC (Fase 3). */
 const RPC_TIMEOUT_MS = 1500;
 const AUTH_TIMEOUT_MS = 800;
+/** Atraso p/ limpar o carrinho após a venda (a tela de sucesso fica visível antes). */
+const CLEAR_CART_DELAY_MS = 2000;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -384,7 +386,7 @@ export function usePdvCheckout() {
             offlineQueued = true;
             toast.warning("Venda salva offline — sincroniza quando voltar.");
           } else {
-            toast.error("Fila offline cheia (200). Verifique a conexão.");
+            toast.error(`Fila offline cheia (${MAX_ENTRIES}). Verifique a conexão.`);
           }
         }
 
@@ -421,7 +423,7 @@ export function usePdvCheckout() {
           cart.map((item) => {
             const split = splitCartItemId(item);
             return {
-              order_id: orderId!,
+              order_id: orderId,
               product_id: split.productId,
               quantity: item.quantity,
               unit_price: item.price,
@@ -438,7 +440,7 @@ export function usePdvCheckout() {
           // Nunca deixar um pedido oco: desfaz o pedido (best-effort) e
           // falha ruidosamente — o `catch` externo mostra o erro e a venda
           // NÃO conclui (mesmo padrão do pedido manual).
-          await supabase.from("orders").delete().eq("id", orderId!);
+          await supabase.from("orders").delete().eq("id", orderId);
           throw itemsError;
         }
 
@@ -451,7 +453,7 @@ export function usePdvCheckout() {
             amount: p.amount,
             payment_method: p.method,
             description: tableId || "Venda balcão",
-            order_id: orderId!,
+            order_id: orderId,
             created_by: createdBy,
             operator_id: operatorId ?? null,
           })),
@@ -489,7 +491,7 @@ export function usePdvCheckout() {
             );
             if (hasReturnable) {
               onEmptiesFlowStart({
-                orderId: orderId!,
+                orderId: orderId,
                 items: cart.map((i) => ({ product_id: i.id, quantity: i.quantity })),
               });
             }
@@ -507,7 +509,7 @@ export function usePdvCheckout() {
           const autoPrint = settingsObj.auto_print_pdv !== false;
           // Payload único do recibo (dedup — item 19 do relatório).
           const buildReceiptPayload = () => ({
-            id: orderId!,
+            id: orderId,
             created_at: new Date().toISOString(),
             subtotal,
             pdv_discount: discountAmount,
@@ -590,7 +592,7 @@ export function usePdvCheckout() {
           }
         } catch (e) { console.warn("[PDV] cash drawer skipped:", e); }
 
-        setTimeout(() => onClearScheduled(cart), 2000);
+        setTimeout(() => onClearScheduled(cart), CLEAR_CART_DELAY_MS);
       } catch (e: any) {
         toast.error(e.message || "Erro ao finalizar.");
       } finally {

@@ -113,7 +113,6 @@ export default function FinanceResult({ storeId, storeName }: { storeId: string;
         : Number.isFinite(configSplit) ? configSplit : 0.99;
       return {
         split: Number(plan?.platform_delivery_split_override ?? globalSplit),
-        isFixed: ["fixed", "supporter", "autonomy"].includes(plan?.plan_type),
         commissionRate: Number(plan?.commission_rate ?? 0) / 100,
       };
     },
@@ -202,12 +201,12 @@ export default function FinanceResult({ storeId, storeName }: { storeId: string;
   const receita = valid.reduce((s, o: any) => s + Number(o.total_price || 0), 0);
   const itensSubtotal = valid.reduce((s, o: any) => s + Number(o.subtotal || 0), 0);
   // Taxas da plataforma sobre os pedidos ENTREGUES da lista: split por
-  // entrega com taxa, R$ 1,99 por Pix (só planos fixos) e comissão do plano.
+  // entrega com taxa e comissão do plano. Item 22: taxa PIX extinta —
+  // o Pix é 100% da loja e não entra nas taxas.
   const feesOf = (list: any[]) => list.reduce((sum, o: any) => {
     if (o.status !== "entregue" && o.status !== "finalizado") return sum;
     let f = 0;
     if (Number(o.delivery_fee ?? 0) > 0) f += planInfo?.split ?? 0.99;
-    if ((o.payment_method === "pix" || o.payment_method === "pix_direto") && planInfo?.isFixed) f += 1.99;
     f += Number(o.subtotal || 0) * (planInfo?.commissionRate ?? 0);
     return sum + f;
   }, 0);
@@ -383,7 +382,7 @@ export default function FinanceResult({ storeId, storeName }: { storeId: string;
       {/* DRE simplificado */}
       <div className="bg-card/60 rounded-2xl p-5 border border-border/30">
         <p className="text-xs font-bold text-foreground mb-1">📊 Resultado do período — DRE simplificado</p>
-        <p className="text-[10px] text-muted-foreground mb-4">Período: <strong>{fmtPtBR(startDate)}</strong> a <strong>{fmtPtBR(endDate)}</strong>. Custos mensais entram rateados pelos dias do período (mês de 30 dias).</p>
+        <p className="text-[10px] text-muted-foreground mb-4">Período: <strong>{fmtPtBR(startDate)}</strong> a <strong>{fmtPtBR(endDate)}</strong>. Custos mensais entram rateados pelos dias do período (mês de 30 dias). Base: pedidos válidos do período (exceto cancelados e aguardando pagamento/comprovante); taxas da plataforma só sobre os entregues.</p>
         {loadingOrders ? (
           <div className="flex items-center justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
         ) : (
@@ -393,7 +392,7 @@ export default function FinanceResult({ storeId, storeName }: { storeId: string;
               <span className="font-black text-foreground">{formatCurrency(receita)}</span>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-muted-foreground">− Taxas da plataforma ItaSuper <span className="block text-[10px]">R$ 0,99 por entrega{(planInfo?.isFixed) ? " + R$ 1,99 por pedido Pix" : ""}{((planInfo?.commissionRate ?? 0) > 0) ? ` + comissão de ${((planInfo?.commissionRate || 0) * 100).toFixed(0)}%` : ""}, sobre os pedidos entregues no período</span></span>
+              <span className="text-muted-foreground">− Taxas da plataforma ItaSuper <span className="block text-[10px]">R$ 0,99 por entrega{((planInfo?.commissionRate ?? 0) > 0) ? ` + comissão de ${((planInfo?.commissionRate || 0) * 100).toFixed(0)}%` : ""}, sobre os pedidos entregues no período</span></span>
               <span className="font-bold text-foreground">{formatCurrency(taxas)}</span>
             </div>
             <div className="flex items-baseline justify-between gap-2">

@@ -4,6 +4,10 @@ import { toast } from "sonner";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { count as outboxCount, flush as outboxFlush } from "./pdvOutbox";
 
+/** Backoff do polling de sincronização: começa em 15s e dobra até 2min. */
+const OUTBOX_BACKOFF_INITIAL_MS = 15_000;
+const OUTBOX_BACKOFF_MAX_MS = 120_000;
+
 /**
  * Hook React que expõe o estado da fila offline do PDV (Fase 3).
  * Auto-flush no mount, quando a rede volta e com backoff enquanto houver
@@ -98,14 +102,14 @@ export function usePdvOutbox(storeId: string | undefined | null) {
     // Polling adaptativo: só agenda o próximo tick se houver itens.
     // Começa em 15s e dobra até 2min — não dispara nada com fila vazia
     // ou offline, então não pesa no app em uso normal.
-    let delay = 15_000;
+    let delay = OUTBOX_BACKOFF_INITIAL_MS;
     let timer: number | undefined;
     const tick = () => {
-      if (outboxCount(storeId) === 0) { delay = 15_000; return; }
+      if (outboxCount(storeId) === 0) { delay = OUTBOX_BACKOFF_INITIAL_MS; return; }
       const online =
         typeof navigator === "undefined" || navigator.onLine !== false;
       if (online) flushNow(true);
-      delay = Math.min(delay * 2, 120_000);
+      delay = Math.min(delay * 2, OUTBOX_BACKOFF_MAX_MS);
       timer = window.setTimeout(tick, delay);
     };
     timer = window.setTimeout(tick, delay);

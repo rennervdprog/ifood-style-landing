@@ -240,7 +240,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase text-muted-foreground">PIN (4-8 dígitos)</label>
               <input value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                inputMode="numeric" placeholder="••••"
+                type="password" inputMode="numeric" placeholder="••••"
                 className="w-full px-3 py-3 bg-muted/40 rounded-xl text-center tracking-[0.5em] text-lg font-black focus:outline-none focus:ring-2 focus:ring-primary/40" />
             </div>
             <div className="space-y-2">
@@ -327,6 +327,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
             </div>
             <input
               autoFocus
+              type="password"
               value={managerPin}
               onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
               onKeyDown={(e) => { if (e.key === "Enter") verifyManagerAndOpenCreate(); }}

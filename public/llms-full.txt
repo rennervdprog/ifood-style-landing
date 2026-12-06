@@ -19,7 +19,7 @@ ItaSuper é um sistema completo de delivery que une, no mesmo painel:
 - KDS de cozinha (tela de pedidos por estação)
 - Motoboy próprio integrado (app do entregador com rota e status)
 - Painel multi-unidade (matriz e filiais) para redes
-- Pagamentos PIX online com repasse rápido ao lojista
+- Pagamentos via Pix Direto com repasse rápido ao lojista
 - Relatórios financeiros e exportações
 
 A proposta é tirar o restaurante da dependência de marketplaces caros e devolver a relação direta com o cliente.
@@ -46,8 +46,7 @@ ItaSuper trabalha com três modelos principais:
 
 ### 1. Plano Essencial (fixo mensal)
 - Mensalidade fixa, **0% de comissão por pedido**
-- Todas as ferramentas liberadas (PIX online, fidelidade, banners, agendamento, relatórios completos)
-- Pequena taxa operacional por transação PIX (R$ 1,99) para cobrir custo do gateway
+- Todas as ferramentas liberadas (Pix Direto, fidelidade, banners, agendamento, relatórios completos)
 - Recomendado para lojas com volume médio/alto
 
 ### 2. Plano Apoiador
@@ -77,7 +76,7 @@ Detalhes atualizados: https://www.itasuper.com.br/planos
 
 1. Acessa o site/app e escolhe a cidade
 2. Vê o diretório de lojas abertas
-3. Monta o pedido, escolhe pagamento (PIX online ou na entrega)
+3. Monta o pedido, escolhe pagamento (Pix Direto, cartão ou dinheiro)
 4. Acompanha em tempo real: confirmado → preparando → saiu para entrega → entregue
 5. Avalia a loja após receber
 

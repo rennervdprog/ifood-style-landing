@@ -19,6 +19,9 @@ const TYPE_LABELS: Record<string, string> = {
 /** Tipos que representam entrada de caixa (verde). */
 const INFLOW_TYPES = new Set(["sale", "suprimento"]);
 
+/** Limite de linhas do extrato do mês — Fase 4 item 4.8. */
+const EXTRATO_LIMIT = 100;
+
 const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", {
     day: "2-digit",
@@ -46,7 +49,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
         .gte("created_at", start)
         .lte("created_at", end)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(EXTRATO_LIMIT);
       if (error) throw error;
       return data ?? [];
     },
@@ -74,7 +77,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
             </div>
           ) : (
             <ul className="divide-y divide-border/50 max-h-72 overflow-y-auto">
-              {data!.map((m: any) => {
+              {data.map((m: any) => {
                 const inflow = INFLOW_TYPES.has(m.type as string);
                 const Icon = inflow ? ArrowDownLeft : ArrowUpRight;
                 return (

@@ -24,6 +24,9 @@ import {
 } from "@/pages/pdv/state/usePdvTables";
 import type { Product, PdvSession } from "@/pages/pdv/types";
 
+/** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
+const MESAS_TICK_MS = 60_000;
+
 interface Props {
   storeId: string;
   session: PdvSession | null;
@@ -86,7 +89,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
   // tick a cada 60s pra atualizar "tempo aberta"
   const [, setTick] = useState(0);
   useEffect(() => {
-    const i = setInterval(() => setTick((n) => n + 1), 60_000);
+    const i = setInterval(() => setTick((n) => n + 1), MESAS_TICK_MS);
     return () => clearInterval(i);
   }, []);
 
@@ -146,7 +149,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
         {loading && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-[110px] rounded-xl bg-muted/40 animate-pulse" />
+              <div key={i} className="h-28 rounded-xl bg-muted/40 animate-pulse" />
             ))}
           </div>
         )}
@@ -182,7 +185,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                   <button
                     key={t.id}
                     onClick={() => onTableClick(t)}
-                    className={`relative text-left rounded-xl border-2 border-l-[6px] transition-all active:scale-[0.98] ${meta.border} ${meta.bg} p-3 min-h-[110px] flex flex-col justify-between`}
+                    className={`relative text-left rounded-xl border-2 border-l-[6px] transition-all active:scale-[0.98] ${meta.border} ${meta.bg} p-3 min-h-28 flex flex-col justify-between`}
                   >
                     <div className="flex items-start justify-between gap-1">
                       <span className="font-black text-lg leading-none truncate">{t.label}</span>
@@ -229,7 +232,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                   <button
                     key={tab.id}
                     onClick={() => { haptic.light(); setSelectedTabId(tab.id); }}
-                    className="snap-start shrink-0 w-[160px] text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-card p-3"
+                    className="snap-start shrink-0 w-40 text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-card p-3"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-black text-sm">{tab.code ? `#${tab.code}` : "Comanda"}</span>

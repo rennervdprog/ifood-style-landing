@@ -186,4 +186,14 @@ describe("PdvDeliveryManualDialog — pedido manual aparece no turno (D4)", () =
     expect(orderInsert?.payload.pdv_session_id).toBeNull();
     expect(inserts.some((i) => i.table === "pdv_movements")).toBe(false);
   });
+
+  it("Fase 4 (4.11) — rótulo unificado 'Troco (opcional)' e placeholder pt-BR 'Ex.: 50,00'", async () => {
+    renderDialog("session-d4");
+
+    // O método default é dinheiro, então o campo de troco já aparece.
+    expect(await screen.findByText("Troco (opcional)")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Ex.: 50,00")).toBeInTheDocument();
+    expect(screen.queryByText("Troco para (opcional)")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Ex.: 50.00")).not.toBeInTheDocument();
+  });
 });

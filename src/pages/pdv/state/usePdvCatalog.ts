@@ -11,6 +11,9 @@ import type { MenuSection, Product } from "../types";
  * TTL de 24h — se ficar velho, é ignorado.
  */
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+/** Fase 4 item 4.8 (F6-estática): TTLs das queries. */
+const PRODUCTS_STALE_MS = 60_000;
+const STOCK_STALE_MS = 30_000;
 function cacheKey(kind: "products" | "sections", storeId: string) {
   return `pdv_catalog_v1:${kind}:${storeId}`;
 }
@@ -51,7 +54,7 @@ export function usePdvCatalog(params: {
       const { data } = await supabase
         .from("menu_sections")
         .select("id, name, sort_order, pdv_color" as any)
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .order("sort_order");
       const list = ((data as any) || []) as MenuSection[];
       if (storeId) writeCache("sections", storeId, list);
@@ -68,7 +71,7 @@ export function usePdvCatalog(params: {
       const { data } = await supabase
         .from("products")
         .select("id, name, price, image_url, section_id, is_available, store_id, description, metadata, sold_by_weight, price_per_kg, weight_unit, pdv_short_code, pdv_sort_order, printer_target" as any)
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .eq("is_available", true)
         .order("pdv_sort_order", { ascending: true, nullsFirst: false })
         .order("name");
@@ -89,7 +92,7 @@ export function usePdvCatalog(params: {
       return list;
     },
     enabled: !!storeId,
-    staleTime: 60_000,
+    staleTime: PRODUCTS_STALE_MS,
     initialData: () => readCache<Product[]>("products", storeId),
     initialDataUpdatedAt: 0,
   });
@@ -123,11 +126,11 @@ export function usePdvCatalog(params: {
       const { data } = await supabase
         .from("product_stock")
         .select("product_id, quantity, min_quantity, track_stock")
-        .eq("store_id", storeId!);
+        .eq("store_id", storeId);
       return new Map((data || []).map((s: any) => [s.product_id, s]));
     },
     enabled: !!storeId,
-    staleTime: 30_000,
+    staleTime: STOCK_STALE_MS,
   });
 
   return { sections, products, prodLoading, sectionMap, filtered, grouped, stockMap };

@@ -5,6 +5,9 @@ import { Bell, X } from "lucide-react";
 import { toast } from "sonner";
 import { ALERT_SOUND_URL } from "@/pages/admin/constants";
 
+/** Pedidos pendentes carregados no fetch inicial — Fase 4 item 4.8. */
+const PENDING_ALERTS_LIMIT = 20;
+
 interface PendingOrder {
   id: string;
   total_price: number;
@@ -47,7 +50,7 @@ export const PdvDeliveryAlerts = ({ storeId }: Props) => {
         .eq("status", "pendente")
         .neq("order_source", "pdv")
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(PENDING_ALERTS_LIMIT);
       if (!active) return;
       const list = (data || []) as unknown as PendingOrder[];
       knownIds.current = new Set(list.map((o) => o.id));

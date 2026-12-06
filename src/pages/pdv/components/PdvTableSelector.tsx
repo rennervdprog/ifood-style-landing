@@ -104,7 +104,7 @@ export const PdvTableSelector = ({
           }`}
         >
           {active ? <Receipt className="h-3 w-3" /> : <Store className="h-3 w-3" />}
-          <span className="truncate max-w-[110px]">{badgeLabel}</span>
+          <span className="truncate max-w-28">{badgeLabel}</span>
           <ChevronDown className="h-3 w-3 opacity-60" />
         </button>
       </PopoverTrigger>

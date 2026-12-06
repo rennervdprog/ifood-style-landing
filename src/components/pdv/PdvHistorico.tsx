@@ -22,6 +22,11 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary" },
 };
 
+/** Fase 4 item 4.8 (F6-estática): defaults antes hardcoded. */
+const HISTORICO_DEFAULT_LIMIT = 100;
+const HISTORICO_REFETCH_MS = 30_000;
+const SESSIONS_LIST_DEFAULT_LIMIT = 30;
+
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
@@ -44,7 +49,7 @@ interface HistoricoProps {
 }
 
 export const PdvHistorico = ({
-  storeId, sessionId, session, operatorName, limit = 100, onViewTurnos, isApparel = false,
+  storeId, sessionId, session, operatorName, limit = HISTORICO_DEFAULT_LIMIT, onViewTurnos, isApparel = false,
 }: HistoricoProps) => {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FilterType>("all");
@@ -65,7 +70,7 @@ export const PdvHistorico = ({
       return (data || []) as any[];
     },
     enabled: !!(storeId || sessionId),
-    refetchInterval: 30_000,
+    refetchInterval: HISTORICO_REFETCH_MS,
   });
 
   const orderIds = useMemo(
@@ -173,7 +178,7 @@ export const PdvHistorico = ({
             {isLoading ? (
               <>
                 {[0, 1, 2, 3].map(i => (
-                  <div key={i} className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-[74px] animate-pulse">
+                  <div key={i} className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-20 animate-pulse">
                     <div className="h-2 w-10 rounded bg-muted/60" />
                     <div className="h-3.5 w-14 rounded bg-muted/60 mt-1.5" />
                   </div>
@@ -331,7 +336,7 @@ const Kpi = ({
     : tone === "blue" ? "text-blue-500"
     : "text-foreground";
   return (
-    <div className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-[74px]">
+    <div className="shrink-0 bg-card border border-border/50 rounded-xl px-2.5 py-1.5 min-w-20">
       <p className="text-xs text-muted-foreground uppercase font-bold leading-none">{label}</p>
       <p className={`text-xs font-black tabular-nums mt-0.5 ${cls}`}>{value}</p>
     </div>
@@ -559,7 +564,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
           <div className={`rounded-xl p-3 border ${isOk ? "bg-emerald-500/8 border-emerald-500/15" : "bg-card border-border"}`}>
             <p className="text-xs text-muted-foreground uppercase font-bold">Conferência</p>
             <p className={`text-lg font-black ${isOk ? "text-emerald-500" : "text-foreground"}`}>
-              {isOk ? (<span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-5 w-5" />OK</span>) : diff! > 0 ? `Sobra ${formatBRL(diff!)}` : `Falta ${formatBRL(Math.abs(diff!))}`}
+              {isOk ? (<span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-5 w-5" />OK</span>) : diff > 0 ? `Sobra ${formatBRL(diff)}` : `Falta ${formatBRL(Math.abs(diff))}`}
             </p>
           </div>
         )}
@@ -666,7 +671,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
 
 export const PdvSessionsList = ({
   storeId,
-  limit = 30,
+  limit = SESSIONS_LIST_DEFAULT_LIMIT,
   onViewRelatorio,
 }: {
   storeId: string;

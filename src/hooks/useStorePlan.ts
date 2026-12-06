@@ -190,8 +190,8 @@ export function useStorePlan(storeId: string | undefined | null): StorePlanFeatu
   });
 
   const planType: StorePlanType = (data?.plan?.plan_type as StorePlanType) || "commission_only";
-  // "fixed" = Essencial | "supporter" = Apoiador — ambos pagam PIX R$1,99 e 0% comissão
-  // "autonomy" = Autonomia — também é plano fixo (PIX R$1,99, 0% comissão)
+  // "fixed" = Essencial | "supporter" = Apoiador — ambos pagam 0% comissão; Pix sem taxa (item 22)
+  // "autonomy" = Autonomia — também é plano fixo (0% comissão; Pix sem taxa)
   const isFixedPlan = planType === "fixed" || planType === "supporter" || planType === "autonomy";
   const features = PLAN_FEATURES[planType];
 

@@ -77,14 +77,14 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
                 onClick={() => pick(id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] transition-all active:scale-95 ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-14 transition-all active:scale-95 ${
                   active ? "text-primary" : "text-muted-foreground"
                 }`}
               >
                 {active && (
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-primary" />
                 )}
-                <Icon className={`h-[22px] w-[22px] ${active ? "stroke-[2.5]" : ""}`} />
+                <Icon className={`h-6 w-6 ${active ? "stroke-[2.5]" : ""}`} />
                 <span className={`text-xs leading-none ${active ? "font-black" : "font-semibold"}`}>
                   {label}
                 </span>
@@ -95,14 +95,14 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
             role="tab"
             aria-label="Mais opções"
             onClick={() => setMoreOpen(true)}
-            className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] transition-all active:scale-95 ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-14 transition-all active:scale-95 ${
               moreActive ? "text-primary" : "text-muted-foreground"
             }`}
           >
             {moreActive && (
               <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-primary" />
             )}
-            <MoreHorizontal className="h-[22px] w-[22px]" />
+            <MoreHorizontal className="h-6 w-6" />
             <span className={`text-xs leading-none ${moreActive ? "font-black" : "font-semibold"}`}>
               Mais
             </span>
@@ -140,7 +140,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
                     }
                     setMoreOpen(false);
                   }}
-                  className={`min-h-[88px] rounded-xl border p-3 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 ${
+                  className={`min-h-24 rounded-xl border p-3 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 ${
                     active
                       ? "bg-primary/10 border-primary/40 text-primary"
                       : "bg-card border-border text-foreground hover:bg-muted/50"

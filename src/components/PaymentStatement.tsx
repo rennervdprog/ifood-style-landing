@@ -27,7 +27,7 @@ const statusMeta: Record<string, { label: string; icon: any; cls: string }> = {
 const kindMeta: Record<string, { label: string; emoji: string; color: string }> = {
   commission_charge:  { label: "Repasse físico (dinheiro/cartão/PIX maq.)", emoji: "💳", color: "text-amber-600" },
   monthly_fee:        { label: "Mensalidade", emoji: "📅", color: "text-primary" },
-  store_payout:       { label: "Repasse de venda PIX Online", emoji: "💸", color: "text-emerald-600" },
+  store_payout:       { label: "Repasse de venda via Pix", emoji: "💸", color: "text-emerald-600" },
   withdrawal:         { label: "Saque", emoji: "🏦", color: "text-blue-600" },
   refund:             { label: "Reembolso ao cliente", emoji: "↩️", color: "text-amber-600" },
   platform_fee:       { label: "Taxa da plataforma", emoji: "🏷️", color: "text-purple-600" },

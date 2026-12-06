@@ -14,6 +14,9 @@ import { printThermalReceipt } from "@/lib/thermalPrint";
 import type { CartItem } from "@/pages/pdv/types";
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
 
+/** TTL dos dados da loja (config de entrega) — Fase 4 item 4.8. */
+const MANUAL_STORE_STALE_MS = 60_000;
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -114,7 +117,7 @@ export function PdvDeliveryManualDialog({
       return data;
     },
     enabled: open && !!storeId,
-    staleTime: 60_000,
+    staleTime: MANUAL_STORE_STALE_MS,
   });
 
   const handleCepChange = (v: string) => {
@@ -694,11 +697,11 @@ export function PdvDeliveryManualDialog({
               </div>
               {paymentMethod === "dinheiro" && (
                 <div>
-                  <Label>Troco para (opcional)</Label>
+                  <Label>Troco (opcional)</Label>
                   <Input
                     value={changeFor}
                     onChange={(e) => setChangeFor(e.target.value)}
-                    placeholder="Ex.: 50.00"
+                    placeholder="Ex.: 50,00"
                     inputMode="decimal"
                   />
                 </div>
