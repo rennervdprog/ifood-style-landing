@@ -18,6 +18,12 @@ export const PDV_METHODS: PdvMethod[] = [
   { id: "maquininha_pix",     label: "PIX",      icon: Smartphone, color: "orange",  needsChange: false },
 ];
 
+/** Limite padrão de sangria sem PIN de gerente (R$ 200) — Fase 4 item 4.8
+ * (F6-estática). Fallback quando nem a loja (`stores.settings`) nem o
+ * `admin_settings` global definem um limite. A copy do PdvOperatorsManager
+ * e os fallbacks do PdvPageTeste espelham este valor. */
+export const DEFAULT_SANGRIA_MANAGER_LIMIT = 200;
+
 /** Classes Tailwind por cor lógica de forma de pagamento. */
 export const PDV_METHOD_COLORS = {
   emerald: "bg-emerald-500/10 text-emerald-600 border-emerald-500/25 data-[sel=true]:bg-emerald-500 data-[sel=true]:text-white data-[sel=true]:border-emerald-500",

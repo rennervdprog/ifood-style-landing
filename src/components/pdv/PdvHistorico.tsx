@@ -22,6 +22,11 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary" },
 };
 
+/** Fase 4 item 4.8 (F6-estática): defaults antes hardcoded. */
+const HISTORICO_DEFAULT_LIMIT = 100;
+const HISTORICO_REFETCH_MS = 30_000;
+const SESSIONS_LIST_DEFAULT_LIMIT = 30;
+
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
@@ -44,7 +49,7 @@ interface HistoricoProps {
 }
 
 export const PdvHistorico = ({
-  storeId, sessionId, session, operatorName, limit = 100, onViewTurnos, isApparel = false,
+  storeId, sessionId, session, operatorName, limit = HISTORICO_DEFAULT_LIMIT, onViewTurnos, isApparel = false,
 }: HistoricoProps) => {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FilterType>("all");
@@ -65,7 +70,7 @@ export const PdvHistorico = ({
       return (data || []) as any[];
     },
     enabled: !!(storeId || sessionId),
-    refetchInterval: 30_000,
+    refetchInterval: HISTORICO_REFETCH_MS,
   });
 
   const orderIds = useMemo(
@@ -666,7 +671,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
 
 export const PdvSessionsList = ({
   storeId,
-  limit = 30,
+  limit = SESSIONS_LIST_DEFAULT_LIMIT,
   onViewRelatorio,
 }: {
   storeId: string;

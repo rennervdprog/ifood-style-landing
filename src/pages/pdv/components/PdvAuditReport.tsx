@@ -22,6 +22,9 @@ interface AuditItem {
   amount: number;
 }
 
+/** Limite de linhas por seção do relatório de auditoria — Fase 4 item 4.8. */
+const AUDIT_LIMIT = 100;
+
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -65,7 +68,7 @@ export function PdvAuditReport({ storeId }: Props) {
         .select("id, operator_name, reason, amount, canceled_at")
         .eq("store_id", storeId)
         .order("canceled_at", { ascending: false })
-        .limit(100);
+        .limit(AUDIT_LIMIT);
       if (e1) throw e1;
 
       // 2) Sangrias autorizadas por gerente.
@@ -76,7 +79,7 @@ export function PdvAuditReport({ storeId }: Props) {
         .eq("type", "sangria")
         .not("authorized_by_operator_id", "is", null)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(AUDIT_LIMIT);
       if (e2) throw e2;
 
       const list: AuditItem[] = [

@@ -24,6 +24,9 @@ import {
 } from "@/pages/pdv/state/usePdvTables";
 import type { Product, PdvSession } from "@/pages/pdv/types";
 
+/** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
+const MESAS_TICK_MS = 60_000;
+
 interface Props {
   storeId: string;
   session: PdvSession | null;
@@ -86,7 +89,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
   // tick a cada 60s pra atualizar "tempo aberta"
   const [, setTick] = useState(0);
   useEffect(() => {
-    const i = setInterval(() => setTick((n) => n + 1), 60_000);
+    const i = setInterval(() => setTick((n) => n + 1), MESAS_TICK_MS);
     return () => clearInterval(i);
   }, []);
 

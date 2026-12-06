@@ -12,6 +12,9 @@ import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { toast } from "sonner";
 import type { PdvSession } from "@/pages/pdv/types";
 
+/** TTL da query de pesagens do fechamento — Fase 4 item 4.8. */
+const FECHAMENTO_STALE_MS = 30_000;
+
 interface Props {
   currentSession: PdvSession | null;
   sessionSummary: any;
@@ -108,7 +111,7 @@ export const PdvFechamentoScreen = ({
         byProduct: Array.from(byProduct.values()).sort((a, b) => b.value - a.value),
       };
     },
-    staleTime: 30_000,
+    staleTime: FECHAMENTO_STALE_MS,
   });
 
   const stepState = (n: number): "done" | "now" | "todo" => {

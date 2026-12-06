@@ -2,6 +2,13 @@ import { useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+/** Fase 4 item 4.8 (F6-estática): TTLs e intervalos antes hardcoded. */
+const TABLES_STALE_MS = 5_000;
+const TAB_ITEMS_STALE_MS = 0; // 0 = sempre desatualizado; o polling manda
+const TAB_ITEMS_REFETCH_MS = 4_000;
+const TAB_TOTALS_STALE_MS = 4_000;
+const TAB_TOTALS_REFETCH_MS = 8_000;
+
 export interface PdvTableRow {
   id: string;
   store_id: string;
@@ -44,7 +51,7 @@ export function usePdvTables(storeId: string | undefined | null) {
   const tables = useQuery({
     queryKey: ["pdv-tables", storeId],
     enabled,
-    staleTime: 5_000,
+    staleTime: TABLES_STALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tables")
@@ -60,7 +67,7 @@ export function usePdvTables(storeId: string | undefined | null) {
   const tabs = useQuery({
     queryKey: ["pdv-tabs-open", storeId],
     enabled,
-    staleTime: 5_000,
+    staleTime: TABLES_STALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tabs")
@@ -107,8 +114,8 @@ export function usePdvTabItems(tabId: string | null | undefined) {
   const q = useQuery({
     queryKey: ["pdv-tab-items", tabId],
     enabled: !!tabId,
-    staleTime: 0,
-    refetchInterval: 4_000,
+    staleTime: TAB_ITEMS_STALE_MS,
+    refetchInterval: TAB_ITEMS_REFETCH_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tab_items")
@@ -280,8 +287,8 @@ export function usePdvTabsTotals(tabIds: string[]) {
   const q = useQuery({
     queryKey: ["pdv-tabs-totals", key],
     enabled: tabIds.length > 0,
-    staleTime: 4_000,
-    refetchInterval: 8_000,
+    staleTime: TAB_TOTALS_STALE_MS,
+    refetchInterval: TAB_TOTALS_REFETCH_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tab_items")

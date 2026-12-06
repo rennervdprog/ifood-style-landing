@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { AlertTriangle, Banknote, BarChart3, Bean, Check, Cloud, CreditCard, CupSoda, Drumstick, HardDrive, Lock, MessageCircle, Monitor, NotebookPen, Receipt, Salad, ShieldCheck, Tag, Users, Wheat, WifiOff, X, Zap, ArrowRight, ChefHat } from "lucide-react";
+import { MAX_ENTRIES } from "@/pages/pdv/state/pdvOutbox";
 
 const FAQS = [
   {
@@ -85,7 +86,7 @@ const FEATURES = [
     title: "Vende até sem internet",
     desc: "Caiu a internet no meio do rush? Continua vendendo. As vendas ficam na fila e sincronizam sozinhas quando volta — sem duplicar nada.",
     bullets: [
-      "Modo offline real — fila de até 200 vendas",
+      `Modo offline real — fila de até ${MAX_ENTRIES} vendas`,
       "Sincronização automática, sem duplicar",
       "Indicador Online/Offline sempre visível",
     ],

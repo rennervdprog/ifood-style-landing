@@ -7,13 +7,15 @@ import { parseBRL } from "@/hooks/useBRLInput";
 import { printPdvReceipt } from "@/lib/thermalPrint";
 import type { CartItem, PdvSession } from "../types";
 import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
-import { enqueue as outboxEnqueue, isOfflineQueueEnabled } from "./pdvOutbox";
+import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./pdvOutbox";
 import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
 
 /** Timeout de rede para a RPC (Fase 3). */
 const RPC_TIMEOUT_MS = 1500;
 const AUTH_TIMEOUT_MS = 800;
+/** Atraso p/ limpar o carrinho após a venda (a tela de sucesso fica visível antes). */
+const CLEAR_CART_DELAY_MS = 2000;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -384,7 +386,7 @@ export function usePdvCheckout() {
             offlineQueued = true;
             toast.warning("Venda salva offline — sincroniza quando voltar.");
           } else {
-            toast.error("Fila offline cheia (200). Verifique a conexão.");
+            toast.error(`Fila offline cheia (${MAX_ENTRIES}). Verifique a conexão.`);
           }
         }
 
@@ -590,7 +592,7 @@ export function usePdvCheckout() {
           }
         } catch (e) { console.warn("[PDV] cash drawer skipped:", e); }
 
-        setTimeout(() => onClearScheduled(cart), 2000);
+        setTimeout(() => onClearScheduled(cart), CLEAR_CART_DELAY_MS);
       } catch (e: any) {
         toast.error(e.message || "Erro ao finalizar.");
       } finally {

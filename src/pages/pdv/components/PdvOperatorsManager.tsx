@@ -6,6 +6,7 @@ import {
   X, Loader2, ShieldCheck, Crown, User,
 } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
+import { DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
 
 interface Operator {
   id: string;
@@ -269,7 +270,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
         <div>
           <p className="text-sm font-black">Sangria sem PIN do gerente até</p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Valores acima exigem autorização do gerente. Vazio = usa o padrão (R$ 200).
+            Valores acima exigem autorização do gerente. Vazio = usa o padrão (R$ {DEFAULT_SANGRIA_MANAGER_LIMIT}).
           </p>
         </div>
         <div className="flex gap-2">
@@ -279,7 +280,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
               value={sangriaLimit}
               onChange={(e) => setSangriaLimit(e.target.value.replace(/[^0-9.,]/g, ""))}
               inputMode="decimal"
-              placeholder="200"
+              placeholder={String(DEFAULT_SANGRIA_MANAGER_LIMIT)}
               className="w-full pl-9 pr-3 py-2.5 bg-muted/40 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
