@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { readFileSync } from "fs";
-import { join } from "path";
 import { usePdvCart } from "../usePdvCart";
 import { usePdvCheckout } from "../usePdvCheckout";
 import {
@@ -142,7 +140,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * o ctx do checkout é montado como `any` para o mesmo harness rodar
  * antes da correção (quando onAutoPrintReady nem existia no hook).
  */
-function PdvCheckoutHarness({ store }: { store?: any }) {
+function PdvCheckoutHarness({ store, onJob }: { store?: any; onJob?: (job: any) => void }) {
   const c = usePdvCart();
   const { handleVenda: runCheckout } = usePdvCheckout();
   const [checkoutStep, setCheckoutStep] = useState<"cart" | "success">("cart");
@@ -211,7 +209,10 @@ function PdvCheckoutHarness({ store }: { store?: any }) {
       onClearScheduled: () => {},
       onEmptiesFlowStart: () => {},
       // Correção: o checkout entrega o job em vez de imprimir na hora.
-      onAutoPrintReady: (job: any) => stashPendingReceipt(job),
+      onAutoPrintReady: (job: any) => {
+        stashPendingReceipt(job);
+        onJob?.(job);
+      },
     };
     await runCheckout(ctx);
   };
@@ -243,29 +244,18 @@ function PdvCheckoutHarness({ store }: { store?: any }) {
   );
 }
 
-const renderHarness = (store?: any) => {
+const renderHarness = (store?: any, onJob?: (job: any) => void) => {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
-      <PdvCheckoutHarness store={store} />
+      <PdvCheckoutHarness store={store} onJob={onJob} />
     </QueryClientProvider>
   );
 };
 
 let printSpy: ReturnType<typeof vi.spyOn>;
-
-const __origSet = Storage.prototype.setItem;
-const __origRemove = Storage.prototype.removeItem;
-Storage.prototype.setItem = function (k: string, v: string) {
-  if (k.includes("pending")) console.log("DBG setItem", k, "t=", Date.now() % 100000);
-  return __origSet.call(this, k, v);
-};
-Storage.prototype.removeItem = function (k: string) {
-  if (k.includes("pending")) console.log("DBG removeItem", k, "t=", Date.now() % 100000, new Error().stack?.split("\n").slice(2, 5).join(" | "));
-  return __origRemove.call(this, k);
-};
 
 beforeEach(() => {
   localStorage.clear();
@@ -429,31 +419,67 @@ describe("Item 12 reaberto — impressão automática não pode prender a tela d
   });
 });
 
-describe("Item 12 reaberto — fiação presente nas páginas reais (guarda de fidelidade)", () => {
-  const read = (rel: string) => readFileSync(join(__dirname, rel), "utf8");
+describe("Item 12 reaberto — o gate real, sem ler fonte (F8-estática)", () => {
+  // F8-estática (Fase 4, 2026-12-06): a guarda anterior lia o FONTE
+  // das páginas e dos módulos com readFileSync + toContain — passava
+  // mesmo se a fiação estivesse quebrada em runtime. Estes testes
+  // executam o caminho real e afirmam o comportamento observável.
+  // Os ramos do flush (autoPrint on/off, job legado, ponte do
+  // Electron, CTA do toast) já são executados pelo caminho real em
+  // pendingReceipt.test.ts — aqui fica o que só o checkout prova:
+  // o job que ele entrega e o ramo que ele toma por configuração.
 
-  it("usePdvCheckout expõe onAutoPrintReady e não imprime direto quando ele existe", () => {
-    const hook = read("../usePdvCheckout.ts");
-    expect(hook).toContain("onAutoPrintReady");
+  it("configuração LIGADA: o checkout real entrega o job pronto via onAutoPrintReady (autoPrint, loja, cópias, pedido) e NÃO imprime na conclusão", async () => {
+    const user = userEvent.setup();
+    const jobs: any[] = [];
+    renderHarness(undefined, (job) => jobs.push(job));
+
+    await user.click(screen.getByRole("button", { name: "montar venda" }));
+    await user.click(screen.getByRole("button", { name: "concluir venda" }));
+    expect(await screen.findByText("Venda concluída!")).toBeInTheDocument();
+
+    await act(async () => {
+      await sleep(300);
+    });
+
+    // O hook entregou o job pronto — com a decisão da venda e os
+    // dados do cupom — em vez de imprimir direto.
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].autoPrint).toBe(true);
+    expect(jobs[0].storeName).toBe("Loja Demo");
+    expect(jobs[0].options.copies).toBe(2);
+    expect(jobs[0].options.paperWidth).toBe(80);
+    expect(jobs[0].order.id).toBe("order-1");
+    expect(jobs[0].order.total_price).toBe(25);
+    // …e nada foi impresso enquanto a tela de sucesso estava montada.
+    expect(printSpy).not.toHaveBeenCalled();
+    expect(hasPendingReceipt()).toBe(true);
   });
 
-  it("PdvPageTeste guarda o job e imprime no 'Nova venda'", () => {
-    // O PdvPage morto foi apagado na Fase 2 (A7, 2026-12-05); só o vivo resta.
-    const page = read("../../../PdvPageTeste.tsx");
-    expect(page).toContain("onAutoPrintReady");
-    expect(page).toContain("stashPendingReceipt");
-    expect(page).toContain("flushPendingReceipt");
-  });
+  it("configuração DESLIGADA: o checkout real NUNCA entrega job — mostra o toast na conclusão e nada é guardado", async () => {
+    const user = userEvent.setup();
+    const jobs: any[] = [];
+    renderHarness(STORE_MANUAL, (job) => jobs.push(job));
 
-  it("Follow-up P9: o flush honra a configuração (autoPrint no job), mostra o toast no navegador com ela desligada e só imprime sempre com a ponte do Electron", () => {
-    const flush = read("../pendingReceipt.ts");
-    expect(flush).toContain("Cupom pronto — clique para imprimir");
-    expect(flush).toContain("hasSilentPrintBridge");
-    expect(flush).toContain("autoPrint");
-    const thermal = readFileSync(join(__dirname, "../../../../lib/thermalPrint.ts"), "utf8");
-    expect(thermal).toContain("hasSilentPrintBridge");
-    expect(thermal).toContain("itasuperPainel");
-    const hook = read("../usePdvCheckout.ts");
-    expect(hook).toContain("autoPrint");
+    await user.click(screen.getByRole("button", { name: "montar venda" }));
+    await user.click(screen.getByRole("button", { name: "concluir venda" }));
+    expect(await screen.findByText("Venda concluída!")).toBeInTheDocument();
+
+    await act(async () => {
+      await sleep(300);
+    });
+
+    // Ramo manual do checkout: nenhum job entregue, nenhum job
+    // guardado — só o toast com o CTA, na conclusão.
+    expect(jobs).toEqual([]);
+    expect(hasPendingReceipt()).toBe(false);
+    expect(printSpy).not.toHaveBeenCalled();
+    expect(toastMock).toHaveBeenCalledWith(
+      "Cupom pronto — clique para imprimir",
+      expect.objectContaining({
+        duration: 8000,
+        action: expect.objectContaining({ label: "Imprimir" }),
+      })
+    );
   });
 });
