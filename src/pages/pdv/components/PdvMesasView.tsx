@@ -715,7 +715,7 @@ function TabDrawer({
               disabled={items.length === 0 || !session}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
-              <Receipt className="h-4 w-4" /> Fechar {formatBRL(total)}
+              <Receipt className="h-4 w-4" /> Fechar comanda {formatBRL(total)}
             </button>
           </div>
           {!session && (
@@ -837,7 +837,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
   ] as const;
 
   return (
-    <ModalShell title={`Fechar — ${formatBRL(finalTotal)}`} onClose={onClose}>
+    <ModalShell title={`Fechar comanda — ${formatBRL(finalTotal)}`} onClose={onClose}>
       <label className="block text-xs font-bold mb-2">Forma de pagamento</label>
       <div className="grid grid-cols-2 gap-1.5 mb-4">
         {METHODS.map((m) => (
@@ -896,7 +896,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
         className="w-full bg-primary text-primary-foreground rounded-md py-2 text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-2"
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-        Confirmar pagamento
+        Confirmar recebimento
       </button>
 
       {/* Autorização do gerente para desconto alto no fechamento da comanda */}

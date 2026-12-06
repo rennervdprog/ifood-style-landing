@@ -47,7 +47,7 @@ export const PdvSessionCard = ({
       </button>
       {open && (
         <div className="px-3 pb-2 space-y-1 text-xs">
-          <Row label="Abertura" value={openingAmount} />
+          <Row label="Troco inicial" value={openingAmount} />
           <Row label={`Vendas (${vendasCount})`} value={vendasTotal} positive />
           <Row label="Dinheiro" value={dinheiro} muted />
           <Row label="Suprimentos" value={suprimentos} positive />

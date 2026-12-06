@@ -25,9 +25,9 @@ export const PdvShortcutsDialog = ({ onClose }: { onClose: () => void }) => (
           ["F3", "Abrir/fechar desconto"],
           ["F4", "Trocar forma de pagamento"],
           ["F6", "Sangria (retirar dinheiro)"],
-          ["F7", "Suprimento (reforço de caixa)"],
+          ["F7", "Suprimento"],
           ["F8", "Finalizar venda"],
-          ["F10", "Iniciar fechamento de caixa"],
+          ["F10", "Fechar caixa"],
           ["ESC", "Limpar venda atual"],
           ["Scanner", "Leitor USB adiciona ao carrinho"],
         ].map(([k, desc]) => (

@@ -140,7 +140,7 @@ export default function PdvTurnoConferenciaCard({
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <Wallet className="h-3 w-3 text-muted-foreground" />
-                  Abertura
+                  Troco inicial
                 </span>
                 <span className="font-bold tabular-nums text-sm">{formatBRL(resumo.opening)}</span>
               </div>

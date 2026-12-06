@@ -19,7 +19,7 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500" },
   maquininha_credito: { label: "Crédito",        icon: CreditCard, color: "text-blue-500" },
   maquininha_debito:  { label: "Débito",         icon: CreditCard, color: "text-indigo-500" },
-  maquininha_pix:     { label: "PIX Maquininha", icon: Smartphone, color: "text-primary" },
+  maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary" },
 };
 
 const formatTime = (iso: string) =>

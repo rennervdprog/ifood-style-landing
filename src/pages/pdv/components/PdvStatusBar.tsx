@@ -7,10 +7,10 @@ const KEYS: { k: string; label: string }[] = [
   { k: "F1", label: "Ajuda" },
   { k: "F2", label: "Buscar" },
   { k: "F3", label: "Desconto" },
-  { k: "F4", label: "Pagamento" },
+  { k: "F4", label: "Receber" },
   { k: "F6", label: "Sangria" },
-  { k: "F7", label: "Reforço" },
-  { k: "F8", label: "Finalizar" },
+  { k: "F7", label: "Suprimento" },
+  { k: "F8", label: "Finalizar venda" },
   { k: "F10", label: "Fechar caixa" },
   { k: "ESC", label: "Limpar" },
 ];
