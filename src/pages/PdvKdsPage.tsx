@@ -334,7 +334,7 @@ export default function PdvKdsPage() {
                             <span className="font-black">{it.quantity}×</span>{" "}
                             <span className="font-bold">{getOrderItemDisplayName(it)}</span>
                             {flavors.map((f, i) => (
-                              <div key={`${f}-${i}`} className="text-[13px] font-semibold ml-4">{f}</div>
+                              <div key={`${f}-${i}`} className="text-sm font-semibold ml-4">{f}</div>
                             ))}
                             {extras.length > 0 && (
                               <div className="text-xs text-muted-foreground ml-4">

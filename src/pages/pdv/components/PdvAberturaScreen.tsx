@@ -127,7 +127,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             <ArrowLeft className="h-5 w-5" />
           </button>
         )}
-        <p className="text-[16px] font-bold text-foreground flex-1 truncate">{storeLabel || "Abrir o caixa"}</p>
+        <p className="text-base font-bold text-foreground flex-1 truncate">{storeLabel || "Abrir o caixa"}</p>
         <span className="text-xs font-bold text-muted-foreground">passo 1 de 2</span>
       </header>
 
@@ -141,7 +141,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           }}
         >
           <div>
-            <h1 className="text-[19px] font-extrabold text-foreground">Quem está no caixa?</h1>
+            <h1 className="text-lg font-extrabold text-foreground">Quem está no caixa?</h1>
             <p className="text-sm text-muted-foreground mt-1">Toque no seu nome e digite seu PIN.</p>
           </div>
 
@@ -184,7 +184,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                             </span>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[15px] font-bold text-foreground truncate">{op.name}</p>
+                            <p className="text-base font-bold text-foreground truncate">{op.name}</p>
                             <p className="text-xs text-muted-foreground">{op.role === "gerente" ? "gerente" : "operador"}</p>
                           </div>
                           <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />

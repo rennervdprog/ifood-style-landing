@@ -186,7 +186,7 @@ export default function PdvLandingPage() {
               <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
                 <Link to="/cadastro-lojista"><Button size="lg" className="w-full sm:w-auto text-base px-8">Testar grátis agora <ArrowRight className="ml-1 h-4 w-4" /></Button></Link>
               </div>
-              <p className="text-[13px] text-muted-foreground mt-3">Sem cartão de crédito · Sem instalar nada · Funciona no celular</p>
+              <p className="text-sm text-muted-foreground mt-3">Sem cartão de crédito · Sem instalar nada · Funciona no celular</p>
               <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 text-sm font-semibold text-muted-foreground justify-center md:justify-start">
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> Sem instalar nada</span>
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> R$ 0 por venda</span>
@@ -207,7 +207,7 @@ export default function PdvLandingPage() {
             <div className="grid md:grid-cols-2 gap-5 max-w-4xl mx-auto">
               <div className="rounded-2xl p-6 sm:p-8 bg-[#231a14] border-[1.5px] border-[#4a2f1d]">
                 <h3 className="text-lg font-bold mb-4">📓 Sem o ItaSuper PDV</h3>
-                <ul className="space-y-2.5 text-[15px] text-neutral-300">
+                <ul className="space-y-2.5 text-base text-neutral-300">
                   {["Dinheiro não bate no fim do dia — e ninguém sabe por quê", "Estoque contado no \"olhômetro\", no fim do mês", "Desconto dado sem controle, sangria sem registro", "Ingredientes acabam no meio do rush", "Qualquer um cancela venda, ninguém responde por nada"].map((t) => (
                     <li key={t} className="flex gap-2.5"><X className="h-5 w-5 text-red-500 shrink-0 mt-0.5" strokeWidth={3} />{t}</li>
                   ))}
@@ -215,7 +215,7 @@ export default function PdvLandingPage() {
               </div>
               <div className="rounded-2xl p-6 sm:p-8 bg-[#12241a] border-[1.5px] border-[#1f5c36]">
                 <h3 className="text-lg font-bold mb-4">🖥️ Com o ItaSuper PDV</h3>
-                <ul className="space-y-2.5 text-[15px] text-green-100">
+                <ul className="space-y-2.5 text-base text-green-100">
                   {["Fechamento mostra sobra ou falta — por turno, por operador", "Estoque baixa sozinho a cada venda", "Desconto alto e sangria exigem PIN do gerente", "Alerta na hora quando o ingrediente zera", "Cancelamento com motivo + auditoria completa"].map((t) => (
                     <li key={t} className="flex gap-2.5"><Check className="h-5 w-5 text-green-500 shrink-0 mt-0.5" strokeWidth={3} />{t}</li>
                   ))}
@@ -238,15 +238,15 @@ export default function PdvLandingPage() {
                 <div key={f.num} className="grid md:grid-cols-2 gap-8 md:gap-14 items-center">
                   <div className={i % 2 === 1 ? "md:order-2" : ""}>
                     <span className="inline-flex w-11 h-11 rounded-xl bg-neutral-100 text-primary font-black text-xl items-center justify-center mb-4">{f.num}</span>
-                    <h3 className="text-2xl sm:text-[27px] font-extrabold tracking-tight mb-3">{f.title}</h3>
-                    <p className="text-muted-foreground text-base sm:text-[17px] mb-4">{f.desc}</p>
+                    <h3 className="text-2xl sm:text-2xl font-extrabold tracking-tight mb-3">{f.title}</h3>
+                    <p className="text-muted-foreground text-base sm:text-base mb-4">{f.desc}</p>
                     <ul className="space-y-2">
                       {f.bullets.map((b) => (
                         // Item 7 (auditoria 40 itens): seguro — `b` vem do
                         // literal estático FEATURES no topo deste arquivo; o
                         // replace só envolve `**texto**` em <b>, sem inserir
                         // dado de usuário, banco ou URL.
-                        <li key={b} className="flex gap-2.5 text-[15px] sm:text-base"><Check className="h-5 w-5 text-green-600 shrink-0 mt-0.5" strokeWidth={3} /><span dangerouslySetInnerHTML={{ __html: b.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") }} /></li>
+                        <li key={b} className="flex gap-2.5 text-base sm:text-base"><Check className="h-5 w-5 text-green-600 shrink-0 mt-0.5" strokeWidth={3} /><span dangerouslySetInnerHTML={{ __html: b.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") }} /></li>
                       ))}
                     </ul>
                   </div>
@@ -260,7 +260,7 @@ export default function PdvLandingPage() {
                           <>
                             <div className="grid grid-cols-2 gap-2 mb-3">
                               {["💵 Dinheiro", "⚡ Pix", "💳 Crédito", "💳 Débito"].map((m, j) => (
-                                <div key={m} className={`rounded-lg py-2.5 text-center text-[13px] font-bold border-2 ${j === 1 ? "border-primary bg-white text-primary" : "border-neutral-200"}`}>{m}</div>
+                                <div key={m} className={`rounded-lg py-2.5 text-center text-sm font-bold border-2 ${j === 1 ? "border-primary bg-white text-primary" : "border-neutral-200"}`}>{m}</div>
                               ))}
                             </div>
                             <div className="flex gap-1.5 mb-3 flex-wrap">
@@ -278,8 +278,8 @@ export default function PdvLandingPage() {
                                 <span key={p} className="text-xs font-semibold bg-green-50 text-green-800 rounded-full px-3 py-1.5">{p}</span>
                               ))}
                             </div>
-                            <div className="bg-neutral-100 rounded-lg p-3 text-[13px] mb-2.5"><b>↓ Vendeu 1 marmita</b><br />Estoque: Arroz −150g · Feijão −100g · Frango −120g</div>
-                            <div className="bg-red-50 rounded-lg p-3 text-[13px] text-red-700 font-semibold">⚠️ Frango atingiu o estoque mínimo (0,8 kg)</div>
+                            <div className="bg-neutral-100 rounded-lg p-3 text-sm mb-2.5"><b>↓ Vendeu 1 marmita</b><br />Estoque: Arroz −150g · Feijão −100g · Frango −120g</div>
+                            <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700 font-semibold">⚠️ Frango atingiu o estoque mínimo (0,8 kg)</div>
                           </>
                         )}
                         {f.num === "3" && (
@@ -289,17 +289,17 @@ export default function PdvLandingPage() {
                                 <div key={l} className="bg-neutral-100 rounded-lg p-3 text-center"><b className="text-base">{v}</b><br /><span className="text-xs text-muted-foreground">{l}</span></div>
                               ))}
                             </div>
-                            <p className="text-center text-[13px]">🔐 Aguardando PIN do gerente…</p>
+                            <p className="text-center text-sm">🔐 Aguardando PIN do gerente…</p>
                           </>
                         )}
                         {f.num === "4" && (
                           <>
                             <div className="space-y-2 mb-3">
                               {[["#141", "R$ 32,00"], ["#142", "R$ 24,70"], ["#143", "R$ 15,00"]].map(([n, v]) => (
-                                <div key={n} className="bg-neutral-100 rounded-lg px-3 py-2.5 flex justify-between text-[13px]"><span>🧾 Venda {n}</span><b>{v}</b></div>
+                                <div key={n} className="bg-neutral-100 rounded-lg px-3 py-2.5 flex justify-between text-sm"><span>🧾 Venda {n}</span><b>{v}</b></div>
                               ))}
                             </div>
-                            <div className="bg-green-50 rounded-lg p-3 text-center text-[13px] text-green-700 font-bold">✓ Sincronizado — 0 duplicadas</div>
+                            <div className="bg-green-50 rounded-lg p-3 text-center text-sm text-green-700 font-bold">✓ Sincronizado — 0 duplicadas</div>
                           </>
                         )}
                       </div>
@@ -347,7 +347,7 @@ export default function PdvLandingPage() {
                 <div key={n} className="bg-white rounded-2xl p-7 pt-9 shadow-sm relative">
                   <span className="absolute -top-5 left-7 w-11 h-11 rounded-full bg-primary text-white font-black text-xl flex items-center justify-center shadow-lg">{n}</span>
                   <h4 className="text-lg font-bold mb-2 mt-1">{t}</h4>
-                  <p className="text-muted-foreground text-[15px]">{d}</p>
+                  <p className="text-muted-foreground text-base">{d}</p>
                 </div>
               ))}
             </div>
@@ -374,14 +374,14 @@ export default function PdvLandingPage() {
               <p className="text-muted-foreground text-sm mb-6">Sem taxa de adesão · Sem fidelidade · Sem multa</p>
               <ul className="text-left mb-7 space-y-0">
                 {PRICE_FEATURES.map((f) => (
-                  <li key={f} className="flex gap-2.5 py-2 text-[15px] border-b border-neutral-200 last:border-0"><Check className="h-5 w-5 text-green-600 shrink-0" strokeWidth={3} />{f}</li>
+                  <li key={f} className="flex gap-2.5 py-2 text-base border-b border-neutral-200 last:border-0"><Check className="h-5 w-5 text-green-600 shrink-0" strokeWidth={3} />{f}</li>
                 ))}
               </ul>
               <Link to="/cadastro-lojista" className="block"><Button size="lg" className="w-full text-lg">Começar teste grátis →</Button></Link>
-              <p className="text-[13px] text-muted-foreground mt-2.5">Sem cartão de crédito</p>
+              <p className="text-sm text-muted-foreground mt-2.5">Sem cartão de crédito</p>
             </div>
             <p className="text-sm text-muted-foreground mt-6 max-w-xl mx-auto"><b className="text-neutral-900">Feito para lojas com 1 caixa:</b> abertura, venda e fechamento num turno só — com vários operadores se revezando, cada um com seu PIN.</p>
-            <p className="flex items-center justify-center gap-2.5 mt-7 text-muted-foreground text-[15px]"><ShieldCheck className="h-5 w-5 text-green-600" /><span><b className="text-neutral-900">Sem fidelidade.</b> Cancele quando quiser, sem multa. Seus dados são exportáveis.</span></p>
+            <p className="flex items-center justify-center gap-2.5 mt-7 text-muted-foreground text-base"><ShieldCheck className="h-5 w-5 text-green-600" /><span><b className="text-neutral-900">Sem fidelidade.</b> Cancele quando quiser, sem multa. Seus dados são exportáveis.</span></p>
           </div>
         </section>
 
@@ -395,8 +395,8 @@ export default function PdvLandingPage() {
             <Accordion type="single" collapsible className="space-y-3">
               {FAQS.map((f, i) => (
                 <AccordionItem key={i} value={`q${i}`} className="border-[1.5px] border-neutral-200 rounded-2xl px-5 sm:px-6 bg-white data-[state=open]:border-primary">
-                  <AccordionTrigger className="font-bold text-left text-[15px] sm:text-base py-4 sm:py-5 hover:no-underline">{f.q}</AccordionTrigger>
-                  <AccordionContent className="text-muted-foreground text-sm sm:text-[15px] pb-5">
+                  <AccordionTrigger className="font-bold text-left text-base sm:text-base py-4 sm:py-5 hover:no-underline">{f.q}</AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground text-sm sm:text-base pb-5">
                     {/* Item 7 (auditoria 40 itens): seguro — `f.a` vem do
                         literal estático FAQS no topo deste arquivo; o replace
                         só envolve `**texto**` em <b>, sem inserir dado de

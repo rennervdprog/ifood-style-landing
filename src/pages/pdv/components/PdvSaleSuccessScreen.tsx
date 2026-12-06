@@ -67,7 +67,7 @@ export const PdvSaleSuccessScreen = ({
               <b className="font-bold text-neutral-900">{formatBRL(troco)}</b>
             </div>
           )}
-          <div className="mt-1.5 flex justify-between border-t border-neutral-200 pt-2.5 text-[15px] text-neutral-500">
+          <div className="mt-1.5 flex justify-between border-t border-neutral-200 pt-2.5 text-base text-neutral-500">
             <span>Total da venda</span>
             <b className="font-extrabold text-neutral-900">
               {formatBRL(total)}
