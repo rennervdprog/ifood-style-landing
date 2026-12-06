@@ -29,6 +29,7 @@ interface PdvPaymentScreenProps {
   setCashReceived: (v: string) => void;
   troco: number;
   trocoNegativo: boolean;
+  valorFaltante: number;
   splitMode: boolean;
   setSplitMode: (v: boolean) => void;
   splitPayments: SplitPayment[];
@@ -61,6 +62,7 @@ export const PdvPaymentScreenTeste = ({
   setCashReceived,
   troco,
   trocoNegativo,
+  valorFaltante,
   splitMode,
   setSplitMode,
   splitPayments,
@@ -192,7 +194,7 @@ export const PdvPaymentScreenTeste = ({
                   </p>
                 </div>
                 <p className="text-2xl font-extrabold text-destructive">
-                  {formatBRL(Math.abs(troco))}
+                  {formatBRL(valorFaltante)}
                 </p>
               </div>
             ) : (

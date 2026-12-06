@@ -70,6 +70,27 @@ describe("usePdvCart", () => {
     expect(result.current.trocoNegativo).toBe(true);
   });
 
+  it("valorFaltante = total - recebido quando insuficiente, 0 quando cobre", () => {
+    const { result } = renderHook(() => usePdvCart());
+    act(() => result.current.addScannedProduct(prod({ price: 30 })));
+
+    // Recebido menor que o total: falta R$ 20 e o troco segue 0.
+    act(() => result.current.setCashReceived("10,00"));
+    expect(result.current.trocoNegativo).toBe(true);
+    expect(result.current.valorFaltante).toBeCloseTo(20, 2);
+    expect(result.current.troco).toBe(0);
+
+    // Recebido maior que o total: não falta nada, troco R$ 20.
+    act(() => result.current.setCashReceived("50,00"));
+    expect(result.current.valorFaltante).toBe(0);
+    expect(result.current.troco).toBeCloseTo(20, 2);
+
+    // Valor exato: nem falta nem troco.
+    act(() => result.current.setCashReceived("30,00"));
+    expect(result.current.valorFaltante).toBe(0);
+    expect(result.current.troco).toBe(0);
+  });
+
   it("clearSale zera tudo após finalização", () => {
     const { result } = renderHook(() => usePdvCart());
     act(() => {
