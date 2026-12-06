@@ -74,7 +74,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
             </div>
           ) : (
             <ul className="divide-y divide-border/50 max-h-72 overflow-y-auto">
-              {data!.map((m: any) => {
+              {data.map((m: any) => {
                 const inflow = INFLOW_TYPES.has(m.type as string);
                 const Icon = inflow ? ArrowDownLeft : ArrowUpRight;
                 return (

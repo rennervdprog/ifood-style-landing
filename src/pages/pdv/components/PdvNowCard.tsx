@@ -25,7 +25,7 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
       const { data: orders } = await supabase
         .from("orders")
         .select("id, total_price, created_at, status")
-        .eq("pdv_session_id", sessionId!)
+        .eq("pdv_session_id", sessionId)
         .order("created_at", { ascending: false })
         .limit(200);
       const ok = (orders || []).filter((o: any) => o.status !== "cancelado");

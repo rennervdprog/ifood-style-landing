@@ -31,7 +31,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
       const { data: orders } = await supabase
         .from("orders")
         .select("id")
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .gte("created_at", since.toISOString())
         .neq("status", "cancelado")
         .limit(500);

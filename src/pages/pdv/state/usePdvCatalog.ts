@@ -51,7 +51,7 @@ export function usePdvCatalog(params: {
       const { data } = await supabase
         .from("menu_sections")
         .select("id, name, sort_order, pdv_color" as any)
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .order("sort_order");
       const list = ((data as any) || []) as MenuSection[];
       if (storeId) writeCache("sections", storeId, list);
@@ -68,7 +68,7 @@ export function usePdvCatalog(params: {
       const { data } = await supabase
         .from("products")
         .select("id, name, price, image_url, section_id, is_available, store_id, description, metadata, sold_by_weight, price_per_kg, weight_unit, pdv_short_code, pdv_sort_order, printer_target" as any)
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .eq("is_available", true)
         .order("pdv_sort_order", { ascending: true, nullsFirst: false })
         .order("name");
@@ -123,7 +123,7 @@ export function usePdvCatalog(params: {
       const { data } = await supabase
         .from("product_stock")
         .select("product_id, quantity, min_quantity, track_stock")
-        .eq("store_id", storeId!);
+        .eq("store_id", storeId);
       return new Map((data || []).map((s: any) => [s.product_id, s]));
     },
     enabled: !!storeId,

@@ -901,7 +901,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         {hourData.map((d, i) => (
                           <Cell
                             key={i}
-                            fill={d.hour === `${String(stats.peakHour!.hour).padStart(2, "0")}h` ? "hsl(var(--primary))" : "hsl(var(--primary) / 0.25)"}
+                            fill={d.hour === `${String(stats.peakHour.hour).padStart(2, "0")}h` ? "hsl(var(--primary))" : "hsl(var(--primary) / 0.25)"}
                           />
                         ))}
                       </Bar>

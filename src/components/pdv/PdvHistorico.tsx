@@ -559,7 +559,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
           <div className={`rounded-xl p-3 border ${isOk ? "bg-emerald-500/8 border-emerald-500/15" : "bg-card border-border"}`}>
             <p className="text-xs text-muted-foreground uppercase font-bold">Conferência</p>
             <p className={`text-lg font-black ${isOk ? "text-emerald-500" : "text-foreground"}`}>
-              {isOk ? (<span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-5 w-5" />OK</span>) : diff! > 0 ? `Sobra ${formatBRL(diff!)}` : `Falta ${formatBRL(Math.abs(diff!))}`}
+              {isOk ? (<span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-5 w-5" />OK</span>) : diff > 0 ? `Sobra ${formatBRL(diff)}` : `Falta ${formatBRL(Math.abs(diff))}`}
             </p>
           </div>
         )}
