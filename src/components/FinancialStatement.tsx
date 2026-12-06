@@ -36,9 +36,9 @@ type SortDir = "asc" | "desc";
 // Maps each transaction_kind to a UX-friendly description, flow type and status mapping
 const KIND_INFO: Record<string, { label: string; flow: FlowType }> = {
   order_sale:         { label: "Venda entregue",                         flow: "income"  },
-  store_payout:       { label: "Repasse de venda Pix Direto",            flow: "income"  },
+  store_payout:       { label: "Repasse de venda via Pix",                 flow: "income"  },
   commission_charge:  { label: "Cobrança semanal de taxas e comissões",  flow: "expense" },
-  physical_fee:       { label: "Taxas de vendas pagas fora do Pix Direto", flow: "expense" },
+  physical_fee:       { label: "Taxas de vendas recebidas direto pela loja", flow: "expense" },
   monthly_fee:        { label: "Mensalidade do plano",                   flow: "expense" },
   platform_fee:       { label: "Taxa da plataforma",                     flow: "expense" },
   delivery_fee:       { label: "Taxa de entrega",                        flow: "expense" },

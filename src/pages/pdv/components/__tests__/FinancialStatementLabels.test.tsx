@@ -7,9 +7,11 @@ import { FINANCE_COPY } from "@/lib/financeCommunication";
 // A10 (Fase 2, item 2.9) — "PIX online" é termo morto (correção do Renner,
 // 25/11: Pix online não existe mais; o termo certo é Pix Direto). O extrato
 // exibia "Repasse de venda PIX online" e "Taxas de vendas pagas fora do
-// PIX online". Este teste monta o extrato real (Supabase mockado com um
-// repasse e uma taxa de venda fora do Pix Direto) e fixa os rótulos
-// renderizados — e que "PIX online" não aparece em lugar nenhum.
+// PIX online". Item 22 (06/12): os rótulos passam a "Repasse de venda via Pix"
+// e "Taxas de vendas recebidas direto pela loja". Este teste monta o extrato
+// real (Supabase mockado com um repasse e uma taxa de venda recebida direto
+// pela loja) e fixa os rótulos renderizados — e que "PIX online" não aparece
+// em lugar nenhum.
 //
 // Padrão de mock copiado de src/components/__tests__/RepasseHistory.test.tsx
 // (builder encadeável + thenable, mesma tabela por nome).
@@ -71,25 +73,25 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe("A10 — rótulos do extrato usam Pix Direto, não 'PIX online'", () => {
-  it("renderiza 'Repasse de venda Pix Direto' e 'Taxas de vendas pagas fora do Pix Direto'", async () => {
+  it("renderiza 'Repasse de venda via Pix' e 'Taxas de vendas recebidas direto pela loja'", async () => {
     renderWithQuery(<FinancialStatement storeId="demo-store" storeName="Demo" />);
 
     // O rótulo aparece 2× (linha da tabela desktop + card mobile, ambos
     // renderizados no jsdom); o que importa é o texto, não a contagem.
-    const repasses = await screen.findAllByText("Repasse de venda Pix Direto");
+    const repasses = await screen.findAllByText("Repasse de venda via Pix");
     expect(repasses.length).toBeGreaterThanOrEqual(1);
-    const taxas = await screen.findAllByText("Taxas de vendas pagas fora do Pix Direto");
+    const taxas = await screen.findAllByText("Taxas de vendas recebidas direto pela loja");
     expect(taxas.length).toBeGreaterThanOrEqual(1);
   });
 
   it("nenhum 'PIX online' aparece no extrato renderizado", async () => {
     renderWithQuery(<FinancialStatement storeId="demo-store" storeName="Demo" />);
-    await screen.findAllByText("Repasse de venda Pix Direto");
+    await screen.findAllByText("Repasse de venda via Pix");
     expect(screen.queryByText(/PIX online/)).toBeNull();
   });
 
   it("FINANCE_COPY.physicalSalesLabel (vocabulário do financeiro) também é Pix Direto", () => {
-    expect(FINANCE_COPY.physicalSalesLabel).toBe("Taxas de vendas pagas fora do Pix Direto");
+    expect(FINANCE_COPY.physicalSalesLabel).toBe("Taxas de vendas recebidas direto pela loja");
     expect(FINANCE_COPY.physicalSalesLabel).not.toContain("PIX online");
   });
 });
