@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { X, Loader2, AlertTriangle } from "lucide-react";
+import { formatBRL } from "@/lib/utils";
 import { printCancelReceipt } from "@/lib/thermalPrint";
 
 interface Props {
@@ -86,7 +87,7 @@ export function PdvCancelSaleDialog({
         </div>
         <div className="p-5 space-y-4">
           <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-xs">
-            <p className="font-bold text-red-600">Valor: R$ {orderTotal.toFixed(2).replace(".", ",")}</p>
+            <p className="font-bold text-red-600">Valor: {formatBRL(orderTotal)}</p>
             <p className="text-muted-foreground mt-1">Ação registrada no auditoria com operador e motivo.</p>
           </div>
           <div className="space-y-2">

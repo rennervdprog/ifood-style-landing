@@ -206,7 +206,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
               <input
                 type="text"
                 inputMode="decimal"
-                placeholder={remaining.toFixed(2).replace(".", ",")}
+                placeholder={formatBRLDisplay(remaining)}
                 value={pickerAmount}
                 onChange={(e) => {
                   const raw = e.target.value;

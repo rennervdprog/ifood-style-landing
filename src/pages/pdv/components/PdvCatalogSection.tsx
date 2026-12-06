@@ -66,7 +66,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
     setTimeout(() => setJustAdded(false), 350);
   };
 
-  const priceStr = `R$ ${Number(product.price).toFixed(2).replace(".", ",")}`;
+  const priceStr = formatBRL(Number(product.price));
   const stockStr = hasStockControl
     ? isOutOfStock ? "esgotado" : `${stockQty} un`
     : "";

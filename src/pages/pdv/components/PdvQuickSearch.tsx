@@ -1,4 +1,5 @@
 import { Search, Plus, Minus, Hash, X } from "lucide-react";
+import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/pages/pdv/types";
@@ -166,7 +167,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                 const stockQty = hasStockControl ? Number(stock.quantity) : null;
                 const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
                 const isLowStock = hasStockControl && stockQty !== null && stockQty > 0 && stockQty <= 5;
-                const priceStr = `R$ ${Number(p.price).toFixed(2).replace(".", ",")}`;
+                const priceStr = formatBRL(Number(p.price));
                 return (
                   <div
                     key={p.id}

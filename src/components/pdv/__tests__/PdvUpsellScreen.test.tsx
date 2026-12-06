@@ -38,11 +38,11 @@ function httpError(body: unknown) {
   });
 }
 
-function renderScreen() {
+function renderScreen(monthlyPrice = 49) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <PdvUpsellScreen storeId="store-1" monthlyPrice={49} onBack={() => {}} />
+      <PdvUpsellScreen storeId="store-1" monthlyPrice={monthlyPrice} onBack={() => {}} />
     </QueryClientProvider>,
   );
 }
@@ -81,6 +81,12 @@ describe("PdvUpsellScreen — ativação do PDV", () => {
       ),
     );
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("preço de R$ 1.234,56 mostra o separador de milhar (Fase 3 g)", () => {
+    renderScreen(1234.56);
+    expect(screen.getByText(/1\.234,56/)).toBeInTheDocument();
+    expect(screen.queryByText(/1234,56/)).not.toBeInTheDocument();
   });
 
   it("os outros chamadores da manage-store-addon usam o mesmo extrator (fidelidade)", () => {
