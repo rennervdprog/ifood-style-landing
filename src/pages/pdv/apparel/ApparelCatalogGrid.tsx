@@ -7,6 +7,9 @@ import { Loader2, Search, Shirt, X, ArrowLeft, Tag } from "lucide-react";
 import type { Product } from "@/pages/pdv/types";
 import LabelPrintDialog, { type LabelData } from "./LabelPrintDialog";
 
+/** TTL das variantes (estoque muda em outros terminais; o realtime cobre o resto). */
+const APPAREL_VARIANTS_STALE_MS = 15_000;
+
 interface Variant {
   id: string;
   product_id: string;
@@ -38,7 +41,7 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
   const { data: variants = [], isLoading, refetch } = useQuery({
     queryKey: ["apparel-variants", storeId],
     enabled: !!storeId,
-    staleTime: 15_000,
+    staleTime: APPAREL_VARIANTS_STALE_MS,
     queryFn: async () => {
       const ids = products.map((p) => p.id);
       if (!ids.length) return [] as Variant[];
