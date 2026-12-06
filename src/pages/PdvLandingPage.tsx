@@ -158,7 +158,7 @@ export default function PdvLandingPage() {
         <nav className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-neutral-200">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2.5 font-extrabold text-xl">
-              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-orange-700 text-white flex items-center justify-center font-black text-base shadow-md">iS</span>
+              <span className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center font-black text-base shadow-md">iS</span>
               ItaSuper <span className="text-primary">PDV</span>
             </Link>
             <div className="flex items-center gap-3">
@@ -312,7 +312,7 @@ export default function PdvLandingPage() {
         </section>
 
         {/* 4. SEGURANÇA */}
-        <section className="py-16 md:py-20 bg-gradient-to-br from-neutral-900 to-[#2b1a08] text-white">
+        <section className="py-16 md:py-20 bg-neutral-900 text-white">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <div className="text-center max-w-2xl mx-auto mb-10 md:mb-12">
               <p className="text-orange-300 font-extrabold text-sm uppercase tracking-[1.5px] mb-3">Segurança</p>
@@ -410,7 +410,7 @@ export default function PdvLandingPage() {
         </section>
 
         {/* 8. CTA FINAL */}
-        <section className="bg-gradient-to-br from-primary to-orange-700 text-white text-center px-6 py-16 md:py-20 relative overflow-hidden">
+        <section className="bg-primary text-white text-center px-6 py-16 md:py-20 relative overflow-hidden">
           <h2 className="text-3xl md:text-4xl font-black tracking-tight mb-4 relative">Pronto para organizar seu caixa?</h2>
           <p className="text-lg opacity-95 mb-8 relative">Em minutos você já está registrando vendas. Sem cartão, sem instalação, sem complicação.</p>
           <Link to="/cadastro-lojista" className="relative inline-block"><Button size="lg" variant="secondary" className="text-primary text-lg px-10 font-extrabold">Começar teste grátis →</Button></Link>

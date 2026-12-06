@@ -1342,7 +1342,7 @@ const PdvPageTeste = () => {
         <button
           type="button"
           onClick={() => setShowHalfHalf(true)}
-          className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+          className="w-full bg-card border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
           <Pizza className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
@@ -1356,7 +1356,7 @@ const PdvPageTeste = () => {
         <button
           type="button"
           onClick={() => setShowPastelBuilder(true)}
-          className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+          className="w-full bg-card border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
           <UtensilsCrossed className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
@@ -1382,7 +1382,7 @@ const PdvPageTeste = () => {
       <button
         type="button"
         onClick={() => setShowManualDelivery(true)}
-        className="w-full bg-gradient-to-r from-success/15 to-success/5 border border-success/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+        className="w-full bg-card border border-success/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
       >
         <Bike className="h-5 w-5 text-success shrink-0" />
         <div className="flex-1 min-w-0">
