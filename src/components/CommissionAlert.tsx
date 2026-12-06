@@ -212,8 +212,8 @@ const CommissionAlert = ({ storeId, storeName, onGoToFinance }: CommissionAlertP
                   {isBlocked
                     ? "Existem valores pendentes que bloquearam novos pedidos. Após a confirmação do pagamento, a situação da loja será reavaliada automaticamente."
                     : (isFeeOnly
-                        ? "Você possui taxas de entrega e PDV pendentes de vendas pagas fora do PIX online."
-                        : "Você possui taxas e comissões pendentes de vendas pagas fora do PIX online.")}
+                        ? "Você possui taxas de entrega e PDV pendentes de vendas recebidas direto pela loja."
+                        : "Você possui taxas e comissões pendentes de vendas recebidas direto pela loja.")}
                 </p>
                 <p>
                   {isFeeOnly

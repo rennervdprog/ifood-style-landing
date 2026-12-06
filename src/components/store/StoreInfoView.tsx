@@ -82,13 +82,11 @@ function displayAddress(store: any): string {
 /** Métodos aceitos a partir das configurações da loja (mesma leitura da vitrine atual). */
 function paymentMethods(store: any): { label: string; badge: string; badgeBg: string }[] {
   const s = (store?.settings || {}) as Record<string, any>;
-  const pixOnline = s.accept_pix_online === true;
   const pixMachine = s.accept_pix_machine === true;
   const card = s.accept_card !== false;
   const cash = s.accept_cash !== false;
   const methods: { label: string; badge: string; badgeBg: string }[] = [];
   // Selos nas cores do app (PaymentBadge do KMP).
-  if (pixOnline) methods.push({ label: "Pix online", badge: "PIX", badgeBg: "#32BCAD" });
   if (pixMachine) methods.push({ label: "Pix na maquininha", badge: "PIX", badgeBg: "#32BCAD" });
   if (card) methods.push({ label: "Cartão", badge: "CA", badgeBg: "#9E9E9E" });
   if (cash) methods.push({ label: "Dinheiro", badge: "R$", badgeBg: "#4CAF50" });

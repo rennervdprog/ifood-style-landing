@@ -13,7 +13,7 @@ export default function ComoFuncionaCobranca() {
             <p><strong>Mensalidade do plano:</strong> é cobrada uma vez por mês, conforme seu plano, período de gratuidade e próximo vencimento exibidos acima.</p>
             <p><strong>{FINANCE_COPY.outstandingTitle}:</strong> podem incluir taxa de plataforma nas entregas, comissão do plano e taxa de PDV, conforme a forma de pagamento e os recursos utilizados.</p>
             <p><strong>Cobrança semanal:</strong> {weeklyChargeRuleText()}</p>
-            <p><strong>Importante:</strong> pedidos pagos por PIX online seguem o fluxo de pagamento online; os custos de vendas pagas em dinheiro, cartão na entrega ou PIX maquininha podem aparecer neste ciclo.</p>
+            <p><strong>Importante:</strong> O cliente paga direto à loja — Pix Direto, dinheiro ou cartão na entrega — então os R$ 0,99 de cada entrega acumulam neste ciclo até a cobrança semanal.</p>
             <p className="pt-1 text-amber-700 dark:text-amber-400 font-medium">⚠️ {blockingRuleText()}</p>
           </div>
         </div>
