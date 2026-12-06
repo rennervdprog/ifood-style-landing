@@ -14,7 +14,7 @@ const OPERATORS = [
   { id: "op-joao", name: "João", active: true, role: "gerente" },
 ];
 
-const rpcMock = vi.fn(async (name: string) => {
+const rpcMock = vi.fn(async (name: string, _params?: any) => {
   if (name === "pdv_list_operators") return { data: OPERATORS, error: null };
   return { data: null, error: null };
 });
