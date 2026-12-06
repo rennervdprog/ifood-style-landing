@@ -72,7 +72,9 @@ describe("RecebidoNoMesCard (item 22)", () => {
   it("não desconta a taxa PIX extinta: 2 pedidos Pix de R$ 100 mostram R$ 200,00", async () => {
     renderWithQuery(<RecebidoNoMesCard storeId="loja-1" />);
     expect(await screen.findByText("Recebido no mês (líquido)")).toBeInTheDocument();
-    expect(screen.getByText("R$ 200,00")).toBeInTheDocument();
+    // findByText: o valor só aparece quando a query resolve (antes disso
+    // o card mostra skeleton — o rótulo acima é estático e não prova nada).
+    expect(await screen.findByText("R$ 200,00")).toBeInTheDocument();
     expect(screen.getByText(/2 pedidos entregues/)).toBeInTheDocument();
     // O fantasma: 2 × R$ 1,99 = R$ 3,98 a menos (R$ 196,02).
     expect(screen.queryByText(/196,02/)).not.toBeInTheDocument();
@@ -84,8 +86,9 @@ describe("FinanceResult — DRE (item 22)", () => {
   it("não desconta a taxa PIX extinta e rotula a base", async () => {
     renderWithQuery(<FinanceResult storeId="loja-1" storeName="Loja Teste" />);
     expect(await screen.findByText(/Resultado do período — DRE simplificado/)).toBeInTheDocument();
-    // "Vendeu" = R$ 200,00 (2 pedidos de R$ 100).
-    expect(screen.getByText("R$ 200,00")).toBeInTheDocument();
+    // "Vendeu" = R$ 200,00 (2 pedidos de R$ 100) — findByText porque a
+    // linha só aparece quando a query de pedidos resolve (antes, spinner).
+    expect(await screen.findByText("R$ 200,00")).toBeInTheDocument();
     // Taxas da plataforma: sem entrega com taxa, sem comissão e sem Pix.
     const label = screen.getByText(/Taxas da plataforma ItaSuper/);
     expect(label.closest("div.flex")).toHaveTextContent("R$ 0,00");
