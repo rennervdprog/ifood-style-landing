@@ -117,6 +117,12 @@ export const PdvTableSelector = ({
           {!active && <Check className="h-3.5 w-3.5 ml-auto text-primary" />}
         </button>
 
+        {tables.length === 0 && looseTabs.length === 0 && (
+          <p className="px-3 py-3 text-xs text-muted-foreground text-center border-b">
+            Nenhuma mesa cadastrada
+          </p>
+        )}
+
         {tables.length > 0 && (
           <div className="p-2 border-b">
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">

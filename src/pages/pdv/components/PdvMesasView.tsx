@@ -52,7 +52,7 @@ const STATUS_META: Record<StatusKey, {
     label: "Ocupada",
     icon: Utensils,
     border: "border-l-primary",
-    bg: "bg-primary/5 hover:bg-primary/10 border-primary/30",
+    bg: "border-primary/30 hover:bg-muted/40",
     chip: "bg-primary/15 text-primary",
     dot: "bg-primary",
   },
