@@ -179,7 +179,7 @@ export const PdvFechamentoScreen = ({
                   <PdvDenominationCount
                     onChange={(total, counts) => {
                       setDenominationCounts(counts);
-                      if (total > 0) setClosingAmount(total.toFixed(2).replace(".", ","));
+                      if (total > 0) setClosingAmount(formatBRLDisplay(total));
                     }}
                   />
                 </div>

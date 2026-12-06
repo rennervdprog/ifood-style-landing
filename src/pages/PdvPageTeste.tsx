@@ -22,7 +22,7 @@ import { useStorePdvAccess, useAddonsFlag } from "@/hooks/useStorePdvAccess";
 import PdvUpsellScreen from "@/components/pdv/PdvUpsellScreen";
 import { toast } from "sonner";
 import { formatBRL, addMoney, sumMoney, subtractMoney } from "@/lib/utils";
-import { parseBRL } from "@/hooks/useBRLInput";
+import { parseBRL, formatBRLDisplay } from "@/hooks/useBRLInput";
 import { printPdvReceipt, printMovementReceipt, printZReport } from "@/lib/thermalPrint";
 import {
   ArrowLeft, Search, Plus, Minus, Trash2,
@@ -385,7 +385,7 @@ const PdvPageTeste = () => {
     if (!isApparel) return;
     if (apparelCredit) {
       setDiscountType("R$");
-      setDiscountInput(apparelCredit.amount.toFixed(2).replace(".", ","));
+      setDiscountInput(formatBRLDisplay(apparelCredit.amount));
       setShowDiscount(true);
     } else {
       // Se o desconto vigente veio do vale, limpa
