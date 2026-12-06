@@ -181,7 +181,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryKey: ["pdv-relatorio-operators", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
-        .select("amount, created_by, operator_id, orders!inner(status)")
+        .select("amount, created_by, operator_id, order_id, orders!inner(status)")
         .eq("store_id", storeId)
         .eq("type", "sale")
         .eq("orders.status", "finalizado");
@@ -190,17 +190,21 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       if (sessionId) q = q.eq("session_id", sessionId);
       const { data } = await q;
       const rows = (data || []) as any[];
-      const map: Record<string, { key: string; operator_id: string | null; user_id: string | null; total: number; count: number }> = {};
+      const map: Record<string, { key: string; operator_id: string | null; user_id: string | null; total: number; orderIds: Set<string>; semPedido: number }> = {};
       rows.forEach((m) => {
         const key = m.operator_id || m.created_by || "sem-operador";
         if (!map[key]) map[key] = {
           key,
           operator_id: m.operator_id || null,
           user_id: m.operator_id ? null : (m.created_by || null),
-          total: 0, count: 0,
+          total: 0, orderIds: new Set<string>(), semPedido: 0,
         };
         map[key].total += Number(m.amount || 0);
-        map[key].count += 1;
+        // D8 (Fase 4): o ranking conta PEDIDOS, não pernas de pagamento —
+        // venda dividida gera um movimento por método, mas é uma venda só.
+        // Mesmo critério do `stats.count` e do comparativo anterior.
+        if (m.order_id) map[key].orderIds.add(m.order_id);
+        else map[key].semPedido += 1;
       });
       const opIds = Object.values(map).map((o) => o.operator_id).filter(Boolean) as string[];
       const userIds = Object.values(map).map((o) => o.user_id).filter(Boolean) as string[];
@@ -219,7 +223,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         .map((o) => ({
           user_id: o.key,
           total: o.total,
-          count: o.count,
+          count: o.orderIds.size + o.semPedido,
           name: names[o.operator_id || o.user_id || ""] || "Sem operador",
         }))
         .sort((a, b) => b.total - a.total);
@@ -233,7 +237,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryFn: async () => {
        let q = (supabase as any)
         .from("orders")
-        .select("id, subtotal, total_price, pdv_discount, payment_method, created_at, commission_rate, pdv_session_id, status, order_items(quantity, unit_price, products(name))")
+        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, order_items(quantity, unit_price, products(name))")
         .eq("store_id", storeId)
         .eq("order_source" as any, "pdv")
         .order("created_at", { ascending: false });
@@ -355,9 +359,21 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         byPayment[k] = (byPayment[k] || 0) + Number(m.amount || 0);
       });
     } else {
+      // D8 (Fase 4): sem movimentos, o split vive em `payments` (pernas do
+      // pedido). Distribuir por perna em vez de colapsar o total inteiro no
+      // método principal. Pedido sem `payments` (legado) mantém o
+      // comportamento antigo: total no método principal.
       validOrders.forEach(o => {
-        const k = o.payment_method || "outros";
-        byPayment[k] = (byPayment[k] || 0) + Number(o.total_price || 0);
+        const legs = Array.isArray((o as any).payments) ? (o as any).payments : [];
+        if (legs.length > 0) {
+          legs.forEach((p: any) => {
+            const k = p?.method || "outros";
+            byPayment[k] = (byPayment[k] || 0) + Number(p?.amount || 0);
+          });
+        } else {
+          const k = o.payment_method || "outros";
+          byPayment[k] = (byPayment[k] || 0) + Number(o.total_price || 0);
+        }
       });
     }
 
@@ -991,3 +1007,4 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     </>
   );
 };
+
