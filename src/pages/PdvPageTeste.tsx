@@ -1918,6 +1918,7 @@ const PdvPageTeste = () => {
           cart={cart}
           subtotal={subtotal}
           discountAmount={discountAmount}
+          sessionId={currentSession?.id}
           onSuccess={() => { clearSaleCart(); }}
         />
       )}
