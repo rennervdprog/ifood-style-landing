@@ -136,7 +136,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           <button
             onClick={() => navigate("/admin")}
             aria-label="Voltar"
-            className="p-2 -ml-2 rounded-xl hover:bg-muted transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="p-2 -ml-2 rounded-xl hover:bg-muted transition-colors min-h-11 min-w-11 flex items-center justify-center"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
@@ -165,7 +165,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 ? [0, 1].map((i) => (
                     <div
                       key={i}
-                      className="w-full min-h-[64px] rounded-2xl border border-border bg-card p-3 flex items-center gap-3 animate-pulse"
+                      className="w-full min-h-16 rounded-2xl border border-border bg-card p-3 flex items-center gap-3 animate-pulse"
                     >
                       <div className="w-11 h-11 rounded-full bg-muted shrink-0" />
                       <div className="flex-1 space-y-2">
@@ -179,7 +179,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                     return (
                       <div
                         key={op.id}
-                        className={`w-full min-h-[64px] rounded-2xl flex items-stretch transition-all ${
+                        className={`w-full min-h-16 rounded-2xl flex items-stretch transition-all ${
                           selected
                             ? "border-2 border-primary bg-card"
                             : "border-2 border-border bg-card hover:bg-muted/40"
@@ -245,7 +245,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             <button
               type="button"
               onClick={() => setPinOpen(true)}
-              className="w-full min-h-[48px] text-left rounded-2xl border border-primary/30 bg-card p-4 flex items-start gap-3 hover:bg-muted/40 transition-colors"
+              className="w-full min-h-12 text-left rounded-2xl border border-primary/30 bg-card p-4 flex items-start gap-3 hover:bg-muted/40 transition-colors"
             >
               <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
                 <Shield className="h-4 w-4 text-primary" />
@@ -275,7 +275,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                   }}
                   placeholder="0,00"
                   aria-label="Troco inicial"
-                  className="w-full pl-10 pr-4 py-4 bg-muted/40 rounded-xl text-[22px] font-extrabold text-center text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full pl-10 pr-4 py-4 bg-muted/40 rounded-xl text-2xl font-extrabold text-center text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
               <div className="flex gap-2 justify-center">
@@ -298,7 +298,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             type={operator ? "submit" : "button"}
             disabled={loading}
             onClick={operator ? undefined : (e) => { e.preventDefault(); setPinOpen(true); }}
-            className="w-full h-14 bg-primary text-primary-foreground font-extrabold text-base rounded-2xl flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 disabled:opacity-60"
+            className="w-full h-14 bg-primary text-primary-foreground font-extrabold text-base rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 disabled:opacity-60"
           >
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Unlock className="h-5 w-5" />}
             {operator ? "Abrir caixa" : "Selecione o operador"}
@@ -314,7 +314,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
               <button
                 type="button"
                 onClick={onViewReports}
-                className="w-full h-14 bg-card border border-border hover:border-primary/40 hover:bg-muted/40 text-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all"
+                className="w-full h-14 bg-card border border-border hover:border-primary/40 hover:bg-muted/40 text-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-all"
               >
                 <BarChart3 className="h-5 w-5 text-primary" />
                 Ver relatórios
@@ -329,7 +329,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             <button
               type="button"
               onClick={onViewPlan}
-              className="w-full h-14 bg-card border border-border hover:border-primary/40 hover:bg-muted/40 text-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all"
+              className="w-full h-14 bg-card border border-border hover:border-primary/40 hover:bg-muted/40 text-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-all"
             >
               <CreditCard className="h-5 w-5 text-primary" />
               Meu Plano & Mensalidades
@@ -340,7 +340,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             <SignOutConfirm redirectTo="/portal-parceiro">
               <button
                 type="button"
-                className="w-full h-14 bg-card border border-border hover:border-destructive/40 hover:bg-destructive/5 text-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all"
+                className="w-full h-14 bg-card border border-border hover:border-destructive/40 hover:bg-destructive/5 text-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-all"
               >
                 <LogOut className="h-5 w-5 text-destructive" />
                 Sair da conta

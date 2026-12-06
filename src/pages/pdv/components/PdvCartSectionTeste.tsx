@@ -151,7 +151,7 @@ export const PdvCartSectionTeste = ({
               selecionada — sem ele, a mesa ocupada só pela seleção ficava presa. */}
           {(!cartEmpty || selectedTabId) && (
             <button onClick={handleClearSale} aria-label="Limpar venda" title="Limpar venda (ESC)"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
+              className="min-w-11 min-h-11 flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
               <RotateCcw className="h-4 w-4 text-muted-foreground" />
             </button>
           )}
@@ -202,7 +202,7 @@ export const PdvCartSectionTeste = ({
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>
             {/* removeItem(idx) — índice da linha, não do produto */}
             <button onClick={() => { setPendingRemoveIndex(idx); setGatePurpose("remove"); }} aria-label="Remover item"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0">
+              className="min-w-11 min-h-11 flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0">
               <X className="h-5 w-5" />
             </button>
           </div>

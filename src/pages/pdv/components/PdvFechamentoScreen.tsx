@@ -122,7 +122,7 @@ export const PdvFechamentoScreen = ({
     return (
       <div className="flex flex-col items-center shrink-0">
         <div
-          className={`w-[30px] h-[30px] rounded-full flex items-center justify-center text-sm font-extrabold transition-all ${
+          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-extrabold transition-all ${
             s === "done"
               ? "bg-green-600 text-white"
               : s === "now"
@@ -155,7 +155,7 @@ export const PdvFechamentoScreen = ({
         {/* Stepper */}
         <div className="flex flex-col">
           {/* Passo 1 — Quanto tem na gaveta? */}
-          <div className="flex gap-3.5">
+          <div className="flex gap-4">
             {renderStepDot(1)}
             <div className="flex-1 pb-6">
               <p className="text-base font-bold">Quanto tem na gaveta?</p>
@@ -173,7 +173,7 @@ export const PdvFechamentoScreen = ({
                         const n = Number(digits) / 100;
                         setClosingAmount(n === 0 ? "0,00" : formatBRLDisplay(n));
                       }}
-                      className="w-full pl-11 pr-4 py-4 bg-card border-2 border-border rounded-2xl text-[22px] font-extrabold text-center focus:outline-none focus:border-primary transition-colors"
+                      className="w-full pl-11 pr-4 py-4 bg-card border-2 border-border rounded-2xl text-2xl font-extrabold text-center focus:outline-none focus:border-primary transition-colors"
                     />
                   </div>
                   <PdvDenominationCount
@@ -185,14 +185,14 @@ export const PdvFechamentoScreen = ({
                 </div>
               )}
               {managerGateOpen && (
-                <p className="text-[26px] font-extrabold mt-2 tabular-nums">{formatBRL(parseBRL(closingAmount))}</p>
+                <p className="text-2xl font-extrabold mt-2 tabular-nums">{formatBRL(parseBRL(closingAmount))}</p>
               )}
             </div>
           </div>
-          <div className="w-0.5 bg-border ml-[27px] -mt-4 mb-0 h-4" />
+          <div className="w-0.5 bg-border ml-6 -mt-4 mb-0 h-4" />
 
           {/* Passo 2 — Confere com o esperado? */}
-          <div className="flex gap-3.5">
+          <div className="flex gap-4">
             {renderStepDot(2)}
             <div className="flex-1 pb-6">
               <p className="text-base font-bold">Confere com o esperado?</p>
@@ -234,20 +234,20 @@ export const PdvFechamentoScreen = ({
               </button>
             </div>
           </div>
-          <div className="w-0.5 bg-border ml-[27px] -mt-4 mb-0 h-4" />
+          <div className="w-0.5 bg-border ml-6 -mt-4 mb-0 h-4" />
 
           {/* Passo 3 — Gerente autoriza */}
-          <div className="flex gap-3.5">
+          <div className="flex gap-4">
             {renderStepDot(3)}
             <div className="flex-1 pb-6">
               <p className="text-base font-bold">Gerente autoriza</p>
               <p className="text-sm text-muted-foreground mt-0.5">PIN do gerente pra confirmar o fechamento.</p>
             </div>
           </div>
-          <div className="w-0.5 bg-border ml-[27px] -mt-4 mb-0 h-4" />
+          <div className="w-0.5 bg-border ml-6 -mt-4 mb-0 h-4" />
 
           {/* Passo 4 — Pronto */}
-          <div className="flex gap-3.5">
+          <div className="flex gap-4">
             {renderStepDot(4)}
             <div className="flex-1">
               <p className="text-base font-bold">Pronto!</p>

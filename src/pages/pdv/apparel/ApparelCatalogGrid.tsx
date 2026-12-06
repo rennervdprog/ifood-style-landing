@@ -300,7 +300,7 @@ function VariantMatrixSheet({
                         <button
                           onClick={() => handleCellClick(v)}
                           disabled={out}
-                          className={`w-full min-h-[52px] rounded-xl border-2 font-bold text-sm flex flex-col items-center justify-center transition-all active:scale-95 ${
+                          className={`w-full min-h-12 rounded-xl border-2 font-bold text-sm flex flex-col items-center justify-center transition-all active:scale-95 ${
                             out
                               ? "bg-red-500/5 border-red-500/20 text-red-500/40 cursor-not-allowed"
                               : inCart > 0
