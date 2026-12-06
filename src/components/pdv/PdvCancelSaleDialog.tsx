@@ -88,7 +88,7 @@ export function PdvCancelSaleDialog({
         <div className="p-5 space-y-4">
           <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-xs">
             <p className="font-bold text-red-600">Valor: {formatBRL(orderTotal)}</p>
-            <p className="text-muted-foreground mt-1">Ação registrada no auditoria com operador e motivo.</p>
+            <p className="text-muted-foreground mt-1">Ação registrada na auditoria com operador e motivo.</p>
           </div>
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase text-muted-foreground">Motivo</label>

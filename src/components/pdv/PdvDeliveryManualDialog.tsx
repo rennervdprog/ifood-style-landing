@@ -694,11 +694,11 @@ export function PdvDeliveryManualDialog({
               </div>
               {paymentMethod === "dinheiro" && (
                 <div>
-                  <Label>Troco para (opcional)</Label>
+                  <Label>Troco (opcional)</Label>
                   <Input
                     value={changeFor}
                     onChange={(e) => setChangeFor(e.target.value)}
-                    placeholder="Ex.: 50.00"
+                    placeholder="Ex.: 50,00"
                     inputMode="decimal"
                   />
                 </div>

@@ -74,7 +74,7 @@ export default function PdvTurnoConferenciaCard({
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
-            Conferência do turno
+            Relatório do turno
           </div>
           <Scale className="h-4 w-4 text-primary" />
         </div>
@@ -149,7 +149,7 @@ export default function PdvTurnoConferenciaCard({
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowDownLeft className="h-3 w-3 text-emerald-500" />
                   Vendas
-                  <span className="text-muted-foreground/70">
+                  <span className="text-muted-foreground">
                     ({resumo.salesCount} venda{resumo.salesCount !== 1 ? "s" : ""})
                   </span>
                 </span>
@@ -192,7 +192,7 @@ export default function PdvTurnoConferenciaCard({
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <Banknote className="h-3 w-3 text-primary" />
                   Saldo esperado
-                  <span className="text-muted-foreground/70">(abertura + dinheiro + suprimentos − sangrias)</span>
+                  <span className="text-muted-foreground">(abertura + dinheiro + suprimentos − sangrias)</span>
                 </span>
                 <span className="font-bold tabular-nums text-sm text-primary">
                   {formatBRL(resumo.saldoEsperado)}

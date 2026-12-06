@@ -225,7 +225,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
               onClick={addPayment}
               className="px-3 h-10 rounded-lg bg-primary text-primary-foreground font-bold text-xs flex items-center gap-1 active:scale-95 transition-transform"
             >
-              <Plus className="h-3.5 w-3.5" /> Add
+              <Plus className="h-3.5 w-3.5" /> Adicionar
             </button>
           </div>
           <p className="text-xs text-muted-foreground text-center">
