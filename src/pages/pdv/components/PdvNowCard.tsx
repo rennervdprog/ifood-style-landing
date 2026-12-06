@@ -66,12 +66,12 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
   const topProducts = data?.topProducts ?? [];
 
   return (
-    <div className="border-b border-border bg-gradient-to-r from-primary/5 via-background to-background px-3 py-2 shrink-0">
+    <div className="border-b border-border bg-background px-3 py-2 shrink-0">
       <div className="flex items-center gap-2 mb-2">
         <Activity className="h-3.5 w-3.5 text-primary" />
         <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Agora</span>
         <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> ao vivo
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> ao vivo
         </span>
       </div>
       <div className="grid grid-cols-3 gap-2 mb-2">

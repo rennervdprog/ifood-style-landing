@@ -69,7 +69,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
           </div>
         ) : isSuccess ? (
           (data?.length ?? 0) === 0 ? (
-            <div className="text-[12px] text-muted-foreground py-2">
+            <div className="text-xs text-muted-foreground py-2">
               Nenhuma movimentação de caixa neste mês.
             </div>
           ) : (
@@ -86,7 +86,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                         }`}
                       />
                       <div className="min-w-0">
-                        <div className="text-[12px] font-semibold truncate">
+                        <div className="text-xs font-semibold truncate">
                           {TYPE_LABELS[m.type as string] ?? m.type}
                           {m.payment_method && (
                             <span className="font-normal text-muted-foreground">
@@ -101,7 +101,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                       </div>
                     </div>
                     <span
-                      className={`text-[13px] font-bold tabular-nums shrink-0 ${
+                      className={`text-sm font-bold tabular-nums shrink-0 ${
                         inflow
                           ? "text-emerald-600 dark:text-emerald-400"
                           : "text-red-500"

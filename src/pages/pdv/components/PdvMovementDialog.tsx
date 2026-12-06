@@ -6,12 +6,12 @@ const REASONS: Record<"sangria" | "suprimento", { slug: string; label: string }[
     { slug: "cofre", label: "Cofre" },
     { slug: "despesa", label: "Despesa" },
     { slug: "fornecedor", label: "Pagto fornecedor" },
-    { slug: "retirada_dono", label: "Retirada dono" },
+    { slug: "retirada_dono", label: "Retirada do dono" },
     { slug: "outro", label: "Outro" },
   ],
   suprimento: [
     { slug: "troco_inicial", label: "Troco inicial" },
-    { slug: "reforco_troco", label: "Reforço de troco" },
+    { slug: "reforco_troco", label: "Suprimento" },
     { slug: "deposito", label: "Depósito" },
     { slug: "outro", label: "Outro" },
   ],
@@ -50,7 +50,7 @@ export const PdvMovementDialog = ({
         <div>
           <h3 className="font-black text-base capitalize">{type}</h3>
           <p className="text-xs text-muted-foreground">
-            {type === "sangria" ? "Retirada de dinheiro do caixa" : "Entrada de dinheiro no caixa"}
+            {type === "sangria" ? "Sangria — retirada de dinheiro do caixa" : "Entrada de dinheiro no caixa"}
           </p>
         </div>
       </div>
@@ -97,7 +97,7 @@ export const PdvMovementDialog = ({
           </label>
           <input
             type="text"
-            placeholder={type === "sangria" ? "Ex: Enviado ao cofre" : "Ex: Reforço de troco"}
+            placeholder={type === "sangria" ? "Ex: Enviado ao cofre" : "Ex: Suprimento"}
             value={movDesc} onChange={e => setMovDesc(e.target.value)}
             className="w-full mt-1.5 px-3 py-2.5 bg-muted/40 rounded-xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 border border-border/50"
           />

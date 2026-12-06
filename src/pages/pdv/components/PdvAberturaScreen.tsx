@@ -45,18 +45,24 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
   const [pinOpen, setPinOpen] = useState(false);
   const [operators, setOperators] = useState<PdvOperatorListItem[]>([]);
   const [loadingOperators, setLoadingOperators] = useState(false);
+  // Gap 3 (Fase 3): falha de rede ao listar operadores deixava a lista
+  // vazia sem mensagem — agora mostra o erro + retry, sem abrir o
+  // tutorial (fail-closed: hasManager segue true em caso de erro).
+  const [loadError, setLoadError] = useState(false);
   // Tutorial de primeiro acesso só aparece enquanto não existir gerente cadastrado.
   const [hasManager, setHasManager] = useState<boolean | null>(null);
   useEffect(() => {
     if (!storeId) return;
     let cancelled = false;
     setLoadingOperators(true);
+    setLoadError(false);
     (async () => {
       const { data, error } = await supabase.rpc("pdv_list_operators" as any, { _store_id: storeId } as any);
       if (cancelled) return;
-      if (error) { setHasManager(true); setLoadingOperators(false); return; } // fail-closed: não mostra tutorial em caso de erro
+      if (error) { setHasManager(true); setLoadError(true); setLoadingOperators(false); return; } // fail-closed: não mostra tutorial em caso de erro
       const list = ((((data as any[]) || []).filter((o: any) => o.active)) as PdvOperatorListItem[]);
       setOperators(list);
+      setLoadError(false);
       setHasManager(list.some((o) => o.active && o.role === "gerente"));
       setLoadingOperators(false);
     })();
@@ -68,17 +74,27 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<"gerente" | "operador">("operador");
   const [savingEdit, setSavingEdit] = useState(false);
+  // F5 (Fase 3): promover a gerente exige o PIN de um gerente antes de salvar.
+  const [pinGateOpen, setPinGateOpen] = useState(false);
 
   const reloadOperators = async () => {
     if (!storeId) return;
     const { data, error } = await supabase.rpc("pdv_list_operators" as any, { _store_id: storeId } as any);
-    if (error) return;
+    if (error) { setHasManager(true); setLoadError(true); return; }
     const list = ((((data as any[]) || []).filter((o: any) => o.active)) as PdvOperatorListItem[]);
     setOperators(list);
+    setLoadError(false);
     setHasManager(list.some((o) => o.active && o.role === "gerente"));
   };
 
-  const saveEdit = async () => {
+  // Gap 3: retry do carregamento de operadores — refaz o fetch de verdade.
+  const retryLoadOperators = async () => {
+    setLoadingOperators(true);
+    await reloadOperators();
+    setLoadingOperators(false);
+  };
+
+  const doSaveEdit = async () => {
     if (!editingOp || !storeId) return;
     if (editName.trim().length < 2) { toast.error("Nome muito curto"); return; }
     setSavingEdit(true);
@@ -101,6 +117,16 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
     } finally { setSavingEdit(false); }
   };
 
+  // F5 (Fase 3): promover a gerente exige o PIN de um gerente ANTES da RPC.
+  // Mesmo padrão da aba Operadores (PdvOperatorsManager). Mudar para
+  // "operador" não precisa de PIN; só a promoção a gerente.
+  const saveEdit = async () => {
+    if (!editingOp || !storeId) return;
+    if (editName.trim().length < 2) { toast.error("Nome muito curto"); return; }
+    if (editRole === "gerente") { setPinGateOpen(true); return; }
+    await doSaveEdit();
+  };
+
   const storeLabel = storeName || "";
 
   return (
@@ -115,7 +141,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             <ArrowLeft className="h-5 w-5" />
           </button>
         )}
-        <p className="text-[16px] font-bold text-foreground flex-1 truncate">{storeLabel || "Abrir o caixa"}</p>
+        <p className="text-base font-bold text-foreground flex-1 truncate">{storeLabel || "Abrir o caixa"}</p>
         <span className="text-xs font-bold text-muted-foreground">passo 1 de 2</span>
       </header>
 
@@ -129,7 +155,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           }}
         >
           <div>
-            <h1 className="text-[19px] font-extrabold text-foreground">Quem está no caixa?</h1>
+            <h1 className="text-lg font-extrabold text-foreground">Quem está no caixa?</h1>
             <p className="text-sm text-muted-foreground mt-1">Toque no seu nome e digite seu PIN.</p>
           </div>
 
@@ -155,7 +181,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                         key={op.id}
                         className={`w-full min-h-[64px] rounded-2xl flex items-stretch transition-all ${
                           selected
-                            ? "border-2 border-primary bg-primary/10"
+                            ? "border-2 border-primary bg-card"
                             : "border-2 border-border bg-card hover:bg-muted/40"
                         }`}
                       >
@@ -165,15 +191,14 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                           className="flex-1 min-w-0 p-3 flex items-center gap-3 text-left active:scale-[0.99] transition-all"
                         >
                           <div
-                            className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
-                            style={{ background: "linear-gradient(135deg,#FF6A00,#FF9A3D)" }}
+                            className="w-11 h-11 rounded-full bg-primary flex items-center justify-center shrink-0"
                           >
                             <span className="text-white text-lg font-extrabold">
                               {op.name.trim().charAt(0).toUpperCase()}
                             </span>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[15px] font-bold text-foreground truncate">{op.name}</p>
+                            <p className="text-base font-bold text-foreground truncate">{op.name}</p>
                             <p className="text-xs text-muted-foreground">{op.role === "gerente" ? "gerente" : "operador"}</p>
                           </div>
                           <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
@@ -197,13 +222,32 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             </div>
           )}
 
+          {storeId && loadError && !loadingOperators && (
+            <div
+              role="alert"
+              className="w-full rounded-2xl border border-border bg-card p-4 space-y-2"
+            >
+              <p className="text-sm font-bold text-foreground">Não foi possível carregar os operadores</p>
+              <p className="text-xs text-muted-foreground">
+                Verifique sua conexão e tente novamente. Sem a lista de operadores não dá para abrir o caixa.
+              </p>
+              <button
+                type="button"
+                onClick={retryLoadOperators}
+                className="h-10 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-black active:scale-[0.98] transition-all"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          )}
+
           {storeId && !operator && hasManager === false && (
             <button
               type="button"
               onClick={() => setPinOpen(true)}
-              className="w-full min-h-[48px] text-left rounded-2xl border border-primary/30 bg-primary/5 p-4 flex items-start gap-3 hover:bg-primary/10 transition-colors"
+              className="w-full min-h-[48px] text-left rounded-2xl border border-primary/30 bg-card p-4 flex items-start gap-3 hover:bg-muted/40 transition-colors"
             >
-              <div className="w-9 h-9 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
                 <Shield className="h-4 w-4 text-primary" />
               </div>
               <div className="flex-1 min-w-0 space-y-1">
@@ -218,7 +262,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           <div className="bg-card rounded-2xl border border-border p-5 space-y-4">
             <div className="space-y-3">
               <label className="text-sm font-bold text-foreground">
-                Fundo de troco
+                Troco inicial
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-bold text-muted-foreground">R$</span>
@@ -230,7 +274,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                     setOpeningAmount(n > 0 ? formatBRLDisplay(n) : "");
                   }}
                   placeholder="0,00"
-                  aria-label="Fundo de troco"
+                  aria-label="Troco inicial"
                   className="w-full pl-10 pr-4 py-4 bg-muted/40 rounded-xl text-[22px] font-extrabold text-center text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -367,6 +411,18 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           storeId={storeId}
           onClose={() => setPinOpen(false)}
           onLogin={(op) => { setOperator(op); setPinOpen(false); }}
+        />
+      )}
+
+      {/* F5 (Fase 3): gate de PIN de gerente antes de promover a gerente. */}
+      {storeId && (
+        <PdvOperatorLoginDialog
+          open={pinGateOpen}
+          storeId={storeId}
+          onClose={() => setPinGateOpen(false)}
+          onLogin={() => { setPinGateOpen(false); void doSaveEdit(); }}
+          requiredRole="gerente"
+          title="Autorização do gerente"
         />
       )}
     </div>

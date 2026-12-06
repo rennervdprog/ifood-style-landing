@@ -134,7 +134,7 @@ export const PdvCartSectionTeste = ({
   return (
   <div className={mobileScroll ? "flex flex-col min-h-0 overflow-visible" : "flex flex-col h-full min-h-0 overflow-hidden"}>
     {/* Cabeçalho */}
-    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-primary/40 bg-primary/5" : "border-border"}`}>
+    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-primary/40" : "border-border"}`}>
       <div className="flex items-center justify-between">
         <PdvTableSelector
           storeId={storeId}
@@ -176,7 +176,7 @@ export const PdvCartSectionTeste = ({
       ) : cart.map((item, idx) => (
         <div key={`${item.id}__${(item.addons||[]).map(a=>a.name).join(",")}__${item.metadata?.weight_grams ?? ""}__${idx}`} className="px-2.5 py-2 rounded-xl hover:bg-muted/30 group transition-colors">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0">
               <span className="text-xs font-black text-primary">
                 {item.metadata?.weight_grams
                   ? `${item.metadata.weight_grams}g`
@@ -196,7 +196,7 @@ export const PdvCartSectionTeste = ({
                 </p>
               )}
               {item.observations && !item.metadata?.weight_grams && (
-                <p className="text-xs text-amber-600 italic truncate">"{item.observations}"</p>
+                <p className="text-xs text-muted-foreground italic truncate">"{item.observations}"</p>
               )}
             </div>
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>

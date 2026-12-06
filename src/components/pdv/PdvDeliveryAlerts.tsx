@@ -108,7 +108,7 @@ export const PdvDeliveryAlerts = ({ storeId }: Props) => {
   return (
     <button
       onClick={() => navigate("/admin?tab=orders")}
-      className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-lg shadow-primary/30 ring-2 ring-primary/40 animate-pulse hover:scale-105 transition-transform"
+      className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-lg shadow-primary/30 ring-2 ring-primary/40 hover:scale-105 transition-transform"
     >
       <Bell className="h-5 w-5" />
       <span className="text-sm font-bold">

@@ -66,7 +66,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
     setTimeout(() => setJustAdded(false), 350);
   };
 
-  const priceStr = `R$ ${Number(product.price).toFixed(2).replace(".", ",")}`;
+  const priceStr = formatBRL(Number(product.price));
   const stockStr = hasStockControl
     ? isOutOfStock ? "esgotado" : `${stockQty} un`
     : "";
@@ -85,7 +85,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold text-foreground leading-[1.3] line-clamp-2">{product.name}</p>
-        <p className={`text-[15px] font-extrabold mt-0.5 ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
+        <p className={`text-base font-extrabold mt-0.5 ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
           {priceStr}
           {stockStr && <span className="font-medium text-muted-foreground"> · {stockStr}</span>}
           {isLowStock && <span className="font-bold text-primary"> · baixo!</span>}

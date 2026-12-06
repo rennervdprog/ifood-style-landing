@@ -42,7 +42,7 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500 bg-emerald-500/10" },
   maquininha_credito: { label: "Crédito",        icon: CreditCard, color: "text-blue-500 bg-blue-500/10" },
   maquininha_debito:  { label: "Débito",         icon: CreditCard, color: "text-indigo-500 bg-indigo-500/10" },
-  maquininha_pix:     { label: "PIX Maquininha", icon: Smartphone, color: "text-primary bg-primary/10" },
+  maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary bg-primary/10" },
 };
 
 const PAYMENT_COLORS: Record<string, string> = {
@@ -51,7 +51,7 @@ const PAYMENT_COLORS: Record<string, string> = {
   maquininha_debito: "#6366f1",
   maquininha_pix: "#FF6A00",
 };
-const PAYMENT_FALLBACK_COLORS = ["#6b7280", "#a855f7", "#ec4899", "#14b8a6", "#eab308"];
+const PAYMENT_FALLBACK_COLORS = ["#6b7280", "#737373", "#ec4899", "#14b8a6", "#FF6A00"];
 
 const getDateRange = (period: Period, custom?: { start: string; end: string }) => {
   const now = new Date();
@@ -480,7 +480,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     lines.push(`Ticket médio;${stats.avgTicket.toFixed(2)}`);
     lines.push(`Descontos;${stats.totalDiscount.toFixed(2)}`);
     lines.push(`Taxa de desconto;${stats.discountRate.toFixed(1)}%`);
-    lines.push(`Comissão plataforma;${stats.totalCommission.toFixed(2)}`);
+    lines.push(`Comissão da plataforma;${stats.totalCommission.toFixed(2)}`);
     lines.push("");
     // 4.7: comparativo vs período anterior (só no modo período, onde prevData existe)
     if (!isDrillDown && prevData) {
@@ -490,7 +490,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       lines.push(`Faturamento anterior;${prevData.total.toFixed(2)}`);
       lines.push(`Variação faturamento;${varPct(stats.totalSales, prevData.total)}`);
       lines.push(`Vendas anteriores;${prevData.count}`);
-      lines.push(`Variação vendas;${varPct(stats.count, prevData.count)}`);
+      lines.push(`Variação pedidos;${varPct(stats.count, prevData.count)}`);
       lines.push(`Ticket médio anterior;${prevData.avg.toFixed(2)}`);
       lines.push(`Variação ticket médio;${varPct(stats.avgTicket, prevData.avg)}`);
       lines.push("");
@@ -534,7 +534,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         lines.push(`${String(hour).padStart(2, "0")}:00;${count}`);
       });
       if (stats.peakHour) {
-        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${stats.peakHour.count} vendas)`);
+        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${stats.peakHour.count} pedidos)`);
       }
     }
     const csv = "\uFEFF" + lines.join("\n");
@@ -669,7 +669,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 <p className="text-xs font-bold text-red-500">Data inicial maior que a final.</p>
               )}
               {period === "custom" && (!customStart || !customEnd) && (
-                <p className="text-xs font-bold text-amber-600">Selecione as duas datas — sem elas, são exibidos os dados de hoje.</p>
+                <p className="text-xs font-bold text-primary">Selecione as duas datas — sem elas, são exibidos os dados de hoje.</p>
               )}
             </div>
           )}
@@ -711,7 +711,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 </div>
                 <p className="text-xl font-black tabular-nums text-primary">{formatBRL(stats.totalSales)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                  {stats.count} venda{stats.count !== 1 ? "s" : ""}
+                  {stats.count} pedido{stats.count !== 1 ? "s" : ""}
                   {!sessionId && (
                     <VariationBadge current={stats.count} previous={prevData?.count ?? 0} />
                   )}
@@ -729,7 +729,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   )}
                 </div>
                 <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.avgTicket)}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">por venda</p>
+                <p className="text-xs text-muted-foreground mt-0.5">por pedido</p>
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
@@ -744,10 +744,9 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
                   <ArrowUpRight className="h-3.5 w-3.5 text-primary" />
-                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Comissão</p>
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Comissão da plataforma</p>
                 </div>
                 <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalCommission)}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">plataforma</p>
               </div>
             </div>
 
@@ -857,7 +856,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   <Clock className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Horário de Pico</h3>
                   <span className="text-xs bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full ml-auto tabular-nums">
-                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {stats.peakHour.count} vendas
+                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {stats.peakHour.count} pedidos
                   </span>
                 </div>
                 <div className="h-36">
@@ -900,13 +899,13 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
             {stats.topProducts.length > 0 && (
               <div className="bg-card border border-border rounded-2xl p-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <Trophy className="h-4 w-4 text-amber-500" />
+                  <Trophy className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Ranking de Produtos</h3>
                   <span className="text-xs text-muted-foreground ml-auto">Curva ABC</span>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
                   <span className="text-emerald-600 font-bold">A</span> = 80% da receita ·{" "}
-                  <span className="text-amber-500 font-bold">B</span> = 15% ·{" "}
+                  <span className="text-foreground font-bold">B</span> = 15% ·{" "}
                   <span className="text-red-400 font-bold">C</span> = 5%
                 </p>
 
@@ -914,7 +913,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   {(expandProducts ? stats.topProducts : stats.topProducts.slice(0, 5)).map((p, i) => {
                     const abcColors: Record<string, string> = {
                       A: "bg-emerald-500/15 text-emerald-600 border-emerald-500/30",
-                      B: "bg-amber-500/15 text-amber-600 border-amber-500/30",
+                      B: "bg-muted text-foreground border-border",
                       C: "bg-red-400/15 text-red-500 border-red-400/30",
                     };
                     const maxRevenue = stats.topProducts[0]?.revenue || 1;
@@ -929,7 +928,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                             <span className={`text-xs font-black px-1 py-0.5 rounded border ${abcColors[p.abc]}`}>{p.abc}</span>
                           </div>
                           <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
-                            <div className="h-full bg-amber-500/70 rounded-full" style={{ width: `${pct}%` }} />
+                            <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
                           </div>
                         </div>
                         <div className="text-right shrink-0">
@@ -970,7 +969,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 mb-0.5">
                             <p className="text-xs font-semibold text-foreground truncate">{o.name}</p>
-                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{o.count} vendas</span>
+                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{o.count} pedidos</span>
                           </div>
                           <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
                             <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />

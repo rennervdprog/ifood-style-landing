@@ -52,7 +52,7 @@ const STATUS_META: Record<StatusKey, {
     label: "Ocupada",
     icon: Utensils,
     border: "border-l-primary",
-    bg: "bg-primary/5 hover:bg-primary/10 border-primary/30",
+    bg: "border-primary/30 hover:bg-muted/40",
     chip: "bg-primary/15 text-primary",
     dot: "bg-primary",
   },
@@ -193,7 +193,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
 
                     {tab ? (
                       <div className="space-y-0.5">
-                        <div className="text-[15px] font-black tabular-nums leading-tight">
+                        <div className="text-base font-black tabular-nums leading-tight">
                           {formatBRL(tot?.total ?? 0)}
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -235,7 +235,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                       <span className="font-black text-sm">{tab.code ? `#${tab.code}` : "Comanda"}</span>
                       <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                     </div>
-                    <div className="text-[15px] font-black tabular-nums mt-1">
+                    <div className="text-base font-black tabular-nums mt-1">
                       {formatBRL(tot?.total ?? 0)}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
@@ -715,7 +715,7 @@ function TabDrawer({
               disabled={items.length === 0 || !session}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
-              <Receipt className="h-4 w-4" /> Fechar {formatBRL(total)}
+              <Receipt className="h-4 w-4" /> Fechar comanda {formatBRL(total)}
             </button>
           </div>
           {!session && (
@@ -837,7 +837,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
   ] as const;
 
   return (
-    <ModalShell title={`Fechar — ${formatBRL(finalTotal)}`} onClose={onClose}>
+    <ModalShell title={`Fechar comanda — ${formatBRL(finalTotal)}`} onClose={onClose}>
       <label className="block text-xs font-bold mb-2">Forma de pagamento</label>
       <div className="grid grid-cols-2 gap-1.5 mb-4">
         {METHODS.map((m) => (
@@ -896,7 +896,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
         className="w-full bg-primary text-primary-foreground rounded-md py-2 text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-2"
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-        Confirmar pagamento
+        Confirmar recebimento
       </button>
 
       {/* Autorização do gerente para desconto alto no fechamento da comanda */}

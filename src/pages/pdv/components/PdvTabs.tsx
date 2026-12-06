@@ -62,7 +62,7 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
       aria-label="Cozinha (KDS)"
       title="Cozinha (KDS)"
       onClick={() => navigate("/admin/pdv/kds")}
-      className="flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+      className="flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
     >
       <ChefHat className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Cozinha</span>
     </button>

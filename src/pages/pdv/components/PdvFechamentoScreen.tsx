@@ -143,7 +143,7 @@ export const PdvFechamentoScreen = ({
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="flex-1">
-          <p className="text-base font-bold">Fechar o caixa</p>
+          <p className="text-base font-bold">Fechar caixa</p>
           <p className="text-xs text-muted-foreground">
             Aberto às {currentSession && new Date(currentSession.opened_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </p>
@@ -158,8 +158,8 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(1)}
             <div className="flex-1 pb-6">
-              <p className="text-[15px] font-bold">Quanto tem na gaveta?</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">Conte o dinheiro e digite o valor.</p>
+              <p className="text-base font-bold">Quanto tem na gaveta?</p>
+              <p className="text-sm text-muted-foreground mt-0.5">Conte o dinheiro e digite o valor.</p>
               {!managerGateOpen && (
                 <div className="mt-3 space-y-3">
                   <div className="relative">
@@ -179,7 +179,7 @@ export const PdvFechamentoScreen = ({
                   <PdvDenominationCount
                     onChange={(total, counts) => {
                       setDenominationCounts(counts);
-                      if (total > 0) setClosingAmount(total.toFixed(2).replace(".", ","));
+                      if (total > 0) setClosingAmount(formatBRLDisplay(total));
                     }}
                   />
                 </div>
@@ -195,13 +195,13 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(2)}
             <div className="flex-1 pb-6">
-              <p className="text-[15px] font-bold">Confere com o esperado?</p>
+              <p className="text-base font-bold">Confere com o esperado?</p>
               {!blindClose ? (
-                <p className="text-[13px] text-muted-foreground mt-0.5">
+                <p className="text-sm text-muted-foreground mt-0.5">
                   O sistema esperava <b className="text-foreground">{formatBRL(saldoEsperado)}</b>.
                 </p>
               ) : (
-                <p className="text-[13px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-1.5">
                   <EyeOff className="h-3.5 w-3.5" /> Fechamento cego: o esperado está oculto.
                 </p>
               )}
@@ -240,8 +240,8 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(3)}
             <div className="flex-1 pb-6">
-              <p className="text-[15px] font-bold">Gerente autoriza</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">PIN do gerente pra confirmar o fechamento.</p>
+              <p className="text-base font-bold">Gerente autoriza</p>
+              <p className="text-sm text-muted-foreground mt-0.5">PIN do gerente pra confirmar o fechamento.</p>
             </div>
           </div>
           <div className="w-0.5 bg-border ml-[27px] -mt-4 mb-0 h-4" />
@@ -250,8 +250,8 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-3.5">
             {renderStepDot(4)}
             <div className="flex-1">
-              <p className="text-[15px] font-bold">Pronto!</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">Resumo do turno salvo.</p>
+              <p className="text-base font-bold">Pronto!</p>
+              <p className="text-sm text-muted-foreground mt-0.5">Resumo do turno salvo.</p>
             </div>
           </div>
         </div>
@@ -267,12 +267,11 @@ export const PdvFechamentoScreen = ({
               <div className="bg-muted/40 rounded-xl p-3">
                 <p className="text-xs text-muted-foreground uppercase font-semibold">Total vendido</p>
                 <p className="text-xl font-extrabold">{formatBRL(sessionSummary?.total_sales ?? 0)}</p>
-                <p className="text-xs text-muted-foreground">{sessionSummary?.total_orders ?? 0} vendas</p>
+                <p className="text-xs text-muted-foreground">{sessionSummary?.total_orders ?? 0} pedido{sessionSummary?.total_orders !== 1 ? "s" : ""}</p>
               </div>
               <div className="bg-muted/40 rounded-xl p-3">
-                <p className="text-xs text-muted-foreground uppercase font-semibold">Abertura</p>
+                <p className="text-xs text-muted-foreground uppercase font-semibold">Troco inicial</p>
                 <p className="text-xl font-extrabold">{formatBRL(currentSession?.opening_amount ?? 0)}</p>
-                <p className="text-xs text-muted-foreground">troco inicial</p>
               </div>
               {turnoSangrias > 0 && (
                 <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3">

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getFunctionErrorMessage } from "@/lib/functionError";
 import { useQueryClient } from "@tanstack/react-query";
+import { formatBRL } from "@/lib/utils";
 
 interface Props {
   storeId: string;
@@ -71,7 +72,7 @@ export default function PdvUpsellScreen({ storeId, monthlyPrice, onBack }: Props
 
           <div className="rounded-xl bg-muted/40 p-4">
             <div className="text-3xl font-black text-primary">
-              R$ {monthlyPrice.toFixed(2).replace(".", ",")}
+              {formatBRL(monthlyPrice)}
               <span className="text-sm font-medium text-muted-foreground">/mês</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">

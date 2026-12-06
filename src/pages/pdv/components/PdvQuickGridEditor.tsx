@@ -149,6 +149,9 @@ export function PdvQuickGridEditor({ storeId }: { storeId: string }) {
                   <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">Cor das categorias</p>
                 </div>
                 <div className="space-y-2">
+                  {sections.length === 0 && (
+                    <p className="text-xs text-muted-foreground py-2">Nenhuma categoria</p>
+                  )}
                   {sections.map((s) => {
                     const cur = getSection(s);
                     return (
@@ -184,6 +187,9 @@ export function PdvQuickGridEditor({ storeId }: { storeId: string }) {
                   <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">Produtos</p>
                 </div>
                 <div className="space-y-1 max-h-[50vh] overflow-y-auto">
+                  {products.length === 0 && (
+                    <p className="text-xs text-muted-foreground py-2">Nenhum produto</p>
+                  )}
                   {products.map((p, i) => {
                     const cur = getProduct(p);
                     return (

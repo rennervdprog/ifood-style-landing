@@ -6,7 +6,7 @@ import {
   Receipt, Banknote, CreditCard, Smartphone, Loader2,
   Clock, ArrowDownCircle, ArrowUpCircle, ChevronRight,
   ChevronDown, Package, Lock, Unlock, BarChart3,
-  Ban, XCircle, Search, Undo2, CheckCircle2,
+  Ban, XCircle, Search, Undo2, CheckCircle2, Info,
 } from "lucide-react";
 import { PdvCancelSaleDialog } from "./PdvCancelSaleDialog";
 import { ApparelReturnDialog } from "@/pages/pdv/apparel/ApparelReturnDialog";
@@ -19,7 +19,7 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500" },
   maquininha_credito: { label: "Crédito",        icon: CreditCard, color: "text-blue-500" },
   maquininha_debito:  { label: "Débito",         icon: CreditCard, color: "text-indigo-500" },
-  maquininha_pix:     { label: "PIX Maquininha", icon: Smartphone, color: "text-primary" },
+  maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary" },
 };
 
 const formatTime = (iso: string) =>
@@ -190,6 +190,16 @@ export const PdvHistorico = ({
               </>
             )}
           </div>
+
+          {/* D7: os KPIs acima são calculados sobre a lista truncada em
+              `limit` — quando a lista enche, avisar que pode haver mais
+              movimentos fora da conta. */}
+          {!isLoading && movements.length === limit && (
+            <p className="flex items-center gap-1.5 text-xs text-foreground bg-card border border-border/50 rounded-lg px-2.5 py-1.5">
+              <Info className="h-3.5 w-3.5 shrink-0 text-primary" />
+              {`Exibindo os ${limit} mais recentes — os KPIs acima consideram só estes.`}
+            </p>
+          )}
         </div>
 
         <div className="px-3 pb-2 space-y-2">

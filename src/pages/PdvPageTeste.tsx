@@ -22,7 +22,7 @@ import { useStorePdvAccess, useAddonsFlag } from "@/hooks/useStorePdvAccess";
 import PdvUpsellScreen from "@/components/pdv/PdvUpsellScreen";
 import { toast } from "sonner";
 import { formatBRL, addMoney, sumMoney, subtractMoney } from "@/lib/utils";
-import { parseBRL } from "@/hooks/useBRLInput";
+import { parseBRL, formatBRLDisplay } from "@/hooks/useBRLInput";
 import { printPdvReceipt, printMovementReceipt, printZReport } from "@/lib/thermalPrint";
 import {
   ArrowLeft, Search, Plus, Minus, Trash2,
@@ -385,7 +385,7 @@ const PdvPageTeste = () => {
     if (!isApparel) return;
     if (apparelCredit) {
       setDiscountType("R$");
-      setDiscountInput(apparelCredit.amount.toFixed(2).replace(".", ","));
+      setDiscountInput(formatBRLDisplay(apparelCredit.amount));
       setShowDiscount(true);
     } else {
       // Se o desconto vigente veio do vale, limpa
@@ -1138,8 +1138,8 @@ const PdvPageTeste = () => {
           </div>
         ) : (
           <div className="max-w-sm text-center px-6 py-10">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-500/10 flex items-center justify-center">
-              <Lock className="h-8 w-8 text-amber-500" />
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-muted flex items-center justify-center">
+              <Lock className="h-8 w-8 text-muted-foreground" />
             </div>
             <h1 className="text-lg font-black text-foreground mb-1">PDV indisponível</h1>
             <p className="text-sm text-muted-foreground mb-5">
@@ -1342,7 +1342,7 @@ const PdvPageTeste = () => {
         <button
           type="button"
           onClick={() => setShowHalfHalf(true)}
-          className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+          className="w-full bg-card border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
           <Pizza className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
@@ -1356,7 +1356,7 @@ const PdvPageTeste = () => {
         <button
           type="button"
           onClick={() => setShowPastelBuilder(true)}
-          className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+          className="w-full bg-card border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
           <UtensilsCrossed className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
@@ -1382,7 +1382,7 @@ const PdvPageTeste = () => {
       <button
         type="button"
         onClick={() => setShowManualDelivery(true)}
-        className="w-full bg-gradient-to-r from-success/15 to-success/5 border border-success/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+        className="w-full bg-card border border-success/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
       >
         <Bike className="h-5 w-5 text-success shrink-0" />
         <div className="flex-1 min-w-0">
@@ -1918,6 +1918,7 @@ const PdvPageTeste = () => {
           cart={cart}
           subtotal={subtotal}
           discountAmount={discountAmount}
+          sessionId={currentSession?.id}
           onSuccess={() => { clearSaleCart(); }}
         />
       )}

@@ -252,9 +252,9 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
             </>
           )}
           {plan.isVip && (
-            <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 border border-amber-500/25 p-2.5">
-              <Crown className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-              <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed">
+            <div className="flex items-start gap-2 rounded-lg bg-muted border border-border p-2.5">
+              <Crown className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 <strong>Condições personalizadas</strong> — sua loja tem valores negociados diferentes do plano padrão. Os números abaixo já refletem o seu acordo.
               </p>
             </div>
@@ -271,7 +271,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 <PlanIcon className={`h-6 w-6 ${planAccent[plan.planType]}`} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Plano Atual</p>
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Plano Atual</p>
                 <h2 className="text-xl font-bold text-foreground truncate">{planLabels[plan.planType]}</h2>
                 <p className="text-xs text-muted-foreground truncate">{planSubtitles[plan.planType]}</p>
               </div>
@@ -281,7 +281,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 {plan.isInTrial ? `Período grátis · ${plan.trialDaysLeft} ${plan.trialDaysLeft === 1 ? "dia" : "dias"}` : "Ativo"}
               </Badge>
               {plan.isVip && (
-                <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 gap-1">
+                <Badge className="bg-primary text-primary-foreground border-transparent gap-1">
                   <Crown className="h-3 w-3" /> VIP
                 </Badge>
               )}
@@ -307,16 +307,16 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
           {/* Price summary — 2 big metrics */}
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-border/60 bg-muted/30 p-4">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Mensalidade</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Mensalidade</p>
               <p className="text-2xl font-bold text-foreground mt-1">
                 {plan.monthlyFee > 0 ? formatBRL(plan.monthlyFee) : "Grátis"}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {plan.monthlyFee > 0 ? "cobrada todo mês" : "sem mensalidade"}
               </p>
             </div>
             <div className="rounded-xl border border-border/60 bg-muted/30 p-4">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
                 {plan.isFixedPlan ? "Taxa por pedido PIX" : "Taxa por pedido"}
               </p>
               <p className="text-2xl font-bold text-foreground mt-1">
@@ -324,7 +324,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                   ? (plan.pixOperationalFee > 0 ? formatBRL(plan.pixOperationalFee) : "Grátis")
                   : plan.commissionRate > 0 ? `${plan.commissionRate}%` : "Grátis"}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {plan.isFixedPlan
                   ? (plan.pixOperationalFee > 0 ? "só em pedidos pagos via PIX" : "PIX sem taxa nesta loja")
                   : "sobre o subtotal"}
@@ -343,8 +343,8 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                   <p className="text-xs font-semibold text-foreground">
                     Taxa de entrega: {formatBRL(plan.platformDeliverySplit)} por pedido
                   </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                    Cobrada do <strong>cliente</strong> no checkout (não sai do seu caixa). Destinada à manutenção da infraestrutura, tecnologia e suporte da plataforma.
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                    Cobrada do <strong>cliente</strong> no checkout (não sai do seu caixa). Ex.: você cobra R$ 5 de entrega, o cliente paga R$ 5,99. Destinada à manutenção da infraestrutura, tecnologia e suporte da plataforma.
                   </p>
                 </div>
               </div>
@@ -358,7 +358,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-foreground">Sem taxa de plataforma na entrega</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                     Sua loja tem condição especial: o cliente paga exatamente a taxa que você define, sem acréscimo da plataforma.
                   </p>
                 </div>
@@ -375,7 +375,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-foreground">{nextBillingLabel}</p>
-                  <p className="text-[11px] text-muted-foreground truncate">{formatDateBR(effectiveNextBilling)}</p>
+                  <p className="text-xs text-muted-foreground truncate">{formatDateBR(effectiveNextBilling)}</p>
                 </div>
               </div>
               <p className="text-base font-bold text-foreground shrink-0">{formatBRL(plan.monthlyFee)}</p>
@@ -402,7 +402,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
             {(pendingCharge as any).pix_copy_paste ? (
               <div className="space-y-2">
                 <div className="rounded-lg bg-background border border-border p-2 max-h-20 overflow-auto">
-                  <p className="text-[10px] font-mono break-all text-muted-foreground">
+                  <p className="text-xs font-mono break-all text-muted-foreground">
                     {(pendingCharge as any).pix_copy_paste}
                   </p>
                 </div>
@@ -416,7 +416,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 </Button>
               </div>
             ) : (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Código PIX ainda não disponível — atualize em alguns segundos.
               </p>
             )}
@@ -441,7 +441,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-bold text-foreground">Troca de plano</p>
-                  <Badge variant="outline" className={`text-[10px] ${statusMeta[pendingRequest.status]?.color}`}>
+                  <Badge variant="outline" className={`text-xs ${statusMeta[pendingRequest.status]?.color}`}>
                     {statusMeta[pendingRequest.status]?.label}
                   </Badge>
                 </div>
@@ -451,10 +451,10 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                   <span className="font-semibold text-foreground">{planLabels[pendingRequest.requested_plan_type as StorePlanType]}</span>
                 </div>
                 {pendingRequest.status === "pending" && (
-                  <p className="text-[11px] text-muted-foreground mt-1">Aguardando aprovação do administrador</p>
+                  <p className="text-xs text-muted-foreground mt-1">Aguardando aprovação do administrador</p>
                 )}
                 {pendingRequest.admin_notes && pendingRequest.status !== "pending" && (
-                  <p className={`text-[11px] mt-1 ${statusMeta[pendingRequest.status]?.color}`}>
+                  <p className={`text-xs mt-1 ${statusMeta[pendingRequest.status]?.color}`}>
                     Nota: {pendingRequest.admin_notes}
                   </p>
                 )}
@@ -614,10 +614,10 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                             {opt.fee > 0 ? `${formatBRL(opt.fee)}/mês` : "Grátis"}
                           </p>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">{opt.tagline}</p>
+                        <p className="text-xs text-muted-foreground">{opt.tagline}</p>
                         <div className="flex flex-wrap gap-1 mt-1.5">
                           {opt.bullets.slice(0, 3).map(b => (
-                            <span key={b} className="text-[10px] bg-muted/60 text-muted-foreground px-1.5 py-0.5 rounded">
+                            <span key={b} className="text-xs bg-muted/60 text-muted-foreground px-1.5 py-0.5 rounded">
                               {b}
                             </span>
                           ))}
@@ -680,7 +680,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
       {/* ───────── HELP NOTE ───────── */}
       <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/30 border border-border/40">
         <Info className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-        <p className="text-[11px] text-muted-foreground leading-relaxed">
+        <p className="text-xs text-muted-foreground leading-relaxed">
           Dúvidas sobre seu plano? Entre em contato com o suporte. Trocas e cancelamentos são processados
           após aprovação do administrador.
         </p>

@@ -24,6 +24,14 @@ interface Props {
   subtotal: number;
   discountAmount: number;
   onSuccess: () => void;
+  /**
+   * D4 (Fase 3): id da sessão (turno) aberta no PDV. Quando presente, o
+   * pedido manual grava `pdv_session_id` e o movimento de venda em
+   * `pdv_movements`, e passa a aparecer no turno. Opcional: a tela de
+   * Pedidos (ManualOrderFlow) não tem sessão — sem ela, o pedido é
+   * criado como hoje (sem sessão, sem movimento).
+   */
+  sessionId?: string | null;
   /** Tela cheia (fluxo da tela de Pedidos). Padrão: janela central (PDV). */
   fullscreen?: boolean;
   /**
@@ -50,7 +58,7 @@ function formatPhoneBR(raw: string) {
 }
 
 export function PdvDeliveryManualDialog({
-  open, onClose, storeId, storeName, storeSettings, cart, subtotal, discountAmount, onSuccess, fullscreen, wizardSteps, onBackToItems,
+  open, onClose, storeId, storeName, storeSettings, cart, subtotal, discountAmount, onSuccess, sessionId, fullscreen, wizardSteps, onBackToItems,
 }: Props) {
   const queryClient = useQueryClient();
 
@@ -314,6 +322,8 @@ export function PdvDeliveryManualDialog({
           store_id: storeId,
           client_id: null,
           order_source: "manual",
+          // D4 (Fase 3): o pedido manual passa a pertencer ao turno aberto.
+          pdv_session_id: sessionId ?? null,
           subtotal,
           delivery_fee: quotedDeliveryFee,
           delivery_fee_absorbed_by_store: quotedStoreAbsorbedFee,
@@ -379,6 +389,28 @@ export function PdvDeliveryManualDialog({
         // "O produto X está esgotado." — mostrar o motivo, não o genérico.
         const stockReason = /O produto .* está esgotado\./.exec(itemsError.message || "")?.[0];
         throw new Error(stockReason || "Não foi possível salvar os itens do pedido. Tente de novo.");
+      }
+
+      // D4 (Fase 3): o pedido manual passa a aparecer no turno — movimento
+      // de venda na sessão aberta, mesmo formato do checkout do balcão
+      // (usePdvCheckout). Sem sessão aberta não há movimento (tela de
+      // Pedidos). Best-effort como no checkout: a falha do movimento não
+      // desfaz a venda — só fica registrada no console.
+      if (sessionId) {
+        const { error: movementError } = await supabase.from("pdv_movements" as any).insert({
+          session_id: sessionId,
+          store_id: storeId,
+          type: "sale",
+          amount: quotedFinalTotal,
+          payment_method: paymentMethod,
+          description: "Venda delivery manual",
+          order_id: order.id,
+        });
+        if (movementError) {
+          console.warn("[PDV] Pedido manual sem movimento no turno:", movementError);
+        } else {
+          queryClient.invalidateQueries({ queryKey: ["pdv-movements", sessionId] });
+        }
       }
 
       queryClient.invalidateQueries({ queryKey: ["store-orders", storeId] });
@@ -632,7 +664,7 @@ export function PdvDeliveryManualDialog({
                 {quoteGuidance && (
                   <p className="text-xs text-muted-foreground mt-1">{quoteGuidance}</p>
                 )}
-                <p className="mt-2 text-xs text-muted-foreground">{wizardSteps ? "A taxa é calculada pelo sistema com o endereço do cliente — não dá para mudar neste pedido." : "A taxa é definida pela cotação central da loja e não pode ser alterada manualmente neste pedido."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">A taxa é calculada pelo sistema com o endereço do cliente e não pode ser alterada neste pedido.</p>
               </div>
             </section>
 

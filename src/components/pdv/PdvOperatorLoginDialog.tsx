@@ -17,7 +17,7 @@ interface Props {
    * Usado para autorizar sangria acima do limite (Fase 2, item 8).
    */
   requiredRole?: "gerente";
-  /** Título alternativo (ex: "Autorização de gerente"). */
+  /** Título alternativo (ex: "Autorização do gerente"). */
   title?: string;
 }
 
@@ -209,7 +209,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
             <p className="text-sm font-black">
               {step === "create" ? "Cadastrar operador"
                 : step === "pin" ? selected?.name
-                : (title || (requiredRole === "gerente" ? "Autorização de gerente" : "Selecionar operador"))}
+                : (title || (requiredRole === "gerente" ? "Autorização do gerente" : "Selecionar operador"))}
             </p>
           </div>
           <button onClick={onClose} className="p-1 rounded hover:bg-muted"><X className="h-4 w-4" /></button>
@@ -323,7 +323,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
           <div className="p-5 space-y-4">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Shield className="h-4 w-4 text-primary" />
-              Autorização de gerente para cadastrar novo operador.
+              Autorização do gerente para cadastrar novo operador.
             </div>
             <input
               autoFocus

@@ -224,7 +224,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
           <CardContent className="p-3 sm:p-4">
             <div className="flex items-center gap-2 mb-1">
               <Wallet className="h-4 w-4 text-primary" />
-              <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">Saldo</p>
+              <p className="text-xs text-muted-foreground font-medium">Saldo</p>
             </div>
             <p className={cn("text-base sm:text-xl font-black tabular-nums", totals.balance >= 0 ? "text-foreground" : "text-destructive")}>
               {formatBRL(totals.balance)}
@@ -235,7 +235,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
           <CardContent className="p-3 sm:p-4">
             <div className="flex items-center gap-2 mb-1">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
-              <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">Receitas</p>
+              <p className="text-xs text-muted-foreground font-medium">Receitas</p>
             </div>
             <p className="text-base sm:text-xl font-black text-emerald-600 tabular-nums">{formatBRL(totals.income)}</p>
           </CardContent>
@@ -244,7 +244,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
           <CardContent className="p-3 sm:p-4">
             <div className="flex items-center gap-2 mb-1">
               <TrendingDown className="h-4 w-4 text-destructive" />
-              <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">Despesas</p>
+              <p className="text-xs text-muted-foreground font-medium">Despesas</p>
             </div>
             <p className="text-base sm:text-xl font-black text-destructive tabular-nums">{formatBRL(totals.expense)}</p>
           </CardContent>
@@ -253,7 +253,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
           <CardContent className="p-3 sm:p-4">
             <div className="flex items-center gap-2 mb-1">
               <Receipt className="h-4 w-4 text-primary" />
-              <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">Pendente no extrato</p>
+              <p className="text-xs text-muted-foreground font-medium">Pendente no extrato</p>
             </div>
             <p className="text-base sm:text-xl font-black text-primary tabular-nums">{formatBRL(totals.pending)}</p>
           </CardContent>
@@ -339,7 +339,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-muted-foreground">{totals.count} {totals.count === 1 ? "transação" : "transações"}</p>
+            <p className="text-xs text-muted-foreground">{totals.count} {totals.count === 1 ? "transação" : "transações"}</p>
             <Button size="sm" variant="outline" onClick={exportCSV} className="h-8 text-xs">
               <Download className="h-3.5 w-3.5 mr-1" /> Exportar CSV
             </Button>
@@ -347,7 +347,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
         </CardContent>
       </Card>
 
-      <p className="text-[11px] text-muted-foreground px-1">
+      <p className="text-xs text-muted-foreground px-1">
         O extrato reúne as vendas entregues da loja (mesma base do Resumo) e os lançamentos da plataforma — taxas, mensalidade e repasses.
       </p>
 
@@ -387,11 +387,11 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
                   <TableRow key={t.id}>
                     <TableCell className="whitespace-nowrap text-xs">
                       {format(new Date(t.created_at), "dd/MM/yyyy", { locale: ptBR })}
-                      <p className="text-[10px] text-muted-foreground">{format(new Date(t.created_at), "HH:mm")}</p>
+                      <p className="text-xs text-muted-foreground">{format(new Date(t.created_at), "HH:mm")}</p>
                     </TableCell>
                     <TableCell className="text-sm">
                       <p className="font-medium">{info?.label || t.transaction_kind}</p>
-                      <p className="text-[10px] text-muted-foreground font-mono">{t.reference_code}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{t.reference_code}</p>
                     </TableCell>
                     <TableCell>
                       {info ? (
@@ -434,7 +434,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold truncate">{info?.label || t.transaction_kind}</p>
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {format(new Date(t.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
                     </p>
                   </div>
@@ -446,11 +446,11 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                   {info && (
-                    <Badge variant="outline" className={cn("text-[10px] h-5", isIncome ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : "bg-red-500/10 text-red-600 border-red-500/20")}>
+                    <Badge variant="outline" className={cn("text-xs h-5", isIncome ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : "bg-red-500/10 text-red-600 border-red-500/20")}>
                       {isIncome ? "Receita" : "Despesa"}
                     </Badge>
                   )}
-                  <Badge variant="outline" className={cn("text-[10px] h-5", sm.cls)}>{sm.label}</Badge>
+                  <Badge variant="outline" className={cn("text-xs h-5", sm.cls)}>{sm.label}</Badge>
                 </div>
               </CardContent>
             </Card>
