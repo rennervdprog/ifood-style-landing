@@ -344,7 +344,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                     Taxa de entrega: {formatBRL(plan.platformDeliverySplit)} por pedido
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                    Cobrada do <strong>cliente</strong> no checkout (não sai do seu caixa). Destinada à manutenção da infraestrutura, tecnologia e suporte da plataforma.
+                    Cobrada do <strong>cliente</strong> no checkout (não sai do seu caixa). Ex.: você cobra R$ 5 de entrega, o cliente paga R$ 5,99. Destinada à manutenção da infraestrutura, tecnologia e suporte da plataforma.
                   </p>
                 </div>
               </div>
