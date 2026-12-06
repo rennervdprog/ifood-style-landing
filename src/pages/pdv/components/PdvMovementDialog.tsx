@@ -5,7 +5,7 @@ const REASONS: Record<"sangria" | "suprimento", { slug: string; label: string }[
   sangria: [
     { slug: "cofre", label: "Cofre" },
     { slug: "despesa", label: "Despesa" },
-    { slug: "fornecedor", label: "Pagto fornecedor" },
+    { slug: "fornecedor", label: "Pagamento a fornecedor" },
     { slug: "retirada_dono", label: "Retirada do dono" },
     { slug: "outro", label: "Outro" },
   ],

@@ -303,6 +303,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Unlock className="h-5 w-5" />}
             {operator ? "Abrir caixa" : "Selecione o operador"}
           </button>
+          <p className="text-xs text-center text-muted-foreground -mt-2">Abra o caixa para começar a vender.</p>
 
           {onViewReports && (
             <>

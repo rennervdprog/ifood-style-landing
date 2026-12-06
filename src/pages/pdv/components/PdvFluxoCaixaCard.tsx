@@ -75,7 +75,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowDownLeft className="h-3 w-3 text-emerald-500" />
                   Entradas
-                  <span className="text-muted-foreground/70">(vendas + suprimentos)</span>
+                  <span className="text-muted-foreground">(vendas + suprimentos)</span>
                 </span>
                 <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                   {formatBRL(data?.entradas ?? 0)}
@@ -85,7 +85,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowUpRight className="h-3 w-3 text-red-500" />
                   Saídas
-                  <span className="text-muted-foreground/70">(sangrias)</span>
+                  <span className="text-muted-foreground">(sangrias)</span>
                 </span>
                 <span className="font-bold tabular-nums text-red-500">
                   {formatBRL(data?.saidas ?? 0)}
