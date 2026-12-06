@@ -76,7 +76,10 @@ export const PdvSaleSuccessScreen = ({
         </div>
       </div>
 
-      {/* CTA fixo no rodapé — shrink-0: o botão nunca encolhe nem é cortado */}
+      {/* CTA fixo no rodapé — shrink-0: o botão nunca encolhe nem é cortado.
+          A11 (Fase 2): ação primária em laranja da marca #FF6A00, não verde.
+          O círculo de check acima fica verde — semântica de sucesso, fora
+          deste escopo (decisão registrada no PR). */}
       <div className="shrink-0 px-4 pb-5">
         <button
           type="button"
@@ -85,9 +88,9 @@ export const PdvSaleSuccessScreen = ({
           style={{
             height: 56,
             borderRadius: 16,
-            backgroundColor: "#16A34A",
+            backgroundColor: "#FF6A00",
             fontSize: 17,
-            boxShadow: "0 8px 20px rgba(22, 163, 74, 0.3)",
+            boxShadow: "0 8px 20px rgba(255, 106, 0, 0.3)",
           }}
         >
           Nova venda

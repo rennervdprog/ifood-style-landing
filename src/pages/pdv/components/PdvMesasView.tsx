@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Loader2, Plus, X, Trash2, ArrowRightLeft, XCircle, Receipt, CheckCircle2,
-  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight,
+  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight, AlertTriangle,
 } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
@@ -51,10 +51,10 @@ const STATUS_META: Record<StatusKey, {
   occupied: {
     label: "Ocupada",
     icon: Utensils,
-    border: "border-l-amber-500",
-    bg: "bg-amber-500/5 hover:bg-amber-500/10 border-amber-500/30",
-    chip: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-    dot: "bg-amber-500",
+    border: "border-l-primary",
+    bg: "bg-primary/5 hover:bg-primary/10 border-primary/30",
+    chip: "bg-primary/15 text-primary",
+    dot: "bg-primary",
   },
   billing: {
     label: "Fechando",
@@ -137,7 +137,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border">
         <div className="grid grid-cols-3 gap-2 p-3">
           <KpiChip label="Livres" value={String(freeCount)} tone="emerald" />
-          <KpiChip label="Ocupadas" value={String(occupiedCount)} tone="amber" />
+          <KpiChip label="Ocupadas" value={String(occupiedCount)} tone="primary" />
           <KpiChip label="Aberto" value={formatBRL(totalOpenValue)} tone="primary" />
         </div>
       </div>
@@ -153,7 +153,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
 
         {!loading && tables.length === 0 && looseTabs.length === 0 && (
           <div className="text-center py-12 px-4">
-            <div className="mx-auto w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-3">
+            <div className="mx-auto w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-3">
               <Utensils className="h-6 w-6 text-primary" />
             </div>
             <p className="font-bold text-sm mb-1">Nenhuma mesa cadastrada</p>
@@ -186,7 +186,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                   >
                     <div className="flex items-start justify-between gap-1">
                       <span className="font-black text-lg leading-none truncate">{t.label}</span>
-                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase ${meta.chip}`}>
+                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-bold uppercase ${meta.chip}`}>
                         <meta.icon className="h-2.5 w-2.5" /> {meta.label}
                       </span>
                     </div>
@@ -196,7 +196,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                         <div className="text-[15px] font-black tabular-nums leading-tight">
                           {formatBRL(tot?.total ?? 0)}
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-0.5">
                             <Clock className="h-2.5 w-2.5" /> {timeAgo(tab.opened_at)}
                           </span>
@@ -204,11 +204,11 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                           <span>{tot?.count ?? 0} itens</span>
                         </div>
                         {tab.customer_name && (
-                          <div className="text-[10px] font-semibold truncate">{tab.customer_name}</div>
+                          <div className="text-xs font-semibold truncate">{tab.customer_name}</div>
                         )}
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Users className="h-3 w-3" /> {t.seats} lugares
                       </div>
                     )}
@@ -229,7 +229,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                   <button
                     key={tab.id}
                     onClick={() => { haptic.light(); setSelectedTabId(tab.id); }}
-                    className="snap-start shrink-0 w-[160px] text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-primary/5 p-3"
+                    className="snap-start shrink-0 w-[160px] text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-card p-3"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-black text-sm">{tab.code ? `#${tab.code}` : "Comanda"}</span>
@@ -238,11 +238,11 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
                     <div className="text-[15px] font-black tabular-nums mt-1">
                       {formatBRL(tot?.total ?? 0)}
                     </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                    <div className="text-xs text-muted-foreground mt-0.5">
                       {timeAgo(tab.opened_at)} · {tot?.count ?? 0} itens
                     </div>
                     {tab.customer_name && (
-                      <div className="text-[10px] font-semibold truncate mt-0.5">{tab.customer_name}</div>
+                      <div className="text-xs font-semibold truncate mt-0.5">{tab.customer_name}</div>
                     )}
                   </button>
                 );
@@ -265,26 +265,26 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
         <ActionSheet onClose={() => setShowAddSheet(false)}>
           <button
             onClick={() => { setShowAddSheet(false); setShowNewTable(true); }}
-            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent text-left"
+            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted text-left"
           >
             <div className="h-10 w-10 rounded-full bg-emerald-500/15 flex items-center justify-center">
               <Utensils className="h-5 w-5 text-emerald-600" />
             </div>
             <div>
               <div className="font-bold text-sm">Nova mesa</div>
-              <div className="text-[11px] text-muted-foreground">Cadastrar mesa fixa</div>
+              <div className="text-xs text-muted-foreground">Cadastrar mesa fixa</div>
             </div>
           </button>
           <button
             onClick={() => { setShowAddSheet(false); setShowQuickTab(true); }}
-            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent text-left"
+            className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted text-left"
           >
             <div className="h-10 w-10 rounded-full bg-primary/15 flex items-center justify-center">
               <Receipt className="h-5 w-5 text-primary" />
             </div>
             <div>
               <div className="font-bold text-sm">Comanda avulsa</div>
-              <div className="text-[11px] text-muted-foreground">Sem mesa vinculada</div>
+              <div className="text-xs text-muted-foreground">Sem mesa vinculada</div>
             </div>
           </button>
         </ActionSheet>
@@ -344,14 +344,13 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
   );
 };
 
-function KpiChip({ label, value, tone }: { label: string; value: string; tone: "emerald" | "amber" | "primary" }) {
+function KpiChip({ label, value, tone }: { label: string; value: string; tone: "emerald" | "primary" }) {
   const toneClass =
     tone === "emerald" ? "text-emerald-600 dark:text-emerald-400"
-    : tone === "amber" ? "text-amber-600 dark:text-amber-400"
     : "text-primary";
   return (
     <div className="rounded-lg bg-card border border-border px-2 py-1.5">
-      <div className="text-[9px] font-bold uppercase text-muted-foreground tracking-wider">{label}</div>
+      <div className="text-xs font-bold uppercase text-muted-foreground tracking-wider">{label}</div>
       <div className={`text-sm font-black tabular-nums truncate ${toneClass}`}>{value}</div>
     </div>
   );
@@ -360,8 +359,8 @@ function KpiChip({ label, value, tone }: { label: string; value: string; tone: "
 function SectionHeader({ title, count }: { title: string; count: number }) {
   return (
     <div className="flex items-center justify-between mb-2 px-0.5">
-      <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{title}</p>
-      <span className="text-[10px] font-bold text-muted-foreground tabular-nums">{count}</span>
+      <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{title}</p>
+      <span className="text-xs font-bold text-muted-foreground tabular-nums">{count}</span>
     </div>
   );
 }
@@ -572,10 +571,10 @@ function TabDrawer({
             <button
               key={p.id}
               onClick={() => addProduct(p)}
-              className="w-full text-left px-3 py-2.5 rounded-md hover:bg-accent active:bg-accent border border-transparent hover:border-border flex items-center gap-2"
+              className="w-full text-left px-3 py-2.5 rounded-md hover:bg-muted active:bg-muted border border-transparent hover:border-border flex items-center gap-2"
             >
               {q > 0 && (
-                <span className="shrink-0 h-6 min-w-6 px-1.5 rounded-full bg-primary text-primary-foreground text-[11px] font-black flex items-center justify-center tabular-nums">
+                <span className="shrink-0 h-6 min-w-6 px-1.5 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center justify-center tabular-nums">
                   {q}
                 </span>
               )}
@@ -608,12 +607,12 @@ function TabDrawer({
         {items.map((it) => (
           <div key={it.id} className="flex items-center justify-between gap-2 p-2.5 rounded-md bg-card border border-border">
             <div className="flex items-center gap-2 flex-1 min-w-0">
-              <span className="shrink-0 h-7 min-w-7 px-1.5 rounded-md bg-primary/10 text-primary text-xs font-black flex items-center justify-center tabular-nums">
+              <span className="shrink-0 h-7 min-w-7 px-1.5 rounded-md bg-muted text-primary text-xs font-black flex items-center justify-center tabular-nums">
                 {it.quantity}×
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold truncate">{it.name}</p>
-                <p className="text-[10px] text-muted-foreground tabular-nums">
+                <p className="text-xs text-muted-foreground tabular-nums">
                   {formatBRL(Number(it.unit_price))} · {formatBRL(Number(it.quantity) * Number(it.unit_price))}
                 </p>
               </div>
@@ -642,12 +641,12 @@ function TabDrawer({
           <div className="mx-auto sm:hidden absolute top-1.5 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-muted" />
           <div className="min-w-0">
             <h3 className="font-black text-base truncate">{tableLabel}</h3>
-            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {tab && <span>Aberta há {timeAgo(tab.opened_at)}</span>}
               {tab?.customer_name && <span>· {tab.customer_name}</span>}
             </div>
           </div>
-          <button onClick={onClose} className="h-9 w-9 rounded-md hover:bg-accent flex items-center justify-center shrink-0">
+          <button onClick={onClose} className="h-9 w-9 rounded-md hover:bg-muted flex items-center justify-center shrink-0">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -689,17 +688,17 @@ function TabDrawer({
         <div className="border-t border-border p-3 space-y-2 shrink-0 bg-background">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Total</div>
+              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total</div>
               <div className="text-2xl font-black tabular-nums leading-none">{formatBRL(total)}</div>
             </div>
-            <div className="text-right text-[10px] text-muted-foreground">
+            <div className="text-right text-xs text-muted-foreground">
               {itemCount} {itemCount === 1 ? "item" : "itens"}
             </div>
           </div>
           <div className="grid grid-cols-5 gap-1.5">
             <button
               onClick={() => setShowTransfer(true)}
-              className="col-span-1 h-11 rounded-md border border-border hover:bg-accent flex items-center justify-center"
+              className="col-span-1 h-11 rounded-md border border-border hover:bg-muted flex items-center justify-center"
               aria-label="Transferir"
             >
               <ArrowRightLeft className="h-4 w-4" />
@@ -720,7 +719,7 @@ function TabDrawer({
             </button>
           </div>
           {!session && (
-            <p className="text-[10px] text-destructive text-center">
+            <p className="text-xs text-destructive text-center">
               Abra o caixa para fechar comandas.
             </p>
           )}
@@ -847,7 +846,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
             onClick={() => setMethod(m.id)}
             className={`text-xs font-bold px-3 py-2 rounded-md border-2 uppercase ${
               method === m.id
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-primary bg-card text-primary"
                 : "border-border text-muted-foreground"
             }`}
           >
@@ -859,8 +858,8 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
       <label className="block text-xs font-bold mb-2">Desconto</label>
       <div className="flex items-center gap-1.5 mb-4">
         <div className="flex rounded-lg overflow-hidden border border-border shrink-0">
-          <button onClick={() => setDiscountType("R$")} className={`px-2.5 py-1.5 text-[11px] font-bold transition-colors ${discountType === "R$" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>R$</button>
-          <button onClick={() => setDiscountType("%")} className={`px-2.5 py-1.5 text-[11px] font-bold transition-colors ${discountType === "%" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>%</button>
+          <button onClick={() => setDiscountType("R$")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "R$" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>R$</button>
+          <button onClick={() => setDiscountType("%")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "%" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>%</button>
         </div>
         <input type="text" inputMode="decimal"
           placeholder={discountType === "%" ? "10" : "5,00"}
@@ -881,7 +880,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
           {cashReceived && (
             <div className={`flex justify-between items-center rounded-xl px-3 py-2 mb-4 ${troco < 0 ? "bg-red-500/10" : "bg-emerald-500/15"}`}>
               <span className={`text-xs font-bold ${troco < 0 ? "text-red-500" : "text-emerald-700"}`}>
-                {troco < 0 ? "⚠️ Falta" : "Troco"}
+                {troco < 0 ? (<span className="inline-flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" />Falta</span>) : "Troco"}
               </span>
               <span className={`text-xl font-black ${troco < 0 ? "text-red-500" : "text-emerald-600"}`}>
                 {formatBRL(Math.abs(troco))}
@@ -950,7 +949,7 @@ function TransferDialog({ tabId, tables, currentTableId, occupiedTableIds, onClo
             key={t.id}
             onClick={() => setSelected(t.id)}
             className={`p-2 rounded-md border-2 text-xs font-bold ${
-              selected === t.id ? "border-primary bg-primary/10" : "border-border"
+              selected === t.id ? "border-primary bg-card text-primary" : "border-border"
             }`}
           >
             {t.label}

@@ -136,9 +136,9 @@ export default function PdvMigratePlanCard({ storeId }: { storeId: string }) {
             Migrar para o Essencial mantendo o PDV
           </button>
         ) : (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+          <div className="rounded-xl border border-border bg-muted p-4 space-y-3">
             <p className="text-sm flex gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <span>
                 <b>Confirmar a migração?</b> Sua loja sai do Somente PDV e vira Essencial + PDV
                 ({formatBRL(total)}/mês a partir da próxima fatura). Não tem volta automática —

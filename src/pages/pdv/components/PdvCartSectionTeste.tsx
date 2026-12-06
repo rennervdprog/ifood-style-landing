@@ -134,7 +134,7 @@ export const PdvCartSectionTeste = ({
   return (
   <div className={mobileScroll ? "flex flex-col min-h-0 overflow-visible" : "flex flex-col h-full min-h-0 overflow-hidden"}>
     {/* Cabeçalho */}
-    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-amber-500/40 bg-amber-500/5" : "border-border"}`}>
+    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-primary/40 bg-primary/5" : "border-border"}`}>
       <div className="flex items-center justify-between">
         <PdvTableSelector
           storeId={storeId}
@@ -158,7 +158,7 @@ export const PdvCartSectionTeste = ({
         </div>
       </div>
       {inTabMode && (
-        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1.5 font-semibold">
+        <p className="text-xs text-primary mt-1.5 font-semibold">
           Modo comanda — itens serão acumulados sem cobrar.
         </p>
       )}
@@ -224,11 +224,11 @@ export const PdvCartSectionTeste = ({
           <kbd className="ml-1 px-1.5 py-0.5 rounded bg-muted text-xs font-black text-muted-foreground">F3</kbd>
           <ChevronDown className={`h-3 w-3 ml-auto transition-transform ${showDiscount ? "rotate-180" : ""}`} />
         </button>
-        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+        <p className="mt-1 text-xs text-foreground">
           Acima de 10% de desconto, o sistema pede o PIN do gerente antes de aplicar.
         </p>
         {showDiscount && (
-          <div className="mt-2 rounded-xl border border-warning/30 bg-warning/10 px-2.5 py-2">
+          <div className="mt-2 rounded-xl border border-border bg-muted px-2.5 py-2">
             <p className="text-xs font-bold text-foreground">
               Acima de 10%, o PIN do gerente será pedido
             </p>

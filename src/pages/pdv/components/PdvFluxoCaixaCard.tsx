@@ -43,13 +43,13 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
   });
 
   return (
-    <Card className="rounded-none border-0 border-l-4 border-l-blue-500 bg-card shadow-none">
+    <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Fluxo de caixa (PDV)
           </div>
-          <Wallet className="h-4 w-4 text-blue-500" />
+          <Wallet className="h-4 w-4 text-primary" />
         </div>
         {isLoading ? (
           <div className="space-y-2">
@@ -59,11 +59,11 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
         ) : isSuccess ? (
           <>
             <div className="flex items-baseline gap-2">
-              <span className="text-[11px] text-muted-foreground">Saldo do mês</span>
+              <span className="text-xs text-muted-foreground">Saldo do mês</span>
               <span
                 className={`text-3xl font-black tabular-nums ${
                   (data?.saldo ?? 0) >= 0
-                    ? "text-blue-600 dark:text-blue-400"
+                    ? "text-foreground"
                     : "text-red-500"
                 }`}
               >
@@ -71,7 +71,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
               </span>
             </div>
             <div className="pt-1 space-y-1.5 border-t border-border/50">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowDownLeft className="h-3 w-3 text-emerald-500" />
                   Entradas
@@ -81,7 +81,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
                   {formatBRL(data?.entradas ?? 0)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowUpRight className="h-3 w-3 text-red-500" />
                   Saídas

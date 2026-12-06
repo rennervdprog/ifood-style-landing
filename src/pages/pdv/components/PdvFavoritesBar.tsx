@@ -69,10 +69,10 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
     <div className="px-3 pt-2.5 shrink-0">
       <div className="flex items-center gap-1.5 mb-1.5">
         <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
-        <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+        <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
           Mais vendidos (30d)
         </span>
-        <span className="text-[9px] text-muted-foreground/70">
+        <span className="text-xs text-muted-foreground/70">
           · toque para adicionar
         </span>
       </div>
@@ -92,19 +92,19 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
               }`}
             >
               <div className="flex items-center justify-between mb-0.5">
-                <span className="pdv-mono text-[9px] font-black text-muted-foreground bg-muted/60 rounded px-1 py-0.5">
+                <span className="pdv-mono text-xs font-black text-muted-foreground bg-muted/60 rounded px-1 py-0.5">
                   {code}
                 </span>
                 {qty > 0 && (
-                  <span className="pdv-mono text-[10px] font-black text-primary">
+                  <span className="pdv-mono text-xs font-black text-primary">
                     {qty}x
                   </span>
                 )}
               </div>
-              <p className="text-[11px] font-bold text-foreground leading-tight line-clamp-2 min-h-[26px]">
+              <p className="text-xs font-bold text-foreground leading-tight line-clamp-2 min-h-[26px]">
                 {p.name}
               </p>
-              <p className={`text-[11px] font-black pdv-mono mt-0.5 ${qty > 0 ? "text-primary" : "text-foreground/70"}`}>
+              <p className={`text-sm font-black pdv-mono mt-0.5 ${qty > 0 ? "text-primary" : "text-foreground/70"}`}>
                 {formatBRL(Number(p.price))}
               </p>
             </button>

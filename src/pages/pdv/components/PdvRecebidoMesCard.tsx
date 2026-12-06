@@ -62,13 +62,13 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
   });
 
   return (
-    <Card className="rounded-none border-0 border-l-4 border-l-emerald-500 bg-card shadow-none">
+    <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Recebido no mês (PDV)
           </div>
-          <ShoppingBag className="h-4 w-4 text-emerald-500" />
+          <ShoppingBag className="h-4 w-4 text-primary" />
         </div>
         {isLoading ? (
           <div className="space-y-2">
@@ -77,16 +77,16 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
           </div>
         ) : isSuccess ? (
           <>
-            <div className="text-3xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">
+            <div className="text-3xl font-black tabular-nums text-foreground">
               {formatBRL(data?.total ?? 0)}
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               {data?.count ?? 0} vendas no balcão · valores brutos
             </div>
             {(data?.top?.length ?? 0) > 0 && (
               <div className="pt-1 space-y-1 border-t border-border/50">
                 {data!.top.map(([method, value]) => (
-                  <div key={method} className="flex items-center justify-between text-[11px]">
+                  <div key={method} className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">
                       {paymentMethodLabel(method)}
                     </span>

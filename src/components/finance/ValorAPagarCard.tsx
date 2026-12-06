@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Lock } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { REPASSE_RULES } from "@/lib/repasseRules";
 import { FINANCE_COPY } from "@/lib/financeCommunication";
@@ -64,7 +64,7 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
   // em erro seria uma decisão financeira sobre dado ausente.
   if (!isSuccess) {
     return (
-      <Card className="rounded-none border-0 border-l-4 border-l-amber-500 bg-card shadow-none">
+      <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
         <CardContent className="space-y-3 px-4 pb-4 pt-4">
           <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
           <QueryErrorState
@@ -84,7 +84,7 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
   const aboveCeiling = !blocked && (data?.operationalTotal ?? 0) >= REPASSE_RULES.BLOCK_THRESHOLD_BRL;
 
   return (
-    <Card className={blocked ? "rounded-none border-0 border-l-4 border-l-destructive bg-card shadow-none" : isZero ? "rounded-none border-0 border-l-4 border-l-emerald-500 bg-card shadow-none" : "rounded-none border-0 border-l-4 border-l-amber-500 bg-card shadow-none"}>
+    <Card className={blocked ? "rounded-none border-0 border-l-4 border-l-destructive bg-card shadow-none" : isZero ? "rounded-none border-0 border-l-4 border-l-emerald-500 bg-card shadow-none" : "rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none"}>
       <CardContent className="space-y-3 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
           <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
@@ -102,14 +102,16 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
         )}
 
         {blocked && (
-          <div className="text-xs text-destructive font-semibold border-t border-destructive/30 pt-2">
-            🔒 Loja bloqueada: as vendas estão pausadas até quitar os valores. A reativação é automática após o pagamento.
+          <div className="text-xs text-destructive font-semibold border-t border-destructive/30 pt-2 flex items-start gap-1.5">
+            <Lock className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span>Loja bloqueada: as vendas estão pausadas até quitar os valores. A reativação é automática após o pagamento.</span>
           </div>
         )}
 
         {aboveCeiling && (
-          <div className="text-xs font-semibold border-t pt-2 text-foreground">
-            ⚠️ Repasse acima do teto de {formatBRL(REPASSE_RULES.BLOCK_THRESHOLD_BRL)}: se continuar assim na segunda-feira, as vendas pausam até quitar.
+          <div className="text-xs font-semibold border-t pt-2 text-foreground flex items-start gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span>Repasse acima do teto de {formatBRL(REPASSE_RULES.BLOCK_THRESHOLD_BRL)}: se continuar assim na segunda-feira, as vendas pausam até quitar.</span>
           </div>
         )}
 

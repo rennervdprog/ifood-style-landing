@@ -1,4 +1,5 @@
-import { ShoppingCart, History, Receipt, BarChart3, LayoutGrid, CreditCard, Settings, Wallet, Package, Users, FileText } from "lucide-react";
+import { ShoppingCart, History, Receipt, BarChart3, LayoutGrid, CreditCard, Settings, Wallet, Package, Users, FileText, ChefHat } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import type { PdvTab } from "@/pages/pdv/types";
 
 interface Props {
@@ -22,6 +23,7 @@ const BASE_TABS: { id: PdvTab; label: string; icon: any }[] = [
 ];
 
 export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
+  const navigate = useNavigate();
   const tabs = showMeuPlano
     ? [
         ...BASE_TABS,
@@ -42,7 +44,7 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
         aria-selected={tab === id}
         aria-label={label}
         onClick={() => onChange(id)}
-        className={`flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
+        className={`flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-xs sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
           tab === id
             ? "border-primary text-primary"
             : "border-transparent text-muted-foreground hover:text-foreground"
@@ -51,6 +53,19 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
         <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{label}</span>
       </button>
     ))}
+    {/* KDS não é uma aba do PDV (PdvTab) — é a rota /admin/pdv/kds.
+        Item 2.15: antes só chegava lá digitando a URL; o botão navega
+        em vez de trocar de aba, mesmo padrão do "Cardápio" no mobile. */}
+    <span className="w-px self-stretch my-2 bg-border shrink-0" aria-hidden="true" />
+    <button
+      type="button"
+      aria-label="Cozinha (KDS)"
+      title="Cozinha (KDS)"
+      onClick={() => navigate("/admin/pdv/kds")}
+      className="flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+    >
+      <ChefHat className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Cozinha</span>
+    </button>
   </div>
   );
 };

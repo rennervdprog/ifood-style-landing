@@ -15,7 +15,7 @@ export const PdvShortcutsDialog = ({ onClose }: { onClose: () => void }) => (
         </div>
         <div>
           <h3 className="font-black text-base">Atalhos de teclado</h3>
-          <p className="text-[11px] text-muted-foreground">Acelere o atendimento</p>
+          <p className="text-xs text-muted-foreground">Acelere o atendimento</p>
         </div>
       </div>
       <div className="space-y-2">
@@ -33,7 +33,7 @@ export const PdvShortcutsDialog = ({ onClose }: { onClose: () => void }) => (
         ].map(([k, desc]) => (
           <div key={k} className="flex items-center justify-between bg-muted/30 px-3 py-2 rounded-lg">
             <span className="text-xs text-muted-foreground">{desc}</span>
-            <kbd className="px-2 py-0.5 rounded-md bg-background border border-border text-[11px] font-black text-foreground">
+            <kbd className="px-2 py-0.5 rounded-md bg-background border border-border text-xs font-black text-foreground">
               {k}
             </kbd>
           </div>

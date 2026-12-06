@@ -9,7 +9,7 @@ export const FINANCE_COPY = {
   outstandingTitle: "Taxas e comissões em aberto",
   outstandingShortTitle: "A pagar à plataforma",
   weeklyChargeTitle: "Cobrança semanal de taxas",
-  physicalSalesLabel: "Taxas de vendas pagas fora do PIX online",
+  physicalSalesLabel: "Taxas de vendas pagas fora do Pix Direto",
   cycleLabel: "Total deste ciclo",
   paymentSuccess: "Após a confirmação do PIX, a situação da loja é reavaliada automaticamente.",
 } as const;

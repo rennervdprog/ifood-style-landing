@@ -41,12 +41,12 @@ export const PdvSessionCard = ({
         className="w-full flex items-center gap-2 px-3 py-2 hover:bg-muted/50 transition-colors"
       >
         <Wallet className="h-3.5 w-3.5 text-primary shrink-0" />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Caixa</span>
-        <span className="ml-auto text-[11px] font-bold text-foreground pdv-mono">{formatBRL(saldoEsperado)}</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Caixa</span>
+        <span className="ml-auto text-sm font-bold text-foreground pdv-mono">{formatBRL(saldoEsperado)}</span>
         {open ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
       </button>
       {open && (
-        <div className="px-3 pb-2 space-y-1 text-[11px]">
+        <div className="px-3 pb-2 space-y-1 text-xs">
           <Row label="Abertura" value={openingAmount} />
           <Row label={`Vendas (${vendasCount})`} value={vendasTotal} positive />
           <Row label="Dinheiro" value={dinheiro} muted />
@@ -61,7 +61,7 @@ export const PdvSessionCard = ({
               type="button"
               onClick={handleOpenDrawer}
               disabled={drawerBusy}
-              className="w-full mt-2 h-8 rounded-lg bg-primary/10 text-primary text-[11px] font-black flex items-center justify-center gap-1.5 border border-primary/30 disabled:opacity-60"
+              className="w-full mt-2 h-8 rounded-lg bg-primary/10 text-primary text-xs font-black flex items-center justify-center gap-1.5 border border-primary/30 disabled:opacity-60"
             >
               <Archive className="h-3 w-3" /> {drawerBusy ? "Abrindo…" : "Abrir gaveta"}
             </button>

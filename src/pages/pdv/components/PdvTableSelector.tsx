@@ -97,9 +97,9 @@ export const PdvTableSelector = ({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`text-[11px] font-bold rounded-lg px-2.5 py-1.5 border flex items-center gap-1.5 transition-colors ${
+          className={`text-xs font-bold rounded-lg px-2.5 py-1.5 border flex items-center gap-1.5 transition-colors ${
             active
-              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40"
+              ? "bg-primary/15 text-primary border-primary/40"
               : "bg-muted/40 text-muted-foreground border-border/50 hover:bg-muted"
           }`}
         >
@@ -119,7 +119,7 @@ export const PdvTableSelector = ({
 
         {tables.length > 0 && (
           <div className="p-2 border-b">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
               Mesas
             </p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -132,15 +132,15 @@ export const PdvTableSelector = ({
                     onClick={() => pickTable(t)}
                     className={`text-xs font-bold px-2 py-2 rounded-md border transition-all ${
                       sel
-                        ? "bg-amber-500 text-white border-amber-600"
+                        ? "bg-primary text-primary-foreground border-primary"
                         : hasTab
-                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                          ? "bg-primary/10 text-primary border-primary/30"
                           : "bg-muted/40 border-border hover:bg-muted"
                     }`}
                     title={hasTab ? "Comanda aberta" : "Livre"}
                   >
                     <div>{t.label}</div>
-                    <div className="text-[9px] font-normal opacity-70 flex items-center justify-center gap-0.5">
+                    <div className="text-xs font-normal opacity-70 flex items-center justify-center gap-0.5">
                       <Users className="h-2.5 w-2.5" />{t.seats}
                     </div>
                   </button>
@@ -152,7 +152,7 @@ export const PdvTableSelector = ({
 
         {looseTabs.length > 0 && (
           <div className="p-2 border-b">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
               Comandas avulsas abertas
             </p>
             <div className="space-y-1">
@@ -163,7 +163,7 @@ export const PdvTableSelector = ({
                     key={t.id}
                     onClick={() => pickLooseTab(t)}
                     className={`w-full text-left text-xs px-2 py-1.5 rounded-md flex items-center gap-2 ${
-                      sel ? "bg-amber-500/20" : "hover:bg-muted"
+                      sel ? "bg-primary/20" : "hover:bg-muted"
                     }`}
                   >
                     <Receipt className="h-3 w-3 opacity-70" />
@@ -177,7 +177,7 @@ export const PdvTableSelector = ({
         )}
 
         <div className="p-2">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
             Nova comanda avulsa
           </p>
           <div className="flex gap-1.5">

@@ -84,14 +84,14 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
         {product.name[0]?.toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[13.5px] font-bold text-foreground leading-[1.3] line-clamp-2">{product.name}</p>
+        <p className="text-sm font-bold text-foreground leading-[1.3] line-clamp-2">{product.name}</p>
         <p className={`text-[15px] font-extrabold mt-0.5 ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
           {priceStr}
           {stockStr && <span className="font-medium text-muted-foreground"> · {stockStr}</span>}
-          {isLowStock && <span className="font-bold text-orange-600"> · baixo!</span>}
+          {isLowStock && <span className="font-bold text-primary"> · baixo!</span>}
         </p>
         {product.pdv_short_code && (
-          <p className="text-[10.5px] text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono mt-0.5">
+          <p className="text-xs text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono mt-0.5">
             CÓD · {product.pdv_short_code}
           </p>
         )}
@@ -194,13 +194,13 @@ export const PdvCatalogSection = ({
       <div className="flex gap-1.5 px-4 pb-2 overflow-x-auto no-scrollbar shrink-0">
         <button
           onClick={() => setActiveSection(null)}
-          className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors border ${!activeSection ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
+          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors border ${!activeSection ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
           Todos
         </button>
         {sections.map((s) => (
           <button key={s.id}
             onClick={() => setActiveSection(activeSection === s.id ? null : s.id)}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors border ${activeSection === s.id ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
+            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors border ${activeSection === s.id ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
             {s.name}
           </button>
         ))}
@@ -223,7 +223,7 @@ export const PdvCatalogSection = ({
             {Object.keys(grouped).length > 1 && (
               <div className="flex items-center gap-2 px-1 mb-1.5 mt-2">
                 <Layers className="h-3 w-3 text-muted-foreground" />
-                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{section}</p>
+                <p className="text-xs font-black text-muted-foreground uppercase tracking-widest">{section}</p>
                 <div className="flex-1 h-px bg-border/50" />
               </div>
             )}

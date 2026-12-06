@@ -56,7 +56,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
     <Card className="rounded-none border-0 border-l-4 border-l-violet-500 bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Extrato do caixa (PDV)
           </div>
           <Receipt className="h-4 w-4 text-violet-500" />
@@ -95,7 +95,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-muted-foreground tabular-nums">
+                        <div className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(m.created_at as string)}
                         </div>
                       </div>

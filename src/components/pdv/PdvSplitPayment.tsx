@@ -87,7 +87,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
                 className={`flex items-center gap-2 px-3 py-2 rounded-xl border ${COLORS[m?.color || "emerald"]}`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="text-[10px] font-black shrink-0 opacity-70">#{idx + 1}</span>
+                <span className="text-xs font-black shrink-0 opacity-70">#{idx + 1}</span>
                 <select
                   value={p.method}
                   onChange={(e) => changeMethodAt(idx, e.target.value)}
@@ -117,15 +117,15 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
         className={`rounded-xl px-3 py-2.5 flex items-center justify-between border ${
           isComplete
             ? "bg-emerald-500/10 border-emerald-500/30"
-            : "bg-amber-500/10 border-amber-500/30"
+            : "bg-primary/10 border-primary/30"
         }`}
       >
-        <span className={`text-xs font-bold ${isComplete ? "text-emerald-600" : "text-amber-700 dark:text-amber-400"}`}>
+        <span className={`text-xs font-bold ${isComplete ? "text-emerald-600" : "text-primary"}`}>
           {isComplete ? "✓ Pagamento completo" : "Falta receber"}
         </span>
         <span
           className={`text-base font-black ${
-            isComplete ? "text-emerald-600" : "text-amber-600"
+            isComplete ? "text-emerald-600" : "text-primary"
           }`}
         >
           {isComplete ? formatBRL(total) : formatBRL(remaining)}
@@ -137,7 +137,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
         <div className="bg-muted/20 rounded-xl p-2.5 space-y-2 border border-dashed border-border/60">
           <div className="flex items-center gap-2">
             <Users className="h-3.5 w-3.5 text-primary" />
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex-1">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex-1">
               Dividir por pessoa
             </p>
           </div>
@@ -150,7 +150,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
             >−</button>
             <div className="flex-1 text-center">
               <p className="text-lg font-black leading-none">{peopleCount}</p>
-              <p className="text-[9px] text-muted-foreground uppercase">
+              <p className="text-sm text-muted-foreground uppercase">
                 {formatBRL(total / peopleCount)} cada
               </p>
             </div>
@@ -163,12 +163,12 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
             <button
               type="button"
               onClick={() => splitPerPerson(peopleCount)}
-              className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-[11px] font-black active:scale-95 transition-transform"
+              className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-black active:scale-95 transition-transform"
             >
               Dividir
             </button>
           </div>
-          <p className="text-[10px] text-muted-foreground text-center">
+          <p className="text-xs text-muted-foreground text-center">
             Cada pessoa pode trocar sua forma de pagamento depois.
           </p>
         </div>
@@ -177,7 +177,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
       {/* Adicionar pagamento */}
       {!isComplete && (
         <div className="space-y-2 bg-muted/30 rounded-xl p-2.5">
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Adicionar pagamento
           </p>
           <div className="grid grid-cols-4 gap-1.5">
@@ -188,7 +188,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
                 <button
                   key={m.id}
                   onClick={() => setPickerMethod(m.id)}
-                  className={`flex flex-col items-center gap-1 px-1 py-2 rounded-lg border text-[10px] font-bold transition-all ${
+                  className={`flex flex-col items-center gap-1 px-1 py-2 rounded-lg border text-xs font-bold transition-all ${
                     sel
                       ? `${COLORS[m.color]} ring-2 ring-offset-1 ring-current ring-offset-background`
                       : "bg-card border-border/60 text-muted-foreground hover:bg-muted/40"
@@ -228,7 +228,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
               <Plus className="h-3.5 w-3.5" /> Add
             </button>
           </div>
-          <p className="text-[10px] text-muted-foreground text-center">
+          <p className="text-xs text-muted-foreground text-center">
             Deixe vazio para usar o restante ({formatBRL(remaining)})
           </p>
         </div>

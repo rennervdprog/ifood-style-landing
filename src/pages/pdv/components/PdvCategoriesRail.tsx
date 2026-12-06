@@ -16,14 +16,14 @@ export const PdvCategoriesRail = ({ sections, activeSection, setActiveSection }:
     <aside className="w-32 lg:w-40 shrink-0 border-r border-border bg-muted/20 flex flex-col overflow-hidden">
       <div className="px-2 py-2 border-b border-border shrink-0 flex items-center gap-1.5">
         <Layers className="h-3 w-3 text-muted-foreground" />
-        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Categorias</span>
+        <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Categorias</span>
       </div>
       <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
         <button
           onClick={() => setActiveSection(null)}
           className={`w-full text-left px-2 py-2 rounded-lg text-xs font-black transition-all border-l-4 ${
             !activeSection
-              ? "bg-primary/10 border-primary text-foreground"
+              ? "bg-card border-primary text-primary"
               : "bg-card border-transparent hover:bg-muted/40 text-muted-foreground"
           }`}
         >
@@ -38,7 +38,7 @@ export const PdvCategoriesRail = ({ sections, activeSection, setActiveSection }:
               onClick={() => setActiveSection(active ? null : s.id)}
               style={{ borderLeftColor: active ? color : "transparent" }}
               className={`w-full text-left px-2 py-2 rounded-lg text-xs font-black transition-all border-l-4 ${
-                active ? "bg-primary/10 text-foreground" : "bg-card hover:bg-muted/40 text-muted-foreground"
+                active ? "bg-card text-primary" : "bg-card hover:bg-muted/40 text-muted-foreground"
               }`}
             >
               <span
@@ -50,7 +50,7 @@ export const PdvCategoriesRail = ({ sections, activeSection, setActiveSection }:
           );
         })}
         {sections.length === 0 && (
-          <p className="text-[10px] text-muted-foreground px-2 py-3 text-center">Sem categorias</p>
+          <p className="text-xs text-muted-foreground px-2 py-3 text-center">Sem categorias</p>
         )}
       </div>
     </aside>

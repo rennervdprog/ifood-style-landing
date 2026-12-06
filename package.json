@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/generate-sitemap.mjs && vite build",
+    "build": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && node scripts/generate-sitemap.mjs && vite build",
     "build:dev": "vite build --mode development",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:pdv": "vitest run src/pages/pdv",
+    "test:pdv": "vitest run src/pages/pdv src/components/pdv/__tests__/PdvRelatoriosPdf.test.tsx src/components/pdv/__tests__/PdvUpsellScreen.test.tsx src/pages/__tests__/KdsPage.test.tsx src/pages/__tests__/PdvKdsPage.test.tsx src/lib/__tests__/pdvReportPdf.test.ts src/hooks/__tests__/useKdsNewOrderSound.test.ts src/routes/__tests__/alinhamentoAdmin.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
     "deploy:external": "node scripts/deploy-external.mjs"

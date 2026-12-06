@@ -2163,7 +2163,7 @@ const AdminDashboard = () => {
               />
               </Suspense>
               </ErrorBoundary>
-              {store?.plan_type !== "pdv_only" && (
+              {(store as any)?.plan_type !== "pdv_only" && (
                 <Suspense fallback={null}>
                   <ManualOrderFlow
                     open={manualFlowOpen}

@@ -65,6 +65,30 @@ describe("PdvSaleSuccessScreen — clique e recibo", () => {
   });
 });
 
+describe("PdvSaleSuccessScreen — CTA 'Nova venda' laranja da marca (A11)", () => {
+  it("botão 'Nova venda' é laranja #FF6A00 com sombra laranja; círculo de check segue verde", () => {
+    const { container } = render(
+      <PdvSaleSuccessScreen
+        total={47.5}
+        paymentMethodLabel="Dinheiro"
+        cashReceived={50}
+        troco={2.5}
+        onNewSale={() => {}}
+      />
+    );
+
+    const button = screen.getByRole("button", { name: "Nova venda" });
+    expect(button).toHaveStyle({ backgroundColor: "#FF6A00" });
+    expect(button.style.boxShadow).toContain("255, 106, 0");
+    expect(button.style.boxShadow).not.toContain("22, 163, 74");
+
+    // Decisão de escopo A11: o círculo de check é semântica de sucesso e
+    // fica verde — o teste trava essa decisão para o coordenador revisar.
+    const circle = container.querySelector(".rounded-full") as HTMLElement;
+    expect(circle).toHaveStyle({ backgroundColor: "#16A34A" });
+  });
+});
+
 describe("PdvSaleSuccessScreen — rodapé sempre alcançável (a correção)", () => {
   it("miolo encolhe/rola (min-h-0 + overflow-y-auto) e rodapé é fixo (shrink-0)", () => {
     const { container } = render(
