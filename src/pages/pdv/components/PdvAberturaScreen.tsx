@@ -68,6 +68,8 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<"gerente" | "operador">("operador");
   const [savingEdit, setSavingEdit] = useState(false);
+  // F5 (Fase 3): promover a gerente exige o PIN de um gerente antes de salvar.
+  const [pinGateOpen, setPinGateOpen] = useState(false);
 
   const reloadOperators = async () => {
     if (!storeId) return;
@@ -78,7 +80,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
     setHasManager(list.some((o) => o.active && o.role === "gerente"));
   };
 
-  const saveEdit = async () => {
+  const doSaveEdit = async () => {
     if (!editingOp || !storeId) return;
     if (editName.trim().length < 2) { toast.error("Nome muito curto"); return; }
     setSavingEdit(true);
@@ -99,6 +101,16 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
     } catch (e: any) {
       toast.error(e.message || "Erro ao salvar");
     } finally { setSavingEdit(false); }
+  };
+
+  // F5 (Fase 3): promover a gerente exige o PIN de um gerente ANTES da RPC.
+  // Mesmo padrão da aba Operadores (PdvOperatorsManager). Mudar para
+  // "operador" não precisa de PIN; só a promoção a gerente.
+  const saveEdit = async () => {
+    if (!editingOp || !storeId) return;
+    if (editName.trim().length < 2) { toast.error("Nome muito curto"); return; }
+    if (editRole === "gerente") { setPinGateOpen(true); return; }
+    await doSaveEdit();
   };
 
   const storeLabel = storeName || "";
@@ -367,6 +379,18 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           storeId={storeId}
           onClose={() => setPinOpen(false)}
           onLogin={(op) => { setOperator(op); setPinOpen(false); }}
+        />
+      )}
+
+      {/* F5 (Fase 3): gate de PIN de gerente antes de promover a gerente. */}
+      {storeId && (
+        <PdvOperatorLoginDialog
+          open={pinGateOpen}
+          storeId={storeId}
+          onClose={() => setPinGateOpen(false)}
+          onLogin={() => { setPinGateOpen(false); void doSaveEdit(); }}
+          requiredRole="gerente"
+          title="Autorização do gerente"
         />
       )}
     </div>
