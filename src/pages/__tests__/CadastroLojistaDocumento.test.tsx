@@ -68,10 +68,8 @@ async function gotoDocumentField(user: ReturnType<typeof userEvent.setup>) {
     </MemoryRouter>,
   );
 
-  // Etapa 0 — plano Essencial (dinâmico: exige o aceite das condições
-  // p/ habilitar o "Próximo" — disabled enquanto não aceito)
-  await user.click(screen.getByRole("button", { name: /Plano Essencial/ }));
-  await user.click(screen.getByRole("checkbox"));
+  // Etapa 0 — Somente PDV já vem pré-selecionado (Essencial em breve,
+  // não selecionável — estratégia PDV primeiro, 14/12/2026)
   await user.click(screen.getByRole("button", { name: /Próximo/ }));
 
   // Etapa 1 — conta
