@@ -80,9 +80,12 @@ async function gotoDocumentField(user: ReturnType<typeof userEvent.setup>) {
 
   // Etapa 2 — loja + endereço (CEP com lookup mockado)
   await user.type(screen.getByPlaceholderText("Nome da Loja"), "Loja Teste CNPJ");
+  // No Somente PDV a categoria não aparece (preenchida automaticamente);
+  // se o select existir, escolhe como antes.
   const categorySelect = document.querySelector("select");
-  expect(categorySelect).not.toBeNull();
-  await user.selectOptions(categorySelect as HTMLSelectElement, "restaurante");
+  if (categorySelect) {
+    await user.selectOptions(categorySelect as HTMLSelectElement, "restaurante");
+  }
   await user.type(screen.getByPlaceholderText(/CEP/), "28970000");
   await screen.findByDisplayValue("Rua das Flores");
   await screen.findByDisplayValue("Centro");
