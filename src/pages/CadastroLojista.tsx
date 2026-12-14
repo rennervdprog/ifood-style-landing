@@ -23,7 +23,7 @@ import { queryClient } from "@/lib/queryClient";
 import { USER_ROUTING_QUERY_KEY } from "@/hooks/useUserRouting";
 import PlanFeeBreakdown from "@/components/fees/PlanFeeBreakdown";
 import WhyThisCharge from "@/components/fees/WhyThisCharge";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 
 const storeCategories = Constants.public.Enums.store_category;
 
@@ -73,6 +73,12 @@ const STEPS = [
   { label: "Dados", icon: User },
 ];
 
+// Plano Essencial em breve (estratégia PDV primeiro, 14/12/2026): o card
+// não seleciona; tocar mostra a explicação e a lista de espera no WhatsApp.
+const WAITLIST_WHATSAPP_URL =
+  "https://wa.me/5522992796291?text=" +
+  encodeURIComponent("Olá! Quero entrar na lista de espera do plano Essencial (delivery) do ItaSuper. Me avisa quando liberar?");
+
 const CadastroLojista = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -102,7 +108,7 @@ const CadastroLojista = () => {
   const [networkName, setNetworkName] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [selectedPlan, setSelectedPlan] = useState<"fixed" | "pdv_only" | "">("");
+  const [selectedPlan, setSelectedPlan] = useState<"fixed" | "pdv_only" | "">("pdv_only");
   const [acceptedDynamic, setAcceptedDynamic] = useState(false);
   // Afiliados (item 1.2): código de indicação da loja. Pré-preenchido pelo
   // link (?ref) ou pelo código guardado na captura; se o lojista digitar ou
@@ -726,7 +732,11 @@ const CadastroLojista = () => {
                           : "border-border bg-card hover:border-primary/40"
                       }`}
                     >
-                      {p.badge && (
+                      {isDynamic ? (
+                        <span className="absolute -top-2.5 right-4 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-md whitespace-nowrap bg-neutral-900 text-white">
+                          Em breve
+                        </span>
+                      ) : p.badge && (
                         <span className="absolute -top-2.5 right-4 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-md whitespace-nowrap bg-primary text-primary-foreground">
                           {p.badge}
                         </span>
@@ -734,7 +744,14 @@ const CadastroLojista = () => {
                       {/* Header compacto — sempre visível, seleciona o plano */}
                       <button
                         type="button"
+                        aria-disabled={isDynamic}
                         onClick={() => {
+                          if (isDynamic) {
+                            // Essencial em breve: não seleciona — expande a
+                            // explicação e o botão da lista de espera.
+                            setExpandedPlan("fixed");
+                            return;
+                          }
                           setSelectedPlan(id);
                           if (id === "pdv_only") {
                             import("@/lib/pageView").then((m) =>
@@ -796,6 +813,20 @@ const CadastroLojista = () => {
                       {isExpanded && (
                         <div className="px-4 pb-4 pt-1 space-y-3 border-t border-border/50">
                           {isDynamic && (
+                            <div className="rounded-lg bg-card border border-border px-3 py-2.5 space-y-2">
+                              <p className="text-[12px] text-foreground leading-relaxed">
+                                <strong>O delivery está em breve.</strong> Estamos liberando primeiro o PDV; o plano Essencial abre na sequência. Entre na lista de espera e a gente te avisa no WhatsApp quando liberar. Quem já usa o Essencial não é afetado.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => window.open(WAITLIST_WHATSAPP_URL, "_blank")}
+                                className="w-full border-2 border-border bg-card text-foreground font-bold py-2.5 rounded-xl text-[13px] flex items-center justify-center gap-2 hover:border-primary/40 transition-colors"
+                              >
+                                <MessageCircle className="h-4 w-4 text-primary" /> Entrar na lista de espera
+                              </button>
+                            </div>
+                          )}
+                          {isDynamic && (
                             <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
                               <p className="text-[12px] font-bold text-foreground mb-1">Como funciona</p>
                               <ul className="text-[11px] text-muted-foreground leading-relaxed space-y-0.5">
@@ -847,7 +878,7 @@ const CadastroLojista = () => {
                 </div>
 
                 <p className="text-[12px] text-muted-foreground leading-relaxed text-center">
-                  <strong className="text-foreground">Não sabe qual escolher?</strong> O Essencial é pra vender online. O Somente PDV é só o caixa da loja física.
+                  <strong className="text-foreground">Não sabe qual escolher?</strong> O Somente PDV é o caixa da loja física, disponível agora. O Essencial (delivery) está em breve — entre na lista de espera.
                 </p>
 
                 {isDynamicPlan && (
