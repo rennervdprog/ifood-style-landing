@@ -15,9 +15,11 @@ export interface RouteMetaEntry {
 
 export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.home]: {
-    title: "ItaSuper — Delivery, marketplace e PDV para lojistas",
+    // Home dedicada do PDV (14/12/2026). Ao voltar a home anterior
+    // (StoreDirectory), restaurar título/descrição de delivery aqui.
+    title: "ItaSuper PDV — Sistema de frente de caixa para sua loja | R$ 120/mês",
     description:
-      "Peça em restaurantes e lojas locais com entrega rápida. Plataforma completa de delivery, marketplace e PDV.",
+      "PDV online para restaurante, lanchonete e loja física: frente de caixa no navegador, estoque que baixa sozinho e fechamento de caixa anti-desvio. R$ 120/mês fixos, sem taxa por venda. Delivery (plano Essencial) em breve.",
   },
   [ROUTES.cliente.home]: {
     title: "Início — ItaSuper",

@@ -73,6 +73,11 @@ function useInView(threshold = 0.3) {
 /* ─── plan data centralizado em src/lib/plansInfo.ts ─── */
 const plans: PlanInfo[] = PLANS_ORDER.map((id) => PLANS[id]);
 
+// Plano Essencial em breve (estratégia PDV primeiro, 14/12/2026).
+const WAITLIST_WHATSAPP_URL =
+  "https://wa.me/5522992796291?text=" +
+  encodeURIComponent("Olá! Quero entrar na lista de espera do plano Essencial (delivery) do ItaSuper. Me avisa quando liberar?");
+
 const painPoints = [
   { emoji: "📸", pain: "Manda foto do cardápio pelo WhatsApp", solution: "Link profissional com fotos e preços atualizados" },
   { emoji: "📝", pain: "Anota pedido na mão e erra", solution: "Pedidos organizados e detalhados automaticamente" },
@@ -126,7 +131,7 @@ const faqs = [
       if (!el) { el = document.createElement("meta"); el.setAttribute(attr, name); document.head.appendChild(el); }
       el.setAttribute("content", content);
     };
-    const desc = "Planos do ItaSuper: comece grátis ou escolha mensalidade fixa sem comissão por pedido. Cardápio digital, PIX e PDV para sua loja.";
+    const desc = "Planos do ItaSuper: Somente PDV disponível agora por R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.";
     setMeta("description", desc);
     setMeta("og:title", "Planos e Preços — ItaSuper", "property");
     setMeta("og:description", desc, "property");
@@ -181,12 +186,12 @@ const faqs = [
           <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 animate-fade-in leading-relaxed">
             Escolha o plano adequado para sua operação: <strong className="text-foreground">cardápio digital, pedidos e PDV</strong> conforme a opção contratada.
             Confira custos, recursos e condições antes de finalizar.
-            <span className="block mt-2 text-primary font-semibold">O plano Essencial começa em R$ 0/mês, conforme as regras exibidas.</span>
+            <span className="block mt-2 text-primary font-semibold">O Somente PDV está disponível agora por R$ 120/mês fixos. O Essencial (delivery) está em breve.</span>
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in">
             <Button size="lg" onClick={handleCTA} className="text-base px-8 py-6 rounded-2xl shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all">
-              Criar meu cardápio grátis <ArrowRight className="ml-2 h-5 w-5" />
+              Começar com o PDV <ArrowRight className="ml-2 h-5 w-5" />
             </Button>
             <Button size="lg" variant="outline" onClick={handleWhatsApp} className="text-base px-8 py-6 rounded-2xl">
               <MessageCircle className="mr-2 h-5 w-5" /> Tirar dúvidas
@@ -297,7 +302,7 @@ const faqs = [
             Escolha o plano ideal para sua loja
           </h2>
           <p className="text-center text-muted-foreground mb-14 max-w-2xl mx-auto">
-            Os planos públicos incluem cardápio digital, pedidos e notificações. Escolha entre Essencial e Somente PDV e acompanhe todos os custos antes da contratação.
+            O Somente PDV está disponível agora. O Essencial (delivery) está em breve — entre na lista de espera e acompanhe todos os custos antes da contratação.
           </p>
 
           <div className="grid gap-6 md:grid-cols-2 items-start">
@@ -306,19 +311,21 @@ const faqs = [
                const freeEntryNote = plan.id === "fixed"
                  ? "Grátis até o gatilho de faturamento. Depois, R$ 89,90/mês com aviso prévio de 30 dias."
                  : null;
-               const planBadge = plan.badge;
+               const isEssential = plan.id === "fixed";
+               const isHighlighted = !isEssential;
+               const planBadge = isEssential ? "Em breve" : "Disponível agora";
  
                return (
                  <Card
                    key={plan.id}
                    className={`relative flex flex-col rounded-3xl transition-all hover:shadow-xl ${
-                     plan.highlight
+                     isHighlighted
                        ? "border-2 border-primary shadow-lg shadow-primary/10 ring-2 ring-primary/10 scale-[1.02]"
                        : "border-border hover:border-primary/30"
                    }`}
                  >
                   {planBadge && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-5 py-1.5 text-xs font-bold text-primary-foreground shadow-md transition-colors">
+                    <div className={`absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-5 py-1.5 text-xs font-bold shadow-md transition-colors ${isEssential ? "bg-neutral-900 text-white" : "bg-primary text-primary-foreground"}`}>
                       {planBadge}
                     </div>
                   )}
@@ -402,20 +409,31 @@ const faqs = [
                       ))}
                     </ul>
 
-                     <Button
-                       onClick={handleCTA}
-                       className={`w-full rounded-2xl py-5 text-base font-semibold ${
-                         plan.highlight
-                           ? "shadow-lg shadow-primary/20"
-                           : ""
-                       }`}
-                       variant={plan.highlight ? "default" : "outline"}
-                     >
+                     {isEssential ? (
                        <>
-                         {freeEntryNote ? "Começar grátis" : "Escolher plano"}
-                         <ArrowRight className="ml-2 h-4 w-4" />
+                         <Button
+                           onClick={() => window.open(WAITLIST_WHATSAPP_URL, "_blank")}
+                           className="w-full rounded-2xl py-5 text-base font-semibold"
+                           variant="outline"
+                         >
+                           <MessageCircle className="mr-2 h-4 w-4" /> Entrar na lista de espera
+                         </Button>
+                         <p className="mt-3 text-center text-xs text-muted-foreground">
+                           Quem já usa o Essencial não é afetado.
+                         </p>
                        </>
-                     </Button>
+                     ) : (
+                       <Button
+                         onClick={handleCTA}
+                         className="w-full rounded-2xl py-5 text-base font-semibold shadow-lg shadow-primary/20"
+                         variant="default"
+                       >
+                         <>
+                           Escolher plano
+                           <ArrowRight className="ml-2 h-4 w-4" />
+                         </>
+                       </Button>
+                     )}
                   </CardContent>
                 </Card>
               );
@@ -499,7 +517,7 @@ const faqs = [
             Comece com clareza.
           </h2>
           <p className="text-muted-foreground max-w-lg mx-auto leading-relaxed">
-            Comece pelo plano Essencial, acompanhe o gatilho e os custos no painel e escolha o caminho adequado para sua operação. As condições de cancelamento e valores devidos aparecem antes da confirmação.
+            Comece pelo Somente PDV e organize o caixa da sua loja hoje. O Essencial (delivery) está em breve — entre na lista de espera para ser avisado. As condições de cancelamento e valores devidos aparecem antes da confirmação.
           </p>
         </div>
       </section>
@@ -509,15 +527,15 @@ const faqs = [
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-background to-accent/20 pointer-events-none" />
         <div className="relative mx-auto max-w-2xl text-center">
           <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-            Seu cardápio digital pronto em 5 minutos
+            Seu caixa organizado ainda hoje
           </h2>
           <p className="text-muted-foreground mb-8 leading-relaxed">
-            Cadastre sua loja agora e comece a receber pedidos pelo celular ainda hoje.
-            <span className="block mt-1 font-semibold text-primary">É grátis para começar!</span>
+            Cadastre sua loja agora e comece a vender no balcão com o PDV. O delivery (Essencial) está em breve.
+            <span className="block mt-1 font-semibold text-primary">R$ 120/mês fixos, sem taxa por venda.</span>
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Button size="lg" onClick={handleCTA} className="text-base px-8 py-6 rounded-2xl shadow-lg shadow-primary/20">
-              Criar meu cardápio grátis <ArrowRight className="ml-2 h-5 w-5" />
+              Começar com o PDV <ArrowRight className="ml-2 h-5 w-5" />
             </Button>
             <Button size="lg" variant="outline" onClick={handleWhatsApp} className="text-base px-8 py-6 rounded-2xl">
               <MessageCircle className="mr-2 h-5 w-5" /> Falar no WhatsApp
