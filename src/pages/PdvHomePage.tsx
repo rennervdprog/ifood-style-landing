@@ -329,10 +329,12 @@ export default function PdvHomePage() {
     return () => { cancelled = true; };
   }, [user, authLoading, navigate]);
 
+  // A página pública renderiza imediatamente, sem esperar auth/papel:
+  // com sessão salva e banco inacessível, o portão antigo prendia a home
+  // num spinner eterno (vídeo do Renner, 14/12/2026). O roteamento por
+  // papel acima continua em segundo plano e redireciona quando resolver;
+  // a navbar mostra Entrar/Começar até a sessão resolver.
   if (roleChecked && partnerRole) return <PartnerClientView />;
-  if (authLoading || (user && !roleChecked)) {
-    return <div className="flex min-h-screen items-center justify-center bg-background"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
-  }
 
   const essential = PLANS.fixed;
 
