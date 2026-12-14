@@ -2,7 +2,9 @@ import { Route, Navigate } from "react-router-dom";
 import { RouteMeta } from "@/routes/meta";
 import { ROUTES } from "@/routes/manifest";
 import {
-  StoreDirectory,
+  // StoreDirectory (home anterior, delivery/Essencial) segue guardado e
+  // intacto em src/pages/StoreDirectory.tsx — ver comentário na rota "/".
+  PdvHomePage,
   CityStoresPage,
   TermosDeUso,
   PoliticaPrivacidade,
@@ -24,12 +26,19 @@ import {
  */
 export const publicRoutes = (
   <>
+    {/*
+      Home dedicada do PDV (estratégia PDV primeiro, aprovada em 14/12/2026).
+      A home anterior (delivery/Essencial) está GUARDADA e intacta em
+      src/pages/StoreDirectory.tsx (export em src/routes/lazyPages.ts).
+      Quando o Essencial voltar, a volta é trocar <PdvHomePage /> por
+      <StoreDirectory /> aqui e restaurar o import — nada foi apagado.
+    */}
     <Route
       path="/"
       element={
         <>
           <RouteMeta path={ROUTES.public.home} />
-          <StoreDirectory />
+          <PdvHomePage />
         </>
       }
     />

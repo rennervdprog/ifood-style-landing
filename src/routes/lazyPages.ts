@@ -67,6 +67,9 @@ export const BlogAdmin = lazy(() => import("@/pages/admin/BlogAdmin"));
 export const BlogAdminEditor = lazy(() => import("@/pages/admin/BlogAdminEditor"));
 export const VagaPromoPage = lazy(() => import("@/pages/VagaPromoPage"));
 export const PdvLandingPage = lazy(() => import("@/pages/PdvLandingPage"));
+// Home dedicada do PDV (14/12/2026). A home anterior segue guardada em
+// StoreDirectory (export acima) para voltar quando o Essencial liberar.
+export const PdvHomePage = lazy(() => import("@/pages/PdvHomePage"));
 
 // Fase 6 — prefetch tipado pelo manifest (paths não são mais strings mágicas).
 const PREFETCH_MAP: Record<string, () => Promise<unknown>> = {

@@ -231,7 +231,14 @@ export default function AdminPlanManager() {
         .maybeSingle();
 
       const nextBilling = monthlyFee > 0
-        ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+        ? (() => {
+            // mesmo dia do mês que vem (trava p/ fevereiro: dia 31 vira 28)
+            const now = new Date();
+            const targetMonth = now.getMonth() + 1;
+            const targetYear = now.getFullYear() + Math.floor(targetMonth / 12);
+            const lastDay = new Date(targetYear, (targetMonth % 12) + 1, 0).getDate();
+            return new Date(targetYear, targetMonth % 12, Math.min(now.getDate(), lastDay), now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds()).toISOString();
+          })()
         : null;
 
       if (existing) {
