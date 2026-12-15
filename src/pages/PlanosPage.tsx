@@ -131,7 +131,7 @@ const faqs = [
       if (!el) { el = document.createElement("meta"); el.setAttribute(attr, name); document.head.appendChild(el); }
       el.setAttribute("content", content);
     };
-    const desc = "Planos do ItaSuper: Somente PDV disponível agora por R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.";
+    const desc = "Planos do ItaSuper: Somente PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.";
     setMeta("description", desc);
     setMeta("og:title", "Planos e Preços — ItaSuper", "property");
     setMeta("og:description", desc, "property");
@@ -186,7 +186,7 @@ const faqs = [
           <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 animate-fade-in leading-relaxed">
             Escolha o plano adequado para sua operação: <strong className="text-foreground">cardápio digital, pedidos e PDV</strong> conforme a opção contratada.
             Confira custos, recursos e condições antes de finalizar.
-            <span className="block mt-2 text-primary font-semibold">O Somente PDV está disponível agora por R$ 120/mês fixos. O Essencial (delivery) está em breve.</span>
+            <span className="block mt-2 text-primary font-semibold">O Somente PDV tem 7 dias grátis, depois R$ 120/mês fixos, sem taxa por venda. O Essencial (delivery) está em breve.</span>
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in">
@@ -311,6 +311,9 @@ const faqs = [
                const freeEntryNote = plan.id === "fixed"
                  ? "Grátis até o gatilho de faturamento. Depois, R$ 89,90/mês com aviso prévio de 30 dias."
                  : null;
+               const trialNote = plan.id === "pdv_only"
+                 ? "7 dias grátis, depois R$ 120/mês — sem cartão pra começar."
+                 : null;
                const isEssential = plan.id === "fixed";
                const isHighlighted = !isEssential;
                const planBadge = isEssential ? "Em breve" : "Disponível agora";
@@ -345,6 +348,14 @@ const faqs = [
                       </span>
                       <span className="text-muted-foreground text-sm">/mês</span>
                     </div>
+
+                    {trialNote && (
+                      <div className="mb-3 rounded-xl bg-neutral-900 px-3 py-2.5">
+                        <p className="text-xs font-extrabold text-white leading-tight">
+                          {trialNote}
+                        </p>
+                      </div>
+                    )}
 
                     {freeEntryNote && (
                       <div className="mb-3 rounded-xl border-2 border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5">
@@ -429,7 +440,7 @@ const faqs = [
                          variant="default"
                        >
                          <>
-                           Escolher plano
+                           Começar teste grátis — 7 dias
                            <ArrowRight className="ml-2 h-4 w-4" />
                          </>
                        </Button>

@@ -6,6 +6,10 @@ import { MAX_ENTRIES } from "@/pages/pdv/state/pdvOutbox";
 
 const FAQS = [
   {
+    q: "Como funciona o teste grátis?",
+    a: "Você cria a conta e usa o PDV completo por **7 dias, com tudo liberado e sem cadastrar cartão**. A gente avisa no painel quando estiver acabando. No fim dos 7 dias, você escolhe: assina por Pix por R$ 120/mês e continua de onde parou, ou para por aí — sem dever nada e sem multa. Seus dados ficam guardados.",
+  },
+  {
     q: "É caro?",
     a: "Menos de R$ 4 por dia. E considere: perdas médias no varejo são de 1,5% do faturamento em erros e desvios — numa loja de R$ 20 mil/mês, R$ 300 somem todo mês. O PDV se paga só no controle.",
   },
@@ -169,7 +173,7 @@ export default function PdvLandingPage() {
             </Link>
             <div className="flex items-center gap-3">
               <a href="#preco" className="hidden sm:inline-flex"><Button variant="outline" size="sm">Ver preço</Button></a>
-              <Link to="/cadastro-lojista"><Button size="sm">Testar grátis</Button></Link>
+              <Link to="/cadastro-lojista"><Button size="sm">Testar 7 dias grátis</Button></Link>
             </div>
           </div>
         </nav>
@@ -178,7 +182,10 @@ export default function PdvLandingPage() {
         <header className="py-12 sm:py-16 md:py-20">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 grid md:grid-cols-2 gap-10 md:gap-14 items-center">
             <div className="text-center md:text-left">
-              <span className="inline-flex items-center gap-2 bg-neutral-900 text-white text-xs font-bold px-4 py-1.5 rounded-full mb-5"><Monitor className="h-3.5 w-3.5" />SISTEMA PDV PARA O PEQUENO COMÉRCIO</span>
+              <div className="flex flex-wrap items-center gap-2 justify-center md:justify-start mb-5">
+                <span className="inline-flex items-center gap-2 bg-neutral-900 text-white text-xs font-bold px-4 py-1.5 rounded-full"><Monitor className="h-3.5 w-3.5" />SISTEMA PDV PARA O PEQUENO COMÉRCIO</span>
+                <span className="inline-flex items-center bg-primary text-white text-xs font-bold px-4 py-1.5 rounded-full">7 dias grátis, sem cartão</span>
+              </div>
               <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.1] mb-5">
                 O caixa da sua loja sob controle por <span className="text-primary">R$ 120/mês.</span> Sem taxa por venda: vendeu R$ 100, fica R$ 100.
               </h1>
@@ -190,9 +197,9 @@ export default function PdvLandingPage() {
                 <span className="text-2xl text-green-600">R$ 120 fixos</span>
               </div>
               <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
-                <Link to="/cadastro-lojista"><Button size="lg" className="w-full sm:w-auto text-base px-8">Testar grátis agora <ArrowRight className="ml-1 h-4 w-4" /></Button></Link>
+                <Link to="/cadastro-lojista"><Button size="lg" className="w-full sm:w-auto text-base px-8">Começar teste grátis — 7 dias <ArrowRight className="ml-1 h-4 w-4" /></Button></Link>
               </div>
-              <p className="text-sm text-muted-foreground mt-3">Sem cartão de crédito · Sem instalar nada · Funciona no celular</p>
+              <p className="text-sm text-muted-foreground mt-3">Sem cartão pra começar · Depois R$ 120/mês · Cancele quando quiser</p>
               <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 text-sm font-semibold text-muted-foreground justify-center md:justify-start">
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> Sem instalar nada</span>
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> R$ 0 por venda</span>
@@ -383,8 +390,9 @@ export default function PdvLandingPage() {
               <div className="bg-neutral-100 rounded-xl px-6 py-3.5 text-sm text-muted-foreground"><b className="block text-xl text-neutral-900 line-through">R$ 200–400/mês</b>PDVs completos</div>
             </div>
             <div className="bg-white border-4 border-primary rounded-3xl max-w-md mx-auto p-8 sm:p-10 shadow-2xl relative">
-              <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white font-extrabold text-sm px-6 py-1.5 rounded-full whitespace-nowrap shadow-lg">SOMENTE PDV</span>
+              <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white font-extrabold text-sm px-6 py-1.5 rounded-full whitespace-nowrap shadow-lg">SOMENTE PDV · 7 DIAS GRÁTIS</span>
               <h3 className="text-xl font-bold mb-1">Plano único, sem pegadinha</h3>
+              <p className="text-sm font-bold text-foreground">7 dias grátis, depois</p>
               <div className="text-6xl font-black tracking-tight my-2">R$ 120<small className="text-lg text-muted-foreground font-semibold">/mês</small></div>
               <p className="text-green-600 font-extrabold text-lg mb-1">R$ 0 de taxa por venda — vendeu R$ 100, fica R$ 100.</p>
               <p className="text-muted-foreground text-sm mb-6">Sem taxa de adesão · Sem fidelidade · Sem multa</p>
@@ -393,8 +401,8 @@ export default function PdvLandingPage() {
                   <li key={f} className="flex gap-3 py-2 text-base border-b border-neutral-200 last:border-0"><Check className="h-5 w-5 text-green-600 shrink-0" strokeWidth={3} />{f}</li>
                 ))}
               </ul>
-              <Link to="/cadastro-lojista" className="block"><Button size="lg" className="w-full text-lg">Começar teste grátis →</Button></Link>
-              <p className="text-sm text-muted-foreground mt-2.5">Sem cartão de crédito</p>
+              <Link to="/cadastro-lojista" className="block"><Button size="lg" className="w-full text-lg">Começar teste grátis — 7 dias</Button></Link>
+              <p className="text-sm text-muted-foreground mt-2.5">Sem cartão pra começar · Depois R$ 120/mês · Cancele quando quiser</p>
             </div>
             <p className="text-sm text-muted-foreground mt-6 max-w-xl mx-auto"><b className="text-neutral-900">Feito para lojas com 1 caixa:</b> abertura, venda e fechamento num turno só — com vários operadores se revezando, cada um com seu PIN.</p>
             <p className="flex items-center justify-center gap-3 mt-7 text-muted-foreground text-base"><ShieldCheck className="h-5 w-5 text-green-600" /><span><b className="text-neutral-900">Sem fidelidade.</b> Cancele quando quiser, sem multa. Seus dados são exportáveis.</span></p>
@@ -429,13 +437,13 @@ export default function PdvLandingPage() {
         <section className="bg-primary text-white text-center px-6 py-16 md:py-20 relative overflow-hidden">
           <h2 className="text-3xl md:text-4xl font-black tracking-tight mb-4 relative">Pronto para organizar seu caixa?</h2>
           <p className="text-lg opacity-95 mb-8 relative">Em minutos você já está registrando vendas. Sem cartão, sem instalação, sem complicação.</p>
-          <Link to="/cadastro-lojista" className="relative inline-block"><Button size="lg" variant="secondary" className="text-primary text-lg px-10 font-extrabold">Começar teste grátis →</Button></Link>
+          <Link to="/cadastro-lojista" className="relative inline-block"><Button size="lg" variant="secondary" className="text-primary text-lg px-10 font-extrabold">Começar teste grátis — 7 dias</Button></Link>
           <p className="text-sm mt-4 opacity-85 relative flex items-center justify-center gap-2"><MessageCircle className="h-4 w-4" /> Ou chame no WhatsApp e a gente cadastra seus produtos com você.</p>
         </section>
 
         {/* STICKY MOBILE CTA */}
         <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t p-3 z-40 shadow-[0_-8px_24px_rgba(0,0,0,.08)]">
-          <Link to="/cadastro-lojista" className="block"><Button className="w-full">Testar grátis — R$ 120/mês</Button></Link>
+          <Link to="/cadastro-lojista" className="block"><Button className="w-full">Começar teste grátis — 7 dias</Button></Link>
         </div>
         <div className="h-20 md:hidden" />
 
