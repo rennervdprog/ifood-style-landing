@@ -262,7 +262,7 @@ const CadastroLojista = () => {
         try {
           const usedTrial = await Promise.race([
             (supabase as any)
-              .rpc("document_used_trial", { _document: sanitizeDocument(document) })
+              .rpc("document_used_trial", { p_document: sanitizeDocument(document) })
               .then((r: any) => (r?.error ? false : r?.data === true)),
             new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
           ]);
