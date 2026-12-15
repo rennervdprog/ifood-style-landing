@@ -10,6 +10,8 @@ import {
   ChevronDown, ChevronRight, Star, Pencil, Tag, ArrowUpDown, Check,
 } from "lucide-react";
 import BottomNav from "@/components/BottomNav";
+import EmptyState from "@/components/EmptyState";
+import { withQueryTimeout } from "@/lib/queryTimeout";
 import ProductTour, { clienteTourSteps } from "@/components/ProductTour";
 import { useUserLocation } from "@/hooks/useUserLocation";
 import { useBatchStoreDistances } from "@/hooks/useBatchStoreDistances";
@@ -266,21 +268,23 @@ const ClientHomeContent = () => {
 
   const { data: profile } = useQuery({
     queryKey: ["client-profile", user?.id],
-    queryFn: async () => {
-      const { data } = await (supabase as any)
+    queryFn: () => withQueryTimeout(async () => {
+      const { data, error } = await (supabase as any)
         .from("profiles")
         .select("full_name, street, number, neighborhood, city, state, cep")
         .eq("user_id", user!.id)
         .maybeSingle();
+      if (error) throw error;
       return data;
-    },
+    }),
+    retry: false,
     enabled: !!user,
     staleTime: 1000 * 60 * 5,
   });
 
   const { data: recentOrders } = useQuery({
     queryKey: ["client-recent-orders", user?.id],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await supabase
         .from("orders")
         .select("*, stores!inner(id, name, image_url, slug, is_open), order_items(*, products(id, name, price, is_available, image_url, store_id))")
@@ -290,7 +294,8 @@ const ClientHomeContent = () => {
         .limit(10);
       if (error) throw error;
       return data || [];
-    },
+    }),
+    retry: false,
     enabled: !!user,
     staleTime: 1000 * 60 * 2,
   });
@@ -300,9 +305,9 @@ const ClientHomeContent = () => {
     ? userLocation.city?.trim() || null
     : profile?.city?.trim() || null;
 
-  const { data: suggestedStores, isLoading: loadingStores } = useQuery({
+  const { data: suggestedStores, isLoading: loadingStores, isError: storesError, refetch: refetchStores } = useQuery({
     queryKey: ["available-stores", effectiveCity || "all", activeCoords?.lat, activeCoords?.lng, locationMode],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const rows = await loadPublicStores({
         city: effectiveCity,
         fallbackToAll: false,
@@ -319,19 +324,20 @@ const ClientHomeContent = () => {
         .select("store_id, date, reason")
         .in("store_id", storeIds);
       return mapStoresWithHours(rows, allHours, activeCoords, effectiveCity, allHolidays);
-    },
+    }),
     enabled: true,
     // Vitrine depende de entregador online: cache curto + refetch ao voltar à tela.
     staleTime: 1000 * 30,
     refetchOnWindowFocus: true,
     refetchInterval: 1000 * 60,
-    retry: 3,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
+    // Sem retries automáticos: com o banco fora, eles só prolongavam o
+    // skeleton. A tela mostra erro com "tentar de novo" após o timeout.
+    retry: false,
   });
 
-  const { data: searchResults, isLoading: loadingSearchResults } = useQuery({
+  const { data: searchResults, isLoading: loadingSearchResults, isError: searchError, refetch: refetchSearch } = useQuery({
     queryKey: ["client-store-search", searchQuery, activeCoords?.lat, activeCoords?.lng, locationMode],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const stores = await loadPublicStores({
         query: searchQuery,
         fallbackToAll: true,
@@ -348,14 +354,17 @@ const ClientHomeContent = () => {
         .select("store_id, date, reason")
         .in("store_id", storeIds);
       return mapStoresWithHours(stores, allHours, activeCoords, effectiveCity, allHolidays);
-    },
+    }),
     enabled: searchQuery.length >= 2,
     staleTime: 1000 * 60,
-    retry: 2,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
+    retry: false,
   });
 
   const isStoresLoading = searchQuery.length >= 2 ? loadingSearchResults : loadingStores;
+  const storesLoadError = searchQuery.length >= 2 ? searchError : storesError;
+  const retryStores = () => {
+    void (searchQuery.length >= 2 ? refetchSearch() : refetchStores());
+  };
   const suggestedStoresEnriched = useBatchStoreDistances(suggestedStores || [], activeCoords);
   const searchResultsEnriched = useBatchStoreDistances(searchResults || [], activeCoords);
 
@@ -504,7 +513,7 @@ const ClientHomeContent = () => {
   // preço acessível (mesma fonte, duas leituras — como no app).
   const { data: homeProducts } = useQuery({
     queryKey: ["home-products", openStoreIds.join(",")],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       if (openStoreIds.length === 0) return [];
       const baseSelect = "id, name, price, promo_active, promo_price, image_url, store_id, is_available, is_bestseller";
       const withSection = await supabase
@@ -527,7 +536,8 @@ const ClientHomeContent = () => {
         ...p,
         sectionName: p.menu_sections?.name || null,
       }));
-    },
+    }),
+    retry: false,
     enabled: openStoreIds.length > 0 && !searchQuery,
     staleTime: 1000 * 60,
   });
@@ -569,10 +579,17 @@ const ClientHomeContent = () => {
   const { data: couponStores } = useQuery({
     queryKey: ["stores-with-coupons"],
     queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("get_stores_with_coupons");
-      if (error) return [];
-      return Array.isArray(data) ? data : [];
+      try {
+        const { data, error } = await withQueryTimeout(
+          (supabase as any).rpc("get_stores_with_coupons"),
+        );
+        if (error) return [];
+        return Array.isArray(data) ? data : [];
+      } catch {
+        return [];
+      }
     },
+    retry: false,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -618,6 +635,14 @@ const ClientHomeContent = () => {
     if (c.discount_type === "free_delivery") return "Frete grátis";
     return `-${formatBRL(value)}`;
   };
+
+  const storesSubtitle = isStoresLoading && visibleStores.length === 0
+    ? "Carregando lojas…"
+    : storesLoadError && visibleStores.length === 0
+      ? "Não foi possível carregar agora"
+      : visibleStores.length === 0
+        ? "Nenhuma loja disponível"
+        : `${visibleStores.length} ${visibleStores.length === 1 ? "loja" : "lojas"}`;
 
   const activeBucketLabel = activeCategory
     ? CATEGORY_BUCKETS.find((b) => b.id === activeCategory)?.label
@@ -1003,7 +1028,7 @@ const ClientHomeContent = () => {
                 ? `Lojas em ${effectiveCity}`
                 : "Todas as lojas"
             }
-            subtitle={`${visibleStores.length} ${visibleStores.length === 1 ? "loja" : "lojas"}`}
+            subtitle={storesSubtitle}
           />
 
           {!searchQuery && (
@@ -1072,6 +1097,14 @@ const ClientHomeContent = () => {
                 </div>
               ))}
             </div>
+          ) : storesLoadError && listStores.length === 0 ? (
+            <EmptyState
+              icon={<StoreIcon className="h-6 w-6" />}
+              title="Não foi possível carregar as lojas"
+              description="A conexão com o ItaSuper falhou ou demorou demais. Tente de novo em instantes."
+              actionLabel="Tentar de novo"
+              onAction={retryStores}
+            />
           ) : listStores.length === 0 ? (
             <div className="text-center py-10">
               <div className="w-14 h-14 bg-muted rounded-2xl flex items-center justify-center mx-auto mb-3">
