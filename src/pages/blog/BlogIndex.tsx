@@ -168,16 +168,16 @@ export default function BlogIndex() {
   return (
     <>
       <Helmet>
-        <title>Blog ItaSuper — delivery, lojistas e Itatinga</title>
+        <title>Blog ItaSuper — gestão, PDV e delivery para lojistas</title>
         <meta
           name="description"
-          content="Guias, comparativos e dicas para restaurantes, lanchonetes e mercados venderem mais no delivery em Itatinga e região."
+          content="Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery."
         />
         <link rel="canonical" href={`${SITE_URL}/blog`} />
         <meta property="og:title" content="Blog ItaSuper" />
         <meta
           property="og:description"
-          content="Guias, comparativos e dicas para vender mais no delivery."
+          content="Guias e dicas para organizar caixa, vendas e delivery da sua loja."
         />
         <meta property="og:url" content={`${SITE_URL}/blog`} />
         <meta property="og:type" content="website" />

@@ -399,7 +399,7 @@ const StorePage = () => {
 
     const cityPart = (store as any).address_city ? ` em ${(store as any).address_city}` : "";
     const title = `${store.name}${cityPart} — Delivery online | ItaSuper`;
-    const desc = `Peça ${store.category || "delivery"} online de ${store.name}${cityPart}. Cardápio, preços, pagamento PIX e entrega rápida pelo ItaSuper.`;
+    const desc = `Cardápio e preços de ${store.name}${cityPart}. Peça online pelo ItaSuper e pague direto à loja.`;
     const img = store.image_url || "";
     const storeSlug = (store as any).slug || slug || id;
     const url = `https://www.itasuper.com.br/${storeSlug}`;
