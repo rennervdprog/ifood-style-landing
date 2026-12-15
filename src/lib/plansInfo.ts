@@ -88,8 +88,8 @@ hybrid.example = exampleText(hybrid);
 const fixed: PlanInfo = {
   id: "fixed",
   name: "Essencial",
-  tagline: "Grátis na análise de 60 dias até R$ 5.000 — depois R$ 89,90/mês",
-  forWho: "Para quem quer começar sem custo fixo e crescer sem pagar comissão por pedido",
+  tagline: "Delivery próprio — em breve, com lista de espera aberta",
+  forWho: "Para delivery próprio quando o Essencial for liberado; hoje, entre na lista de espera",
   monthlyFee: 89.90,
   commissionRate: 0,
   pixFee: 0,
@@ -97,13 +97,13 @@ const fixed: PlanInfo = {
   icon: Crown,
   accent: "text-primary",
   accentBg: "bg-primary/10",
-  badge: "Grátis pra começar",
-  highlight: true,
+  badge: "Em breve",
+  highlight: false,
   features: [
     "Sem comissão por pedido",
     "Você contrata e paga o seu motoboy — a entrega é organizada pela sua loja",
+    "Pix Direto 100% para a loja, sem taxa no pedido",
     "Suporte incluído no plano",
-    "PDV: módulo opcional (+ R$ 49/mês)",
   ],
   example: (_: number) => "",
 };
@@ -209,7 +209,7 @@ export const PLANS_ORDER: StorePlanType[] = [...NEW_STORE_PLAN_TYPES];
 
 /** Linha única de explicação da taxa de entrega para as ofertas vigentes. */
 export const DELIVERY_FEE_NOTE =
-  "No plano Essencial, a plataforma pode adicionar R$ 0,99 à taxa de entrega informada pela loja. Ex.: você cobra R$ 5 → o cliente paga R$ 5,99. Os R$ 0,99 ficam com a plataforma e os R$ 5 são seus; nada é descontado da taxa de entrega definida pela loja.";
+  "No Essencial, a taxa é de R$ 0,99 por entrega. Por padrão, ela é somada à taxa de entrega da loja e paga pelo cliente: se a loja cobra R$ 5, o cliente paga R$ 5,99 e os R$ 5 da entrega continuam da loja. A loja pode configurar meio a meio ou absorver os R$ 0,99. O valor acumula no repasse e é cobrado por Pix na segunda de manhã quando o saldo passa de R$ 150; saldo de R$ 500 ou mais, ou mais de 30 dias sem pagar, bloqueia novos pedidos.";
 
 /**
  * Label canônico do plano. Use SEMPRE isto em vez de strings soltas

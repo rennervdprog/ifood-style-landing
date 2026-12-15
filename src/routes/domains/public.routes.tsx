@@ -44,9 +44,9 @@ export const publicRoutes = (
     />
     <Route path="/lojas" element={<Navigate to="/" replace />} />
     <Route path="/lojas/:cidade" element={<CityStoresPage />} />
-    <Route path="/termos-de-uso" element={<TermosDeUso />} />
-    <Route path="/politica-de-privacidade" element={<PoliticaPrivacidade />} />
-    <Route path="/cookies" element={<PoliticaCookies />} />
+    <Route path="/termos-de-uso" element={<><RouteMeta path={ROUTES.public.termos} /><TermosDeUso /></>} />
+    <Route path="/politica-de-privacidade" element={<><RouteMeta path={ROUTES.public.privacidade} /><PoliticaPrivacidade /></>} />
+    <Route path="/cookies" element={<><RouteMeta path="/cookies" /><PoliticaCookies /></>} />
     <Route path="/politica-de-cookies" element={<Navigate to="/cookies" replace />} />
     <Route path="/termos" element={<Navigate to="/termos-de-uso" replace />} />
     <Route path="/privacidade" element={<Navigate to="/politica-de-privacidade" replace />} />
@@ -69,7 +69,7 @@ export const publicRoutes = (
         </>
       }
     />
-    <Route path="/links" element={<LinksPage />} />
+    <Route path="/links" element={<><RouteMeta path={ROUTES.public.links} /><LinksPage /></>} />
     <Route path="/download" element={<DownloadApp />} />
     <Route
       path="/seja-revendedor"
@@ -90,7 +90,7 @@ export const publicRoutes = (
         </>
       }
     />
-    <Route path="/blog" element={<BlogIndex />} />
+    <Route path="/blog" element={<><RouteMeta path={ROUTES.public.blog} /><BlogIndex /></>} />
     <Route path="/blog/:slug" element={<BlogPost />} />
     <Route path="/kds/:token" element={<KdsPage />} />
   </>

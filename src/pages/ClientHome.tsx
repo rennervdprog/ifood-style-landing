@@ -4,15 +4,15 @@ import { useUserRouting } from "@/hooks/useUserRouting";
 import ResellerHome from "./revendedor/ResellerHome";
 
 const ClientHome = () => {
-  const { loading } = useAuth();
-  if (loading) return null;
+  // A vitrine pública não espera auth/roteamento: com o banco fora, essas
+  // confirmações podem demorar e antes deixavam /cliente em branco. Se o
+  // roteamento confirmar revendedor depois, a troca acontece em seguida.
   return <ClientHomeSwitch />;
 };
 
 const ClientHomeSwitch = () => {
   const { user } = useAuth();
-  const { isReseller, loading } = useUserRouting();
-  if (user && loading) return null;
+  const { isReseller } = useUserRouting();
   if (user && isReseller) return <ResellerHome />;
   return <ClientHomeContent />;
 };

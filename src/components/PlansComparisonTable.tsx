@@ -51,13 +51,19 @@ interface Props {
   /** Planos a exibir. Por padrão, somente as ofertas disponíveis para novas lojas. */
   plans?: StorePlanType[];
   className?: string;
+  /** Vitrine pública: Essencial em breve e sem oferta do módulo PDV. */
+  publicPreview?: boolean;
 }
 
 export default function PlansComparisonTable({
   plans = PLANS_ORDER,
   className = "",
+  publicPreview = false,
 }: Props) {
   const cols = plans.map((id) => PLANS[id]);
+  const rows = publicPreview
+    ? ROWS.filter((row) => row.label !== "PDV de balcão")
+    : ROWS;
 
   return (
     <div className={`space-y-3 ${className}`}>
@@ -81,7 +87,7 @@ export default function PlansComparisonTable({
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((row, index) => (
+            {rows.map((row, index) => (
               <tr
                 key={row.label}
                 className={`border-b border-border last:border-0 ${index < 4 ? "bg-muted/20" : ""}`}
@@ -112,7 +118,11 @@ export default function PlansComparisonTable({
         </table>
       </div>
       <div className="space-y-1 px-1 text-[11px] text-muted-foreground">
-        <p>💡 * O Essencial começa em R$ 0,00 enquanto o faturamento acumulado no período de análise de 60 dias permanecer até R$ 5.000,00. Depois, a mensalidade de R$ 89,90 pode ser ativada com aviso prévio de 30 dias.</p>
+        {publicPreview ? (
+          <p>💡 * Preço de referência do Essencial quando ele for liberado. Hoje ele está em breve, com lista de espera; quem já usa não é afetado.</p>
+        ) : (
+          <p>💡 * O Essencial começa em R$ 0,00 enquanto o faturamento acumulado no período de análise de 60 dias permanecer até R$ 5.000,00. Depois, a mensalidade de R$ 89,90 pode ser ativada com aviso prévio de 30 dias.</p>
+        )}
         <p>💡 {DELIVERY_FEE_NOTE}</p>
         <p>No checkout, o cliente paga com Pix Direto e comprovante, cartão ou dinheiro, conforme a configuração da loja. O Pix é 100% da loja, sem taxa.</p>
         <p>💡 O Somente PDV é voltado ao balcão: não possui vitrine, pedidos online nem entregas.</p>
