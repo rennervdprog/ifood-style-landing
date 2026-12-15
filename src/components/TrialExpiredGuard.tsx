@@ -9,6 +9,7 @@ import { REPASSE_RULES } from "@/lib/repasseRules";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { StorePlanFeatures } from "@/hooks/useStorePlan";
+import { planLabel as canonicalPlanLabel } from "@/lib/plansInfo";
 
 interface TrialExpiredGuardProps {
   storePlan: StorePlanFeatures;
@@ -304,7 +305,7 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
     }
   };
 
-  const planLabel = storePlan.planType === "fixed" ? "Essencial" : "Crescimento";
+  const planLabel = canonicalPlanLabel(storePlan.planType);
   const isRecurring = (hasUnpaidBill || isOverdue) && !isTrialExpired;
 
   const supportLink =
@@ -317,12 +318,12 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <Card className={`max-w-md w-full border-2 shadow-xl rounded-3xl ${isRepasseBlocked ? "border-destructive/40" : "border-amber-500/30"}`}>
+      <Card className={`max-w-md w-full border-2 shadow-xl rounded-3xl ${isRepasseBlocked ? "border-destructive/40" : "border-neutral-900/20"}`}>
         <CardContent className="p-6 space-y-6">
           {/* Header */}
           <div className="text-center space-y-3">
-            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto ${isRepasseBlocked ? "bg-destructive/10" : "bg-amber-500/10"}`}>
-              {isRepasseBlocked ? <Lock className="h-8 w-8 text-destructive" /> : <Clock className="h-8 w-8 text-amber-500" />}
+            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto ${isRepasseBlocked ? "bg-destructive/10" : "bg-neutral-900"}`}>
+              {isRepasseBlocked ? <Lock className="h-8 w-8 text-destructive" /> : <Clock className="h-8 w-8 text-white" />}
             </div>
             <h1 className="text-2xl font-black text-foreground">
               {isRepasseBlocked ? "Sua loja está pausada" : isRecurring ? "Mensalidade pendente" : "Período de teste expirou"}
@@ -344,7 +345,8 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
                 <>
                   Seu período de teste no plano{" "}
                   <span className="font-bold text-primary">{planLabel}</span> terminou.
-                  Para continuar usando todos os recursos, ative seu plano.
+                  Seus produtos, vendas e configurações estão guardados — pagou, volta tudo
+                  de onde parou. Para continuar usando todos os recursos, ative seu plano.
                 </>
               )}
             </p>
@@ -422,7 +424,7 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
           {shouldBlockMensalidade && (
           <>
           {/* Plan summary */}
-          <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 space-y-2">
+          <div className="bg-muted/40 border border-border rounded-2xl p-4 space-y-2">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
               <span className="font-bold text-foreground">Plano {planLabel}</span>
@@ -514,7 +516,7 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
           )}
 
           {/* Warning */}
-          <div className="flex items-start gap-2 text-xs text-amber-600 bg-amber-500/10 rounded-xl p-3">
+          <div className="flex items-start gap-2 text-xs text-neutral-700 bg-neutral-100 rounded-xl p-3">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <p>
               {isRepasseBlocked

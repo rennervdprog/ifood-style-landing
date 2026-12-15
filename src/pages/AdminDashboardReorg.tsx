@@ -108,6 +108,7 @@ import { speakText, newOrderSpeech, attendantSpeech } from "@/lib/voiceAlerts";
 import { useRepassePending } from "./admin/useRepassePending";
 import { writeUrlParam } from "./admin/urlParams";
 import TrialExpiredGuard from "@/components/TrialExpiredGuard";
+import TrialCountdownBanner from "@/components/TrialCountdownBanner";
 import {
   ALERT_SOUND_URL,
   CASH_REGISTER_SOUND_URL,
@@ -1941,6 +1942,7 @@ const AdminDashboardReorg = () => {
 
   return (
     <TrialExpiredGuard storePlan={storePlan} storeId={store?.id || ""}>
+    <TrialCountdownBanner storePlan={storePlan} storeId={store?.id || ""} />
     <div className="min-h-screen bg-background flex native-app">
       <SimulationBanner />
 

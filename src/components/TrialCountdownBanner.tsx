@@ -1,0 +1,213 @@
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { CheckCircle2, Clock, Copy, CreditCard, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { formatBRL } from "@/lib/utils";
+import type { StorePlanFeatures } from "@/hooks/useStorePlan";
+
+/**
+ * Contagem do teste grátis de 7 dias do Somente PDV no painel.
+ *
+ * Só aparece para loja pdv_only com trial ativo (trial_ends_at no futuro):
+ * - faltam mais de 2 dias: banner calmo, sem botão;
+ * - faltam 2 dias ou menos (sem ser o último dia): banner com
+ *   "Assinar por Pix";
+ * - último dia: banner escuro "Seu teste termina hoje" com botão Pix.
+ *
+ * O Pix é o MESMO fluxo do TrialExpiredGuard (edge
+ * subscribe-plan-payment, mesma chave de localStorage), para o lojista
+ * poder assinar antes de expirar sem criar um fluxo de pagamento novo.
+ */
+
+export type TrialBannerState = "calm" | "ending" | "last_day" | null;
+
+export function trialBannerState(
+  plan: Pick<StorePlanFeatures, "planType" | "trialEndsAt" | "isInTrial" | "trialDaysLeft">,
+  now: Date = new Date(),
+): TrialBannerState {
+  if (plan.planType !== "pdv_only" || !plan.trialEndsAt || !plan.isInTrial) return null;
+  const end = new Date(plan.trialEndsAt);
+  if (Number.isNaN(end.getTime()) || end <= now) return null;
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+  if (end <= endOfToday) return "last_day";
+  if (plan.trialDaysLeft <= 2) return "ending";
+  return "calm";
+}
+
+interface TrialCountdownBannerProps {
+  storePlan: StorePlanFeatures;
+  storeId: string;
+}
+
+export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountdownBannerProps) {
+  const queryClient = useQueryClient();
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [pixData, setPixData] = useState<{
+    qr_code: string | null;
+    qr_code_base64: string | null;
+    reference_code: string;
+    amount: number;
+  } | null>(() => {
+    try {
+      const saved = localStorage.getItem(`trial-pix-${storeId}`);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Mesmo polling do TrialExpiredGuard: confirma o Pix e libera o plano.
+  useEffect(() => {
+    const refCode = pixData?.reference_code;
+    if (!refCode) return;
+    const interval = setInterval(async () => {
+      const { data } = await supabase
+        .from("financial_transactions")
+        .select("status")
+        .eq("reference_code", refCode)
+        .single();
+      if (data?.status === "paid") {
+        setPixData(null);
+        try {
+          localStorage.removeItem(`trial-pix-${storeId}`);
+        } catch {}
+        toast.success("Pagamento confirmado! Plano Somente PDV ativo.");
+        queryClient.invalidateQueries({ queryKey: ["store-plan", storeId] });
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [pixData, storeId, queryClient]);
+
+  const state = trialBannerState(storePlan);
+  if (!state) return null;
+
+  const daysLeft = storePlan.trialDaysLeft;
+  const isLastDay = state === "last_day";
+
+  const handleGeneratePix = async () => {
+    setLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        toast.error("Sessão expirada. Faça login novamente.");
+        return;
+      }
+      const res = await supabase.functions.invoke("subscribe-plan-payment", {
+        body: { store_id: storeId },
+      });
+      if (res.error) {
+        toast.error(res.error.message || "Erro ao gerar pagamento.");
+        return;
+      }
+      setPixData(res.data);
+      try {
+        localStorage.setItem(`trial-pix-${storeId}`, JSON.stringify(res.data));
+      } catch {}
+    } catch {
+      toast.error("Erro ao gerar PIX. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (pixData?.qr_code) {
+      navigator.clipboard.writeText(pixData.qr_code);
+      setCopied(true);
+      toast.success("Código PIX copiado!");
+      setTimeout(() => setCopied(false), 3000);
+    }
+  };
+
+  return (
+    <div
+      className={
+        isLastDay
+          ? "bg-neutral-900 text-white px-4 py-3"
+          : "bg-card border-b border-border px-4 py-3"
+      }
+    >
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
+            isLastDay ? "bg-primary text-white" : "bg-neutral-900 text-white"
+          }`}
+        >
+          <Clock className="h-3.5 w-3.5" />
+          Teste grátis
+        </span>
+        <p className={`text-sm font-semibold ${isLastDay ? "text-white" : "text-foreground"}`}>
+          {isLastDay
+            ? "Seu teste termina hoje"
+            : `Teste grátis: ${daysLeft === 1 ? "falta 1 dia" : `faltam ${daysLeft} dias`}`}
+          <span className={`font-normal ${isLastDay ? "text-neutral-300" : "text-muted-foreground"}`}>
+            {" "}
+            · Depois, R$ 120/mês fixos, sem taxa por venda. Sem cartão cadastrado — você decide no fim.
+          </span>
+        </p>
+        {state !== "calm" && !pixData && (
+          <Button
+            size="sm"
+            onClick={handleGeneratePix}
+            disabled={loading}
+            className="ml-auto font-bold"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Gerando PIX...
+              </>
+            ) : (
+              <>
+                <CreditCard className="mr-2 h-4 w-4" />
+                Assinar por Pix
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+
+      {state !== "calm" && pixData && (
+        <div className="mx-auto mt-3 flex max-w-6xl flex-wrap items-center gap-4">
+          <p className={`text-lg font-black ${isLastDay ? "text-white" : "text-primary"}`}>
+            {formatBRL(pixData.amount)}
+          </p>
+          {pixData.qr_code_base64 && (
+            <img
+              src={`data:image/png;base64,${pixData.qr_code_base64}`}
+              alt="QR Code PIX"
+              className="h-28 w-28 rounded-xl border border-border bg-white"
+            />
+          )}
+          <div className="space-y-2">
+            <Button onClick={handleCopy} variant="outline" size="sm" className="rounded-xl">
+              {copied ? (
+                <>
+                  <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-500" />
+                  Copiado!
+                </>
+              ) : (
+                <>
+                  <Copy className="mr-2 h-4 w-4" />
+                  Copiar código PIX
+                </>
+              )}
+            </Button>
+            <div
+              className={`flex items-center gap-2 text-xs ${
+                isLastDay ? "text-neutral-300" : "text-muted-foreground"
+              }`}
+            >
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Aguardando confirmação do pagamento...
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

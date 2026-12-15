@@ -254,6 +254,29 @@ const CadastroLojista = () => {
 
     setLoading(true);
     try {
+      // Trial de 7 dias do Somente PDV — anti-abuso: o mesmo CPF/CNPJ não
+      // ganha o teste grátis duas vezes. A checagem é só um AVISO gentil:
+      // nunca trava nem atrasa o cadastro. Se a RPC ainda não existir no
+      // banco (migration em PR separado), falhar ou demorar, segue normal.
+      if (selectedPlan === "pdv_only") {
+        try {
+          const usedTrial = await Promise.race([
+            (supabase as any)
+              .rpc("document_used_trial", { p_document: sanitizeDocument(document) })
+              .then((r: any) => (r?.error ? false : r?.data === true)),
+            new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
+          ]);
+          if (usedTrial) {
+            toast.warning(
+              "Este documento já usou o teste grátis — você pode assinar direto por R$ 120/mês",
+              { duration: 10000 },
+            );
+          }
+        } catch {
+          /* fail-open: erro na checagem nunca bloqueia o cadastro */
+        }
+      }
+
       // Antifraude: valida CNPJ na Receita (BrasilAPI) — bloqueia BAIXADA/INAPTA/SUSPENSA
       const docDigits = sanitizeDocument(document);
       if (docDigits.length === 14) {
@@ -775,6 +798,7 @@ const CadastroLojista = () => {
                             </span>
                             {p.monthlyFee > 0 && <span className="text-[10px] text-muted-foreground ml-0.5">/mês</span>}
                             {id === "fixed" && <span className="block text-[11px] text-emerald-600 font-bold mt-0.5">grátis até R$ 5.000</span>}
+                            {id === "pdv_only" && <span className="block text-[11px] text-primary font-bold mt-0.5">7 dias grátis, depois R$ 120/mês</span>}
                           </div>
                         </div>
 
@@ -833,6 +857,17 @@ const CadastroLojista = () => {
                                 <li>• <strong className="text-foreground">Você começa de graça.</strong> A mensalidade só começa quando a loja vender R$ 5.000 em até 60 dias</li>
                                 <li>• <strong className="text-foreground">Antes de cobrar qualquer coisa,</strong> você recebe um aviso de 30 dias e precisa aceitar</li>
                                 <li>• Enquanto não atingir, você não paga mensalidade. E a entrega não sai do seu bolso: quem paga é o cliente</li>
+                              </ul>
+                            </div>
+                          )}
+
+                          {id === "pdv_only" && (
+                            <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
+                              <p className="text-[12px] font-bold text-foreground mb-1">Como funciona o teste grátis</p>
+                              <ul className="text-[11px] text-muted-foreground leading-relaxed space-y-0.5">
+                                <li>• <strong className="text-foreground">Hoje</strong> começa seu teste de 7 dias, com tudo liberado e sem cartão</li>
+                                <li>• <strong className="text-foreground">Dia 5</strong> a gente avisa no painel que está acabando</li>
+                                <li>• <strong className="text-foreground">Dia 7</strong> você decide: assina por Pix por R$ 120/mês ou para sem dever nada</li>
                               </ul>
                             </div>
                           )}
