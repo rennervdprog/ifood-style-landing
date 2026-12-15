@@ -18,6 +18,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStorePlan } from "@/hooks/useStorePlan";
+import TrialCountdownBanner from "@/components/TrialCountdownBanner";
+import TrialExpiredGuard from "@/components/TrialExpiredGuard";
 import { useStorePdvAccess, useAddonsFlag } from "@/hooks/useStorePdvAccess";
 import PdvUpsellScreen from "@/components/pdv/PdvUpsellScreen";
 import { toast } from "sonner";
@@ -1167,6 +1169,21 @@ const PdvPageTeste = () => {
     </div>
   );
 
+  const isPdvTrialExpired =
+    !isAdmin &&
+    storePlan.planType === "pdv_only" &&
+    storePlan.trialEndsAt !== null &&
+    !storePlan.isInTrial &&
+    storePlan.monthlyFee > 0 &&
+    !storePlan.lastBilledAt;
+  if (isPdvTrialExpired && store?.id) {
+    return (
+      <TrialExpiredGuard storePlan={storePlan} storeId={store.id}>
+        <></>
+      </TrialExpiredGuard>
+    );
+  }
+
   if (showPdvUpsell) {
     return (
       <PdvUpsellScreen
@@ -1447,6 +1464,8 @@ const PdvPageTeste = () => {
       {store?.id && (
         <PdvBillingAlert storeId={store.id} onOpenFinanceiro={() => setTab("financeiro")} />
       )}
+
+      {store?.id && <TrialCountdownBanner storePlan={storePlan} storeId={store.id} />}
 
       <PdvTopbar
         storeName={store?.name}
