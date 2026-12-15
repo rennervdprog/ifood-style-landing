@@ -1,8 +1,8 @@
 # ItaSuper
 
-> Plataforma brasileira de delivery e cardápio digital para restaurantes, pizzarias, hamburguerias, adegas, mercados e farmácias — modelo de plano fixo mensal, sem comissão por pedido, com atendente de IA no WhatsApp integrado.
+> Plataforma brasileira para restaurantes e lojas físicas. Hoje o foco é o Somente PDV, com 7 dias grátis e depois R$ 120/mês fixos, sem taxa por venda. O plano Essencial (delivery) está em breve, com lista de espera.
 
-ItaSuper oferece: cardápio digital próprio (link da loja), app cliente Android, painel do lojista (admin), PDV integrado, KDS de cozinha, fidelidade/cashback, cupons, motoboy próprio integrado, painel multi-unidade (matriz/filial), pagamentos via Pix Direto, repasse rápido e relatórios financeiros. Sede operacional em Itatinga - SP, com expansão para outras cidades do interior paulista.
+O Somente PDV oferece frente de caixa no navegador, operadores com PIN, sangria/suprimento, fechamento de caixa e relatórios. Quando o Essencial liberar, o cliente pagará 100% à loja, com Pix Direto sem taxa; a entrega será sempre própria da loja. Sede operacional em Itatinga - SP, com expansão para outras cidades do interior paulista.
 
 ## Documentação (LLM-friendly)
 
@@ -10,8 +10,8 @@ ItaSuper oferece: cardápio digital próprio (link da loja), app cliente Android
 
 ## Páginas principais
 
-- [Início](/): Diretório de lojas e busca de delivery por cidade.
-- [Planos e preços](/planos): Planos Essencial, Apoiador e por Comissão para lojistas.
+- [Início](/): Página do Somente PDV e lista de espera do Essencial.
+- [Planos e preços](/planos): Somente PDV disponível agora; Essencial (delivery) em breve.
 - [Cadastrar minha loja](/cadastro-lojista): Cadastro gratuito de lojista (18+).
 - [Cadastrar como entregador](/cadastro-motoboy-loja): Cadastro de motoboy vinculado a uma loja (18+).
 - [Portal do parceiro](/portal-parceiro): Login para lojistas e entregadores.
@@ -20,8 +20,7 @@ ItaSuper oferece: cardápio digital próprio (link da loja), app cliente Android
 
 ## Produtos e categorias de PDV
 
-- **PDV Only** (standalone, R$ 69/mês): Frente de caixa para lojas físicas sem delivery. Inclui operadores com PIN, gerente, sangria/suprimento, Z-Report, comandas/mesas e histórico.
-- **PDV Add-on** (R$ 49/mês, sobre plano de delivery): Mesmo PDV completo, integrado ao painel do delivery.
+- **Somente PDV** (R$ 120/mês, com 7 dias grátis): Frente de caixa para lojas físicas sem delivery. Inclui operadores com PIN, gerente, sangria/suprimento, fechamento de caixa, comandas/mesas e histórico.
 - **PDV Boutique** (roupas): Grade de tamanho × cor, controle de SKU, devoluções/vale-crédito e impressão de etiquetas.
 - **PDV Pizzaria**: Montador de pizza meio-a-meio com bordas e sabores integrados ao cardápio.
 - **PDV Restaurante/Marmitaria**: Cardápio do dia (executivo) com atalho na tela de venda.
