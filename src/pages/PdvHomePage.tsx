@@ -624,7 +624,7 @@ export default function PdvHomePage() {
                   R$ {essential.monthlyFee.toFixed(2).replace(".", ",")}
                   <span className="text-sm font-semibold text-muted-foreground">/mês</span>
                 </p>
-                <p className="mt-1 text-xs font-bold text-primary">grátis até vender R$ 5.000 em até 60 dias, com aviso de 30 dias e seu aceite</p>
+                <p className="mt-1 text-xs font-bold text-primary">Preço de referência quando liberar — hoje, só lista de espera</p>
                 <ul className="mt-6 space-y-2">
                   {essential.features.map((feature) => (
                     <li key={feature} className="flex gap-2 text-sm text-foreground">
@@ -634,7 +634,8 @@ export default function PdvHomePage() {
                   ))}
                 </ul>
                 <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-                  Taxa de R$ 0,99 por entrega, paga pelo cliente e somada à taxa de entrega da sua loja. Exemplo: você cobra R$ 5 → o cliente paga R$ 5,99.
+                  Taxa de R$ 0,99 por entrega. Por padrão, o cliente paga somado à taxa da sua loja (R$ 5 → R$ 5,99); a loja pode dividir meio a meio ou absorver.{" "}
+                  <a href="/planos#taxa-entrega" className="font-bold text-primary underline underline-offset-2">Veja o fluxo completo</a>.
                 </p>
                 <Button
                   variant="outline"

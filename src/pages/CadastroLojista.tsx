@@ -797,7 +797,7 @@ const CadastroLojista = () => {
                               {p.monthlyFee === 0 ? "Grátis" : `R$${p.monthlyFee.toFixed(2).replace(".", ",")}`}
                             </span>
                             {p.monthlyFee > 0 && <span className="text-[10px] text-muted-foreground ml-0.5">/mês</span>}
-                            {id === "fixed" && <span className="block text-[11px] text-emerald-600 font-bold mt-0.5">grátis até R$ 5.000</span>}
+                            {id === "fixed" && <span className="block text-[11px] text-muted-foreground font-bold mt-0.5">preço de referência</span>}
                             {id === "pdv_only" && <span className="block text-[11px] text-primary font-bold mt-0.5">7 dias grátis, depois R$ 120/mês</span>}
                           </div>
                         </div>
@@ -850,17 +850,6 @@ const CadastroLojista = () => {
                               </button>
                             </div>
                           )}
-                          {isDynamic && (
-                            <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
-                              <p className="text-[12px] font-bold text-foreground mb-1">Como funciona</p>
-                              <ul className="text-[11px] text-muted-foreground leading-relaxed space-y-0.5">
-                                <li>• <strong className="text-foreground">Você começa de graça.</strong> A mensalidade só começa quando a loja vender R$ 5.000 em até 60 dias</li>
-                                <li>• <strong className="text-foreground">Antes de cobrar qualquer coisa,</strong> você recebe um aviso de 30 dias e precisa aceitar</li>
-                                <li>• Enquanto não atingir, você não paga mensalidade. E a entrega não sai do seu bolso: quem paga é o cliente</li>
-                              </ul>
-                            </div>
-                          )}
-
                           {id === "pdv_only" && (
                             <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
                               <p className="text-[12px] font-bold text-foreground mb-1">Como funciona o teste grátis</p>
@@ -881,30 +870,17 @@ const CadastroLojista = () => {
                             ))}
                           </ul>
 
-                          {id !== "pdv_only" && (
-                            <p className="text-[11px] text-muted-foreground leading-relaxed">
-                              O <strong>PDV de balcão</strong> é um módulo à parte (R$ 49/mês), independente do plano. Você pode ativar/cancelar quando quiser em "Meu Plano".
-                            </p>
-                          )}
-
                           <PlanFeeBreakdown planId={id} orderValue={50} viaPix={true} />
 
                           {id !== "pdv_only" && (
                             <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
                               <span>
-                                <>Entrega: você define a taxa, o cliente paga. Exemplo: você cobra R$ 5 → o cliente paga R$ 5,99. Os R$ 5 são seus; os R$ 0,99 ficam com a plataforma.</>
+                                <>Entrega própria da loja: por padrão, os R$ 0,99 são somados à sua taxa e pagos pelo cliente (R$ 5 → R$ 5,99); a loja pode dividir meio a meio ou absorver. <a href="/planos#taxa-entrega" className="font-bold text-primary underline underline-offset-2">Fluxo completo</a>.</>
                               </span>
                               <WhyThisCharge title="Taxa de entrega">{DELIVERY_FEE_NOTE}</WhyThisCharge>
                             </div>
                           )}
 
-                          {isDynamic && (
-                            <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
-                              <p className="text-[11px] text-foreground leading-relaxed">
-                                <strong>Plano dinâmico:</strong> começa em R$ 0/mês. Quando sua loja vender <strong>R$ 5.000 em até 60 dias</strong>, a mensalidade passa a <strong>R$ 89,90/mês</strong> — com 30 dias de aviso e seu aceite expresso.
-                              </p>
-                            </div>
-                          )}
                         </div>
                       )}
                     </div>

@@ -21,7 +21,6 @@ import {
    BadgePercent,
    Crown,
    Rocket,
-   Sparkles,
    Package,
    Globe,
    Loader2,
@@ -32,12 +31,9 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { useNavigate } from "react-router-dom";
-import { PLANS, PLANS_ORDER, DELIVERY_FEE_NOTE, type PlanInfo } from "@/lib/plansInfo";
+import { PLANS, PLANS_ORDER, type PlanInfo } from "@/lib/plansInfo";
 import PlansComparisonTable from "@/components/PlansComparisonTable";
-import { useAddonsFlag } from "@/hooks/useStorePdvAccess";
-import { Monitor } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
-import { REPASSE_RULES } from "@/lib/repasseRules";
 
 /* ─── animated counter hook ─── */
 function useCountUp(end: number, duration = 2000, start = false) {
@@ -97,19 +93,19 @@ const features = [
 ];
 
 const steps = [
-  { step: "01", title: "Cadastre sua loja", desc: "Preencha os dados básicos e escolha seu plano." },
-  { step: "02", title: "Monte seu cardápio", desc: "Adicione categorias, produtos, fotos e preços." },
-  { step: "03", title: "Compartilhe o link", desc: "Envie pelo WhatsApp, redes sociais ou imprima o QR Code." },
-  { step: "04", title: "Receba pedidos!", desc: "Clientes pedem pelo celular e você recebe tudo organizado." },
+  { step: "01", title: "Cadastre sua loja", desc: "Preencha os dados básicos e escolha o Somente PDV." },
+  { step: "02", title: "Use 7 dias grátis", desc: "Teste o caixa completo, sem cadastrar cartão." },
+  { step: "03", title: "Configure com a gente", desc: "A gente ajuda a cadastrar produtos, operadores e formas de pagamento." },
+  { step: "04", title: "Venda no caixa", desc: "Registre vendas, sangrias e fechamento com tudo organizado." },
 ];
 
 const faqs = [
-  { q: "Preciso baixar algum aplicativo?", a: "Não! Você gerencia tudo pelo navegador do celular ou computador. Seus clientes também pedem direto pelo link, sem instalar nada." },
-  { q: "Como funciona o PIX?", a: "No checkout, o Cliente pode usar Pix Direto com envio de comprovante, cartão ou dinheiro, conforme a configuração da loja. O Pix vai 100% para a loja — nada é descontado do pedido. O acerto com a plataforma (R$ 0,99 por entrega) é feito pela loja uma vez por semana." },
-  { q: "Posso trocar de plano depois?", a: "Sim! Você pode migrar entre planos a qualquer momento. Basta solicitar pelo painel da loja e o admin aprova a troca." },
-  { q: "O plano Essencial cobra alguma comissão?", a: "Não há comissão sobre pedidos no Essencial. A plataforma pode acrescentar R$ 0,99 à taxa de entrega definida pela loja, conforme a configuração de quem paga. O Essencial permanece sem mensalidade até atingir R$ 5.000 acumulados em uma janela móvel de 60 dias; depois, passa a R$ 89,90/mês sem retorno automático à gratuidade." },
-  { q: "Como funciona a cobrança dos repasses?", a: "Quando o Lojista recebe diretamente em dinheiro ou Pix Direto, os R$ 0,99 da taxa de plataforma acumulam no Financeiro. O repasse é processado às segundas-feiras, com mínimo de R$ 150; a partir de R$ 500 pode haver bloqueio operacional, e cobrança pendente por mais de 30 dias pode suspender ou bloquear a operação, conforme as regras vigentes." },
-  { q: "Como recebo os pedidos?", a: "Você recebe notificação sonora e push no celular em tempo real. O painel mostra todos os pedidos organizados para você gerenciar." },
+  { q: "Preciso baixar algum aplicativo?", a: "Não. O PDV abre no navegador do celular ou computador, sem instalar nada." },
+  { q: "Como funciona o Pix?", a: "O cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja, sem taxa e sem divisão automática, com envio de comprovante conforme a configuração. Não há divisão automática do Pix: o acerto dos R$ 0,99 por entrega do Essencial é separado, pelo fluxo de repasse." },
+  { q: "Posso trocar de plano depois?", a: "Hoje, o plano disponível para novas lojas é o Somente PDV. O Essencial (delivery) está em breve, com lista de espera; quando ele liberar, as condições de migração serão apresentadas antes de qualquer mudança. Quem já usa o Essencial não é afetado." },
+  { q: "O plano Essencial cobra alguma comissão?", a: "Quando liberar, o Essencial terá preço de referência de R$ 89,90/mês, sem comissão sobre pedidos, mais R$ 0,99 por entrega. Ele ficará grátis enquanto o GMV de 60 dias estiver abaixo de R$ 5.000; para virar pago, haverá aviso de 30 dias e aceite da loja. Hoje ele está em breve, só com lista de espera." },
+  { q: "Como funciona a taxa de R$ 0,99 por entrega?", a: "Ela vale para o Essencial. Por padrão, o cliente paga os R$ 0,99 somados à taxa de entrega da loja: se a loja cobra R$ 5, o cliente paga R$ 5,99 e os R$ 5 continuam da loja. A loja pode configurar meio a meio ou absorver. Os R$ 0,99 acumulam no repasse e são cobrados por Pix na segunda de manhã quando o saldo passa de R$ 150. Saldo de R$ 500 ou mais, ou mais de 30 dias sem pagar, bloqueia novos pedidos. Exemplo: 20 entregas por dia durante 30 dias são 600 entregas; com o cliente pagando, são R$ 594 acumulados no mês, cobrados em parcelas semanais conforme o saldo." },
+  { q: "O ItaSuper traz clientes novos ou motoboy?", a: "Não. O ItaSuper organiza a operação e os clientes da sua loja; ele não promete trazer cliente novo. A entrega também é sempre própria da loja: você contrata e paga o seu motoboy." },
 ];
 
 /* ─── comparison table data ─── */
@@ -210,10 +206,10 @@ const faqs = [
       <section className="py-16 px-4 border-y border-border bg-muted/30">
         <div className="mx-auto max-w-5xl">
           <h2 className="text-2xl md:text-3xl font-bold text-center text-foreground mb-4">
-            Você ainda faz isso? 🤔
+            Problemas que o Essencial vai organizar
           </h2>
           <p className="text-center text-muted-foreground mb-10 max-w-xl mx-auto">
-            Se identificou com algum desses problemas? Tem solução.
+            O Essencial (delivery) está em breve. Hoje, o Somente PDV organiza o caixa da loja física.
           </p>
           <div className="grid sm:grid-cols-2 gap-4">
             {painPoints.map((item) => (
@@ -236,7 +232,7 @@ const faqs = [
             Funciona em 4 passos simples
           </h2>
           <p className="text-center text-muted-foreground mb-14 max-w-xl mx-auto">
-            Do cadastro ao primeiro pedido em menos de 10 minutos.
+            Do cadastro aos 7 dias grátis do PDV, sem cadastrar cartão.
           </p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {steps.map((s, i) => (
@@ -259,10 +255,10 @@ const faqs = [
       <section className="py-20 px-4 bg-muted/20">
         <div className="mx-auto max-w-5xl">
           <h2 className="text-3xl font-bold text-center text-foreground mb-4">
-            Tudo que seu delivery precisa
+            O que vem com o Essencial (em breve)
           </h2>
           <p className="text-center text-muted-foreground mb-14 max-w-xl mx-auto">
-            Recursos disponíveis conforme o plano contratado e a configuração da loja.
+            Recursos de delivery previstos para quando o Essencial liberar. Quem já usa não é afetado.
           </p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {features.map((f) => (
@@ -282,8 +278,8 @@ const faqs = [
       <section ref={statsRef.ref} className="py-14 border-y border-border">
         <div className="mx-auto max-w-4xl grid grid-cols-2 md:grid-cols-4 gap-8 text-center px-4">
           {[
-            { value: "2", label: "Planos para novas lojas" },
-            { value: "Conforme oferta", label: "Período inicial" },
+            { value: "1", label: "Plano disponível agora" },
+            { value: "7 dias", label: "Grátis no Somente PDV" },
             { value: "0%", label: "Comissão no Essencial" },
             { value: "WhatsApp", label: "Suporte disponível" },
           ].map((s) => (
@@ -308,9 +304,6 @@ const faqs = [
           <div className="grid gap-6 md:grid-cols-2 items-start">
              {plans.map((plan) => {
                const Icon = plan.icon;
-               const freeEntryNote = plan.id === "fixed"
-                 ? "Grátis até o gatilho de faturamento. Depois, R$ 89,90/mês com aviso prévio de 30 dias."
-                 : null;
                const trialNote = plan.id === "pdv_only"
                  ? "7 dias grátis, depois R$ 120/mês — sem cartão pra começar."
                  : null;
@@ -357,14 +350,6 @@ const faqs = [
                       </div>
                     )}
 
-                    {freeEntryNote && (
-                      <div className="mb-3 rounded-xl border-2 border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5">
-                        <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 leading-tight">
-                          {freeEntryNote}
-                        </p>
-                      </div>
-                    )}
-
                     {/* Quick costs panel — clean and consistent */}
                     <div className="rounded-xl border border-border bg-muted/30 p-3 mb-4 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
@@ -395,7 +380,7 @@ const faqs = [
                         </Popover>
                       </div>
                       <p className="text-[10px] text-muted-foreground italic leading-snug pt-1">
-                        A taxa da plataforma é somada à taxa de entrega da loja e paga pelo cliente quando aplicável.
+                        No Essencial, por padrão o cliente paga os R$ 0,99 somados à taxa da loja; a loja pode dividir meio a meio ou absorver. <a href="#taxa-entrega" className="font-bold text-primary underline underline-offset-2">Fluxo completo</a>.
                       </p>
                     </div>
 
@@ -462,22 +447,42 @@ const faqs = [
           <p className="text-center text-muted-foreground text-sm mb-10 max-w-xl mx-auto">
             Veja exatamente o que cada plano cobra e o que está incluso. Sem letras pequenas.
           </p>
-          <PlansComparisonTable />
+          <PlansComparisonTable publicPreview />
         </div>
       </section>
 
-      <AddonsSection />
-
-      {/* ══════ ROI CALCULATOR ══════ */}
-      <section className="py-20 px-4">
-        <div className="mx-auto max-w-3xl">
+      {/* ══════ TAXA DE ENTREGA DO ESSENCIAL ══════ */}
+      <section id="taxa-entrega" className="py-20 px-4 scroll-mt-20">
+        <div className="mx-auto max-w-4xl">
           <h2 className="text-3xl font-bold text-center text-foreground mb-4">
-            Faça as contas 🧮
+            Como funciona a taxa de R$ 0,99 por entrega
           </h2>
-          <p className="text-center text-muted-foreground mb-10">
-            Simule seu volume mensal e veja o custo real em cada plano
+          <p className="text-center text-muted-foreground mb-10 max-w-2xl mx-auto">
+            Ela vale para o Essencial, que está em breve. O Somente PDV não tem taxa por venda nem por entrega: são R$ 120/mês fixos, depois dos 7 dias grátis.
           </p>
-          <ROICalculator />
+          <div className="rounded-3xl border border-border bg-card p-6 md:p-8 space-y-5 text-sm leading-relaxed text-muted-foreground">
+            <p>
+              <strong className="text-foreground">Quem paga:</strong> por padrão, o cliente. Os R$ 0,99 são somados à taxa de entrega definida pela loja. Se a loja cobra R$ 5 de entrega, o cliente paga R$ 5,99 e os R$ 5 continuam da loja. A loja pode configurar o rateio meio a meio ou absorver os R$ 0,99.
+            </p>
+            <p>
+              <strong className="text-foreground">Pagamento do pedido:</strong> o cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja, sem taxa e sem divisão automática; o acerto dos R$ 0,99 é separado.
+            </p>
+            <p>
+              <strong className="text-foreground">Acúmulo e cobrança:</strong> os R$ 0,99 de cada entrega acumulam no repasse. A cobrança é feita por Pix na segunda de manhã quando o saldo passa de R$ 150.
+            </p>
+            <p>
+              <strong className="text-foreground">Bloqueio:</strong> saldo de R$ 500 ou mais, ou mais de 30 dias sem pagar, bloqueia novos pedidos até a regularização.
+            </p>
+            <div className="rounded-2xl bg-muted/40 p-4">
+              <p className="font-bold text-foreground mb-1">Exemplo numérico</p>
+              <p>
+                Uma loja com 20 entregas por dia, durante 30 dias, faz 600 entregas. Com o cliente pagando os R$ 0,99, são R$ 0,99 a mais por pedido e R$ 594 acumulados no mês, cobrados em parcelas semanais conforme o saldo passa de R$ 150.
+              </p>
+            </div>
+            <p>
+              A entrega é sempre própria da loja: o ItaSuper não oferece motoboy. E ele organiza os clientes da loja, sem prometer trazer clientes novos.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -565,182 +570,6 @@ const faqs = [
           <a href="/cookies" className="hover:text-primary transition-colors">Cookies</a>
         </div>
       </footer>
-    </div>
-  );
-}
-
-/* ─── ROI Calculator sub-component ─── */
-
-function AddonsSection() {
-  const flag = useAddonsFlag();
-  if (!flag) return null;
-  return (
-    <section className="py-16 px-4">
-      <div className="mx-auto max-w-3xl">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-3">
-            <Sparkles className="h-3.5 w-3.5" /> Módulos opcionais
-          </div>
-          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
-            Turbine com módulos extras
-          </h2>
-          <p className="text-muted-foreground text-sm max-w-lg mx-auto">
-            Adicione recursos avançados ao seu plano quando precisar. Contrate ou cancele quando quiser.
-          </p>
-        </div>
-
-        <Card className="border-2 border-primary/20">
-          <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
-              <Monitor className="h-7 w-7 text-primary" />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <h3 className="font-bold text-base text-foreground">PDV — Ponto de Venda</h3>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                  + R$ 49/mês
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Vendas presenciais no balcão, controle de caixa e integração com impressoras.
-                Cobrança proporcional na 1ª fatura. Sem fidelidade.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <p className="text-[11px] text-muted-foreground text-center mt-3">
-          Lojas cadastradas antes do lançamento do módulo mantêm a regra atual (R$ 1 por venda no PDV, sem mensalidade extra).
-        </p>
-      </div>
-    </section>
-  );
-}
-
-function ROICalculator() {
-  const [orders, setOrders] = useState(200);
-  const [ticket, setTicket] = useState(40);
-
-  const revenue = orders * ticket;
-
-  const brl = (n: number) =>
-    n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  const results = PLANS_ORDER.map((id) => {
-    const p = PLANS[id];
-    const commission = revenue * (p.commissionRate / 100);
-    const total = p.monthlyFee + commission;
-    return { plan: p, commission, total, monthlyFee: p.monthlyFee };
-  });
-
-  const cheapest = results.reduce((a, b) => (a.total <= b.total ? a : b));
-  const mostExpensive = results.reduce((a, b) => (a.total >= b.total ? a : b));
-  const savings = mostExpensive.total - cheapest.total;
-
-  return (
-    <div className="rounded-3xl border border-border bg-card p-6 md:p-8">
-      {/* Inputs */}
-      <div className="grid sm:grid-cols-2 gap-6 mb-8">
-        <div>
-          <label className="text-sm font-semibold text-foreground mb-2 block">
-            Pedidos por mês
-          </label>
-          <input
-            type="range"
-            min={50}
-            max={1500}
-            step={10}
-            value={orders}
-            onChange={(e) => setOrders(Number(e.target.value))}
-            className="w-full accent-primary"
-          />
-          <p className="text-2xl font-bold text-primary mt-1">{orders}</p>
-        </div>
-        <div>
-          <label className="text-sm font-semibold text-foreground mb-2 block">
-            Ticket médio (R$)
-          </label>
-          <input
-            type="range"
-            min={15}
-            max={200}
-            step={5}
-            value={ticket}
-            onChange={(e) => setTicket(Number(e.target.value))}
-            className="w-full accent-primary"
-          />
-          <p className="text-2xl font-bold text-primary mt-1">R$ {ticket}</p>
-        </div>
-      </div>
-
-      <div className="rounded-2xl bg-muted/40 p-3 text-center text-xs text-muted-foreground mb-6">
-        Faturamento estimado: <strong className="text-foreground">R$ {brl(revenue)}/mês</strong>
-      </div>
-
-      {/* Plan cards */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {results.map((r) => {
-          const isBest = r.plan.id === cheapest.plan.id;
-          return (
-            <div
-              key={r.plan.id}
-              className={`rounded-2xl p-4 border-2 transition ${
-                isBest
-                  ? "border-primary bg-primary/5 shadow-lg"
-                  : "border-border bg-muted/30"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-sm font-bold text-foreground">{r.plan.name}</p>
-                {isBest && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-primary text-primary-foreground px-2 py-0.5 rounded-full">
-                    Melhor
-                  </span>
-                )}
-              </div>
-              <div className="space-y-1 text-xs text-muted-foreground">
-                <div className="flex justify-between">
-                  <span>Mensalidade</span>
-                  <span className="tabular-nums">R$ {brl(r.monthlyFee)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Comissão ({r.plan.commissionRate}%)</span>
-                  <span className="tabular-nums">R$ {brl(r.commission)}</span>
-                </div>
-              </div>
-              <div className="h-px bg-border my-2" />
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs text-muted-foreground">Custo/mês</span>
-                <span
-                  className={`text-lg font-extrabold tabular-nums ${
-                    isBest ? "text-primary" : "text-foreground"
-                  }`}
-                >
-                  R$ {brl(r.total)}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {savings > 0.01 && (
-        <div className="mt-6 rounded-2xl bg-gradient-to-r from-primary/10 to-accent/30 p-5 text-center">
-          <p className="text-sm text-muted-foreground mb-1">
-            💰 No <strong className="text-foreground">{cheapest.plan.name}</strong> você economiza
-          </p>
-          <p className="text-3xl font-extrabold text-primary">
-            R$ {brl(savings)}/mês
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            vs. {mostExpensive.plan.name} · = R$ {brl(savings * 12)} por ano
-          </p>
-        </div>
-      )}
-
-      <p className="text-[11px] text-muted-foreground text-center mt-4">
-        Simulação aproximada. Não inclui a taxa de entrega da plataforma, que pode ser somada à entrega e paga pelo Cliente quando aplicável. O Pix Direto do Cliente vai 100% para a loja.
-      </p>
     </div>
   );
 }
