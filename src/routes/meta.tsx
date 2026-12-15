@@ -23,7 +23,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   },
   [ROUTES.cliente.home]: {
     title: "Início — ItaSuper",
-    description: "Encontre lojas e restaurantes perto de você e peça pelo ItaSuper.",
+    description: "Sua conta ItaSuper: lojas parceiras, pedidos e favoritos num lugar só.",
   },
   [ROUTES.cliente.busca]: {
     title: "Buscar lojas — ItaSuper",
@@ -46,8 +46,39 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
     description: "Acesso para lojistas, entregadores e revendedores parceiros ItaSuper.",
   },
   [ROUTES.public.planos]: {
-    title: "Planos e preços — ItaSuper",
-    description: "Conheça os planos ItaSuper para lojistas e escolha o que melhor cabe no seu negócio.",
+    title: "Planos e Preços — ItaSuper",
+    description:
+      "Somente PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
+  },
+  [ROUTES.lojista.cadastroLojista]: {
+    title: "Cadastro de lojista — ItaSuper PDV",
+    description:
+      "Cadastre sua loja no ItaSuper: PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos. O delivery (plano Essencial) está em breve.",
+  },
+  [ROUTES.public.blog]: {
+    title: "Blog ItaSuper — gestão, PDV e delivery para lojistas",
+    description:
+      "Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery.",
+  },
+  [ROUTES.public.links]: {
+    title: "ItaSuper · Todos os Links",
+    description:
+      "ItaSuper: PDV para sua loja com 7 dias grátis, planos, blog e contato no WhatsApp.",
+  },
+  [ROUTES.public.termos]: {
+    title: "Termos de Uso — ItaSuper",
+    description:
+      "Termos de Uso do ItaSuper: planos, taxas, Pix Direto, responsabilidades de lojistas, clientes e motoboys.",
+  },
+  [ROUTES.public.privacidade]: {
+    title: "Política de Privacidade — ItaSuper",
+    description:
+      "Como o ItaSuper trata dados pessoais: finalidade, retenção, compartilhamento e direitos do titular.",
+  },
+  "/cookies": {
+    title: "Política de Cookies — ItaSuper",
+    description:
+      "Quais cookies o ItaSuper usa, para quê, e como você controla suas preferências.",
   },
   [ROUTES.public.sejaRevendedor]: {
     title: "Seja Revendedor — ItaSuper",
@@ -56,7 +87,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.pdv]: {
     title: "Sistema PDV para Restaurante e Comércio | R$ 120/mês",
     description:
-      "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque automático e fechamento de caixa em 1 clique. R$ 120/mês fixos, R$ 0 por venda. Teste grátis.",
+      "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque automático e fechamento de caixa em 1 clique. R$ 120/mês fixos, sem taxa por venda. 7 dias grátis, sem cartão.",
   },
 };
 

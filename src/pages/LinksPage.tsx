@@ -115,7 +115,7 @@ const LinksPage = () => {
     if (meta) {
       meta.setAttribute(
         "content",
-        "ItaSuper — Delivery em Itatinga. Peça comida, cadastre sua loja, seja entregador e fale com a gente."
+        "ItaSuper: PDV para sua loja com 7 dias grátis, planos, blog e contato no WhatsApp."
       );
     }
   }, []);

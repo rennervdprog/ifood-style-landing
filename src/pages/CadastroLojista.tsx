@@ -107,6 +107,11 @@ const CadastroLojista = () => {
   const [accountType, setAccountType] = useState<"single" | "matriz">("single");
   const [networkName, setNetworkName] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // Qualificação (auditoria 15/12/2026, item 17): opcional, nunca trava o
+  // cadastro. Vai nos metadados do signup (auth user_metadata); exibir no
+  // Super Admin é pendência de banco.
+  const [receivesWhatsappOrders, setReceivesWhatsappOrders] = useState<"" | "sim" | "nao">("");
+  const [whatsappOrdersPerDay, setWhatsappOrdersPerDay] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [selectedPlan, setSelectedPlan] = useState<"fixed" | "pdv_only" | "">("pdv_only");
   const [acceptedDynamic, setAcceptedDynamic] = useState(false);
@@ -321,6 +326,11 @@ const CadastroLojista = () => {
                address_number: addressNumber.trim(),
                neighborhood: neighborhood,
                selected_plan: selectedPlan,
+               receives_whatsapp_orders: receivesWhatsappOrders || null,
+               whatsapp_orders_per_day:
+                 receivesWhatsappOrders === "sim" && whatsappOrdersPerDay.trim()
+                   ? Number(whatsappOrdersPerDay.replace(/\D/g, "")) || null
+                   : null,
              },
         },
       });
@@ -891,6 +901,43 @@ const CadastroLojista = () => {
                 <p className="text-[12px] text-muted-foreground leading-relaxed text-center">
                   <strong className="text-foreground">Não sabe qual escolher?</strong> O Somente PDV é o caixa da loja física, disponível agora. O Essencial (delivery) está em breve — entre na lista de espera.
                 </p>
+
+                <p className="text-[12px] text-muted-foreground leading-relaxed text-center">
+                  Pra deixar claro desde o começo: o ItaSuper organiza os clientes que a sua loja já tem. A gente não promete trazer cliente novo.
+                </p>
+
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                  <p className="text-sm font-bold text-foreground">
+                    Você já recebe pedidos pelo WhatsApp?{" "}
+                    <span className="font-medium text-muted-foreground">(opcional)</span>
+                  </p>
+                  <div className="flex gap-2">
+                    {([["sim", "Sim"], ["nao", "Não"]] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setReceivesWhatsappOrders(value)}
+                        className={`flex-1 py-2.5 rounded-2xl border font-bold text-sm active:scale-[0.98] transition-all ${
+                          receivesWhatsappOrders === value
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-card text-foreground"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {receivesWhatsappOrders === "sim" && (
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Quantos por dia, em média?"
+                      value={whatsappOrdersPerDay}
+                      onChange={(e) => setWhatsappOrdersPerDay(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                      className="w-full h-12 px-4 rounded-2xl border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                    />
+                  )}
+                </div>
 
                 {isDynamicPlan && (
                   <div className="rounded-xl border-2 border-primary bg-card p-3">

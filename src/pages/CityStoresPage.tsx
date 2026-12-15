@@ -134,7 +134,7 @@ export default function CityStoresPage() {
 
   const title = cityName ? `Lojas em ${cityName} - ItaSuper` : "Lojas - ItaSuper";
   const description = cityName
-    ? `Veja todas as lojas, restaurantes e mercados em ${cityName} no ItaSuper. Peça delivery rápido ou retire na loja.`
+    ? `Lojas, restaurantes e mercados em ${cityName} no ItaSuper. Veja cardápios e peça direto com a loja.`
     : "Lojas no ItaSuper.";
   const canonical = `${BASE_URL}/lojas/${slug}`;
 
