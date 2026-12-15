@@ -31,6 +31,8 @@ import { getEffectivePrice, isPromoActive, getPromoDiscountPct } from "@/lib/pro
 import { fetchProductAddons } from "@/lib/productAddons";
 import { buildOutOfStockSet, applyLiveStockFlags } from "@/lib/storeStock";
 import { isReservedSlug } from "@/routes/reservedSlugs";
+import EmptyState from "@/components/EmptyState";
+import { withQueryTimeout } from "@/lib/queryTimeout";
 
 interface Product {
   id: string;
@@ -135,9 +137,9 @@ const StorePage = () => {
   // ⚡ Bootstrap: 1 round-trip que pré-popula store + hours + sections + products +
   // owner_profile + online_drivers_count. As useQuery() abaixo continuam existindo
   // como fallback / refetch — mas pegam initialData do cache e não mostram loading.
-  const { data: bootstrap, isFetched: bootstrapDone } = useQuery({
+  const { data: bootstrap, isFetched: bootstrapDone, isError: bootstrapError, refetch: refetchBootstrap } = useQuery({
     queryKey: ["store-bootstrap", id || slug, isSandbox],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const key = id || slug || "";
       const { fetchStoreBootstrap } = await import("@/lib/storeBootstrap");
       const boot: any = await fetchStoreBootstrap(key);
@@ -157,15 +159,16 @@ const StorePage = () => {
         }
       }
       return boot;
-    },
+    }),
     enabled: !!(id || slug) && !isReservedRoute,
+    retry: false,
     staleTime: 1000 * 60 * 3,
     gcTime: 1000 * 60 * 10,
   });
 
-   const { data: store, isLoading: storeLoading } = useQuery({
+   const { data: store, isLoading: storeLoading, isError: storeError, refetch: refetchStore } = useQuery({
      queryKey: ["store", id || slug, isSandbox],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const baseTable = isSandbox ? "stores" : "stores_public";
       // owner_id só existe na tabela `stores` (sandbox) — a vista pública
       // não devolve mais (Fase 5). No público o id do dono vem do bootstrap.
@@ -195,8 +198,12 @@ const StorePage = () => {
       if (publicStore) return publicStore;
       if (error) throw error;
       return null;
-    },
-    enabled: !!(id || slug) && !isReservedRoute && bootstrapDone,
+    }),
+    // Se o bootstrap já falhou por banco/timeout, não encadeia outra espera:
+    // a página mostra erro com retry. Slug inexistente continua caindo aqui
+    // porque bootstrap bem-sucedido com store=null não é erro.
+    enabled: !!(id || slug) && !isReservedRoute && bootstrapDone && !bootstrapError,
+    retry: false,
     staleTime: 1000 * 60 * 3,
   });
 
@@ -234,7 +241,7 @@ const StorePage = () => {
   // Agregado de avaliações (mesma fonte do app: store_rating_aggregates, 90d).
   const { data: ratingAggregate } = useQuery({
     queryKey: ["store-rating-aggregate", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data } = await (supabase as any)
         .from("store_rating_aggregates")
         .select("avg_rating, review_count, dist_5, dist_4, dist_3, dist_2, dist_1")
@@ -249,7 +256,8 @@ const StorePage = () => {
           (n: any) => Number(n) || 0
         ),
       } as RatingAggregate;
-    },
+    }),
+    retry: false,
     enabled: !!storeId,
     staleTime: 1000 * 60 * 3,
   });
@@ -299,7 +307,7 @@ const StorePage = () => {
    // (mesmo padrão do GuestCheckoutPage) para respeitar o override do lojista.
    const { data: platformInfo } = useQuery({
      queryKey: ["store-platform-split", storeId],
-     queryFn: async () => {
+     queryFn: () => withQueryTimeout(async () => {
        const { data } = await (supabase as any).rpc("get_store_platform_split", { _store_id: storeId });
        // RPC agora retorna JSONB { base_fee, customer_total, platform_add_customer,
        // platform_add_payout_deduction, split_mode, plan_type, is_autonomy, ... }
@@ -314,7 +322,8 @@ const StorePage = () => {
          delivery_mode: string;
          is_autonomy: boolean;
        } | null;
-     },
+     }),
+     retry: false,
      enabled: !!storeId && loadEnhancements,
      staleTime: 1000 * 60 * 5,
    });
@@ -342,24 +351,26 @@ const StorePage = () => {
 
   const { data: storeHours } = useQuery({
     queryKey: ["store-hours", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await supabase.from("opening_hours").select("*").eq("store_id", storeId!);
       if (error) throw error;
       return data || [];
-    },
+    }),
+    retry: false,
     enabled: !!storeId && bootstrapDone,
     staleTime: 1000 * 60 * 5,
   });
 
   const { data: storeHolidays } = useQuery({
     queryKey: ["store-holidays", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data } = await (supabase as any)
         .from("store_holidays")
         .select("date, reason")
         .eq("store_id", storeId!);
       return (data || []) as { date: string; reason: string | null }[];
-    },
+    }),
+    retry: false,
     enabled: !!storeId && bootstrapDone,
     staleTime: 1000 * 60 * 5,
   });
@@ -372,7 +383,7 @@ const StorePage = () => {
   const ownerId = bootstrapOwnerId ?? storeOwnerId;
   const { data: ownerProfile } = useQuery({
     queryKey: ["store-owner", ownerId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await supabase
         .from("profiles")
         .select("whatsapp_number")
@@ -380,7 +391,8 @@ const StorePage = () => {
         .maybeSingle();
       if (error) throw error;
       return data;
-    },
+    }),
+    retry: false,
     enabled: !!ownerId,
     staleTime: 1000 * 60 * 10,
   });
@@ -489,9 +501,9 @@ const StorePage = () => {
     return () => { ld.remove(); };
   }, [store, slug, id, storeHours, ownerProfile]);
 
-  const { data: sections } = useQuery({
+  const { data: sections, isError: sectionsError, refetch: refetchSections } = useQuery({
     queryKey: ["menu-sections", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await supabase
         .from("menu_sections")
         .select("id, name, sort_order")
@@ -499,14 +511,15 @@ const StorePage = () => {
         .order("sort_order");
       if (error) throw error;
       return (data || []) as MenuSection[];
-    },
+    }),
+    retry: false,
     enabled: !!storeId && bootstrapDone,
     staleTime: 1000 * 60 * 5,
   });
 
-  const { data: products, isLoading } = useQuery({
+  const { data: products, isLoading, isError: productsError, refetch: refetchProducts } = useQuery({
     queryKey: ["products", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await supabase
         .from("products")
         .select("*")
@@ -514,7 +527,8 @@ const StorePage = () => {
         .order("name");
       if (error) throw error;
       return (data || []) as Product[];
-    },
+    }),
+    retry: false,
     enabled: !!storeId && bootstrapDone,
     staleTime: 1000 * 60 * 3,
   });
@@ -525,16 +539,16 @@ const StorePage = () => {
   // vitrine: sem dados, vale só a flag (comportamento anterior).
   const { data: stockFlags } = useQuery({
     queryKey: ["store-stock-flags", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await (supabase as any).rpc("store_stock_flags", {
         _store_id: storeId!,
       });
       if (error) throw error;
       return (data || []) as { product_id: string; out_of_stock: boolean }[];
-    },
+    }),
     enabled: !!storeId && bootstrapDone,
     staleTime: 1000 * 60,
-    retry: 1,
+    retry: false,
   });
 
   const liveOutOfStock = useMemo(
@@ -569,7 +583,7 @@ const StorePage = () => {
   // Coleções de promoção ativas (ex.: "PROMOÇÃO RUMO AO HEXA 🚀")
   const { data: promoCollections = [] } = useQuery({
     queryKey: ["store-promo-collections", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await (supabase as any)
         .from("promo_collections")
         .select("id, store_id, name, subtitle, emoji, sort_order, is_active")
@@ -578,7 +592,8 @@ const StorePage = () => {
         .order("sort_order", { ascending: true });
       if (error) throw error;
       return (data || []) as PromoCollection[];
-    },
+    }),
+    retry: false,
     enabled: !!storeId && loadEnhancements,
     staleTime: 1000 * 60 * 3,
   });
@@ -597,7 +612,7 @@ const StorePage = () => {
   // "Peça de novo" - products user has ordered before from this store
   const { data: reorderProducts } = useQuery({
     queryKey: ["reorder-products", storeId, user?.id],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
       const { data: orderItems, error } = await supabase
         .from("order_items")
@@ -616,7 +631,8 @@ const StorePage = () => {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 10)
         .map(([pid]) => pid);
-    },
+    }),
+    retry: false,
     enabled: !!storeId && !!user?.id && loadEnhancements,
     staleTime: 1000 * 60 * 10,
     placeholderData: keepPreviousData,
@@ -625,7 +641,7 @@ const StorePage = () => {
   // "Mais pedidos" - most popular products in this store (all users)
   const { data: popularProducts } = useQuery({
     queryKey: ["popular-products", storeId],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
       const { data: orderItems, error } = await supabase
         .from("order_items")
@@ -643,7 +659,8 @@ const StorePage = () => {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 6)
         .map(([pid, count]) => ({ productId: pid, count }));
-    },
+    }),
+    retry: false,
     enabled: !!storeId && loadEnhancements,
     staleTime: 1000 * 60 * 15,
     placeholderData: keepPreviousData,
@@ -656,7 +673,7 @@ const StorePage = () => {
   const isOwnDeliveryStore = (store as any)?.delivery_mode === "own";
   const { data: deliveryAvailability, isSuccess: availabilityChecked } = useQuery({
     queryKey: ["store-delivery-availability", store?.id],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await (supabase as any).rpc(
         "store_delivery_availability",
         { _store_id: store!.id }
@@ -669,7 +686,8 @@ const StorePage = () => {
         reason_message: string;
         checked_at: string;
       };
-    },
+    }),
+    retry: false,
     enabled: !!store?.id && isOwnDeliveryStore,
     refetchInterval: 30_000,
     staleTime: 15_000,
@@ -965,7 +983,8 @@ const StorePage = () => {
     // The "Add to cart" button inside the modal already validates.
     void queryClient.prefetchQuery({
       queryKey: ["addon-all", product.id],
-      queryFn: () => fetchProductAddons(product.id),
+      queryFn: () => withQueryTimeout(() => fetchProductAddons(product.id)),
+      retry: false,
       staleTime: 1000 * 60 * 5,
       gcTime: 1000 * 60 * 10,
     });
@@ -989,7 +1008,8 @@ const StorePage = () => {
     void loadProductDetailModal();
     void queryClient.prefetchQuery({
       queryKey: ["addon-all", product.id],
-      queryFn: () => fetchProductAddons(product.id),
+      queryFn: () => withQueryTimeout(() => fetchProductAddons(product.id)),
+      retry: false,
       staleTime: 1000 * 60 * 5,
       gcTime: 1000 * 60 * 10,
     });
@@ -1082,6 +1102,29 @@ const StorePage = () => {
           <p className="text-center text-xs text-muted-foreground pt-2">Carregando loja…</p>
         </div>
       </div>
+    );
+  }
+
+  if (!store && (id || slug) && (bootstrapError || storeError)) {
+    return (
+      <main className="min-h-screen bg-background flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md">
+          <EmptyState
+            title="Não foi possível carregar esta loja"
+            description="A conexão com o ItaSuper falhou ou demorou demais. A loja pode continuar existindo — tente de novo em instantes."
+            actionLabel="Tentar de novo"
+            onAction={() => {
+              void (bootstrapError ? refetchBootstrap() : refetchStore());
+            }}
+          />
+          <button
+            onClick={() => navigate("/cliente")}
+            className="mt-4 w-full text-center text-sm font-bold text-primary"
+          >
+            Ver outras lojas
+          </button>
+        </div>
+      </main>
     );
   }
 
@@ -1842,6 +1885,18 @@ const StorePage = () => {
               </div>
             ))}
           </div>
+        ) : (productsError || sectionsError) && displayProducts.length === 0 ? (
+          <EmptyState
+            title="Não foi possível carregar o cardápio"
+            description="A conexão com o ItaSuper falhou ou demorou demais. Tente de novo em instantes."
+            actionLabel="Tentar de novo"
+            onAction={() => {
+              void Promise.all([
+                productsError ? refetchProducts() : Promise.resolve(),
+                sectionsError ? refetchSections() : Promise.resolve(),
+              ]);
+            }}
+          />
         ) : filteredProducts ? (
           /* Search results */
           <div>

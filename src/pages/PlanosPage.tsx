@@ -104,6 +104,7 @@ const steps = [
 ];
 
 const faqs = [
+  { q: "Como funciona o teste grátis do PDV?", a: "Você cria a conta e usa o PDV completo por 7 dias, com tudo liberado e sem cadastrar cartão. A gente avisa no painel quando estiver acabando. No fim dos 7 dias, você escolhe: assina por Pix por R$ 120/mês e continua de onde parou, ou para por aí — sem dever nada e sem multa. Seus dados ficam guardados." },
   { q: "Preciso baixar algum aplicativo?", a: "Não! Você gerencia tudo pelo navegador do celular ou computador. Seus clientes também pedem direto pelo link, sem instalar nada." },
   { q: "Como funciona o PIX?", a: "No checkout, o Cliente pode usar Pix Direto com envio de comprovante, cartão ou dinheiro, conforme a configuração da loja. O Pix vai 100% para a loja — nada é descontado do pedido. O acerto com a plataforma (R$ 0,99 por entrega) é feito pela loja uma vez por semana." },
   { q: "Posso trocar de plano depois?", a: "Sim! Você pode migrar entre planos a qualquer momento. Basta solicitar pelo painel da loja e o admin aprova a troca." },
@@ -191,7 +192,7 @@ const faqs = [
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in">
             <Button size="lg" onClick={handleCTA} className="text-base px-8 py-6 rounded-2xl shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all">
-              Começar com o PDV <ArrowRight className="ml-2 h-5 w-5" />
+              Começar teste grátis — 7 dias <ArrowRight className="ml-2 h-5 w-5" />
             </Button>
             <Button size="lg" variant="outline" onClick={handleWhatsApp} className="text-base px-8 py-6 rounded-2xl">
               <MessageCircle className="mr-2 h-5 w-5" /> Tirar dúvidas
@@ -546,7 +547,7 @@ const faqs = [
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Button size="lg" onClick={handleCTA} className="text-base px-8 py-6 rounded-2xl shadow-lg shadow-primary/20">
-              Começar com o PDV <ArrowRight className="ml-2 h-5 w-5" />
+              Começar teste grátis — 7 dias <ArrowRight className="ml-2 h-5 w-5" />
             </Button>
             <Button size="lg" variant="outline" onClick={handleWhatsApp} className="text-base px-8 py-6 rounded-2xl">
               <MessageCircle className="mr-2 h-5 w-5" /> Falar no WhatsApp
