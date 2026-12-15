@@ -97,7 +97,7 @@ export default function BlogPostPage() {
       setLoading(true);
       setLoadError(false);
       try {
-        const { data, error } = await withQueryTimeout(
+        const { data, error } = await withQueryTimeout(async () =>
           (supabase as any)
             .from("blog_posts")
             .select("*")
@@ -145,7 +145,7 @@ export default function BlogPostPage() {
     let cancelled = false;
     (async () => {
       try {
-        const { data, error } = await withQueryTimeout(
+        const { data, error } = await withQueryTimeout(async () =>
           (supabase as any)
             .from("blog_posts")
             .select("id, slug, title, excerpt, cover_url, category, reading_minutes, published_at")

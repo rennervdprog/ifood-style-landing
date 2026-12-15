@@ -580,7 +580,7 @@ const ClientHomeContent = () => {
     queryKey: ["stores-with-coupons"],
     queryFn: async () => {
       try {
-        const { data, error } = await withQueryTimeout(
+        const { data, error } = await withQueryTimeout(async () =>
           (supabase as any).rpc("get_stores_with_coupons"),
         );
         if (error) return [];

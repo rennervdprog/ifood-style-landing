@@ -78,7 +78,7 @@ export default function BlogIndex() {
       setLoading(true);
       setLoadError(false);
       try {
-        const { data, error } = await withQueryTimeout(
+        const { data, error } = await withQueryTimeout(async () =>
           (supabase as any)
             .from("blog_posts")
             .select(
