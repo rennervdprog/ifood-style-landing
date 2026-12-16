@@ -351,8 +351,25 @@ const faqs = [
                       </div>
                     )}
 
-                    {/* Quick costs panel — clean and consistent */}
+                    {/* Quick costs panel — PDV é só caixa: sem comissão,
+                        Pix ou entrega de pedido online no card dele. */}
                     <div className="rounded-xl border border-border bg-muted/30 p-3 mb-4 space-y-1.5">
+                      {plan.id === "pdv_only" ? (
+                        <>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground">Taxa por venda</span>
+                            <span className="font-bold text-foreground">Nenhuma</span>
+                          </div>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground">Mensalidade</span>
+                            <span className="font-bold text-foreground">R$ 120 fixos após os 7 dias grátis</span>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground italic leading-snug pt-1">
+                            Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa.
+                          </p>
+                        </>
+                      ) : (
+                        <>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">Comissão por pedido</span>
                         <span className="font-bold text-foreground">{plan.commissionRate === 0 ? "Grátis" : `${plan.commissionRate}%`}</span>
@@ -383,6 +400,8 @@ const faqs = [
                       <p className="text-[10px] text-muted-foreground italic leading-snug pt-1">
                         No Essencial, por padrão o cliente paga os R$ 0,99 somados à taxa da loja; a loja pode dividir meio a meio ou absorver. <a href="#taxa-entrega" className="font-bold text-primary underline underline-offset-2">Fluxo completo</a>.
                       </p>
+                        </>
+                      )}
                     </div>
 
                     <p className="text-xs text-muted-foreground mb-3 leading-relaxed italic">
@@ -392,7 +411,7 @@ const faqs = [
                     {/* Exemplo prático */}
                     <div className="rounded-lg bg-primary/5 border border-primary/15 p-2.5 mb-4">
                       <p className="text-[11px] text-foreground leading-relaxed">
-                        <strong>Exemplo:</strong> {plan.example(50)}.
+                        {plan.id === "pdv_only" ? plan.example(50) : <><strong>Exemplo:</strong> {plan.example(50)}.</>}
                       </p>
                     </div>
 
