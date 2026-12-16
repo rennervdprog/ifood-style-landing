@@ -50,3 +50,33 @@ describe("copy pública dos planos", () => {
     expect(fixed).not.toContain("Grátis na análise");
   });
 });
+
+describe("card do Somente PDV sem linguagem de delivery", () => {
+  const cadastro = read("src", "pages", "CadastroLojista.tsx");
+
+  it("cadastro: selos e exemplo de pedido online só no Essencial", () => {
+    expect(cadastro).toContain("Recebe na sua maquininha ou Pix");
+    expect(cadastro).toContain(
+      "Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda.",
+    );
+    // PlanFeeBreakdown (exemplo "Pedido via PIX") nunca para o pdv_only
+    expect(cadastro).toContain('id === "pdv_only" ? (');
+    expect(cadastro).not.toContain(
+      "<PlanFeeBreakdown planId={id} orderValue={50} viaPix={true} />\n\n                          {id !== \"pdv_only\"",
+    );
+  });
+
+  it("/planos: linhas do PDV são taxa por venda e mensalidade", () => {
+    expect(planos).toContain("Taxa por venda");
+    expect(planos).toContain("R$ 120 fixos após os 7 dias grátis");
+    expect(planos).toContain(
+      "Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa.",
+    );
+  });
+
+  it("plansInfo: example do pdv_only explica o caixa, sem pedido online", () => {
+    const pdv = plansInfo.slice(plansInfo.indexOf("const pdv_only: PlanInfo"));
+    expect(pdv).toContain("maquininha ou no seu Pix");
+    expect(pdv).not.toContain("Sem pedidos online");
+  });
+});
