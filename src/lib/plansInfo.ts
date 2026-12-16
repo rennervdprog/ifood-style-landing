@@ -184,7 +184,8 @@ const pdv_only: PlanInfo = {
     "Relatórios financeiros do caixa",
     "Sem vitrine pública, sem delivery",
   ],
-  example: (_: number) => "Sem pedidos online — você usa só o caixa presencial",
+  example: (_: number) =>
+    "Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda.",
 };
 
 export const PLANS: Record<StorePlanType, PlanInfo> = {

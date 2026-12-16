@@ -744,7 +744,7 @@ const CadastroLojista = () => {
                 <div className="text-center mb-2">
                   <h2 className="text-lg font-black text-foreground">Escolha seu plano</h2>
                   <p className="text-xs text-muted-foreground mt-1">
-                    <strong className="text-foreground">Sem comissão por pedido.</strong> Você recebe 100% de cada venda.
+                    <strong className="text-foreground">7 dias grátis no PDV, sem cartão.</strong> Sem taxa por venda.
                   </p>
                 </div>
 
@@ -812,23 +812,40 @@ const CadastroLojista = () => {
                           </div>
                         </div>
 
-                        {/* Chips comparativos */}
+                        {/* Chips comparativos — PDV é só caixa: nada de
+                            comissão/Pix de pedido online no card dele. */}
                         <div className="flex flex-wrap gap-1.5 mt-3">
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
-                            Comissão {p.commissionRate === 0 ? "0%" : `${p.commissionRate}%`}
-                          </span>
-                          {p.pixFee === 0 ? (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
-                              Pix 100% seu
-                            </span>
+                          {id === "pdv_only" ? (
+                            <>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
+                                Sem taxa por venda
+                              </span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Recebe na sua maquininha ou Pix
+                              </span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Sem delivery
+                              </span>
+                            </>
                           ) : (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
-                              PIX R${p.pixFee.toFixed(2).replace(".", ",")}
-                            </span>
+                            <>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Comissão {p.commissionRate === 0 ? "0%" : `${p.commissionRate}%`}
+                              </span>
+                              {p.pixFee === 0 ? (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
+                                  Pix 100% seu
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                  PIX R${p.pixFee.toFixed(2).replace(".", ",")}
+                                </span>
+                              )}
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Entrega +R$ 0,99, pago pelo cliente
+                              </span>
+                            </>
                           )}
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
-                            {id === "pdv_only" ? "Sem delivery" : "Entrega +R$ 0,99, pago pelo cliente"}
-                          </span>
                         </div>
                       </button>
 
@@ -880,7 +897,15 @@ const CadastroLojista = () => {
                             ))}
                           </ul>
 
-                          <PlanFeeBreakdown planId={id} orderValue={50} viaPix={true} />
+                          {id === "pdv_only" ? (
+                            <div className="rounded-xl border border-border bg-card p-3">
+                              <p className="text-[12px] text-foreground leading-relaxed">
+                                Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda.
+                              </p>
+                            </div>
+                          ) : (
+                            <PlanFeeBreakdown planId={id} orderValue={50} viaPix={true} />
+                          )}
 
                           {id !== "pdv_only" && (
                             <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
