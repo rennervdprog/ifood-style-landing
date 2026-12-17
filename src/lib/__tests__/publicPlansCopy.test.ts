@@ -80,3 +80,43 @@ describe("card do Somente PDV sem linguagem de delivery", () => {
     expect(pdv).not.toContain("Sem pedidos online");
   });
 });
+
+describe("nova home do PDV (aprovada em 17/12/2026)", () => {
+  const home = read("src", "pages", "PdvHomePage.tsx");
+
+  it("vende o Somente PDV com preço, trial e sem taxa por venda", () => {
+    expect(home).toContain("R$ 120/mês fixos, sem taxa por venda");
+    expect(home).toContain("Testar 7 dias grátis");
+    expect(home).toContain("Sem cartão");
+    expect(home).toContain(
+      "Você recebe na sua maquininha ou no seu Pix, direto.",
+    );
+    expect(home).toContain('to="/cadastro-lojista"');
+  });
+
+  it("Essencial em breve com Pix Direto só na seção do delivery", () => {
+    expect(home).toContain("Essencial — delivery");
+    expect(home).toContain("Pix Direto: 100% na conta da loja");
+    expect(home).toContain("R$ 89,90/mês");
+    expect(home).toContain("R$ 0,99 por entrega");
+    expect(home).toContain("Entrar na lista de espera");
+    // Pix Direto aparece uma única vez: no card do Essencial em breve
+    expect(home.split("Pix Direto").length - 1).toBe(1);
+  });
+
+  it("sem linguagem de delivery no PDV, sem concorrente, sem Araruama", () => {
+    expect(home).not.toContain("Pix 100% seu");
+    expect(home).not.toContain("Comissão 0%");
+    expect(home).not.toContain("Feito em Araruama");
+    expect(home.toLowerCase()).not.toContain("ifood");
+    expect(home.toLowerCase()).not.toContain("99food");
+  });
+
+  it("renderiza sem spinner bloqueante e mantém roteamento por papel", () => {
+    expect(home).not.toContain("animate-spin");
+    expect(home).toContain('navigate("/admin", { replace: true })');
+    expect(home).toContain('navigate("/entregador", { replace: true })');
+    expect(home).toContain('navigate("/cliente", { replace: true })');
+    expect(home).toContain("PartnerClientView");
+  });
+});
