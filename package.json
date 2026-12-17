@@ -84,6 +84,7 @@
     "@types/papaparse": "^5.5.2",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
+    "@zxing/browser": "^0.2.1",
     "canvas-confetti": "^1.9.3",
     "capacitor-native-biometric": "^4.2.2",
     "capacitor-native-settings": "^8.1.0",

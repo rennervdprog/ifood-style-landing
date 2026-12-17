@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { MenuSection, Product } from "../types";
+import { isMissingBarcodeColumnError } from "@/lib/barcode";
 
 /**
  * Cache local (localStorage) de seções + produtos por loja.
@@ -68,13 +69,24 @@ export function usePdvCatalog(params: {
   const { data: products = [], isLoading: prodLoading } = useQuery({
     queryKey: ["pdv-products", storeId],
     queryFn: async () => {
-      const { data } = await supabase
-        .from("products")
-        .select("id, name, price, image_url, section_id, is_available, store_id, description, metadata, sold_by_weight, price_per_kg, weight_unit, pdv_short_code, pdv_sort_order, printer_target" as any)
-        .eq("store_id", storeId)
-        .eq("is_available", true)
-        .order("pdv_sort_order", { ascending: true, nullsFirst: false })
-        .order("name");
+      const baseFields =
+        "id, name, price, image_url, section_id, is_available, store_id, description, metadata, sold_by_weight, price_per_kg, weight_unit, pdv_short_code, pdv_sort_order, printer_target";
+      const fetchProducts = (fields: string) =>
+        supabase
+          .from("products")
+          .select(fields as any)
+          .eq("store_id", storeId)
+          .eq("is_available", true)
+          .order("pdv_sort_order", { ascending: true, nullsFirst: false })
+          .order("name");
+      // `barcode` entra por migration própria: enquanto ela não for
+      // aplicada no banco vivo, o select com a coluna erra inteiro —
+      // nesse caso repete sem a coluna para a venda não ficar sem
+      // catálogo (o bipe segue achando por código curto/id/nome).
+      let { data, error } = await fetchProducts(`${baseFields}, barcode`);
+      if (error && isMissingBarcodeColumnError(error)) {
+        ({ data, error } = await fetchProducts(baseFields));
+      }
       // Backwards-compat: alguns produtos só têm sold_by_weight/price_per_kg
       // armazenados em metadata. Normalizamos para os campos top-level.
       const list = ((data || []) as any[]).map((p) => ({
@@ -104,7 +116,7 @@ export function usePdvCatalog(params: {
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    let list = q ? products.filter((p) => p.name.toLowerCase().includes(q) || (p.pdv_short_code || "").toLowerCase().includes(q)) : products;
+    let list = q ? products.filter((p) => p.name.toLowerCase().includes(q) || (p.pdv_short_code || "").toLowerCase().includes(q) || (p.barcode || "").includes(q)) : products;
     if (activeSection && !q) list = list.filter((p) => p.section_id === activeSection);
     return list;
   }, [products, search, activeSection]);
