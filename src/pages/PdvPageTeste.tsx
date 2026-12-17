@@ -34,7 +34,7 @@ import {
   Receipt, ChevronDown, ChevronRight, RotateCcw,
   Layers, ShoppingCart, ChevronLeft, Calculator, Wallet,
   History, Printer, BarChart3, Split, EyeOff, Eye, Keyboard, BookOpen, LayoutGrid,
-  Pizza, Scale, Bike, UtensilsCrossed,
+  Pizza, Scale, Bike, UtensilsCrossed, ScanLine,
 } from "lucide-react";
 import { PdvHistorico, PdvSessionsList } from "@/components/pdv/PdvHistorico";
 import ProductDetailModal from "@/components/ProductDetailModal";
@@ -48,6 +48,9 @@ const PastelBuilderModal = lazy(() => import("@/components/PastelBuilderModal"))
 import { PdvRelatorios } from "@/components/pdv/PdvRelatorios";
 import { usePdvShortcuts } from "@/components/pdv/usePdvShortcuts";
 import { usePdvBarcodeScanner } from "@/components/pdv/usePdvBarcodeScanner";
+import BarcodeScanner from "@/components/BarcodeScanner";
+import { PdvLinkBarcodeDialog } from "@/pages/pdv/components/PdvLinkBarcodeDialog";
+import { findProductByScan } from "@/lib/barcode";
 import { PdvSplitPayment, type SplitPayment } from "@/components/pdv/PdvSplitPayment";
 import { PdvDenominationCount } from "@/components/pdv/PdvDenominationCount";
 import PdvDeliveryAlerts from "@/components/pdv/PdvDeliveryAlerts";
@@ -166,6 +169,8 @@ const PdvPageTeste = () => {
   const [mobileStep, setMobileStep] = useState<MobileStep>("cart");
   // Drawer de produtos (caixa em destaque — produtos abrem por cima)
   const [showProductsDrawer, setShowProductsDrawer] = useState(false);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [pendingBarcode, setPendingBarcode] = useState<string | null>(null);
 
   // Checkout em estágios (UI/UX): carrinho → pagamento → venda concluída
   const [checkoutStep, setCheckoutStep] = useState<PdvCheckoutStep>("cart");
@@ -1079,16 +1084,11 @@ const PdvPageTeste = () => {
     onCloseSession: () => { if (!loading) handleIniciarFechamento(); },
   });
 
-  // ── Leitor de código de barras (USB HID) ──
-  // Match exato primeiro (id ou código curto); startsWith só como fallback
-  // para não casar o produto errado quando dois ids compartilham prefixo.
+  // ── Código de barras: leitor USB/Bluetooth (HID) e câmera ──
+  // Barcode (EAN) exato primeiro, depois código curto/id exatos e só então
+  // o fallback por nome — ver findProductByScan em @/lib/barcode.
   const handleBarcodeScan = useCallback((code: string) => {
-    const normalized = code.trim().toLowerCase();
-    const found = products.find(p => p.id.toLowerCase() === normalized)
-      ?? products.find(p =>
-        p.name.toLowerCase().includes(normalized) ||
-        p.id.toLowerCase().startsWith(normalized)
-      );
+    const found = findProductByScan(products, code);
     if (found) {
       // Mesma trava de esgotado do card (PdvProductCard.handleAdd).
       const stock = stockMap?.get(found.id);
@@ -1100,7 +1100,9 @@ const PdvPageTeste = () => {
       addScannedProduct(found);
       toast.success(`+ ${found.name}`, { duration: 1200 });
     } else {
-      toast.warning(`Código não encontrado: ${code}`);
+      // Sem dono: oferece vincular a um produto existente em vez de só
+      // avisar — o próximo bipe já cai direto na venda.
+      setPendingBarcode(code.trim());
     }
   }, [products, addScannedProduct, stockMap]);
 
@@ -1637,14 +1639,23 @@ const PdvPageTeste = () => {
                   />
                 )}
                 {/* Botão Ver produtos */}
-                <div className="px-3 py-2.5 border-b border-border shrink-0">
+                <div className="px-3 py-2.5 border-b border-border shrink-0 flex gap-2">
                   <button
                     type="button"
                     onClick={() => setShowProductsDrawer(true)}
-                    className="w-full h-12 bg-primary text-primary-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25"
+                    className="flex-1 h-12 bg-primary text-primary-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25"
                   >
                     <LayoutGrid className="h-4 w-4" />
                     Ver produtos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBarcodeScanner(true)}
+                    aria-label="Ler código de barras pela câmera"
+                    title="Ler código de barras pela câmera"
+                    className="h-12 w-12 shrink-0 rounded-2xl border border-border flex items-center justify-center active:scale-[0.98] transition-all"
+                  >
+                    <ScanLine className="h-5 w-5" />
                   </button>
                 </div>
                 {isApparel && !selectedTabId && (
@@ -2043,6 +2054,28 @@ const PdvPageTeste = () => {
             // Item 12 (reaberto): sair do sucesso por aqui também
             // dispara o cupom adiado da venda concluída.
             flushPendingReceipt();
+          }}
+        />
+      )}
+
+      {showBarcodeScanner && (
+        <BarcodeScanner
+          onScan={(code) => {
+            setShowBarcodeScanner(false);
+            handleBarcodeScan(code);
+          }}
+          onClose={() => setShowBarcodeScanner(false)}
+        />
+      )}
+      {pendingBarcode && (
+        <PdvLinkBarcodeDialog
+          code={pendingBarcode}
+          products={products}
+          onClose={() => setPendingBarcode(null)}
+          onLinked={(product) => {
+            setPendingBarcode(null);
+            queryClient.invalidateQueries({ queryKey: ["pdv-products", store?.id] });
+            addScannedProduct(product);
           }}
         />
       )}

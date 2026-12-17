@@ -36,6 +36,7 @@ import {
   Trash2, Edit2, Package, PackageX, Pause, Play, ArrowRightLeft, Link2, X, Upload, Loader2, MoreVertical, ChevronDown, ChevronUp, Link as LinkIcon, Copy, ChefHat,
 } from "lucide-react";
 import CategoryProductFields from "@/components/CategoryProductFields";
+import { BarcodeField } from "./BarcodeField";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator,
@@ -77,6 +78,8 @@ export interface ProductFormData {
   // Espelha as colunas promo_active/promo_price que a aba grava.
   promo_active?: boolean;
   promo_price?: string;
+  // Código de barras (EAN) da embalagem — bipe/câmera no PDV.
+  barcode?: string;
 }
 const EMPTY_FORM: ProductFormData = { name: "", price: "", description: "", image_url: "", metadata: {} };
 
@@ -421,6 +424,10 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
           className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none"
         />
       </div>
+      <BarcodeField
+        value={form.barcode || ""}
+        onChange={(barcode) => setForm((p) => ({ ...p, barcode }))}
+      />
       {availableCategories.length > 1 && (
         <div className="space-y-1">
           <label htmlFor="product-category" className="text-xs font-bold text-foreground/70">Categoria do produto</label>
