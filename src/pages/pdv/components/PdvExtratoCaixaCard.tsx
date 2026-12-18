@@ -19,6 +19,9 @@ const TYPE_LABELS: Record<string, string> = {
 /** Tipos que representam entrada de caixa (verde). */
 const INFLOW_TYPES = new Set(["sale", "suprimento"]);
 
+/** Limite de linhas do extrato do mês — Fase 4 item 4.8. */
+const EXTRATO_LIMIT = 100;
+
 const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", {
     day: "2-digit",
@@ -46,7 +49,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
         .gte("created_at", start)
         .lte("created_at", end)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(EXTRATO_LIMIT);
       if (error) throw error;
       return data ?? [];
     },
@@ -56,7 +59,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
     <Card className="rounded-none border-0 border-l-4 border-l-violet-500 bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Extrato do caixa (PDV)
           </div>
           <Receipt className="h-4 w-4 text-violet-500" />
@@ -69,12 +72,12 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
           </div>
         ) : isSuccess ? (
           (data?.length ?? 0) === 0 ? (
-            <div className="text-[12px] text-muted-foreground py-2">
+            <div className="text-xs text-muted-foreground py-2">
               Nenhuma movimentação de caixa neste mês.
             </div>
           ) : (
             <ul className="divide-y divide-border/50 max-h-72 overflow-y-auto">
-              {data!.map((m: any) => {
+              {data.map((m: any) => {
                 const inflow = INFLOW_TYPES.has(m.type as string);
                 const Icon = inflow ? ArrowDownLeft : ArrowUpRight;
                 return (
@@ -86,7 +89,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                         }`}
                       />
                       <div className="min-w-0">
-                        <div className="text-[12px] font-semibold truncate">
+                        <div className="text-xs font-semibold truncate">
                           {TYPE_LABELS[m.type as string] ?? m.type}
                           {m.payment_method && (
                             <span className="font-normal text-muted-foreground">
@@ -95,13 +98,13 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-muted-foreground tabular-nums">
+                        <div className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(m.created_at as string)}
                         </div>
                       </div>
                     </div>
                     <span
-                      className={`text-[13px] font-bold tabular-nums shrink-0 ${
+                      className={`text-sm font-bold tabular-nums shrink-0 ${
                         inflow
                           ? "text-emerald-600 dark:text-emerald-400"
                           : "text-red-500"

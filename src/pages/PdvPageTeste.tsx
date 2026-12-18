@@ -18,11 +18,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStorePlan } from "@/hooks/useStorePlan";
+import TrialCountdownBanner from "@/components/TrialCountdownBanner";
+import TrialExpiredGuard from "@/components/TrialExpiredGuard";
 import { useStorePdvAccess, useAddonsFlag } from "@/hooks/useStorePdvAccess";
 import PdvUpsellScreen from "@/components/pdv/PdvUpsellScreen";
 import { toast } from "sonner";
 import { formatBRL, addMoney, sumMoney, subtractMoney } from "@/lib/utils";
-import { parseBRL } from "@/hooks/useBRLInput";
+import { parseBRL, formatBRLDisplay } from "@/hooks/useBRLInput";
 import { printPdvReceipt, printMovementReceipt, printZReport } from "@/lib/thermalPrint";
 import {
   ArrowLeft, Search, Plus, Minus, Trash2,
@@ -32,6 +34,7 @@ import {
   Receipt, ChevronDown, ChevronRight, RotateCcw,
   Layers, ShoppingCart, ChevronLeft, Calculator, Wallet,
   History, Printer, BarChart3, Split, EyeOff, Eye, Keyboard, BookOpen, LayoutGrid,
+  Pizza, Scale, Bike, UtensilsCrossed, ScanLine,
 } from "lucide-react";
 import { PdvHistorico, PdvSessionsList } from "@/components/pdv/PdvHistorico";
 import ProductDetailModal from "@/components/ProductDetailModal";
@@ -45,6 +48,9 @@ const PastelBuilderModal = lazy(() => import("@/components/PastelBuilderModal"))
 import { PdvRelatorios } from "@/components/pdv/PdvRelatorios";
 import { usePdvShortcuts } from "@/components/pdv/usePdvShortcuts";
 import { usePdvBarcodeScanner } from "@/components/pdv/usePdvBarcodeScanner";
+import BarcodeScanner from "@/components/BarcodeScanner";
+import { PdvLinkBarcodeDialog } from "@/pages/pdv/components/PdvLinkBarcodeDialog";
+import { findProductByScan } from "@/lib/barcode";
 import { PdvSplitPayment, type SplitPayment } from "@/components/pdv/PdvSplitPayment";
 import { PdvDenominationCount } from "@/components/pdv/PdvDenominationCount";
 import PdvDeliveryAlerts from "@/components/pdv/PdvDeliveryAlerts";
@@ -62,11 +68,18 @@ import type {
   PdvTab as Tab,
   PdvCheckoutStep,
 } from "@/pages/pdv/types";
-import { PDV_METHODS, COLOR_MAP } from "@/pages/pdv/constants";
+import { PDV_METHODS, COLOR_MAP, DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
 import { usePdvCatalog } from "@/pages/pdv/state/usePdvCatalog";
 import { usePdvSession } from "@/pages/pdv/state/usePdvSession";
 import { usePdvCart } from "@/pages/pdv/state/usePdvCart";
 import { usePdvCheckout } from "@/pages/pdv/state/usePdvCheckout";
+
+/** Fase 4 item 4.8 (F6-estática): defaults antes hardcoded no uso. */
+const PDV_QUERY_STALE_MS = 5 * 60_000;
+const PDV_STORES_STALE_MS = 60_000;
+const PDV_MOVEMENTS_REFETCH_MS = 30_000;
+const STOCK_DECREMENT_MAX_ATTEMPTS = 3;
+const STOCK_DECREMENT_RETRY_BASE_MS = 500;
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { usePdvOutbox } from "@/pages/pdv/state/usePdvOutbox";
@@ -156,6 +169,8 @@ const PdvPageTeste = () => {
   const [mobileStep, setMobileStep] = useState<MobileStep>("cart");
   // Drawer de produtos (caixa em destaque — produtos abrem por cima)
   const [showProductsDrawer, setShowProductsDrawer] = useState(false);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [pendingBarcode, setPendingBarcode] = useState<string | null>(null);
 
   // Checkout em estágios (UI/UX): carrinho → pagamento → venda concluída
   const [checkoutStep, setCheckoutStep] = useState<PdvCheckoutStep>("cart");
@@ -241,7 +256,7 @@ const PdvPageTeste = () => {
     splitMode, setSplitMode,
     splitPayments, setSplitPayments,
     productModal, setProductModal,
-    subtotal, totalItems, discountAmount, finalTotal, cashVal, troco, trocoNegativo,
+    subtotal, totalItems, discountAmount, finalTotal, cashVal, troco, trocoNegativo, valorFaltante,
     getQty,
     openProduct, handleModalAdd, addScannedProduct, decItem, removeItem,
     clearSale: clearSaleCart, restoreCart, clearSaleIfUnchanged, setCartScope,
@@ -301,13 +316,13 @@ const PdvPageTeste = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from("user_roles").select("role")
-        .eq("user_id", user!.id).eq("role", "admin").maybeSingle();
+        .eq("user_id", user.id).eq("role", "admin").maybeSingle();
       const v = !!data;
-      try { localStorage.setItem(`pdv_is_admin_v1:${user!.id}`, v ? "1" : "0"); } catch {}
+      try { localStorage.setItem(`pdv_is_admin_v1:${user.id}`, v ? "1" : "0"); } catch {}
       return v;
     },
     enabled: !!user,
-    staleTime: 5 * 60_000,
+    staleTime: PDV_QUERY_STALE_MS,
     initialData: () => {
       if (!user?.id) return undefined;
       try {
@@ -348,7 +363,7 @@ const PdvPageTeste = () => {
       }
       const { data } = await supabase
         .from("stores").select("id, name, category, categories, settings, store_type")
-        .eq("owner_id", user!.id).eq("status", "ativo").maybeSingle();
+        .eq("owner_id", user.id).eq("status", "ativo").maybeSingle();
       try { if (data) localStorage.setItem("pdv_store_v1", JSON.stringify(data)); } catch {}
       return data;
     },
@@ -384,7 +399,7 @@ const PdvPageTeste = () => {
     if (!isApparel) return;
     if (apparelCredit) {
       setDiscountType("R$");
-      setDiscountInput(apparelCredit.amount.toFixed(2).replace(".", ","));
+      setDiscountInput(formatBRLDisplay(apparelCredit.amount));
       setShowDiscount(true);
     } else {
       // Se o desconto vigente veio do vale, limpa
@@ -403,7 +418,7 @@ const PdvPageTeste = () => {
       return data || [];
     },
     enabled: !!isAdmin && storeFetched && !store,
-    staleTime: 60_000,
+    staleTime: PDV_STORES_STALE_MS,
   });
 
   // ── Operador (Fase 4) ──
@@ -412,11 +427,11 @@ const PdvPageTeste = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from("profiles").select("full_name")
-        .eq("user_id", user!.id).maybeSingle();
+        .eq("user_id", user.id).maybeSingle();
       return data;
     },
     enabled: !!user,
-    staleTime: 5 * 60_000,
+    staleTime: PDV_QUERY_STALE_MS,
   });
   const operatorName = (operatorProfile as any)?.full_name || user?.email?.split("@")[0];
 
@@ -425,19 +440,19 @@ const PdvPageTeste = () => {
   const addonsFlag = useAddonsFlag();
   // Operador logado por PIN (Fase 1) — usado como operator_id nas movimentações.
   const { operator: pdvOperator, setOperator: setPdvOperator } = usePdvOperator(store?.id);
-  // Limite de sangria sem alçada de gerente. Default R$ 200.
+  // Limite de sangria sem alçada de gerente (default: DEFAULT_SANGRIA_MANAGER_LIMIT).
   // Fase 2: limite por loja (stores.settings.pdv_sangria_manager_limit)
   // tem prioridade sobre o global (admin_settings).
   const { data: sangriaLimit } = useQuery({
     queryKey: ["pdv-sangria-manager-limit", store?.id, (store as any)?.settings?.pdv_sangria_manager_limit],
-    staleTime: 5 * 60_000,
+    staleTime: PDV_QUERY_STALE_MS,
     queryFn: async () => {
       const storeVal = Number((store as any)?.settings?.pdv_sangria_manager_limit);
       if (Number.isFinite(storeVal) && storeVal >= 0) return storeVal;
       const { data } = await supabase.from("admin_settings")
         .select("value").eq("key", "pdv_sangria_manager_limit").maybeSingle();
-      const v = Number((data?.value as any) ?? 200);
-      return Number.isFinite(v) && v >= 0 ? v : 200;
+      const v = Number((data?.value as any) ?? DEFAULT_SANGRIA_MANAGER_LIMIT);
+      return Number.isFinite(v) && v >= 0 ? v : DEFAULT_SANGRIA_MANAGER_LIMIT;
     },
   });
   // Bloqueia PDV sempre que a loja NÃO tem acesso (não-legacy, sem add-on, não pdv_only).
@@ -500,12 +515,12 @@ const PdvPageTeste = () => {
     queryKey: ["pdv-movements", currentSession?.id],
     queryFn: async () => {
       const { data } = await supabase.from("pdv_movements" as any)
-        .select("*").eq("session_id", currentSession!.id)
+        .select("*").eq("session_id", currentSession.id)
         .order("created_at", { ascending: false });
       return (data || []) as any[];
     },
     enabled: !!currentSession?.id,
-    refetchInterval: 30_000,
+    refetchInterval: PDV_MOVEMENTS_REFETCH_MS,
   });
 
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
@@ -728,7 +743,7 @@ const PdvPageTeste = () => {
         params: Record<string, any>,
         itemName: string
       ): Promise<boolean> => {
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        for (let attempt = 1; attempt <= STOCK_DECREMENT_MAX_ATTEMPTS; attempt++) {
           try {
             const { data: ok, error } = await supabase.rpc(rpcName as any, params);
             if (error) throw error;
@@ -738,12 +753,12 @@ const PdvPageTeste = () => {
             }
             return true;
           } catch (e) {
-            console.error(`[PDV] Falha na baixa de estoque (tentativa ${attempt}/3):`, itemName, e);
-            if (attempt === 3) {
+            console.error(`[PDV] Falha na baixa de estoque (tentativa ${attempt}/${STOCK_DECREMENT_MAX_ATTEMPTS}):`, itemName, e);
+            if (attempt === STOCK_DECREMENT_MAX_ATTEMPTS) {
               toast.error(`Não foi possível baixar o estoque de "${itemName}". Verifique manualmente.`);
               return false;
             }
-            await new Promise((r) => setTimeout(r, 500 * attempt));
+            await new Promise((r) => setTimeout(r, STOCK_DECREMENT_RETRY_BASE_MS * attempt));
           }
         }
         return false;
@@ -872,7 +887,7 @@ const PdvPageTeste = () => {
     }
 
     // Fase 2 item 8 — sangria acima do limite exige PIN de um gerente.
-    const limit = Number(sangriaLimit ?? 200);
+    const limit = Number(sangriaLimit ?? DEFAULT_SANGRIA_MANAGER_LIMIT);
     if (type === "sangria" && limit > 0 && amount > limit) {
       pendingSangria.current = (managerId: string) => {
         void doInsertMovement(type, amount, managerId);
@@ -1072,16 +1087,11 @@ const PdvPageTeste = () => {
     onCloseSession: () => { if (!loading) handleIniciarFechamento(); },
   });
 
-  // ── Leitor de código de barras (USB HID) ──
-  // Match exato primeiro (id ou código curto); startsWith só como fallback
-  // para não casar o produto errado quando dois ids compartilham prefixo.
+  // ── Código de barras: leitor USB/Bluetooth (HID) e câmera ──
+  // Barcode (EAN) exato primeiro, depois código curto/id exatos e só então
+  // o fallback por nome — ver findProductByScan em @/lib/barcode.
   const handleBarcodeScan = useCallback((code: string) => {
-    const normalized = code.trim().toLowerCase();
-    const found = products.find(p => p.id.toLowerCase() === normalized)
-      ?? products.find(p =>
-        p.name.toLowerCase().includes(normalized) ||
-        p.id.toLowerCase().startsWith(normalized)
-      );
+    const found = findProductByScan(products, code);
     if (found) {
       // Mesma trava de esgotado do card (PdvProductCard.handleAdd).
       const stock = stockMap?.get(found.id);
@@ -1093,7 +1103,9 @@ const PdvPageTeste = () => {
       addScannedProduct(found);
       toast.success(`+ ${found.name}`, { duration: 1200 });
     } else {
-      toast.warning(`Código não encontrado: ${code}`);
+      // Sem dono: oferece vincular a um produto existente em vez de só
+      // avisar — o próximo bipe já cai direto na venda.
+      setPendingBarcode(code.trim());
     }
   }, [products, addScannedProduct, stockMap]);
 
@@ -1108,7 +1120,7 @@ const PdvPageTeste = () => {
       {storeFetched && !store ? (
         isAdmin ? (
           <div className="max-w-sm w-full px-6 py-8">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary/10 flex items-center justify-center">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-muted flex items-center justify-center">
               <Layers className="h-7 w-7 text-primary" />
             </div>
             <h1 className="text-lg font-black text-foreground mb-1 text-center">Escolher loja</h1>
@@ -1130,7 +1142,7 @@ const PdvPageTeste = () => {
                   className="w-full text-left bg-card border border-border rounded-xl px-4 py-3 hover:border-primary transition-colors"
                 >
                   <div className="font-bold text-sm text-foreground truncate">{s.name}</div>
-                  <div className="text-[11px] text-muted-foreground">{s.status}</div>
+                  <div className="text-xs text-muted-foreground">{s.status}</div>
                 </button>
               ))}
               {adminStores && adminStores.length === 0 && (
@@ -1140,8 +1152,8 @@ const PdvPageTeste = () => {
           </div>
         ) : (
           <div className="max-w-sm text-center px-6 py-10">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-500/10 flex items-center justify-center">
-              <Lock className="h-8 w-8 text-amber-500" />
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-muted flex items-center justify-center">
+              <Lock className="h-8 w-8 text-muted-foreground" />
             </div>
             <h1 className="text-lg font-black text-foreground mb-1">PDV indisponível</h1>
             <p className="text-sm text-muted-foreground mb-5">
@@ -1162,10 +1174,25 @@ const PdvPageTeste = () => {
     </div>
   );
 
+  const isPdvTrialExpired =
+    !isAdmin &&
+    storePlan.planType === "pdv_only" &&
+    storePlan.trialEndsAt !== null &&
+    !storePlan.isInTrial &&
+    storePlan.monthlyFee > 0 &&
+    !storePlan.lastBilledAt;
+  if (isPdvTrialExpired && store?.id) {
+    return (
+      <TrialExpiredGuard storePlan={storePlan} storeId={store.id}>
+        <></>
+      </TrialExpiredGuard>
+    );
+  }
+
   if (showPdvUpsell) {
     return (
       <PdvUpsellScreen
-        storeId={store!.id}
+        storeId={store.id}
         monthlyPrice={pdvAccess.monthlyPrice}
         onBack={() => navigate("/admin")}
       />
@@ -1186,7 +1213,7 @@ const PdvPageTeste = () => {
           <BarChart3 className="h-5 w-5 text-primary" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold truncate">{store?.name}</p>
-            <p className="text-[10px] text-muted-foreground">Meu Plano · Caixa fechado</p>
+            <p className="text-xs text-muted-foreground">Meu Plano · Caixa fechado</p>
           </div>
         </header>
         <div className="flex-1 overflow-y-auto">
@@ -1202,7 +1229,7 @@ const PdvPageTeste = () => {
           <BarChart3 className="h-5 w-5 text-primary" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold truncate">{store?.name}</p>
-            <p className="text-[10px] text-muted-foreground">Relatórios · Caixa fechado</p>
+            <p className="text-xs text-muted-foreground">Relatórios · Caixa fechado</p>
           </div>
         </header>
         <div className="flex-1 overflow-y-auto">
@@ -1344,12 +1371,12 @@ const PdvPageTeste = () => {
         <button
           type="button"
           onClick={() => setShowHalfHalf(true)}
-          className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+          className="w-full bg-card border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
-          <span className="text-lg">🍕</span>
+          <Pizza className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-black text-foreground leading-tight">Monte a Pizza</p>
-            <p className="text-[10px] text-muted-foreground leading-tight">Meio a meio · bordas</p>
+            <p className="text-xs text-muted-foreground leading-tight">Meio a meio · bordas</p>
           </div>
           <ChevronRight className="h-4 w-4 text-primary shrink-0" />
         </button>
@@ -1358,12 +1385,12 @@ const PdvPageTeste = () => {
         <button
           type="button"
           onClick={() => setShowPastelBuilder(true)}
-          className="w-full bg-gradient-to-r from-primary/15 to-primary/5 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+          className="w-full bg-card border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
         >
-          <span className="text-lg">🥟</span>
+          <UtensilsCrossed className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-black text-foreground leading-tight">Monte o Pastel</p>
-            <p className="text-[10px] text-muted-foreground leading-tight">Sabores · adicionais</p>
+            <p className="text-xs text-muted-foreground leading-tight">Sabores · adicionais</p>
           </div>
           <ChevronRight className="h-4 w-4 text-primary shrink-0" />
         </button>
@@ -1373,10 +1400,10 @@ const PdvPageTeste = () => {
         onClick={() => setShowCreateWeight(true)}
         className="w-full bg-muted/40 hover:bg-muted/60 border border-dashed border-border rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
       >
-        <span className="text-lg">⚖️</span>
+        <Scale className="h-5 w-5 text-muted-foreground shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-black text-foreground leading-tight">Novo produto por peso</p>
-          <p className="text-[10px] text-muted-foreground leading-tight">Exclusivo do PDV · não vai pro cardápio</p>
+          <p className="text-xs text-muted-foreground leading-tight">Exclusivo do PDV · não vai pro cardápio</p>
         </div>
         <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
       </button>
@@ -1384,12 +1411,12 @@ const PdvPageTeste = () => {
       <button
         type="button"
         onClick={() => setShowManualDelivery(true)}
-        className="w-full bg-gradient-to-r from-success/15 to-success/5 border border-success/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
+        className="w-full bg-card border border-success/30 rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
       >
-        <span className="text-lg">🛵</span>
+        <Bike className="h-5 w-5 text-success shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-black text-foreground leading-tight">Pedido Delivery Manual</p>
-          <p className="text-[10px] text-muted-foreground leading-tight">
+          <p className="text-xs text-muted-foreground leading-tight">
             Cliente pediu pelo WhatsApp
           </p>
         </div>
@@ -1423,7 +1450,7 @@ const PdvPageTeste = () => {
       finalTotal={finalTotal}
       paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
       cashReceived={cashReceived} setCashReceived={setCashReceived}
-      troco={troco} trocoNegativo={trocoNegativo}
+      troco={troco} trocoNegativo={trocoNegativo} valorFaltante={valorFaltante}
       splitMode={splitMode} setSplitMode={setSplitMode}
       splitPayments={splitPayments} setSplitPayments={setSplitPayments}
       onBack={handleBackToCart}
@@ -1442,6 +1469,8 @@ const PdvPageTeste = () => {
       {store?.id && (
         <PdvBillingAlert storeId={store.id} onOpenFinanceiro={() => setTab("financeiro")} />
       )}
+
+      {store?.id && <TrialCountdownBanner storePlan={storePlan} storeId={store.id} />}
 
       <PdvTopbar
         storeName={store?.name}
@@ -1502,7 +1531,7 @@ const PdvPageTeste = () => {
       {/* ── TURNOS ANTERIORES ── */}
       {tab === "turnos" && (
         <div className="flex-1 overflow-y-auto p-3">
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Turnos anteriores</p>
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Turnos anteriores</p>
           {store?.id && (
             <PdvSessionsList
               storeId={store.id}
@@ -1516,7 +1545,7 @@ const PdvPageTeste = () => {
         <div className="flex-1 overflow-y-auto flex flex-col">
           {/* Breadcrumb quando vindo de um turno específico */}
           {selectedSessionId && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-primary/5 border-b border-primary/10 shrink-0">
+            <div className="flex items-center gap-2 px-3 py-2 bg-card border-b border-border shrink-0">
               <button
                 onClick={goToTurnos}
                 className="flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors"
@@ -1524,8 +1553,8 @@ const PdvPageTeste = () => {
                 <ChevronLeft className="h-3.5 w-3.5" />
                 Voltar aos turnos
               </button>
-              <span className="text-[10px] text-muted-foreground">·</span>
-              <span className="text-[10px] text-muted-foreground font-semibold">Relatório deste turno</span>
+              <span className="text-xs text-muted-foreground">·</span>
+              <span className="text-xs text-muted-foreground font-semibold">Relatório deste turno</span>
             </div>
           )}
           {store?.id && (
@@ -1613,14 +1642,23 @@ const PdvPageTeste = () => {
                   />
                 )}
                 {/* Botão Ver produtos */}
-                <div className="px-3 py-2.5 border-b border-border shrink-0">
+                <div className="px-3 py-2.5 border-b border-border shrink-0 flex gap-2">
                   <button
                     type="button"
                     onClick={() => setShowProductsDrawer(true)}
-                    className="w-full h-12 bg-primary text-primary-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25"
+                    className="flex-1 h-12 bg-primary text-primary-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25"
                   >
                     <LayoutGrid className="h-4 w-4" />
                     Ver produtos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBarcodeScanner(true)}
+                    aria-label="Ler código de barras pela câmera"
+                    title="Ler código de barras pela câmera"
+                    className="h-12 w-12 shrink-0 rounded-2xl border border-border flex items-center justify-center active:scale-[0.98] transition-all"
+                  >
+                    <ScanLine className="h-5 w-5" />
                   </button>
                 </div>
                 {isApparel && !selectedTabId && (
@@ -1685,7 +1723,7 @@ const PdvPageTeste = () => {
                       />
                       {isApparel ? (
                         <ApparelCatalogGrid
-                          storeId={store!.id}
+                          storeId={store.id}
                           products={products}
                           addItem={addItem}
                           getQty={getQty}
@@ -1724,7 +1762,7 @@ const PdvPageTeste = () => {
                         <div className="border-t border-border bg-card px-3 py-2.5 flex items-center gap-3 shrink-0">
                           <div className="min-w-0">
                             <p className="text-sm font-black text-foreground leading-tight">{formatBRL(finalTotal)}</p>
-                            <p className="text-[11px] text-muted-foreground leading-tight">{totalItems} {totalItems === 1 ? "item na venda" : "itens na venda"}</p>
+                            <p className="text-xs text-muted-foreground leading-tight">{totalItems} {totalItems === 1 ? "item na venda" : "itens na venda"}</p>
                           </div>
                           <button
                             type="button"
@@ -1752,7 +1790,7 @@ const PdvPageTeste = () => {
                   <div className="flex-1 overflow-hidden flex flex-col">
                     {isApparel ? (
                       <ApparelCatalogGrid
-                        storeId={store!.id}
+                        storeId={store.id}
                         products={products}
                         addItem={addItem}
                         getQty={getQty}
@@ -1812,8 +1850,8 @@ const PdvPageTeste = () => {
               {mobileStep === "cart" && checkoutStep === "cart" && (
                 <>
                   {/* Total fixo no topo (PDV de mão — Fase 5) */}
-                  <div className="border-b border-border bg-primary/5 px-3 py-2 flex items-center justify-between shrink-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <div className="border-b border-border bg-card px-3 py-2 flex items-center justify-between shrink-0">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Total · {totalItems} {totalItems === 1 ? "item" : "itens"}
                     </span>
                     <span className="text-xl font-black text-primary pdv-mono">{formatBRL(finalTotal)}</span>
@@ -1840,7 +1878,7 @@ const PdvPageTeste = () => {
                       <LayoutGrid className="h-4 w-4" />
                       Ver produtos
                     </button>
-                    <p className="text-[10px] text-muted-foreground ml-auto hidden">{totalItems} itens · {formatBRL(subtotal)}</p>
+                    <p className="text-xs text-muted-foreground ml-auto hidden">{totalItems} itens · {formatBRL(subtotal)}</p>
                   </div>
                 </>
               )}
@@ -1920,6 +1958,7 @@ const PdvPageTeste = () => {
           cart={cart}
           subtotal={subtotal}
           discountAmount={discountAmount}
+          sessionId={currentSession?.id}
           onSuccess={() => { clearSaleCart(); }}
         />
       )}
@@ -2018,6 +2057,28 @@ const PdvPageTeste = () => {
             // Item 12 (reaberto): sair do sucesso por aqui também
             // dispara o cupom adiado da venda concluída.
             flushPendingReceipt();
+          }}
+        />
+      )}
+
+      {showBarcodeScanner && (
+        <BarcodeScanner
+          onScan={(code) => {
+            setShowBarcodeScanner(false);
+            handleBarcodeScan(code);
+          }}
+          onClose={() => setShowBarcodeScanner(false)}
+        />
+      )}
+      {pendingBarcode && (
+        <PdvLinkBarcodeDialog
+          code={pendingBarcode}
+          products={products}
+          onClose={() => setPendingBarcode(null)}
+          onLinked={(product) => {
+            setPendingBarcode(null);
+            queryClient.invalidateQueries({ queryKey: ["pdv-products", store?.id] });
+            addScannedProduct(product);
           }}
         />
       )}

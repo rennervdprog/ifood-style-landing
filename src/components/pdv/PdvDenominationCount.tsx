@@ -49,7 +49,7 @@ export const PdvDenominationCount = ({ onChange }: Props) => {
         onClick={() => setOpen((v) => !v)}
         className="w-full px-3 py-2.5 flex items-center gap-2 hover:bg-muted/50 transition-colors"
       >
-        <Coins className="h-4 w-4 text-amber-500" />
+        <Coins className="h-4 w-4 text-primary" />
         <span className="text-xs font-bold flex-1 text-left">
           Conferência por cédula {total > 0 && <span className="text-muted-foreground font-medium">— soma: {formatBRL(total)}</span>}
         </span>

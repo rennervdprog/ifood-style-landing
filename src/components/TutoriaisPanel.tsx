@@ -228,7 +228,7 @@ export const TUTORIAIS: TutorialSection[] = [
     steps: [
       {
         title: "O que é o repasse",
-        content: "Durante a semana, tudo que você vende fica com você. Só junta a parte do ItaSuper: R$ 0,99 por entrega e R$ 1,99 por pedido pago em PIX. É esse acumulado que aparece na aba Repasse.",
+        content: "Durante a semana, tudo que você vende fica com você. Só junta a parte do ItaSuper: R$ 0,99 por entrega. É esse acumulado que aparece na aba Repasse.",
       },
       {
         title: "Quando a cobrança chega",

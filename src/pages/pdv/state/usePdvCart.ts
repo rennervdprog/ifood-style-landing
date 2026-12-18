@@ -67,6 +67,12 @@ export function usePdvCart() {
     [cashReceived, cashVal, finalTotal],
   );
   const trocoNegativo = !!cashReceived && cashVal < finalTotal;
+  // D6 (Fase 4): o troco é clampado a 0, então não serve para mostrar
+  // o que falta — `valorFaltante` é o complemento (total - recebido).
+  const valorFaltante = useMemo(
+    () => (cashReceived ? Math.max(0, finalTotal - cashVal) : 0),
+    [cashReceived, cashVal, finalTotal],
+  );
 
   const getQty = useCallback(
     (id: string) => cart.filter((i) => i.id === id).reduce((sum, i) => sum + i.quantity, 0),
@@ -378,6 +384,7 @@ export function usePdvCart() {
     cashVal,
     troco,
     trocoNegativo,
+    valorFaltante,
     getQty,
     // ações
     openProduct,

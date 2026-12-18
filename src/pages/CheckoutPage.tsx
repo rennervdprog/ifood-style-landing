@@ -163,8 +163,7 @@ const CheckoutPage = () => {
     };
   }, [storeData]);
 
-  // No checkout do Cliente, o único método PIX disponível é o PIX Direto por comprovante.
-  // PIX online fica reservado à relação financeira Lojista–ItaSuper.
+  // No checkout do Cliente, o único método PIX disponível é o Pix Direto por comprovante.
   const filteredPaymentMethods = useMemo(() => {
     return allPaymentMethods.filter(pm => {
       if (pm.id === "pix_direto") return isPixDiretoAvailable(storeData as any);

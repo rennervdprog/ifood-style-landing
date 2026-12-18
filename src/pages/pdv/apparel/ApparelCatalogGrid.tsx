@@ -7,6 +7,9 @@ import { Loader2, Search, Shirt, X, ArrowLeft, Tag } from "lucide-react";
 import type { Product } from "@/pages/pdv/types";
 import LabelPrintDialog, { type LabelData } from "./LabelPrintDialog";
 
+/** TTL das variantes (estoque muda em outros terminais; o realtime cobre o resto). */
+const APPAREL_VARIANTS_STALE_MS = 15_000;
+
 interface Variant {
   id: string;
   product_id: string;
@@ -38,7 +41,7 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
   const { data: variants = [], isLoading, refetch } = useQuery({
     queryKey: ["apparel-variants", storeId],
     enabled: !!storeId,
-    staleTime: 15_000,
+    staleTime: APPAREL_VARIANTS_STALE_MS,
     queryFn: async () => {
       const ids = products.map((p) => p.id);
       if (!ids.length) return [] as Variant[];
@@ -147,11 +150,11 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
                           />
                         ))}
                         {colors.length > 4 && (
-                          <span className="text-[9px] text-muted-foreground ml-1">+{colors.length - 4}</span>
+                          <span className="text-xs text-muted-foreground ml-1">+{colors.length - 4}</span>
                         )}
                       </div>
                       <span
-                        className={`text-[10px] font-extrabold uppercase tracking-wide px-2 py-1 rounded-full ${
+                        className={`text-xs font-extrabold uppercase tracking-wide px-2 py-1 rounded-full ${
                           stock === 0
                             ? "bg-red-600 text-white"
                             : stock < 5
@@ -261,7 +264,7 @@ function VariantMatrixSheet({
                   })),
               )
             }
-            className="flex items-center gap-1 text-[11px] font-bold bg-muted/60 hover:bg-muted rounded-lg px-2 py-1.5"
+            className="flex items-center gap-1 text-xs font-bold bg-muted/60 hover:bg-muted rounded-lg px-2 py-1.5"
             title="Imprimir etiquetas"
           >
             <Tag className="h-3.5 w-3.5" /> Etiquetas
@@ -300,7 +303,7 @@ function VariantMatrixSheet({
                         <button
                           onClick={() => handleCellClick(v)}
                           disabled={out}
-                          className={`w-full min-h-[52px] rounded-xl border-2 font-bold text-sm flex flex-col items-center justify-center transition-all active:scale-95 ${
+                          className={`w-full min-h-12 rounded-xl border-2 font-bold text-sm flex flex-col items-center justify-center transition-all active:scale-95 ${
                             out
                               ? "bg-red-500/5 border-red-500/20 text-red-500/40 cursor-not-allowed"
                               : inCart > 0
@@ -310,7 +313,7 @@ function VariantMatrixSheet({
                         >
                           <span className="pdv-mono text-base leading-tight">{v.stock_qty}</span>
                           {inCart > 0 && (
-                            <span className="text-[9px] opacity-90">+{inCart} carrinho</span>
+                            <span className="text-xs opacity-90">+{inCart} carrinho</span>
                           )}
                         </button>
                       </td>
@@ -321,7 +324,7 @@ function VariantMatrixSheet({
             </tbody>
           </table>
 
-          <p className="text-[11px] text-muted-foreground mt-4 text-center">
+          <p className="text-xs text-muted-foreground mt-4 text-center">
             Toque numa célula pra adicionar. Vermelho = sem estoque.
           </p>
         </div>

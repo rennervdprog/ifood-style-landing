@@ -34,6 +34,23 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "user-teste" } }),
 }));
 
+// Item 2.15: a página passou a chamar useStorePdvAccess (2ª camada de
+// checagem). O hook real usa useQuery (sem QueryClientProvider aqui) —
+// estes testes cobrem o conteúdo do KDS com acesso liberado; a negação
+// é coberta em src/pages/pdv/components/__tests__/PdvKdsAccess.test.tsx.
+const accessState = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@/hooks/useStorePdvAccess", () => ({
+  useStorePdvAccess: () => ({
+    enabled: accessState.enabled,
+    source: "legacy",
+    pricePerOrder: 1,
+    monthlyPrice: 0,
+    cancelsAt: null,
+    canReactivate: false,
+    isLoading: false,
+  }),
+}));
+
 vi.mock("react-router-dom", async (importActual) => {
   const actual: any = await importActual();
   return { ...actual, useNavigate: () => vi.fn() };
@@ -223,6 +240,32 @@ describe("PdvKdsPage — som de pedido novo (item 4)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ativar alertas sonoros de novos pedidos" }));
     fireEvent.click(await screen.findByRole("button", { name: "Silenciar" }));
     expect(await screen.findByRole("button", { name: "Reativar som" })).toBeInTheDocument();
+    unmount();
+  });
+});
+
+describe("PdvKdsPage — pedido com 20+ min não pulsa (Fase 3, grupo (e))", () => {
+  it("cartão de 25 min tem borda vermelha sólida, sem animate-pulse", async () => {
+    ordersResult = {
+      data: [
+        {
+          ...orderWith([
+            { id: "it1", quantity: 1, observations: null, addons: [], products: { name: "Lanche Teste" } },
+          ]),
+          order_number: 992038,
+          // 25 min atrás: cai na faixa de urgência máxima (mins >= 20).
+          created_at: new Date(Date.now() - 25 * 60_000).toISOString(),
+        },
+      ],
+      error: null,
+    };
+    const { unmount } = render(<PdvKdsPage />);
+    const title = await screen.findByText("Lanche Teste");
+    const card = title.closest("article");
+    expect(card).not.toBeNull();
+    expect(card).toHaveTextContent("25min");
+    expect(card).toHaveClass("border-red-500/70");
+    expect(card).not.toHaveClass("animate-pulse");
     unmount();
   });
 });

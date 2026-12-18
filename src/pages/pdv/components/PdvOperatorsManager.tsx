@@ -6,6 +6,7 @@ import {
   X, Loader2, ShieldCheck, Crown, User,
 } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
+import { DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
 
 interface Operator {
   id: string;
@@ -268,8 +269,8 @@ export function PdvOperatorsManager({ storeId }: Props) {
       <div className="bg-card rounded-2xl border border-border p-4 space-y-3">
         <div>
           <p className="text-sm font-black">Sangria sem PIN do gerente até</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
-            Valores acima exigem autorização do gerente. Vazio = usa o padrão (R$ 200).
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Valores acima exigem autorização do gerente. Vazio = usa o padrão (R$ {DEFAULT_SANGRIA_MANAGER_LIMIT}).
           </p>
         </div>
         <div className="flex gap-2">
@@ -279,7 +280,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
               value={sangriaLimit}
               onChange={(e) => setSangriaLimit(e.target.value.replace(/[^0-9.,]/g, ""))}
               inputMode="decimal"
-              placeholder="200"
+              placeholder={String(DEFAULT_SANGRIA_MANAGER_LIMIT)}
               className="w-full pl-9 pr-3 py-2.5 bg-muted/40 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
@@ -317,11 +318,11 @@ export function PdvOperatorsManager({ storeId }: Props) {
             >
               <div
                 className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                  op.role === "gerente" ? "bg-amber-500/15" : "bg-primary/10"
+                  op.role === "gerente" ? "bg-primary/15" : "bg-primary/10"
                 }`}
               >
                 {op.role === "gerente" ? (
-                  <Crown className="h-5 w-5 text-amber-600" />
+                  <Crown className="h-5 w-5 text-primary" />
                 ) : (
                   <User className="h-5 w-5 text-primary" />
                 )}
@@ -386,7 +387,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   Nome
                 </label>
                 <input
@@ -397,7 +398,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   PIN (4 a 8 dígitos) {editing && "(deixe vazio para manter)"}
                 </label>
                 <input
@@ -405,13 +406,14 @@ export function PdvOperatorsManager({ storeId }: Props) {
                   onChange={(e) =>
                     setFormPin(e.target.value.replace(/\D/g, "").slice(0, 8))
                   }
+                  type="password"
                   inputMode="numeric"
                   placeholder="••••"
                   className="w-full mt-1 px-3 py-2.5 bg-muted/40 rounded-xl text-center tracking-[0.5em] font-black focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   Cargo
                 </label>
                 <div className="flex gap-2 mt-1">
@@ -461,7 +463,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="text-[11px] font-bold uppercase text-muted-foreground">
+                <label className="text-xs font-bold uppercase text-muted-foreground">
                   Novo PIN (4 a 8 dígitos)
                 </label>
                 <input
@@ -469,6 +471,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
                   onChange={(e) =>
                     setNewPin(e.target.value.replace(/\D/g, "").slice(0, 8))
                   }
+                  type="password"
                   inputMode="numeric"
                   placeholder="••••"
                   className="w-full mt-1 px-3 py-3 bg-muted/40 rounded-xl text-center tracking-[0.5em] text-lg font-black focus:outline-none focus:ring-2 focus:ring-primary/40"

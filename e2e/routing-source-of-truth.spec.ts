@@ -63,7 +63,7 @@ test("`/cliente` renderiza cliente ou home do revendedor", async ({ page }) => {
   expect(events.length).toBeLessThanOrEqual(5);
 });
 
-test("`/` (StoreDirectory) não entra em loop", async ({ page }) => {
+test("`/` (PdvHomePage) não entra em loop", async ({ page }) => {
   const events = await trackNavigations(page);
   await page.goto("/");
   await expectSpaRendered(page);

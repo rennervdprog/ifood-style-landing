@@ -5,6 +5,9 @@ import { Bell, X } from "lucide-react";
 import { toast } from "sonner";
 import { ALERT_SOUND_URL } from "@/pages/admin/constants";
 
+/** Pedidos pendentes carregados no fetch inicial — Fase 4 item 4.8. */
+const PENDING_ALERTS_LIMIT = 20;
+
 interface PendingOrder {
   id: string;
   total_price: number;
@@ -47,7 +50,7 @@ export const PdvDeliveryAlerts = ({ storeId }: Props) => {
         .eq("status", "pendente")
         .neq("order_source", "pdv")
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(PENDING_ALERTS_LIMIT);
       if (!active) return;
       const list = (data || []) as unknown as PendingOrder[];
       knownIds.current = new Set(list.map((o) => o.id));
@@ -89,7 +92,8 @@ export const PdvDeliveryAlerts = ({ storeId }: Props) => {
           if (isNew) {
             setDismissed(false);
             try { audioRef.current?.play().catch(() => {}); } catch { /* ignore */ }
-            toast.success("🔔 Novo pedido no Delivery!", {
+            toast.success("Novo pedido no Delivery!", {
+              icon: <Bell className="h-4 w-4" />,
               description: "Toque para abrir a tela de pedidos.",
               action: { label: "Abrir", onClick: () => navigate("/admin?tab=orders") },
             });
@@ -107,7 +111,7 @@ export const PdvDeliveryAlerts = ({ storeId }: Props) => {
   return (
     <button
       onClick={() => navigate("/admin?tab=orders")}
-      className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-lg shadow-primary/30 ring-2 ring-primary/40 animate-pulse hover:scale-105 transition-transform"
+      className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-lg shadow-primary/30 ring-2 ring-primary/40 hover:scale-105 transition-transform"
     >
       <Bell className="h-5 w-5" />
       <span className="text-sm font-bold">
