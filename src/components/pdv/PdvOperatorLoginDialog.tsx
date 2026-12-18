@@ -73,8 +73,9 @@ function clearPinFails(id: string) {
   try { localStorage.removeItem(failKey(id)); } catch {}
 }
 
-function blockMessage(): string {
-  return "Operador bloqueado por 15 minutos após 5 tentativas";
+function blockMessage(retryAfterSeconds?: number): string {
+  const min = retryAfterSeconds ? Math.max(1, Math.ceil(retryAfterSeconds / 60)) : 15;
+  return `PIN bloqueado por ${min} minuto(s) após tentativas erradas. Tente novamente depois.`;
 }
 
 export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requiredRole, title }: Props) {
@@ -130,6 +131,8 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       if (error) throw error;
       const r = data as any;
       if (!r?.ok) {
+        // F7: trava no servidor — nao conta de novo no localStorage.
+        if (r?.error === "pin_locked") { toast.error(blockMessage(r?.retry_after_seconds)); setManagerPin(""); return; }
         const st = recordPinFail(mgrFailId);
         if (st.blockedUntil && Date.now() < st.blockedUntil) {
           toast.error(blockMessage());
@@ -157,6 +160,8 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       if (error) throw error;
       const r = data as any;
       if (!r?.ok) {
+        // F7: trava no servidor — nao conta de novo no localStorage.
+        if (r?.error === "pin_locked") { toast.error(blockMessage(r?.retry_after_seconds)); setPin(""); return; }
         // Fase 3: conta a tentativa errada; a partir da 5ª, bloqueia 15 min.
         const st = recordPinFail(selected.id);
         if (st.blockedUntil && Date.now() < st.blockedUntil) {
