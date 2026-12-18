@@ -22,6 +22,9 @@ interface AuditItem {
   amount: number;
 }
 
+/** Limite de linhas por seção do relatório de auditoria — Fase 4 item 4.8. */
+const AUDIT_LIMIT = 100;
+
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -65,7 +68,7 @@ export function PdvAuditReport({ storeId }: Props) {
         .select("id, operator_name, reason, amount, canceled_at")
         .eq("store_id", storeId)
         .order("canceled_at", { ascending: false })
-        .limit(100);
+        .limit(AUDIT_LIMIT);
       if (e1) throw e1;
 
       // 2) Sangrias autorizadas por gerente.
@@ -76,7 +79,7 @@ export function PdvAuditReport({ storeId }: Props) {
         .eq("type", "sangria")
         .not("authorized_by_operator_id", "is", null)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(AUDIT_LIMIT);
       if (e2) throw e2;
 
       const list: AuditItem[] = [
@@ -157,7 +160,7 @@ export function PdvAuditReport({ storeId }: Props) {
         </div>
         <div>
           <h2 className="text-base font-black leading-tight">Auditoria</h2>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Ações sensíveis do caixa
           </p>
         </div>
@@ -195,7 +198,7 @@ export function PdvAuditReport({ storeId }: Props) {
           <p className="text-sm font-bold text-muted-foreground">
             Nenhum registro encontrado
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Cancelamentos e sangrias autorizadas aparecem aqui.
           </p>
         </div>
@@ -207,11 +210,11 @@ export function PdvAuditReport({ storeId }: Props) {
               className="rounded-2xl border border-border bg-card p-3 flex gap-3"
             >
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                it.kind === "cancelamento" ? "bg-destructive/10" : "bg-amber-500/10"
+                it.kind === "cancelamento" ? "bg-destructive/10" : "bg-muted/50"
               }`}>
                 {it.kind === "cancelamento"
                   ? <XCircle className="h-5 w-5 text-destructive" />
-                  : <ArrowUpFromLine className="h-5 w-5 text-amber-600" />}
+                  : <ArrowUpFromLine className="h-5 w-5 text-primary" />}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
@@ -222,19 +225,19 @@ export function PdvAuditReport({ storeId }: Props) {
                     {brl(it.amount)}
                   </p>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
+                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                   {it.detail}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
-                  <span className="text-[10px] font-bold text-foreground">
+                  <span className="text-xs font-bold text-foreground">
                     {it.operatorName}
                   </span>
                   {it.authorizedByName && (
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       · autorizada por <b className="text-foreground">{it.authorizedByName}</b>
                     </span>
                   )}
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     · {fmtDate(it.at)}
                   </span>
                 </div>
@@ -244,7 +247,7 @@ export function PdvAuditReport({ storeId }: Props) {
         </div>
       )}
 
-      <p className="text-[10px] text-muted-foreground text-center leading-relaxed">
+      <p className="text-xs text-muted-foreground text-center leading-relaxed">
         Mostrando até 100 registros mais recentes de cada tipo.
       </p>
     </div>

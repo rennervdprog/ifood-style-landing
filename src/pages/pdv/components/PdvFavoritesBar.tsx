@@ -5,6 +5,10 @@ import { chunk } from "@/lib/batch";
 import { formatBRL } from "@/lib/utils";
 import type { Product } from "@/pages/pdv/types";
 
+/** Fase 4 item 4.8 (F6-estática). */
+const FAVORITES_STALE_MS = 5 * 60_000;
+const FAVORITES_ORDERS_LIMIT = 500;
+
 interface Props {
   storeId?: string | null;
   products: Product[];
@@ -24,17 +28,17 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
   const { data: favIds = [] } = useQuery({
     queryKey: ["pdv-favorites", storeId],
     enabled: !!storeId,
-    staleTime: 5 * 60_000,
+    staleTime: FAVORITES_STALE_MS,
     queryFn: async () => {
       const since = new Date();
       since.setDate(since.getDate() - 30);
       const { data: orders } = await supabase
         .from("orders")
         .select("id")
-        .eq("store_id", storeId!)
+        .eq("store_id", storeId)
         .gte("created_at", since.toISOString())
         .neq("status", "cancelado")
-        .limit(500);
+        .limit(FAVORITES_ORDERS_LIMIT);
       const ids = (orders || []).map((o: any) => o.id);
       if (!ids.length) return [] as string[];
       const batches = await Promise.all(
@@ -68,11 +72,11 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
   return (
     <div className="px-3 pt-2.5 shrink-0">
       <div className="flex items-center gap-1.5 mb-1.5">
-        <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
-        <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+        <Star className="h-3 w-3 text-primary fill-primary" />
+        <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
           Mais vendidos (30d)
         </span>
-        <span className="text-[9px] text-muted-foreground/70">
+        <span className="text-xs text-muted-foreground">
           · toque para adicionar
         </span>
       </div>
@@ -85,26 +89,26 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
               key={p.id}
               type="button"
               onClick={() => addItem(p)}
-              className={`relative shrink-0 w-[104px] rounded-xl border px-2 py-1.5 text-left transition-all active:scale-[0.97] ${
+              className={`relative shrink-0 w-28 rounded-xl border px-2 py-1.5 text-left transition-all active:scale-[0.97] ${
                 qty > 0
                   ? "bg-primary/10 border-primary/40 shadow-sm"
                   : "bg-card border-border/70 hover:bg-muted/30"
               }`}
             >
               <div className="flex items-center justify-between mb-0.5">
-                <span className="pdv-mono text-[9px] font-black text-muted-foreground bg-muted/60 rounded px-1 py-0.5">
+                <span className="pdv-mono text-xs font-black text-muted-foreground bg-muted/60 rounded px-1 py-0.5">
                   {code}
                 </span>
                 {qty > 0 && (
-                  <span className="pdv-mono text-[10px] font-black text-primary">
+                  <span className="pdv-mono text-xs font-black text-primary">
                     {qty}x
                   </span>
                 )}
               </div>
-              <p className="text-[11px] font-bold text-foreground leading-tight line-clamp-2 min-h-[26px]">
+              <p className="text-xs font-bold text-foreground leading-tight line-clamp-2 min-h-6">
                 {p.name}
               </p>
-              <p className={`text-[11px] font-black pdv-mono mt-0.5 ${qty > 0 ? "text-primary" : "text-foreground/70"}`}>
+              <p className={`text-sm font-black pdv-mono mt-0.5 ${qty > 0 ? "text-primary" : "text-foreground/70"}`}>
                 {formatBRL(Number(p.price))}
               </p>
             </button>

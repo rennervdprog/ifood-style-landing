@@ -19,6 +19,8 @@ export interface Product {
   weight_unit?: string | null;
   /** Código curto pra digitar+Enter no PDV (ex.: "01"). */
   pdv_short_code?: string | null;
+  /** Código de barras (EAN) da embalagem, lido no bipe/câmera. */
+  barcode?: string | null;
   /** Ordem custom da grade rápida do PDV. */
   pdv_sort_order?: number | null;
   /** Destino de impressão: 'kitchen' | 'counter' | 'both' (Fase 1 Lanches). */

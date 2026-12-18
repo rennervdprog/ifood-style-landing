@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { withQueryTimeout } from "@/lib/queryTimeout";
 import {
   Store,
   Bike,
@@ -44,6 +45,69 @@ interface AppLink {
   sort_order: number;
 }
 
+/**
+ * Fallback estático: a página nunca depende do banco para mostrar botões.
+ * Se `app_links` responder com itens ativos, eles substituem esta lista;
+ * em loading, erro, timeout ou lista vazia, estes links continuam visíveis.
+ */
+const FALLBACK_LINKS: AppLink[] = [
+  {
+    id: "fallback-pdv",
+    label: "Conhecer o PDV ItaSuper",
+    description: "Frente de caixa para sua loja",
+    url: "/pdv",
+    icon: "Store",
+    is_external: false,
+    is_highlight: true,
+    is_active: true,
+    sort_order: 10,
+  },
+  {
+    id: "fallback-trial",
+    label: "Teste grátis de 7 dias",
+    description: "Sem cartão pra começar · depois R$ 120/mês",
+    url: "/cadastro-lojista",
+    icon: "UserPlus",
+    is_external: false,
+    is_highlight: false,
+    is_active: true,
+    sort_order: 20,
+  },
+  {
+    id: "fallback-planos",
+    label: "Planos e preços",
+    description: "Veja as condições antes de contratar",
+    url: "/planos",
+    icon: "FileText",
+    is_external: false,
+    is_highlight: false,
+    is_active: true,
+    sort_order: 30,
+  },
+  {
+    id: "fallback-blog",
+    label: "Blog ItaSuper",
+    description: "Ideias práticas pra sua loja vender mais",
+    url: "/blog",
+    icon: "BookOpen",
+    is_external: false,
+    is_highlight: false,
+    is_active: true,
+    sort_order: 40,
+  },
+  {
+    id: "fallback-whatsapp",
+    label: "Falar no WhatsApp",
+    description: "Suporte e dúvidas",
+    url: "https://wa.me/5522992796291",
+    icon: "MessageCircle",
+    is_external: true,
+    is_highlight: false,
+    is_active: true,
+    sort_order: 50,
+  },
+];
+
 const LinksPage = () => {
   useEffect(() => {
     document.title = "ItaSuper · Todos os Links";
@@ -51,14 +115,14 @@ const LinksPage = () => {
     if (meta) {
       meta.setAttribute(
         "content",
-        "ItaSuper — Delivery em Itatinga. Peça comida, cadastre sua loja, seja entregador e fale com a gente."
+        "ItaSuper: PDV para sua loja com 7 dias grátis, planos, blog e contato no WhatsApp."
       );
     }
   }, []);
 
-  const { data: links, isLoading } = useQuery({
+  const { data: links } = useQuery({
     queryKey: ["app-links-public"],
-    queryFn: async () => {
+    queryFn: () => withQueryTimeout(async () => {
       const { data, error } = await supabase
         .from("app_links")
         .select("*")
@@ -66,12 +130,16 @@ const LinksPage = () => {
         .order("sort_order", { ascending: true });
       if (error) throw error;
       return (data ?? []) as AppLink[];
-    },
+    }),
+    retry: false,
     staleTime: 1000 * 60, // 1 min
   });
 
   const isSafeUrl = (url: string) =>
     url.startsWith("/") || /^https?:\/\//i.test(url);
+
+  const remoteLinks = (links ?? []).filter((link) => isSafeUrl(link.url));
+  const visibleLinks = remoteLinks.length > 0 ? remoteLinks : FALLBACK_LINKS;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-accent via-background to-background">
@@ -89,12 +157,7 @@ const LinksPage = () => {
 
         {/* Links */}
         <nav className="flex flex-col gap-3">
-          {isLoading && (
-            <div className="text-center text-sm text-muted-foreground py-8">Carregando...</div>
-          )}
-
-          {!isLoading &&
-            links?.filter((l) => isSafeUrl(l.url)).map((item) => {
+          {visibleLinks.map((item) => {
               const Icon = ICON_MAP[item.icon] || LinkIcon;
               const baseClasses = `group flex items-center gap-3 w-full rounded-2xl px-4 py-3.5 border transition-all active:scale-[0.98] ${
                 item.is_highlight
@@ -147,7 +210,7 @@ const LinksPage = () => {
                   {content}
                 </Link>
               );
-            })}
+          })}
         </nav>
 
         {/* Footer */}

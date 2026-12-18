@@ -97,7 +97,7 @@ export default function PdvMigratePlanCard({ storeId }: { storeId: string }) {
           {[
             "O PDV não para: ele vira um adicional do plano e segue liberado",
             "Seus produtos, estoque, operadores e histórico continuam os mesmos",
-            "No delivery valem as taxas do Essencial: R$ 0,99 por entrega",
+            "No delivery vale a taxa do Essencial: R$ 0,99 por entrega. O Pix é 100% da loja, sem taxa.",
           ].map((t) => (
             <li key={t} className="flex gap-2 items-start">
               <Check className="h-4 w-4 text-green-600 shrink-0 mt-0.5" strokeWidth={3} />
@@ -123,7 +123,7 @@ export default function PdvMigratePlanCard({ storeId }: { storeId: string }) {
             <span className="font-bold">Novo total</span>
             <b className="text-primary text-base">{formatBRL(total)}/mês</b>
           </div>
-          <p className="text-[12px] text-muted-foreground pt-1">
+          <p className="text-xs text-muted-foreground pt-1">
             A troca vale a partir da próxima fatura. No primeiro mês, o adicional do PDV é cobrado proporcional aos dias.
           </p>
         </div>
@@ -131,14 +131,14 @@ export default function PdvMigratePlanCard({ storeId }: { storeId: string }) {
         {!confirming ? (
           <button
             onClick={() => setPinOpen(true)}
-            className="w-full bg-primary text-primary-foreground font-bold rounded-xl py-3 text-[15px] hover:bg-primary/90 transition-colors"
+            className="w-full bg-primary text-primary-foreground font-bold rounded-xl py-3 text-base hover:bg-primary/90 transition-colors"
           >
             Migrar para o Essencial mantendo o PDV
           </button>
         ) : (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+          <div className="rounded-xl border border-border bg-muted p-4 space-y-3">
             <p className="text-sm flex gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <span>
                 <b>Confirmar a migração?</b> Sua loja sai do Somente PDV e vira Essencial + PDV
                 ({formatBRL(total)}/mês a partir da próxima fatura). Não tem volta automática —

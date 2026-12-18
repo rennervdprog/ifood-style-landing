@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Lock } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { REPASSE_RULES } from "@/lib/repasseRules";
 import { FINANCE_COPY } from "@/lib/financeCommunication";
@@ -64,9 +64,9 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
   // em erro seria uma decisão financeira sobre dado ausente.
   if (!isSuccess) {
     return (
-      <Card className="rounded-none border-0 border-l-4 border-l-amber-500 bg-card shadow-none">
+      <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
         <CardContent className="space-y-3 px-4 pb-4 pt-4">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
           <QueryErrorState
             title="Não foi possível carregar os valores a pagar"
             message="Os dados não foram carregados — não assumimos que está tudo em dia. Tente novamente."
@@ -84,10 +84,10 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
   const aboveCeiling = !blocked && (data?.operationalTotal ?? 0) >= REPASSE_RULES.BLOCK_THRESHOLD_BRL;
 
   return (
-    <Card className={blocked ? "rounded-none border-0 border-l-4 border-l-destructive bg-card shadow-none" : isZero ? "rounded-none border-0 border-l-4 border-l-emerald-500 bg-card shadow-none" : "rounded-none border-0 border-l-4 border-l-amber-500 bg-card shadow-none"}>
+    <Card className={blocked ? "rounded-none border-0 border-l-4 border-l-destructive bg-card shadow-none" : isZero ? "rounded-none border-0 border-l-4 border-l-emerald-500 bg-card shadow-none" : "rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none"}>
       <CardContent className="space-y-3 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
           {blocked ? <AlertTriangle className="h-4 w-4 text-destructive" /> : isZero ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : null}
         </div>
         <div className={`text-3xl font-black ${blocked ? "text-destructive" : isZero ? "text-emerald-500" : "text-foreground"}`}>{formatBRL(total)}</div>
@@ -96,20 +96,27 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
           <div className="space-y-1 text-xs border-t pt-2">
             {data.mensalidade > 0 && <Line label="Mensalidade pendente" value={data.mensalidade} />}
             {data.repasse > 0 && <Line label="Taxa de plataforma nas entregas" value={data.repasse} />}
-            {data.comissao > 0 && <Line label="Comissão sobre vendas" value={data.comissao} />}
+            {data.comissao > 0 && <Line label="Comissão da plataforma" value={data.comissao} />}
             {data.pdv > 0 && <Line label="Taxa PDV por venda" value={data.pdv} />}
+            {data.repasse > 0 && (
+              <p className="text-[11px] leading-relaxed text-muted-foreground pt-1">
+                A taxa da plataforma nas entregas é paga pelo cliente, não sai do seu caixa. Ex.: você cobra R$ 5 de entrega, o cliente paga R$ 5,99.
+              </p>
+            )}
           </div>
         )}
 
         {blocked && (
-          <div className="text-xs text-destructive font-semibold border-t border-destructive/30 pt-2">
-            🔒 Loja bloqueada: as vendas estão pausadas até quitar os valores. A reativação é automática após o pagamento.
+          <div className="text-xs text-destructive font-semibold border-t border-destructive/30 pt-2 flex items-start gap-1.5">
+            <Lock className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span>Loja bloqueada: as vendas estão pausadas até quitar os valores. A reativação é automática após o pagamento.</span>
           </div>
         )}
 
         {aboveCeiling && (
-          <div className="text-xs font-semibold border-t pt-2 text-foreground">
-            ⚠️ Repasse acima do teto de {formatBRL(REPASSE_RULES.BLOCK_THRESHOLD_BRL)}: se continuar assim na segunda-feira, as vendas pausam até quitar.
+          <div className="text-xs font-semibold border-t pt-2 text-foreground flex items-start gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span>Repasse acima do teto de {formatBRL(REPASSE_RULES.BLOCK_THRESHOLD_BRL)}: se continuar assim na segunda-feira, as vendas pausam até quitar.</span>
           </div>
         )}
 

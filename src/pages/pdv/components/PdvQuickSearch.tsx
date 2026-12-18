@@ -1,4 +1,5 @@
 import { Search, Plus, Minus, Hash, X } from "lucide-react";
+import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/pages/pdv/types";
@@ -106,7 +107,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
     <div ref={rootRef} className="relative shrink-0 border-b border-border z-30">
       {/* Busca + código curto — mesmos campos da gaveta de produtos */}
       <div className="px-3 py-2.5">
-        <div className="flex gap-2.5">
+        <div className="flex gap-3">
           <div className="relative shrink-0">
             <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
@@ -114,12 +115,12 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
               value={code}
               onChange={(e) => setCode(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") submitCode(); }}
-              className="w-[76px] h-full min-h-[50px] pl-9 pr-2 bg-[#F4F4F5] rounded-[14px] text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="w-20 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
               title="Código curto do produto (Enter pra adicionar)"
             />
           </div>
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-muted-foreground" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <input
               type="text" placeholder="Buscar produto ou código…"
               value={query}
@@ -133,7 +134,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                   setOpen(false);
                 }
               }}
-              className="w-full py-[13px] pl-11 pr-10 bg-[#F4F4F5] rounded-[14px] text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="w-full py-3 pl-11 pr-10 bg-[#F4F4F5] rounded-2xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
             {query && (
               <button
@@ -166,29 +167,29 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                 const stockQty = hasStockControl ? Number(stock.quantity) : null;
                 const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
                 const isLowStock = hasStockControl && stockQty !== null && stockQty > 0 && stockQty <= 5;
-                const priceStr = `R$ ${Number(p.price).toFixed(2).replace(".", ",")}`;
+                const priceStr = formatBRL(Number(p.price));
                 return (
                   <div
                     key={p.id}
                     onClick={() => handleAdd(p)}
-                    className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer select-none transition-colors hover:bg-muted/30 active:bg-muted/50 ${isOutOfStock ? "opacity-50" : ""}`}
+                    className={`flex items-center gap-3 px-3 py-2 cursor-pointer select-none transition-colors hover:bg-muted/30 active:bg-muted/50 ${isOutOfStock ? "opacity-50" : ""}`}
                   >
-                    <div className="w-11 h-11 rounded-[10px] flex items-center justify-center bg-zinc-200 text-zinc-700 text-base font-extrabold shrink-0">
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-zinc-200 text-zinc-700 text-base font-extrabold shrink-0">
                       {p.name[0]?.toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-foreground leading-tight truncate">{p.name}</p>
-                      <p className={`text-[13px] font-extrabold ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
+                      <p className={`text-sm font-extrabold ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
                         {priceStr}
                         {hasStockControl && (
                           <span className="font-medium text-muted-foreground">
                             {" "}· {isOutOfStock ? "esgotado" : `${stockQty} un`}
                           </span>
                         )}
-                        {isLowStock && <span className="font-bold text-orange-600"> · baixo!</span>}
+                        {isLowStock && <span className="font-bold text-primary"> · baixo!</span>}
                       </p>
                       {p.pdv_short_code && (
-                        <p className="text-[10.5px] text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono">
+                        <p className="text-xs text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono">
                           CÓD · {p.pdv_short_code}
                         </p>
                       )}
@@ -229,7 +230,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                 );
               })}
               {results.length > MAX_RESULTS && (
-                <p className="px-3 py-2 text-[11px] text-muted-foreground border-t border-border/60">
+                <p className="px-3 py-2 text-xs text-muted-foreground border-t border-border/60">
                   + {results.length - MAX_RESULTS} produtos — continue digitando pra refinar a busca
                 </p>
               )}
