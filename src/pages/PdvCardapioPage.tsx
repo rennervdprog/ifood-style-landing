@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStorePdvAccess } from "@/hooks/useStorePdvAccess";
 import { toast } from "sonner";
-import MenuBuilder from "@/components/MenuBuilder";
+import MenuBuilder from "@/pages/admin/sections/MenuBuilderReorg";
 import { PdvQuickGridEditor } from "@/pages/pdv/components/PdvQuickGridEditor";
 
 // Sub-tabs pesadas — lazy para não pesar no primeiro paint do PDV.

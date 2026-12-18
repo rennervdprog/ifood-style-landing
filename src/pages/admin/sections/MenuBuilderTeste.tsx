@@ -10,7 +10,9 @@ import {
   barcodeValidationError,
   isDuplicateBarcodeError,
   isMissingBarcodeColumnError,
+  matchesProductSearch,
   normalizeBarcode,
+  productInternalCode,
 } from "@/lib/barcode";
 import { Plus, Loader2, Package, Sparkles, ArrowLeft, ChefHat } from "lucide-react";
 /**
@@ -76,7 +78,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
 
   const [recipeProduct, setRecipeProduct] = useState<any | null>(null);
   const [productSheet, setProductSheet] = useState<
-    | { mode: "create"; sectionId: string | null }
+    | { mode: "create"; sectionId: string | null; initialBarcode?: string }
     | { mode: "edit"; id: string; initial: ProductFormData; sectionName: string | null; sectionId: string | null }
     | null
   >(null);
@@ -86,6 +88,13 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
   const [dailyMenuOpen, setDailyMenuOpen] = useState(false);
   const [moveBulkOpen, setMoveBulkOpen] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  useEffect(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get("barcode");
+      if (code) setProductSheet({ mode: "create", sectionId: null, initialBarcode: code });
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---------- Queries ----------
   const { data: sections, isLoading: loadingSections } = useQuery({
@@ -113,9 +122,12 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
           .order("name");
       // `barcode` entra por migration própria: sem ela no banco vivo o
       // select erra inteiro — repete sem a coluna para o painel abrir.
-      let { data, error } = await fetchProducts(`${PRODUCT_FIELDS}, barcode`);
+      let { data, error } = await fetchProducts(`${PRODUCT_FIELDS}, barcode, internal_code`);
       if (error && isMissingBarcodeColumnError(error)) {
-        ({ data, error } = await fetchProducts(PRODUCT_FIELDS));
+        ({ data, error } = await fetchProducts(`${PRODUCT_FIELDS}, barcode`));
+        if (error && isMissingBarcodeColumnError(error)) {
+          ({ data, error } = await fetchProducts(PRODUCT_FIELDS));
+        }
       }
       if (error) throw error;
       // Painel lista TODOS os produtos vendáveis, inclusive "Somente PDV"
@@ -314,8 +326,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
     if (search.trim()) {
       const q = search.toLowerCase().trim();
       list = list.filter(
-        (p: any) =>
-          p.name?.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
+        (p: any) => matchesProductSearch(p, search) || p.description?.toLowerCase().includes(q)
       );
     }
     return list;
@@ -440,6 +451,31 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       return null;
     }
     const barcode = normalizeBarcode(formData.barcode || "") || null;
+    const internalCode = (formData.internal_code || "").trim() || null;
+    // Duplicado na mesma loja: erro claro com o produto que já usa o código.
+    const editingId = productSheet?.mode === "edit" ? productSheet.id : null;
+    if (barcode) {
+      const dup = (products || []).find(
+        (p: any) => p.id !== editingId && normalizeBarcode(p.barcode || "") === barcode,
+      );
+      if (dup) {
+        toast.error(`O código de barras ${barcode} já é do produto "${dup.name}".`, {
+          action: { label: "Abrir produto", onClick: () => openEdit(dup) },
+        });
+        return null;
+      }
+    }
+    if (internalCode) {
+      const dup = (products || []).find(
+        (p: any) => p.id !== editingId && productInternalCode(p).toLowerCase() === internalCode.toLowerCase(),
+      );
+      if (dup) {
+        toast.error(`O código interno "${internalCode}" já é do produto "${dup.name}".`, {
+          action: { label: "Abrir produto", onClick: () => openEdit(dup) },
+        });
+        return null;
+      }
+    }
 
     if (soldByWeight && (!pricePerKg || pricePerKg <= 0)) {
       toast.error("Defina o preço por kg para vender por peso");
@@ -458,13 +494,13 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       promoPrice = pp;
     }
 
-    return { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode };
+    return { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode, internalCode };
   };
 
   const addProduct = async (sectionId: string | null, formData: ProductFormData) => {
     const validated = validateProductForm(formData);
     if (!validated) return;
-    const { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode } = validated;
+    const { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode, internalCode } = validated;
 
     const insertPayload: Record<string, any> = {
       store_id: storeId,
@@ -473,19 +509,22 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       price: soldByWeight ? pricePerKg || finalPrice : finalPrice,
       description: formData.description.trim() || null,
       image_url: formData.image_url.trim() || null,
-      metadata: formData.metadata || {},
+      metadata: { ...(formData.metadata || {}), ...(internalCode ? { internal_code: internalCode } : {}) },
+      is_available: formData.is_available !== false,
       sold_by_weight: soldByWeight,
       price_per_kg: soldByWeight ? pricePerKg : null,
       weight_unit: "kg",
       promo_active: promoPrice !== null,
       promo_price: promoPrice,
       ...(barcode ? { barcode } : {}),
+      ...(internalCode ? { internal_code: internalCode } : {}),
     };
     let { data: inserted, error } = await supabase
       .from("products").insert(insertPayload as any).select("id").single();
-    if (error && barcode && isMissingBarcodeColumnError(error)) {
-      // Migration do barcode ainda não aplicada: salva sem o código e avisa.
+    if (error && (barcode || internalCode) && isMissingBarcodeColumnError(error)) {
+      // Migration ainda não aplicada: salva sem a coluna (interno fica no metadata).
       delete insertPayload.barcode;
+      delete insertPayload.internal_code;
       ({ data: inserted, error } = await supabase
         .from("products").insert(insertPayload as any).select("id").single());
       if (!error) {
@@ -500,6 +539,14 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
           : `Erro ao adicionar produto: ${error.message || error.code || "desconhecido"}`,
       );
       return;
+    }
+    // Custo em tabela própria (product_costs, só o dono lê — nunca pro cliente)
+    if (inserted?.id && Number(formData.cost_price || 0) > 0) {
+      const { error: costError } = await (supabase.from("product_costs" as any) as any).upsert(
+        { product_id: inserted.id, store_id: storeId, cost_price: Number(formData.cost_price) },
+        { onConflict: "product_id" },
+      );
+      if (costError) toast.warning("Produto salvo, mas o custo ainda não está liberado no banco.");
     }
     // Controle de estoque: cria registro se ativado no formulário
     const meta = formData.metadata as any;
@@ -537,28 +584,29 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
   const updateProduct = async (id: string, formData: ProductFormData, targetSectionId?: string | null) => {
     const validated = validateProductForm(formData);
     if (!validated) return;
-    const { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode } = validated;
+    const { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode, internalCode } = validated;
 
     const updatePayload: Record<string, any> = {
       name: formData.name.trim(),
       price: soldByWeight ? pricePerKg || finalPrice : finalPrice,
       description: formData.description.trim() || null,
       image_url: formData.image_url.trim() || null,
-      metadata: formData.metadata || {},
+      metadata: { ...(formData.metadata || {}), internal_code: internalCode || undefined },
+      is_available: formData.is_available !== false,
       sold_by_weight: soldByWeight,
       price_per_kg: soldByWeight ? pricePerKg : null,
       promo_active: promoPrice !== null,
       promo_price: promoPrice,
       barcode,
+      internal_code: internalCode,
       // Seção vinda do seletor do painel de edição (quando presente).
       ...(targetSectionId !== undefined ? { section_id: targetSectionId } : {}),
     };
     let { error } = await supabase
       .from("products").update(updatePayload as any).eq("id", id);
     if (error && isMissingBarcodeColumnError(error)) {
-      // Migration do barcode ainda não aplicada: salva o resto e avisa
-      // só se havia código para gravar.
       delete updatePayload.barcode;
+      delete updatePayload.internal_code;
       ({ error } = await supabase
         .from("products").update(updatePayload as any).eq("id", id));
       if (!error && barcode) {
@@ -587,6 +635,13 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
         });
       }
     } catch {}
+    if (Number(formData.cost_price || 0) > 0) {
+      const { error: costError } = await (supabase.from("product_costs" as any) as any).upsert(
+        { product_id: id, store_id: storeId, cost_price: Number(formData.cost_price) },
+        { onConflict: "product_id" },
+      );
+      if (costError) toast.warning("Produto salvo, mas o custo ainda não está liberado no banco.");
+    }
     toast.success("Produto atualizado!");
     setProductSheet(null);
     if (targetSectionId !== undefined) {
@@ -1016,6 +1071,12 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       realStock = data;
     } catch {}
 
+    let costPrice = "";
+    try {
+      const { data: costRow } = await (supabase.from("product_costs" as any) as any)
+        .select("cost_price").eq("product_id", product.id).maybeSingle();
+      if (costRow?.cost_price != null) costPrice = Number(costRow.cost_price).toFixed(2);
+    } catch {}
     setProductSheet({
       mode: "edit",
       id: product.id,
@@ -1034,6 +1095,9 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
         promo_active: !!(product as any).promo_active,
         promo_price: (product as any).promo_price ? Number((product as any).promo_price).toFixed(2) : "",
         barcode: (product as any).barcode || "",
+        internal_code: productInternalCode(product),
+        is_available: (product as any).is_available !== false,
+        cost_price: costPrice,
         metadata: {
           ...((product as any).metadata || {}),
           // Usa o estoque real, não o valor desatualizado do metadata
@@ -1335,7 +1399,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
           open={true}
           onOpenChange={(v) => !v && setProductSheet(null)}
           mode={productSheet.mode}
-          initial={productSheet.mode === "edit" ? productSheet.initial : undefined}
+          initial={productSheet.mode === "edit" ? productSheet.initial : productSheet.initialBarcode ? { name: "", price: "", description: "", image_url: "", metadata: {}, barcode: productSheet.initialBarcode } : undefined}
           sectionId={productSheet.sectionId}
           sectionName={productSheet.mode === "edit" ? productSheet.sectionName : undefined}
           sections={(sections || []).map((section: any) => ({ id: section.id, name: section.name }))}

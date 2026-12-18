@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { MenuSection, Product } from "../types";
-import { isMissingBarcodeColumnError } from "@/lib/barcode";
+import { isMissingBarcodeColumnError, matchesProductSearch } from "@/lib/barcode";
 
 /**
  * Cache local (localStorage) de seções + produtos por loja.
@@ -83,9 +83,14 @@ export function usePdvCatalog(params: {
       // aplicada no banco vivo, o select com a coluna erra inteiro —
       // nesse caso repete sem a coluna para a venda não ficar sem
       // catálogo (o bipe segue achando por código curto/id/nome).
-      let { data, error } = await fetchProducts(`${baseFields}, barcode`);
+      let { data, error } = await fetchProducts(`${baseFields}, barcode, internal_code`);
       if (error && isMissingBarcodeColumnError(error)) {
-        ({ data, error } = await fetchProducts(baseFields));
+        // internal_code pode não existir ainda: tenta só com barcode,
+        // depois sem nenhum dos dois (metadata.internal_code cobre).
+        ({ data, error } = await fetchProducts(`${baseFields}, barcode`));
+        if (error && isMissingBarcodeColumnError(error)) {
+          ({ data, error } = await fetchProducts(baseFields));
+        }
       }
       // Backwards-compat: alguns produtos só têm sold_by_weight/price_per_kg
       // armazenados em metadata. Normalizamos para os campos top-level.
@@ -116,7 +121,7 @@ export function usePdvCatalog(params: {
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    let list = q ? products.filter((p) => p.name.toLowerCase().includes(q) || (p.pdv_short_code || "").toLowerCase().includes(q) || (p.barcode || "").includes(q)) : products;
+    let list = q ? products.filter((p) => matchesProductSearch(p, search)) : products;
     if (activeSection && !q) list = list.filter((p) => p.section_id === activeSection);
     return list;
   }, [products, search, activeSection]);

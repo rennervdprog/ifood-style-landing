@@ -85,3 +85,16 @@ describe("getPlanBillingDisplay — trial × assinatura", () => {
     expect(d.headline).toMatch(/Mensalidade de R\$\s?120,00/);
   });
 });
+
+describe("accessState — fonte única (P0)", () => {
+  it("trial vigente, expirado, aguardando, ativa e cancelada", async () => {
+    const { getPlanBillingDisplay, trialEndExplanation } = await import("@/lib/planBillingDisplay");
+    expect(getPlanBillingDisplay({ trialEndsAt: inDays(3), monthlyFee: 120, planType: "pdv_only", now: NOW }).accessState).toBe("trial_ativo");
+    expect(getPlanBillingDisplay({ trialEndsAt: inDays(-1), monthlyFee: 120, planType: "pdv_only", lastBilledAt: null, now: NOW }).accessState).toBe("trial_expirado");
+    expect(getPlanBillingDisplay({ trialEndsAt: null, monthlyFee: 120, planType: "pdv_only", lastBilledAt: null, now: NOW }).accessState).toBe("aguardando_pagamento");
+    expect(getPlanBillingDisplay({ trialEndsAt: null, monthlyFee: 120, planType: "pdv_only", lastBilledAt: inDays(-1), nextBillingDate: inDays(29), now: NOW }).accessState).toBe("assinatura_ativa");
+    expect(getPlanBillingDisplay({ trialEndsAt: null, monthlyFee: 120, isActive: false, now: NOW }).accessState).toBe("assinatura_cancelada");
+    expect(trialEndExplanation("2026-12-25T15:07:00-03:00", 120)).toMatch(/Nada é cobrado automaticamente/);
+    expect(trialEndExplanation("2026-12-25T15:07:00-03:00", 120)).toMatch(/25\/12\/2026/);
+  });
+});
