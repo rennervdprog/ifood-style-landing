@@ -8,9 +8,9 @@ import { z } from "zod";
 import {
   Store, Bike, ArrowLeft, ArrowRight, Camera, Upload,
   User, FileText, Truck, ChefHat, MessageCircle,
-  Package, TrendingUp, Crown, Check, Zap,
-  Smartphone, QrCode, CreditCard, Bell, Shield,
-  Clock, BarChart3, Gift, ChevronDown, Rocket,
+  Package, TrendingUp, Crown, Zap,
+  Smartphone, QrCode, CreditCard, Shield,
+  BarChart3, ChevronDown, Rocket,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -52,23 +52,6 @@ const categoryLabels: Record<string, string> = {
   docerias: "🍰 Doceria / Confeitaria / Açaí",
 };
 
-/* ─── animated counter ─── */
-function useCountUp(end: number, duration = 2000, start = false) {
-  const [val, setVal] = useState(0);
-  useEffect(() => {
-    if (!start) return;
-    let startTime: number;
-    const step = (ts: number) => {
-      if (!startTime) startTime = ts;
-      const p = Math.min((ts - startTime) / duration, 1);
-      setVal(Math.floor(p * end));
-      if (p < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }, [end, duration, start]);
-  return val;
-}
-
 function useInView(threshold = 0.3) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -84,27 +67,27 @@ function useInView(threshold = 0.3) {
 
 /* ─── static data ─── */
 const benefits = [
-  { icon: QrCode, title: "Cardápio digital profissional", desc: "Fotos, preços e categorias. Atualização em tempo real pelo painel." },
-  { icon: CreditCard, title: "PIX automático integrado", desc: "Receba pagamentos instantâneos com confirmação automática." },
-  { icon: Bell, title: "Notificações em tempo real", desc: "Cada novo pedido dispara alerta sonoro e push notification." },
-  { icon: BarChart3, title: "Painel financeiro completo", desc: "Veja comissões, repasses e faturamento em um só lugar." },
-  { icon: Gift, title: "Programa de fidelidade", desc: "Clientes acumulam pontos e voltam a comprar automaticamente." },
+  { icon: CreditCard, title: "Caixa do balcão", desc: "Venda rápida, troco calculado e pagamento na sua maquininha ou no seu Pix — o sistema só registra a forma de pagamento." },
+  { icon: Package, title: "Estoque e ficha técnica", desc: "Vendeu a marmita, baixa o arroz, o frango e a embalagem. Sem contar na mão." },
+  { icon: Shield, title: "Fechamento cego", desc: "O operador declara, o sistema confere e aponta a diferença. Sangria acima do limite só com PIN do gerente." },
+  { icon: BarChart3, title: "Relatórios do turno", desc: "Horário de pico, produtos que mais vendem e o que deveria ter no caixa, todo dia." },
+  { icon: QrCode, title: "Código de barras", desc: "Bipe USB, Bluetooth ou câmera do celular encontram o produto pelo código da embalagem." },
   { icon: Smartphone, title: "Funciona no celular", desc: "Gerencie tudo pelo celular, sem precisar de computador." },
 ];
 
 const howItWorks = [
-  { step: "01", icon: Store, title: "Cadastre sua loja", desc: "Preencha os dados e seu cardápio fica pronto em minutos." },
-  { step: "02", icon: QrCode, title: "Monte o cardápio", desc: "Adicione produtos, fotos e preços pelo painel de gestão." },
-  { step: "03", icon: Bell, title: "Receba pedidos", desc: "Clientes pedem online e você recebe tudo organizado." },
-  { step: "04", icon: TrendingUp, title: "Cresça seu negócio", desc: "Acompanhe relatórios e fidelize seus clientes." },
+  { step: "01", icon: Store, title: "Cadastre sua loja", desc: "Conta criada em poucos minutos, sem cartão." },
+  { step: "02", icon: Package, title: "Cadastre os produtos", desc: "Preço, estoque e código de barras de cada item." },
+  { step: "03", icon: CreditCard, title: "Abra o caixa e venda", desc: "Operador com PIN, venda no balcão e troco calculado." },
+  { step: "04", icon: TrendingUp, title: "Feche o turno conferido", desc: "Fechamento cego aponta a diferença na hora." },
 ];
 
 const faqs = [
   { q: "Quanto tempo leva para começar a vender?", a: "Após o cadastro e a análise, a ativação depende da aprovação e da configuração do cardápio. O prazo pode variar; confira o status pelo canal de suporte." },
   { q: "Preciso de computador para gerenciar?", a: "Não! Tudo funciona perfeitamente pelo celular. O painel é 100% responsivo e otimizado para mobile." },
-  { q: "Posso trocar de plano depois?", a: "Sim! Você pode mudar de plano a qualquer momento, sem multa ou fidelidade. Basta solicitar pelo painel." },
-  { q: "Como funciona o período inicial?", a: "As condições dependem do plano e da oferta apresentada no cadastro. Confira duração, gatilho, valor mensal e início da cobrança antes de aceitar; o ItaSuper não deve cobrar regra diferente da oferta confirmada." },
-  { q: "Como funcionam pagamentos e repasses?", a: "No checkout do Cliente, a loja pode disponibilizar Pix Direto com comprovante, cartão e dinheiro. Na relação ItaSuper–Lojista, o PIX é usado para mensalidades e repasses: a taxa ItaSuper de R$ 0,99 acrescentada à taxa de entrega acumula no painel quando o Lojista recebe em dinheiro ou PIX direto, e a cobrança do acumulado é gerada toda segunda-feira." },
+  { q: "Quanto custa o PDV?", a: "Somente PDV é R$ 120/mês fixos, sem taxa por venda. Você testa grátis por 7 dias, sem cadastrar cartão; só continua se assinar." },
+  { q: "E o delivery?", a: "O plano Essencial (delivery) está em breve: R$ 89,90/mês + R$ 0,99 por entrega, grátis enquanto o GMV de 60 dias estiver abaixo de R$ 5.000. Virar pago exige 30 dias de aviso e o aceite da loja. Por enquanto, o cadastro novo é do PDV." },
+  { q: "Como o cliente paga no balcão?", a: "Na sua maquininha ou no Pix da sua loja. O dinheiro cai direto pra você; o PDV só registra a forma de pagamento pra fechar o caixa. O cupom impresso é não fiscal — não emitimos nota fiscal." },
 ];
 
 const PartnerOnboarding = () => {
@@ -126,11 +109,9 @@ const PartnerOnboarding = () => {
   const [storeCategory, setStoreCategory] = useState("");
   const [vehicle, setVehicle] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
-  const [selectedPlan, setSelectedPlan] = useState<"fixed" | "">("");
+  const [selectedPlan, setSelectedPlan] = useState<"pdv_only" | "">("");
 
   const statsRef = useInView(0.3);
-  const storesCount = useCountUp(50, 2000, statsRef.visible);
-  const ordersCount = useCountUp(10, 2000, statsRef.visible);
 
   const { data: profile, isLoading: profileLoading } = useQuery({
     queryKey: ["my-profile", user?.id],
@@ -213,7 +194,7 @@ const PartnerOnboarding = () => {
         const { data: createdStoreId, error } = await supabase.rpc("register_as_lojista", {
           _full_name: fullName.trim(), _document: document.trim(), _store_name: storeName.trim(),
           _store_category: storeCategory, _avatar_url: avatarUrl, _whatsapp: formattedWhatsapp,
-          _selected_plan: selectedPlan || "fixed",
+          _selected_plan: selectedPlan || "pdv_only",
         } as any);
         if (error) throw error;
         // Afiliados (item 1.2): se um código foi capturado do link (?ref)
@@ -276,16 +257,16 @@ const PartnerOnboarding = () => {
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-foreground leading-[1.1] mb-5 animate-fade-in">
-              Transforme sua loja em um{" "}
+              Seu caixa, seu estoque,{" "}
               <span className="relative inline-block">
-                <span className="relative z-10 text-primary">delivery digital</span>
+                <span className="relative z-10 text-primary">seu controle</span>
                 <span className="absolute bottom-1 left-0 w-full h-3 bg-primary/15 -z-0 rounded" />
               </span>
             </h1>
 
             <p className="text-base md:text-lg text-muted-foreground max-w-2xl mx-auto mb-8 animate-fade-in leading-relaxed">
-              Cardápio profissional, pedidos organizados e pagamentos automáticos.
-              <span className="block mt-1 font-semibold text-primary">Comece grátis ou a partir de R$100/mês!</span>
+              PDV completo pra loja física: caixa, estoque, ficha técnica e fechamento cego.
+              <span className="block mt-1 font-semibold text-primary">R$ 120/mês fixos, sem taxa por venda. Teste grátis por 7 dias, sem cartão.</span>
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in mb-3">
@@ -297,24 +278,14 @@ const PartnerOnboarding = () => {
                 }}
                 className="text-base px-8 py-6 rounded-2xl shadow-lg shadow-primary/20"
               >
-                Cadastrar minha loja — É grátis <ArrowRight className="ml-2 h-5 w-5" />
+                Testar o PDV grátis por 7 dias <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
               <Button size="lg" variant="outline" onClick={() => navigate("/portal-parceiro")} className="text-base px-8 py-6 rounded-2xl">
                 Já sou parceiro
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground animate-fade-in">Sem cartão de crédito • Cancele quando quiser</p>
+            <p className="text-xs text-muted-foreground animate-fade-in">Sem cartão pra testar • Depois R$ 120/mês • Cancele quando quiser</p>
 
-            <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground animate-fade-in mt-6">
-              <div className="flex -space-x-2">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className="w-7 h-7 rounded-full bg-primary/20 border-2 border-background flex items-center justify-center text-xs font-bold text-primary">
-                    {["M", "J", "A", "R", "L"][i - 1]}
-                  </div>
-                ))}
-              </div>
-              <span>+50 lojistas já usam o ItaSuper</span>
-            </div>
           </div>
         </section>
 
@@ -322,7 +293,7 @@ const PartnerOnboarding = () => {
         <section className="py-16 px-4">
           <div className="mx-auto max-w-5xl">
             <h2 className="text-2xl md:text-3xl font-bold text-center text-foreground mb-3">Como funciona? 🚀</h2>
-            <p className="text-center text-muted-foreground mb-12 max-w-xl mx-auto">Em 4 passos simples, sua loja está online.</p>
+            <p className="text-center text-muted-foreground mb-12 max-w-xl mx-auto">Em 4 passos simples, seu caixa está vendendo.</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
               {howItWorks.map((s, i) => (
                 <div key={s.step} className="relative text-center group">
@@ -342,9 +313,9 @@ const PartnerOnboarding = () => {
         <section ref={statsRef.ref} className="py-12 border-y border-border bg-muted/30">
           <div className="mx-auto max-w-4xl grid grid-cols-2 md:grid-cols-4 gap-8 text-center px-4">
             {[
-              { value: `${storesCount}+`, label: "Lojas parceiras" },
-              { value: `${ordersCount}k+`, label: "Pedidos entregues" },
-              { value: "< 5min", label: "Para montar o cardápio" },
+              { value: "R$ 120", label: "Por mês, fixo" },
+              { value: "R$ 0", label: "Taxa por venda" },
+              { value: "7 dias", label: "Teste grátis, sem cartão" },
               { value: "WhatsApp", label: "Canal de suporte" },
             ].map((s) => (
               <div key={s.label}>
@@ -358,7 +329,7 @@ const PartnerOnboarding = () => {
         {/* ── Benefits ── */}
         <section className="py-16 px-4">
           <div className="mx-auto max-w-5xl">
-            <h2 className="text-2xl md:text-3xl font-bold text-center text-foreground mb-3">Tudo que você precisa para vender online</h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-center text-foreground mb-3">Tudo que o balcão precisa</h2>
             <p className="text-center text-muted-foreground mb-12 max-w-xl mx-auto">Ferramentas profissionais para crescer seu negócio.</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {benefits.map((b) => (
@@ -381,12 +352,12 @@ const PartnerOnboarding = () => {
             <p className="text-center text-muted-foreground mb-10 max-w-xl mx-auto">Sem contrato de fidelidade. Troque quando quiser.</p>
             <div className="grid sm:grid-cols-3 gap-5">
               {[
-                { name: "Comissão", price: "R$0", sub: "/mês", desc: "6% por pedido", icon: Rocket, tags: ["Sem mensalidade", "PIX integrado", "Ideal para testar"], popular: false },
-                { name: "Essencial", price: "R$90", sub: "/mês", desc: "0% de comissão", icon: Crown, tags: ["Zero comissão", "Lucro máximo", "Alto volume"], popular: true },
+                { name: "Somente PDV", price: "R$ 120", sub: "/mês", desc: "Sem taxa por venda", icon: CreditCard, tags: ["7 dias grátis sem cartão", "Caixa + estoque", "Fechamento cego"], popular: true },
+                { name: "Essencial (delivery)", price: "R$ 89,90", sub: "/mês", desc: "Em breve — + R$ 0,99 por entrega", icon: Crown, tags: ["Em breve", "Grátis com GMV de 60 dias abaixo de R$ 5.000", "Lista de espera"], popular: false },
               ].map((plan) => (
                 <Card key={plan.name} className={`rounded-2xl border-2 transition-all hover:shadow-lg relative ${plan.popular ? "border-primary shadow-md" : "border-border"}`}>
                   {plan.popular && (
-                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold px-3 py-1 rounded-full bg-primary text-primary-foreground">⭐ Popular</span>
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold px-3 py-1 rounded-full bg-primary text-primary-foreground">Disponível agora</span>
                   )}
                   <CardContent className="pt-8 pb-6 text-center">
                     <div className="mx-auto w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
@@ -443,10 +414,10 @@ const PartnerOnboarding = () => {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary/10 mb-4">
               <Rocket className="h-7 w-7 text-primary" />
             </div>
-            <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">Pronto para vender mais?</h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">Pronto pra fechar o caixa sem dor de cabeça?</h2>
             <p className="text-muted-foreground mb-8 leading-relaxed max-w-lg mx-auto">
-              Cadastre-se agora e tenha sua loja online em menos de 5 minutos.
-              <span className="block mt-1 font-semibold text-primary">Comece grátis — sem cartão de crédito!</span>
+              Teste o PDV por 7 dias na sua loja, sem cadastrar cartão.
+              <span className="block mt-1 font-semibold text-primary">Depois, R$ 120/mês fixos — sem taxa por venda.</span>
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Button
@@ -479,14 +450,14 @@ const PartnerOnboarding = () => {
             </div>
             <h2 className="text-xl font-bold text-foreground mb-2">Seguro e confiável</h2>
             <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
-              Pagamentos protegidos, dados criptografados e suporte dedicado. Sua loja em boas mãos.
+              Seus dados guardados na nuvem e suporte pelo WhatsApp. O dinheiro da venda cai direto na sua maquininha ou no seu Pix.
             </p>
           </div>
         </section>
 
         {/* ── Footer ── */}
         <footer className="py-8 text-center text-sm text-muted-foreground border-t border-border px-4">
-          <p className="font-semibold text-foreground mb-1">Itasuper</p>
+          <p className="font-semibold text-foreground mb-1">ItaSuper</p>
           <p>© {new Date().getFullYear()} — Todos os direitos reservados</p>
           <div className="mt-3 flex items-center justify-center gap-4 text-xs">
             <a href="/termos-de-uso" className="hover:text-primary transition-colors">Termos</a>
@@ -543,7 +514,7 @@ const PartnerOnboarding = () => {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-foreground">🏠 Quero Vender</h3>
-                    <p className="text-sm text-muted-foreground mt-0.5">Abra sua loja e venda pelo ItaSuper</p>
+                    <p className="text-sm text-muted-foreground mt-0.5">Cadastre sua loja e teste o PDV por 7 dias grátis</p>
                   </div>
                 </div>
               </button>
@@ -557,7 +528,7 @@ const PartnerOnboarding = () => {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-foreground">🏍️ Quero Entregar</h3>
-                    <p className="text-sm text-muted-foreground mt-0.5">Faça entregas e ganhe dinheiro no ItaSuper</p>
+                    <p className="text-sm text-muted-foreground mt-0.5">Cadastre-se como entregador de uma loja</p>
                   </div>
                 </div>
               </button>
@@ -573,22 +544,27 @@ const PartnerOnboarding = () => {
               <p className="text-sm text-muted-foreground mt-1">Sem contrato. Troque quando quiser.</p>
             </div>
 
-            <button type="button" onClick={() => setSelectedPlan("fixed")}
-              className={`w-full text-left rounded-2xl border-2 p-4 transition-all ${selectedPlan === "fixed" ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/40"}`}>
+            <button type="button" onClick={() => setSelectedPlan("pdv_only")}
+              className={`w-full text-left rounded-2xl border-2 p-4 transition-all ${selectedPlan === "pdv_only" ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/40"}`}>
               <div className="flex items-center gap-3 mb-2">
                 <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center"><Package className="h-5 w-5 text-foreground" /></div>
                 <div className="flex-1">
-                  <h3 className="font-bold text-sm text-foreground">Plano Essencial</h3>
-                  <p className="text-xs text-muted-foreground">Ideal para alto volume</p>
+                  <h3 className="font-bold text-sm text-foreground">Somente PDV</h3>
+                  <p className="text-xs text-muted-foreground">Caixa, estoque e fechamento cego</p>
                 </div>
-                <div className="text-right"><span className="text-lg font-black text-foreground">R$90</span><span className="text-xs text-muted-foreground">/mês</span></div>
+                <div className="text-right"><span className="text-lg font-black text-foreground">R$ 120</span><span className="text-xs text-muted-foreground">/mês</span></div>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {["0% taxa", "Dinheiro/Cartão", "Motoboy contratado pela loja"].map(tag => (
+                {["7 dias grátis sem cartão", "Sem taxa por venda", "Recebe na sua maquininha ou no seu Pix"].map(tag => (
                   <span key={tag} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{tag}</span>
                 ))}
               </div>
             </button>
+
+            <p className="text-xs text-muted-foreground text-center px-2">
+              O plano Essencial (delivery) está em breve — R$ 89,90/mês + R$ 0,99 por entrega.
+              Cadastro novo agora é do Somente PDV.
+            </p>
 
             <button type="button"
               onClick={() => { if (selectedPlan) setStep(3); else toast.error("Selecione um plano."); }}

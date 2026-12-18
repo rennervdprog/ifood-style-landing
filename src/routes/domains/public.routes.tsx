@@ -13,7 +13,6 @@ import {
   LinksPage,
   DownloadApp,
   SejaRevendedor,
-  VagaPromoPage,
   PdvLandingPage,
   BlogIndex,
   BlogPost,
@@ -80,7 +79,9 @@ export const publicRoutes = (
         </>
       }
     />
-    <Route path="/vaga/:cidade" element={<VagaPromoPage />} />
+    {/* /vaga/:cidade saiu do ar em 18/12/2026 (oferta morta do Essencial
+        grátis); link antigo cai no cadastro do PDV. */}
+    <Route path="/vaga/:cidade" element={<Navigate to="/cadastro-lojista" replace />} />
     <Route
       path="/pdv"
       element={
