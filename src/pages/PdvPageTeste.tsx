@@ -957,7 +957,9 @@ const PdvPageTeste = () => {
   };
 
   // ── Fechar caixa (delegado a usePdvSession) ──
-  const handleFecharCaixa = async () => {
+  // A3: o PIN do gerente chega da PdvFechamentoScreen e é revalidado no
+  // servidor pela RPC pdv_close_session.
+  const handleFecharCaixa = async (managerPin: string) => {
     if (!currentSession) return;
     // Snapshot dos dados ANTES de fechar (a sessão some do estado após ok).
     const snapshot = {
@@ -978,6 +980,7 @@ const PdvPageTeste = () => {
       expectedAmount: saldoEsperado,
       blindClose,
       denominationCounts,
+      managerPin,
     });
     if (ok) {
       // Relatório Z — cupom padrão do mercado. Best-effort (não bloqueia).
