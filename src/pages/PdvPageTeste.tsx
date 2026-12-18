@@ -1573,7 +1573,6 @@ const PdvPageTeste = () => {
           setTab(t);
         }}
         showMeuPlano={pdvAccess.source === "pdv_only"}
-        isPdvOnlyStore={pdvAccess.source === "pdv_only"}
       />
 
       {/* ── HISTÓRICO ── */}
@@ -1987,6 +1986,7 @@ const PdvPageTeste = () => {
           setTab(t);
         }}
         showMeuPlano={pdvAccess.source === "pdv_only"}
+        isPdvOnlyStore={pdvAccess.source === "pdv_only"}
       />
 
       {/* ── MODAL DE PRODUTO (adicionais, bordas, observações) ── */}
