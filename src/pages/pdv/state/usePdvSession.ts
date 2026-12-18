@@ -107,37 +107,30 @@ export function usePdvSession(params: {
           setScreen("venda");
           return false;
         }
-        const { data, error } = await supabase
-          .from("pdv_sessions" as any)
-          .insert({
-            store_id: storeId,
-            opened_by: userId,
-            // Fase 2: registra qual operador (PIN) abriu o caixa.
-            opened_by_operator_id: operatorId || null,
-            opening_amount: openingAmount,
-            status: "open",
-          })
-          .select()
-          .single();
-        if (error) {
-          // 23505 = unique_violation → outra aba/dispositivo abriu caixa antes.
-          if ((error as any).code === "23505") {
-            const { data: existingOpen } = await supabase
-              .from("pdv_sessions" as any)
-              .select("*")
-              .eq("store_id", storeId)
-              .eq("status", "open")
-              .maybeSingle();
-            if (existingOpen) {
-              toast.error("Já existe um caixa aberto para esta loja.");
-              setCurrentSession(existingOpen as any as PdvSession);
-              writeCachedSession(storeId, existingOpen as any as PdvSession);
-              setScreen("venda");
-              return false;
-            }
+        // Bloco 2 (E2E 18/12): abertura só pela RPC pdv_open_session —
+        // insert direto em pdv_sessions está fechado no banco (fundo
+        // negativo e operador de outra loja passavam pelo insert).
+        const { data: rpcRes, error } = await supabase.rpc(
+          "pdv_open_session" as any,
+          {
+            _store_id: storeId,
+            _opening_amount: openingAmount,
+            _operator_id: operatorId || null,
+          } as any,
+        );
+        if (error) throw error;
+        const r = rpcRes as any;
+        if (!r?.ok) {
+          if (r?.error === "session_already_open" && r?.session) {
+            toast.error("Já existe um caixa aberto para esta loja.");
+            setCurrentSession(r.session as PdvSession);
+            writeCachedSession(storeId, r.session as PdvSession);
+            setScreen("venda");
+            return false;
           }
-          throw error;
+          throw new Error("Erro ao abrir caixa.");
         }
+        const data = r.session;
         setCurrentSession(data as any as PdvSession);
         writeCachedSession(storeId, data as any as PdvSession);
         setScreen("venda");

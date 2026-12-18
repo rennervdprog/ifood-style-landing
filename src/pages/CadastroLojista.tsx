@@ -532,32 +532,17 @@ const CadastroLojista = () => {
               : {}),
           } as any).eq("id", storeRow.id);
 
-          // Plano Somente PDV: esconde da vitrine + ativa add-on PDV embutido (grátis)
+          // Plano Somente PDV: a RPC register_as_lojista já grava
+          // plan_type='pdv_only' e is_visible=false (e o store_plans de
+          // R$ 120 com trial). Blocos 1/2 (E2E 18/12): patch direto em
+          // stores.plan_type/store_plans/store_addons está fechado no
+          // banco — aqui só fecha a loja para a vitrine não abrir.
           if (selectedPlan === "pdv_only") {
             try {
               await supabase.from("stores").update({
                 is_visible: false,
                 is_open: false,
-                plan_type: "pdv_only",
               } as any).eq("id", storeRow.id);
-              // Garante que store_plans reflita pdv_only (fallback caso a RPC tenha caído no ELSE).
-              // SEM monthly_fee aqui: quem define o valor é a RPC/template
-              // (R$ 120). Um 69.00 legado neste patch sobrescrevia o plano
-              // que o lojista acabou de escolher.
-              await (supabase as any).from("store_plans").update({
-                plan_type: "pdv_only",
-                commission_rate: 0,
-                pdv_enabled: true,
-                pdv_commission_rate: 0,
-                pdv_fixed_fee_per_sale: 0,
-              }).eq("store_id", storeRow.id);
-              await (supabase as any).from("store_addons").upsert({
-                store_id: storeRow.id,
-                addon_code: "pdv",
-                enabled: true,
-                price_override: 0,
-                first_charge_done: true,
-              }, { onConflict: "store_id,addon_code" });
             } catch (e) {
               console.warn("[CadastroLojista] pdv_only setup falhou:", e);
             }
