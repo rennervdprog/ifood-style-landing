@@ -120,3 +120,48 @@ describe("nova home do PDV (aprovada em 17/12/2026)", () => {
     expect(home).toContain("PartnerClientView");
   });
 });
+
+describe("sem nome de concorrente na copy pública (regra permanente)", () => {
+  const concorrentes = [
+    "ifood",
+    "99food",
+    "anota ai",
+    "anota aí",
+    "brendi",
+    "rappi",
+    "uber eats",
+    "goomer",
+    "menudino",
+    "cardápio web",
+    "cardapioweb",
+    "aiqfome",
+    "cplug",
+    "accon",
+  ];
+  const arquivosPublicos: Array<[string, string]> = [
+    ["index.html (meta/keywords/OG/Twitter/JSON-LD)", read("index.html")],
+    [
+      "PizzaSizesCatalogManager (painel do lojista)",
+      read("src", "components", "pizza", "PizzaSizesCatalogManager.tsx"),
+    ],
+    ["CouponManager (painel do lojista)", read("src", "components", "CouponManager.tsx")],
+    [
+      "CouponManagerReorg (painel do lojista)",
+      read("src", "components", "CouponManagerReorg.tsx"),
+    ],
+    ["llms.txt", llms],
+    ["llms-full.txt", llmsFull],
+    ["sitemap.xml", read("public", "sitemap.xml")],
+    ["feed.xml", read("public", "feed.xml")],
+    ["robots.txt", read("public", "robots.txt")],
+  ];
+
+  it("nenhum arquivo público cita concorrente pelo nome", () => {
+    for (const [nome, conteudo] of arquivosPublicos) {
+      const lower = conteudo.toLowerCase();
+      for (const concorrente of concorrentes) {
+        expect(lower, `${nome} cita "${concorrente}"`).not.toContain(concorrente);
+      }
+    }
+  });
+});
