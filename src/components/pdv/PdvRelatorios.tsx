@@ -31,7 +31,7 @@ import {
 
 // ─── tipos ────────────────────────────────────────────────────────────────────
 
-type Period = "today" | "week" | "month" | "custom";
+type Period = "today" | "yesterday" | "week" | "month" | "custom";
 
 interface Props {
   storeId: string;
@@ -69,6 +69,10 @@ const getDateRange = (period: Period, custom?: { start: string; end: string }) =
 
   if (period === "today") {
     return { start: startOfLocalDay(now), end: endOfLocalDay(now) };
+  }
+  if (period === "yesterday") {
+    const d = new Date(now); d.setDate(d.getDate() - 1);
+    return { start: startOfLocalDay(d), end: endOfLocalDay(d) };
   }
   if (period === "week") {
     const d = new Date(now); d.setDate(d.getDate() - 6);
@@ -153,6 +157,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [expandProducts, setExpandProducts] = useState(false);
+  const [rankingSort, setRankingSort] = useState<"revenue" | "qty" | "profit">("revenue");
 
   // Drill-down de turno: a sessão já delimita os dados — o filtro de data não se aplica.
   const isDrillDown = !!sessionId;
@@ -239,7 +244,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryFn: async () => {
        let q = (supabase as any)
         .from("orders")
-        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, order_items(quantity, unit_price, products(name))")
+        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, order_items(product_id, quantity, unit_price, products(name))")
         .eq("store_id", storeId)
         .eq("order_source" as any, "pdv")
         .order("created_at", { ascending: false });
@@ -297,6 +302,17 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       return { total, count, avg: count > 0 ? total / count : 0 };
     },
     enabled: !!storeId && !sessionId,
+  });
+
+  // ── Custos (lucro bruto; sem custo = fora do lucro, com aviso) ──
+  const { data: costMap } = useQuery({
+    queryKey: ["pdv-relatorio-custos", storeId],
+    queryFn: async () => {
+      const { data } = await (supabase.from("product_costs" as any) as any)
+        .select("product_id, cost_price").eq("store_id", storeId);
+      return new Map<string, number>((data || []).map((c: any) => [c.product_id, Number(c.cost_price)]));
+    },
+    enabled: !!storeId,
   });
 
   // ── Nome da loja (cabeçalho do PDF exportado) ──
@@ -380,13 +396,28 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     }
 
     // Produtos mais vendidos
-    const productMap: Record<string, { name: string; qty: number; revenue: number }> = {};
+    const productMap: Record<string, { name: string; qty: number; revenue: number; cost: number; profit: number; hasCost: boolean }> = {};
+    let totalCost = 0;
+    let revenueWithCost = 0;
+    let qtyWithoutCost = 0;
     validOrders.forEach(o => {
       (o.order_items || []).forEach((item: any) => {
         const name = item.products?.name || "Item";
-        if (!productMap[name]) productMap[name] = { name, qty: 0, revenue: 0 };
-        productMap[name].qty += Number(item.quantity || 1);
-        productMap[name].revenue += Number(item.unit_price || 0) * Number(item.quantity || 1);
+        if (!productMap[name]) productMap[name] = { name, qty: 0, revenue: 0, cost: 0, profit: 0, hasCost: false };
+        const qty = Number(item.quantity || 1);
+        const revenue = Number(item.unit_price || 0) * qty;
+        productMap[name].qty += qty;
+        productMap[name].revenue += revenue;
+        const unitCost = item.product_id ? costMap?.get(item.product_id) : undefined;
+        if (unitCost === undefined) {
+          qtyWithoutCost += qty;
+        } else {
+          productMap[name].hasCost = true;
+          productMap[name].cost += unitCost * qty;
+          productMap[name].profit += revenue - unitCost * qty;
+          totalCost += unitCost * qty;
+          revenueWithCost += revenue;
+        }
       });
     });
     const topProducts = Object.values(productMap)
@@ -411,12 +442,13 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
     return {
       totalSales, totalSubtotal, totalDiscount, totalCommission,
+      totalCost, grossProfit: revenueWithCost - totalCost, revenueWithCost, qtyWithoutCost,
       avgTicket, discountRate, count,
       byPayment, topProducts: productsWithABC,
       byHour,
       peakHour: peakHour ? { hour: Number(peakHour[0]), count: Number(peakHour[1]) } : null,
     };
-  }, [orders, movements]);
+  }, [orders, movements, costMap]);
 
   // ── Faturamento por dia (gráfico) ──
   const dailyRevenue = useMemo(() => {
@@ -445,7 +477,8 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
   const periodLabels: Record<Period, string> = {
     today: "Hoje",
-    week: "Últimos 7 dias",
+    yesterday: "Ontem",
+    week: "Esta semana",
     month: "Este mês",
     custom: "Personalizado",
   };
@@ -495,7 +528,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     lines.push("RESUMO");
     lines.push(`Faturamento;${stats.totalSales.toFixed(2)}`);
     lines.push(`Vendas;${stats.count}`);
-    lines.push(`Ticket médio;${stats.avgTicket.toFixed(2)}`);
+    lines.push(`Valor médio por venda;${stats.avgTicket.toFixed(2)}`);
     lines.push(`Descontos;${stats.totalDiscount.toFixed(2)}`);
     lines.push(`Taxa de desconto;${stats.discountRate.toFixed(1)}%`);
     lines.push(`Comissão da plataforma;${stats.totalCommission.toFixed(2)}`);
@@ -508,9 +541,9 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       lines.push(`Faturamento anterior;${prevData.total.toFixed(2)}`);
       lines.push(`Variação faturamento;${varPct(stats.totalSales, prevData.total)}`);
       lines.push(`Vendas anteriores;${prevData.count}`);
-      lines.push(`Variação pedidos;${varPct(stats.count, prevData.count)}`);
-      lines.push(`Ticket médio anterior;${prevData.avg.toFixed(2)}`);
-      lines.push(`Variação ticket médio;${varPct(stats.avgTicket, prevData.avg)}`);
+      lines.push(`Variação vendas;${varPct(stats.count, prevData.count)}`);
+      lines.push(`Valor médio anterior;${prevData.avg.toFixed(2)}`);
+      lines.push(`Variação valor médio;${varPct(stats.avgTicket, prevData.avg)}`);
       lines.push("");
     }
     lines.push("PAGAMENTOS");
@@ -650,7 +683,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         {/* Seletor de período — oculto no drill-down de turno (a sessão delimita os dados) */}
         <div className="space-y-2">
           <div className="flex gap-1.5 flex-wrap items-center">
-            {!isDrillDown && (["today", "week", "month", "custom"] as Period[]).map(p => (
+            {!isDrillDown && (["today", "yesterday", "week", "month", "custom"] as Period[]).map(p => (
               <button key={p} onClick={() => setPeriod(p)}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${period === p ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"}`}>
                 {periodLabels[p]}
@@ -675,6 +708,12 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               </div>
             )}
           </div>
+          {!isDrillDown && (
+            <p className="text-xs text-muted-foreground">
+              Período: <b className="text-foreground">{dateRangeLabel}</b>
+              {prevData ? " · comparação com o período anterior" : ""}
+            </p>
+          )}
           {period === "custom" && !isDrillDown && (
             <div className="space-y-1.5">
               <div className="flex gap-2">
@@ -729,7 +768,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 </div>
                 <p className="text-xl font-black tabular-nums text-primary">{formatBRL(stats.totalSales)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                  {plural(stats.count, "pedido")}
+                  {plural(stats.count, "venda")}
                   {!sessionId && (
                     <VariationBadge current={stats.count} previous={prevData?.count ?? 0} />
                   )}
@@ -739,7 +778,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
                   <Receipt className="h-3.5 w-3.5 text-primary" />
-                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Ticket Médio</p>
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Valor médio por venda</p>
                   {!sessionId && (
                     <span className="ml-auto">
                       <VariationBadge current={stats.avgTicket} previous={prevData?.avg ?? 0} />
@@ -747,7 +786,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   )}
                 </div>
                 <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.avgTicket)}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">por pedido</p>
+                <p className="text-xs text-muted-foreground mt-0.5">por venda (ticket médio)</p>
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
@@ -765,6 +804,26 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Comissão da plataforma</p>
                 </div>
                 <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalCommission)}</p>
+              </div>
+
+              <div className="bg-card border border-border rounded-2xl p-3.5 col-span-2">
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider mb-1">Lucro bruto</p>
+                {stats.revenueWithCost > 0 ? (
+                  <>
+                    <p className="text-xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">
+                      {formatBRL(stats.grossProfit)}
+                      <span className="text-xs font-bold text-muted-foreground"> · margem {Math.round((stats.grossProfit / stats.revenueWithCost) * 100)}%</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Custo da mercadoria: {formatBRL(stats.totalCost)}
+                      {stats.qtyWithoutCost > 0 ? ` · ${stats.qtyWithoutCost} item(ns) sem custo cadastrado, fora do lucro` : ""}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Sem custo cadastrado nos produtos vendidos — cadastre o custo no produto para ver o lucro. Nada é estimado.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -927,6 +986,18 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   <h3 className="text-sm font-black">Ranking de Produtos</h3>
                   <span className="text-xs text-muted-foreground ml-auto">Curva ABC</span>
                 </div>
+                <div className="flex gap-1.5 mb-2">
+                  {([["revenue", "Faturamento"], ["qty", "Quantidade"], ["profit", "Lucro"]] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setRankingSort(value)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-bold border ${rankingSort === value ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <p className="text-xs text-muted-foreground mb-3">
                   <span className="text-emerald-600 font-bold">A</span> = 80% da receita ·{" "}
                   <span className="text-foreground font-bold">B</span> = 15% ·{" "}
@@ -934,7 +1005,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 </p>
 
                 <div className="space-y-2">
-                  {(expandProducts ? stats.topProducts : stats.topProducts.slice(0, 5)).map((p, i) => {
+                  {(expandProducts ? [...stats.topProducts].sort((a, b) => b[rankingSort] - a[rankingSort]) : [...stats.topProducts].sort((a, b) => b[rankingSort] - a[rankingSort]).slice(0, 5)).map((p, i) => {
                     const abcColors: Record<string, string> = {
                       A: "bg-emerald-500/15 text-emerald-600 border-emerald-500/30",
                       B: "bg-muted text-foreground border-border",
@@ -957,7 +1028,9 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-xs font-black tabular-nums text-foreground">{formatBRL(p.revenue)}</p>
-                          <p className="text-xs text-muted-foreground tabular-nums">{p.qty}x</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {p.qty}x{p.hasCost ? ` · lucro ${formatBRL(p.profit)}` : " · sem custo"}
+                          </p>
                         </div>
                       </div>
                     );
@@ -993,7 +1066,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 mb-0.5">
                             <p className="text-xs font-semibold text-foreground truncate">{o.name}</p>
-                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{plural(o.count, "pedido")}</span>
+                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{plural(o.count, "venda")}</span>
                           </div>
                           <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
                             <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />

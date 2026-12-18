@@ -67,7 +67,7 @@ describe("PDV Fase 3 (f) — rótulos unificados", () => {
     expect(screen.queryByText("Iniciar fechamento de caixa")).not.toBeInTheDocument();
   });
 
-  it("diálogo de suprimento mostra 'Troco inicial' e 'Suprimento' e mantém o slug reforco_troco", async () => {
+  it("diálogo de suprimento mostra 'Troco inicial' e 'Troco' e mantém o slug reforco_troco", async () => {
     const user = userEvent.setup();
     const { setMovReason } = renderMovementDialog("suprimento");
 
@@ -77,7 +77,7 @@ describe("PDV Fase 3 (f) — rótulos unificados", () => {
 
     // O gesto: tocar no motivo envia o slug interno de sempre — só o
     // rótulo visível mudou.
-    await user.click(screen.getByRole("button", { name: "Suprimento" }));
+    await user.click(screen.getByRole("button", { name: "Troco" }));
     expect(setMovReason).toHaveBeenCalledWith("reforco_troco");
   });
 

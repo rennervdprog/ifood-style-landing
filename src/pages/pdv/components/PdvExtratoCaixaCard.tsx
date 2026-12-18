@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import QueryErrorState from "@/components/QueryErrorState";
 
 const TYPE_LABELS: Record<string, string> = {
   sale: "Venda",
+  troco_inicial: "Troco inicial",
   sangria: "Sangria",
   suprimento: "Suprimento",
   refund: "Reembolso",
@@ -17,7 +19,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 /** Tipos que representam entrada de caixa (verde). */
-const INFLOW_TYPES = new Set(["sale", "suprimento"]);
+const INFLOW_TYPES = new Set(["sale", "suprimento", "troco_inicial"]);
 
 /** Limite de linhas do extrato do mês — Fase 4 item 4.8. */
 const EXTRATO_LIMIT = 100;
@@ -36,24 +38,52 @@ const formatDateTime = (iso: string) =>
  * a partir de pdv_movements, ordenadas da mais recente para a mais antiga.
  */
 export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const { data, isLoading, isSuccess, refetch } = useQuery({
     queryKey: ["pdv-financeiro-extrato-mes", storeId],
     queryFn: async () => {
       const start = startOfMonth(new Date()).toISOString();
       const end = endOfMonth(new Date()).toISOString();
-      const { data, error } = await supabase
-        .from("pdv_movements")
-        .select("id, type, amount, payment_method, description, created_at")
-        .eq("store_id", storeId)
-        .in("type", ["sale", "sangria", "suprimento", "refund", "cancellation"])
-        .gte("created_at", start)
-        .lte("created_at", end)
-        .order("created_at", { ascending: false })
-        .limit(EXTRATO_LIMIT);
+      const [{ data, error }, { data: sessions }] = await Promise.all([
+        supabase
+          .from("pdv_movements")
+          .select("id, type, amount, payment_method, description, created_at, operator_id")
+          .eq("store_id", storeId)
+          .in("type", ["sale", "sangria", "suprimento", "refund", "cancellation"])
+          .gte("created_at", start)
+          .lte("created_at", end)
+          .order("created_at", { ascending: false })
+          .limit(EXTRATO_LIMIT),
+        (supabase.from("pdv_sessions" as any) as any)
+          .select("id, opening_amount, opened_at, opened_by_operator_id")
+          .eq("store_id", storeId)
+          .gte("opened_at", start)
+          .lte("opened_at", end),
+      ]);
       if (error) throw error;
-      return data ?? [];
+      const opIds = [...new Set([...(data || []), ...(sessions || [])]
+        .map((m: any) => m.operator_id || m.opened_by_operator_id).filter(Boolean))];
+      const opNames: Record<string, string> = {};
+      if (opIds.length) {
+        const { data: ops } = await (supabase.from("pdv_operators" as any) as any)
+          .select("id, name").in("id", opIds);
+        (ops || []).forEach((o: any) => { opNames[o.id] = o.name; });
+      }
+      const trocoInicial = (sessions || []).map((sess: any) => ({
+        id: `troco-${sess.id}`,
+        type: "troco_inicial",
+        amount: sess.opening_amount,
+        payment_method: null,
+        description: null,
+        created_at: sess.opened_at,
+        operator_name: opNames[sess.opened_by_operator_id] || null,
+      }));
+      return [...(data || []).map((m: any) => ({ ...m, operator_name: opNames[m.operator_id] || null })), ...trocoInicial]
+        .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)));
     },
+    refetchInterval: 30_000,
   });
+  const visible = (data || []).filter((m: any) => typeFilter === "all" || m.type === typeFilter);
 
   return (
     <Card className="rounded-none border-0 border-l-4 border-l-violet-500 bg-card shadow-none">
@@ -64,6 +94,18 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
           </div>
           <Receipt className="h-4 w-4 text-violet-500" />
         </div>
+        <div className="flex gap-1.5 flex-wrap">
+          {[["all", "Todos"], ["sale", "Vendas"], ["sangria", "Sangrias"], ["suprimento", "Suprimentos"], ["troco_inicial", "Troco inicial"]].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTypeFilter(value)}
+              className={`px-2.5 py-1 rounded-full text-xs font-bold border ${typeFilter === value ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {isLoading ? (
           <div className="space-y-2">
             <Skeleton className="h-5 w-full" />
@@ -71,13 +113,13 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
             <Skeleton className="h-5 w-3/4" />
           </div>
         ) : isSuccess ? (
-          (data?.length ?? 0) === 0 ? (
+          visible.length === 0 ? (
             <div className="text-xs text-muted-foreground py-2">
               Nenhuma movimentação de caixa neste mês.
             </div>
           ) : (
             <ul className="divide-y divide-border/50 max-h-72 overflow-y-auto">
-              {data.map((m: any) => {
+              {visible.map((m: any) => {
                 const inflow = INFLOW_TYPES.has(m.type as string);
                 const Icon = inflow ? ArrowDownLeft : ArrowUpRight;
                 return (
@@ -100,6 +142,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                         </div>
                         <div className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(m.created_at as string)}
+                          {m.operator_name ? ` · ${m.operator_name}` : ""}
                         </div>
                       </div>
                     </div>

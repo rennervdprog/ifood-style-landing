@@ -9,7 +9,7 @@ import QueryErrorState from "@/components/QueryErrorState";
 import { plural } from "@/lib/plural";
 
 /**
- * Ticket médio (PDV) — mês corrente, só vendas do balcão.
+ * Valor médio por venda — mês corrente, só vendas do balcão.
  */
 export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) {
   const { data, isLoading, isSuccess, refetch } = useQuery({
@@ -30,6 +30,7 @@ export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) 
       const total = orders.reduce((s, o) => s + Number(o.total_price ?? 0), 0);
       return { avg: orders.length > 0 ? total / orders.length : 0, count: orders.length };
     },
+    refetchInterval: 30_000,
   });
 
   return (
@@ -37,7 +38,7 @@ export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) 
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
-            Ticket médio (PDV)
+            Valor médio por venda
           </div>
           <Receipt className="h-4 w-4 text-primary" />
         </div>
@@ -57,7 +58,7 @@ export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) 
           </>
         ) : (
           <QueryErrorState
-            title="Não foi possível carregar o ticket médio"
+            title="Não foi possível carregar o valor médio por venda"
             onRetry={() => refetch()}
           />
         )}

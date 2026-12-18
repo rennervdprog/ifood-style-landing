@@ -147,7 +147,7 @@ describe("Item 13 — botão PDF do PdvRelatorios real", () => {
 
     // 3) Página responsiva: o relatório continua montado e o botão
     // responde de novo (segundo clique → segundo download).
-    expect(screen.getByText("Faturamento")).toBeInTheDocument();
+    expect(screen.getAllByText("Faturamento").length).toBeGreaterThan(0);
     await user.click(pdfButton);
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(2));
     expect(downloads).toHaveLength(2);

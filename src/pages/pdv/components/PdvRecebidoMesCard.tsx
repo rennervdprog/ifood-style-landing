@@ -60,6 +60,7 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
         .slice(0, 3);
       return { total, count: orders.length, top };
     },
+    refetchInterval: 30_000,
   });
 
   return (
