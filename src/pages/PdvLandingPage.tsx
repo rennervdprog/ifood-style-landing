@@ -203,7 +203,7 @@ export default function PdvLandingPage() {
               <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 text-sm font-semibold text-muted-foreground justify-center md:justify-start">
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> Sem instalar nada</span>
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> R$ 0 por venda</span>
-                <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} "/> Fila se a internet cair</span>
+                <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> Fila se a internet cair</span>
               </div>
             </div>
             <div><PhoneMock /></div>
