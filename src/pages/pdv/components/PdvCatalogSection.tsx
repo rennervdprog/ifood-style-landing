@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { useState, type RefObject, type ReactNode } from "react";
 import type { Product, MenuSection } from "@/pages/pdv/types";
 
+/** Tempo que o destaque "adicionado" fica visível no card — Fase 4 item 4.8. */
+const JUST_ADDED_HIGHLIGHT_MS = 350;
+
 interface Props {
   search: string;
   setSearch: (v: string) => void;
@@ -63,10 +66,10 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
     }
     addItem(product);
     setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 350);
+    setTimeout(() => setJustAdded(false), JUST_ADDED_HIGHLIGHT_MS);
   };
 
-  const priceStr = `R$ ${Number(product.price).toFixed(2).replace(".", ",")}`;
+  const priceStr = formatBRL(Number(product.price));
   const stockStr = hasStockControl
     ? isOutOfStock ? "esgotado" : `${stockQty} un`
     : "";
@@ -74,24 +77,24 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
   return (
     <div
       onClick={handleAdd}
-      className={`relative flex flex-col gap-2 p-3 rounded-2xl border-[1.5px] min-h-[148px] bg-card cursor-pointer select-none transition-all duration-150 ${
+      className={`relative flex flex-col gap-2 p-3 rounded-2xl border-2 min-h-36 bg-card cursor-pointer select-none transition-all duration-150 ${
         justAdded
           ? "border-primary ring-2 ring-primary/25 scale-[0.97]"
           : "border-border"
       } ${isOutOfStock ? "opacity-50" : "active:scale-[0.97]"}`}>
       {/* Bloco neutro com a inicial (Y-01: sem gradiente, sem âmbar) */}
-      <div className="h-16 rounded-[10px] flex items-center justify-center bg-zinc-200 text-zinc-700 text-[26px] font-extrabold shrink-0">
+      <div className="h-16 rounded-xl flex items-center justify-center bg-zinc-200 text-zinc-700 text-2xl font-extrabold shrink-0">
         {product.name[0]?.toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[13.5px] font-bold text-foreground leading-[1.3] line-clamp-2">{product.name}</p>
-        <p className={`text-[15px] font-extrabold mt-0.5 ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
+        <p className="text-sm font-bold text-foreground leading-[1.3] line-clamp-2">{product.name}</p>
+        <p className={`text-base font-extrabold mt-0.5 ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
           {priceStr}
           {stockStr && <span className="font-medium text-muted-foreground"> · {stockStr}</span>}
-          {isLowStock && <span className="font-bold text-orange-600"> · baixo!</span>}
+          {isLowStock && <span className="font-bold text-primary"> · baixo!</span>}
         </p>
         {product.pdv_short_code && (
-          <p className="text-[10.5px] text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono mt-0.5">
+          <p className="text-xs text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono mt-0.5">
             CÓD · {product.pdv_short_code}
           </p>
         )}
@@ -160,7 +163,7 @@ export const PdvCatalogSection = ({
     {topSlot && <div className="shrink-0">{topSlot}</div>}
     {/* Busca fixa + código curto */}
     <div className="px-4 pt-3 pb-2 shrink-0">
-      <div className="flex gap-2.5">
+      <div className="flex gap-3">
         <div className="relative shrink-0">
           <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
@@ -168,17 +171,17 @@ export const PdvCatalogSection = ({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submitCode(); }}
-            className="w-[76px] h-full min-h-[50px] pl-9 pr-2 bg-[#F4F4F5] rounded-[14px] text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-20 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             title="Código curto do produto (Enter pra adicionar)"
           />
         </div>
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <input
             ref={searchInputRef}
             type="text" placeholder="Buscar produto ou código…"
             value={search} onChange={(e) => setSearch(e.target.value)}
-            className="w-full py-[13px] pl-11 pr-10 bg-[#F4F4F5] rounded-[14px] text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full py-3 pl-11 pr-10 bg-[#F4F4F5] rounded-2xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
           {search && (
             <button onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-3 top-1/2 -translate-y-1/2 p-1">
@@ -194,13 +197,13 @@ export const PdvCatalogSection = ({
       <div className="flex gap-1.5 px-4 pb-2 overflow-x-auto no-scrollbar shrink-0">
         <button
           onClick={() => setActiveSection(null)}
-          className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors border ${!activeSection ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
+          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors border ${!activeSection ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
           Todos
         </button>
         {sections.map((s) => (
           <button key={s.id}
             onClick={() => setActiveSection(activeSection === s.id ? null : s.id)}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors border ${activeSection === s.id ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
+            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors border ${activeSection === s.id ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border"}`}>
             {s.name}
           </button>
         ))}
@@ -223,7 +226,7 @@ export const PdvCatalogSection = ({
             {Object.keys(grouped).length > 1 && (
               <div className="flex items-center gap-2 px-1 mb-1.5 mt-2">
                 <Layers className="h-3 w-3 text-muted-foreground" />
-                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{section}</p>
+                <p className="text-xs font-black text-muted-foreground uppercase tracking-widest">{section}</p>
                 <div className="flex-1 h-px bg-border/50" />
               </div>
             )}

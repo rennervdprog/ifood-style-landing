@@ -8,7 +8,9 @@
  */
 
 const VERSION = "v1";
-const MAX_ENTRIES = 200;
+/** Capacidade máxima da fila offline (vendas). Espelhada no toast do
+ * checkout e na copy da landing — Fase 4 item 4.8 (F6-estática). */
+export const MAX_ENTRIES = 200;
 
 export interface OutboxEntry {
   client_uuid: string;

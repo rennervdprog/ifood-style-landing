@@ -4,6 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { chunk } from "@/lib/batch";
 import { formatBRL } from "@/lib/utils";
 
+/** Fase 4 item 4.8 (F6-estática): resumo do turno, sem atualização agressiva. */
+const NOW_REFETCH_MS = 60_000;
+const NOW_ORDERS_LIMIT = 200;
+
 interface Props {
   sessionId?: string | null;
   vendasTotal: number;
@@ -20,14 +24,14 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
     queryKey: ["pdv-now", sessionId],
     enabled: !!sessionId,
     // 60s: o card é resumo do turno, não precisa de atualização agressiva.
-    refetchInterval: 60_000,
+    refetchInterval: NOW_REFETCH_MS,
     queryFn: async () => {
       const { data: orders } = await supabase
         .from("orders")
         .select("id, total_price, created_at, status")
-        .eq("pdv_session_id", sessionId!)
+        .eq("pdv_session_id", sessionId)
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(NOW_ORDERS_LIMIT);
       const ok = (orders || []).filter((o: any) => o.status !== "cancelado");
       const ids = ok.map((o: any) => o.id);
       let topProducts: { name: string; qty: number }[] = [];
@@ -66,12 +70,12 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
   const topProducts = data?.topProducts ?? [];
 
   return (
-    <div className="border-b border-border bg-gradient-to-r from-primary/5 via-background to-background px-3 py-2 shrink-0">
+    <div className="border-b border-border bg-background px-3 py-2 shrink-0">
       <div className="flex items-center gap-2 mb-2">
         <Activity className="h-3.5 w-3.5 text-primary" />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Agora</span>
-        <span className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> ao vivo
+        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Agora</span>
+        <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> ao vivo
         </span>
       </div>
       <div className="grid grid-cols-3 gap-2 mb-2">
@@ -82,26 +86,26 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
       {(topProducts.length > 0 || lastSales.length > 0) && (
         <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60">
           <div>
-            <div className="flex items-center gap-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-1 mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
               <TrendingUp className="h-3 w-3" /> Top 3
             </div>
             {topProducts.length === 0 ? (
-              <div className="text-[11px] text-muted-foreground">—</div>
+              <div className="text-xs text-muted-foreground">—</div>
             ) : topProducts.map((p, i) => (
-              <div key={i} className="flex justify-between text-[11px]">
+              <div key={i} className="flex justify-between text-xs">
                 <span className="truncate text-foreground/80">{i + 1}. {p.name}</span>
                 <span className="pdv-mono font-semibold text-foreground">{p.qty}x</span>
               </div>
             ))}
           </div>
           <div>
-            <div className="flex items-center gap-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-1 mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
               <Clock className="h-3 w-3" /> Últimas
             </div>
             {lastSales.length === 0 ? (
-              <div className="text-[11px] text-muted-foreground">—</div>
+              <div className="text-xs text-muted-foreground">—</div>
             ) : lastSales.map((s) => (
-              <div key={s.id} className="flex justify-between text-[11px]">
+              <div key={s.id} className="flex justify-between text-xs">
                 <span className="text-foreground/80">{new Date(s.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
                 <span className="pdv-mono font-semibold text-emerald-600">{formatBRL(s.total)}</span>
               </div>
@@ -115,7 +119,7 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
 
 const Stat = ({ label, value }: { label: string; value: string }) => (
   <div className="bg-card border border-border rounded-md px-2 py-1.5">
-    <div className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
     <div className="text-sm font-black pdv-mono text-foreground truncate">{value}</div>
   </div>
 );

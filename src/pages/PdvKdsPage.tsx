@@ -16,6 +16,9 @@ import { toast } from "sonner";
 import { ArrowLeft, ChefHat, Clock, CheckCircle2, Loader2, Volume2, VolumeX } from "lucide-react";
 import { getOrderItemDisplayName, getOrderItemFlavors, getOrderItemExtraAddons, getOrderDisplayNumber } from "@/lib/orderItemName";
 import { useKdsNewOrderSound } from "@/hooks/useKdsNewOrderSound";
+import QueryErrorState from "@/components/QueryErrorState";
+import { useStorePdvAccess } from "@/hooks/useStorePdvAccess";
+import PdvUpsellScreen from "@/components/pdv/PdvUpsellScreen";
 
 type KdsOrder = {
   id: string;
@@ -35,6 +38,11 @@ type KdsOrder = {
 };
 
 const ACTIVE_STATUSES = ["pendente", "preparando", "pronto_para_entrega"];
+
+/** Fase 4 item 4.8 (F6-estática): intervalos e limite antes hardcoded. */
+const KDS_TICK_MS = 30_000;
+const KDS_POLL_MS = 60_000;
+const KDS_ORDERS_LIMIT = 80;
 
 function minutesSince(iso: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -56,8 +64,8 @@ function statusLabel(s: string): string {
 
 function urgencyClass(mins: number, status: string): string {
   if (status === "pronto_para_entrega") return "border-emerald-500/60 bg-emerald-500/5";
-  if (mins >= 20) return "border-red-500/70 bg-red-500/10 animate-pulse";
-  if (mins >= 10) return "border-amber-500/60 bg-amber-500/5";
+  if (mins >= 20) return "border-red-500/70 bg-red-500/10";
+  if (mins >= 10) return "border-primary/60 bg-primary/5";
   return "border-border/50 bg-card";
 }
 
@@ -67,9 +75,18 @@ export default function PdvKdsPage() {
   const [storeId, setStoreId] = useState<string | null>(null);
   const [orders, setOrders] = useState<KdsOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  // A14: falha de rede no carregamento. Sem este estado, o erro caía no
+  // `console.error` e a tela mostrava as colunas vazias com "—",
+  // indistinguível de "sem pedidos".
+  const [loadError, setLoadError] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [, forceTick] = useState(0);
   const pollRef = useRef<number | null>(null);
+  // 2ª camada de checagem de acesso (item 2.15): o guard da rota
+  // (PdvAccessLayout) já barra sem acesso, mas a página não pode depender
+  // só dele — mesmo hook e mesmo comportamento de negação do PDV
+  // (PdvPage → PdvUpsellScreen).
+  const pdvAccess = useStorePdvAccess(storeId);
 
   // Descobre store_id do lojista logado.
   useEffect(() => {
@@ -96,7 +113,7 @@ export default function PdvKdsPage() {
 
   // Recarrega tempo a cada 30s (para atualizar contadores).
   useEffect(() => {
-    const t = window.setInterval(() => forceTick((n) => n + 1), 30000);
+    const t = window.setInterval(() => forceTick((n) => n + 1), KDS_TICK_MS);
     return () => window.clearInterval(t);
   }, []);
 
@@ -108,8 +125,9 @@ export default function PdvKdsPage() {
       .eq("store_id", storeId)
       .in("status", ACTIVE_STATUSES as any)
       .order("created_at", { ascending: false })
-      .limit(80);
-    if (error) { console.error("[KDS] fetch:", error); setLoading(false); return; }
+      .limit(KDS_ORDERS_LIMIT);
+    if (error) { console.error("[KDS] fetch:", error); setLoadError(true); setLoading(false); return; }
+    setLoadError(false);
     setOrders((data as any[])?.map((o) => ({ ...o, order_items: o.order_items || [] })) || []);
     setLoading(false);
   }, [storeId]);
@@ -118,7 +136,7 @@ export default function PdvKdsPage() {
     if (!storeId) return;
     fetchOrders();
     // Polling backup — 60s (o realtime acima é a fonte principal).
-    pollRef.current = window.setInterval(fetchOrders, 60000);
+    pollRef.current = window.setInterval(fetchOrders, KDS_POLL_MS);
     // Realtime — pode falhar silenciosamente; o polling cobre.
     const ch = supabase
       .channel(`kds-${storeId}`)
@@ -164,6 +182,15 @@ export default function PdvKdsPage() {
     return g;
   }, [orders]);
 
+  // A14: retry visível quando o carregamento falha. Volta a carregar
+  // (o spinner aparece durante a nova tentativa) em vez de deixar as
+  // colunas vazias com "—".
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadError(false);
+    fetchOrders();
+  };
+
   if (!storeId) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 text-muted-foreground p-6 text-center">
@@ -179,6 +206,20 @@ export default function PdvKdsPage() {
       </div>
     );
   }
+  // 2ª camada de checagem (item 2.15): loja sem acesso ao PDV (Essencial
+  // sem add-on, sem legacy, sem pdv_only) vê o upsell — não o KDS.
+  // Vem depois do `!storeId` (sem loja nem há o que checar) e antes do
+  // `loading` (enquanto o acesso carrega, não expulsar por engano; quando
+  // resolve negado, o upsell aparece sem esperar o fetch de pedidos).
+  if (!pdvAccess.isLoading && !pdvAccess.enabled) {
+    return (
+      <PdvUpsellScreen
+        storeId={storeId}
+        monthlyPrice={pdvAccess.monthlyPrice}
+        onBack={() => navigate("/admin/pdv")}
+      />
+    );
+  }
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">
@@ -186,11 +227,41 @@ export default function PdvKdsPage() {
       </div>
     );
   }
+  // A14: erro de rede com lista vazia — mostra o erro + retry, não as
+  // colunas vazias. Se já há pedidos na tela, uma falha do polling não
+  // apaga a lista (só o próximo polling bem-sucedido limpa o erro).
+  if (loadError && orders.length === 0) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex flex-col">
+        <header className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-card">
+          <button
+            onClick={() => navigate("/admin/pdv")}
+            className="flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" /> Voltar
+          </button>
+          <div className="flex items-center gap-2">
+            <ChefHat className="h-5 w-5 text-primary" />
+            <h1 className="text-lg font-black tracking-tight">Cozinha (KDS)</h1>
+          </div>
+          <div className="w-16" />
+        </header>
+        <main className="flex-1 flex items-center justify-center p-4">
+          <QueryErrorState
+            title="Não foi possível carregar os pedidos da cozinha"
+            message="Verifique sua conexão e tente novamente. A tela vazia não significa que não há pedidos."
+            onRetry={retryLoad}
+            className="w-full max-w-md"
+          />
+        </main>
+      </div>
+    );
+  }
 
-  const columns: Array<{ key: keyof typeof grouped; title: string; icon: any; accent: string }> = [
-    { key: "novos", title: "Novos", icon: Clock, accent: "text-blue-500" },
-    { key: "preparo", title: "Em preparo", icon: ChefHat, accent: "text-amber-500" },
-    { key: "prontos", title: "Prontos", icon: CheckCircle2, accent: "text-emerald-500" },
+  const columns: Array<{ key: keyof typeof grouped; title: string; icon: any; accent: string; empty: string }> = [
+    { key: "novos", title: "Novos", icon: Clock, accent: "text-blue-500", empty: "Sem pedidos novos" },
+    { key: "preparo", title: "Em preparo", icon: ChefHat, accent: "text-primary", empty: "Sem pedidos em preparo" },
+    { key: "prontos", title: "Prontos", icon: CheckCircle2, accent: "text-emerald-500", empty: "Sem pedidos prontos" },
   ];
 
   return (
@@ -231,7 +302,7 @@ export default function PdvKdsPage() {
       </header>
 
       <main className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-3 overflow-auto">
-        {columns.map(({ key, title, icon: Icon, accent }) => (
+        {columns.map(({ key, title, icon: Icon, accent, empty }) => (
           <section key={key} className="flex flex-col min-h-0">
             <div className={`flex items-center gap-2 mb-2 ${accent}`}>
               <Icon className="h-4 w-4" />
@@ -240,7 +311,7 @@ export default function PdvKdsPage() {
             </div>
             <div className="flex-1 overflow-auto space-y-2 pr-1">
               {grouped[key].length === 0 && (
-                <div className="text-xs text-muted-foreground/60 text-center py-8">—</div>
+                <div className="text-xs text-muted-foreground text-center py-8">{empty}</div>
               )}
               {grouped[key].map((o) => {
                 const mins = minutesSince(o.confirmed_at || o.created_at);
@@ -252,10 +323,10 @@ export default function PdvKdsPage() {
                     className={`rounded-xl border-2 p-3 transition-colors ${urgencyClass(mins, o.status)}`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="text-[10px] font-black uppercase text-muted-foreground">
+                      <div className="text-xs font-black uppercase text-muted-foreground">
                         {getOrderDisplayNumber(o)} · {source}
                       </div>
-                      <div className={`text-xs font-black pdv-mono ${mins >= 20 ? "text-red-500" : mins >= 10 ? "text-amber-500" : "text-muted-foreground"}`}>
+                      <div className={`text-xs font-black pdv-mono ${mins >= 20 ? "text-red-500" : mins >= 10 ? "text-primary" : "text-muted-foreground"}`}>
                         {mins}min
                       </div>
                     </div>
@@ -268,15 +339,15 @@ export default function PdvKdsPage() {
                             <span className="font-black">{it.quantity}×</span>{" "}
                             <span className="font-bold">{getOrderItemDisplayName(it)}</span>
                             {flavors.map((f, i) => (
-                              <div key={`${f}-${i}`} className="text-[13px] font-semibold ml-4">{f}</div>
+                              <div key={`${f}-${i}`} className="text-sm font-semibold ml-4">{f}</div>
                             ))}
                             {extras.length > 0 && (
-                              <div className="text-[11px] text-muted-foreground ml-4">
+                              <div className="text-xs text-muted-foreground ml-4">
                                 + {extras.join(", ")}
                               </div>
                             )}
                             {it.observations && (
-                              <div className="text-[11px] text-muted-foreground italic ml-4">↳ {it.observations}</div>
+                              <div className="text-xs text-muted-foreground italic ml-4">↳ {it.observations}</div>
                             )}
                           </li>
                         );

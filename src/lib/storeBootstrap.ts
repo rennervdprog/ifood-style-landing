@@ -4,6 +4,7 @@
  * Reduz cascata de 6 queries para 1 e serve da CDN em ~30ms.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { PUBLIC_QUERY_TIMEOUT_MS, withQueryTimeout } from "@/lib/queryTimeout";
 
 const SESSION_CACHE_PREFIX = "store-bootstrap:";
 const SESSION_CACHE_TTL_MS = 3 * 60 * 1_000;
@@ -78,25 +79,39 @@ export async function fetchStoreBootstrap(slug: string): Promise<StoreBootstrap 
   const cached = getCachedStoreBootstrap(clean);
   if (cached) return cached.data;
 
-  // 1) Tenta edge da Vercel (cache CDN).
+  const startedAt = Date.now();
+  const remainingMs = () => Math.max(
+    1_000,
+    PUBLIC_QUERY_TIMEOUT_MS - (Date.now() - startedAt),
+  );
+
+  // 1) Tenta edge da Vercel (cache CDN), sem deixar essa tentativa consumir
+  // todo o orçamento: ainda precisa sobrar tempo para o fallback direto.
   try {
-    const response = await fetch(`/api/store/${encodeURIComponent(clean)}`, {
-      headers: { Accept: "application/json" },
-    });
-    if (response.ok) {
-      const data = await response.json();
-      if (data && typeof data === "object" && "store" in data) {
-        cacheStoreBootstrap(clean, data as StoreBootstrap);
-        return data as StoreBootstrap;
-      }
+    const data = await withQueryTimeout(async () => {
+      const response = await fetch(`/api/store/${encodeURIComponent(clean)}`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return null;
+      return response.json();
+    }, 3_000);
+    if (data && typeof data === "object" && "store" in data) {
+      cacheStoreBootstrap(clean, data as StoreBootstrap);
+      return data as StoreBootstrap;
     }
   } catch {
     // Fallback abaixo.
   }
 
-  // 2) Fallback: RPC direta no Supabase externo.
-  const { data, error } = await supabase.rpc("store_bootstrap" as any, { _slug: clean });
-  if (error || !data) return null;
+  // 2) Fallback: RPC direta no Supabase externo. Erro/timeout sobe para a
+  // página mostrar estado de erro; `null` fica reservado para loja
+  // realmente inexistente, sem confundir banco fora com slug inválido.
+  const { data, error } = await withQueryTimeout(
+    supabase.rpc("store_bootstrap" as any, { _slug: clean }),
+    remainingMs(),
+  );
+  if (error) throw error;
+  if (!data) return null;
   cacheStoreBootstrap(clean, data as StoreBootstrap);
   return data as StoreBootstrap;
 }

@@ -24,10 +24,3 @@ export const REPASSE_LABELS = {
     splitEntrega: "Taxa das entregas",
   },
 } as const;
-
-/**
- * Texto único da regra de cobrança — reutilizar em tooltips/explicativos.
- */
-export function repasseRulesSummary(): string {
-  return `Durante a semana, tudo que você vende fica com você — só junta a parte do ItaSuper (R$ 0,99 por entrega + R$ 1,99 por pedido em PIX). Toda segunda-feira, se o acumulado passou de R$ ${REPASSE_RULES.MIN_AUTO_CHARGE_BRL}, geramos o PIX pra você quitar. Se a segunda chegar com o saldo acima de R$ ${REPASSE_RULES.BLOCK_THRESHOLD_BRL} e ele não for quitado, as vendas pausam até o pagamento. Cobrança sem pagar por ${REPASSE_RULES.SUSPENSION_DAYS} dias também pausa. Pagou, volta na hora.`;
-}

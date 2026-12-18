@@ -8,7 +8,7 @@ interface Section { id: string; name: string; sort_order: number; pdv_color: str
 interface Product { id: string; name: string; section_id: string | null; pdv_short_code: string | null; pdv_sort_order: number | null }
 
 const COLOR_PRESETS = [
-  "#ef4444", "#f97316", "#eab308", "#22c55e",
+  "#ef4444", "#f97316", "#78716c", "#22c55e",
   "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899",
 ];
 
@@ -129,7 +129,7 @@ export function PdvQuickGridEditor({ storeId }: { storeId: string }) {
         <div className="flex items-center gap-2">
           <Hash className="h-4 w-4 text-primary" />
           <span className="font-black text-sm">Teclas rápidas do PDV</span>
-          <span className="text-[10px] text-muted-foreground font-semibold">
+          <span className="text-xs text-muted-foreground font-semibold">
             Código curto · cor da categoria · ordem
           </span>
         </div>
@@ -146,9 +146,12 @@ export function PdvQuickGridEditor({ storeId }: { storeId: string }) {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <Palette className="h-3.5 w-3.5 text-muted-foreground" />
-                  <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">Cor das categorias</p>
+                  <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">Cor das categorias</p>
                 </div>
                 <div className="space-y-2">
+                  {sections.length === 0 && (
+                    <p className="text-xs text-muted-foreground py-2">Nenhuma categoria</p>
+                  )}
                   {sections.map((s) => {
                     const cur = getSection(s);
                     return (
@@ -166,7 +169,7 @@ export function PdvQuickGridEditor({ storeId }: { storeId: string }) {
                           ))}
                           <button
                             onClick={() => patchSection(s.id, { pdv_color: null })}
-                            className="text-[10px] font-bold text-muted-foreground px-1.5"
+                            className="text-xs font-bold text-muted-foreground px-1.5"
                           >
                             reset
                           </button>
@@ -181,9 +184,12 @@ export function PdvQuickGridEditor({ storeId }: { storeId: string }) {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <Hash className="h-3.5 w-3.5 text-muted-foreground" />
-                  <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">Produtos</p>
+                  <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">Produtos</p>
                 </div>
                 <div className="space-y-1 max-h-[50vh] overflow-y-auto">
+                  {products.length === 0 && (
+                    <p className="text-xs text-muted-foreground py-2">Nenhum produto</p>
+                  )}
                   {products.map((p, i) => {
                     const cur = getProduct(p);
                     return (

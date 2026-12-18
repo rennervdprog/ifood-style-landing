@@ -1380,6 +1380,7 @@ function FullControlPanel({ plan, storeName, currentDisplay, onChange }: {
   const [generating, setGenerating] = useState(false);
   const [pausing, setPausing] = useState(false);
   const [savingDates, setSavingDates] = useState(false);
+  const [extendingTrial, setExtendingTrial] = useState(false);
 
   const toDateInput = (iso: string | null | undefined) => {
     if (!iso) return "";
@@ -1442,6 +1443,36 @@ function FullControlPanel({ plan, storeName, currentDisplay, onChange }: {
       toast.error(err.message || "Erro ao salvar datas.");
     } finally {
       setSavingDates(false);
+    }
+  };
+
+  // Extensão manual do teste grátis (só Super Admin, com confirmação):
+  // soma 7 dias a partir do fim atual do trial — ou de hoje, se já expirou.
+  const handleExtendTrial = async () => {
+    const base = plan.trial_ends_at && new Date(plan.trial_ends_at) > new Date()
+      ? new Date(plan.trial_ends_at)
+      : new Date();
+    const newEnd = new Date(base.getTime() + 7 * 24 * 60 * 60 * 1000);
+    if (!confirm(`Estender o teste grátis de "${storeName}" em +7 dias (até ${newEnd.toLocaleDateString("pt-BR")})?`)) return;
+    setExtendingTrial(true);
+    try {
+      const { error } = await supabase
+        .from("store_plans")
+        .update({ trial_ends_at: newEnd.toISOString() })
+        .eq("id", plan.id);
+      if (error) throw error;
+      await logAdmin("trial_extended_7d", {
+        store_name: storeName,
+        before: { trial_ends_at: plan.trial_ends_at },
+        after: { trial_ends_at: newEnd.toISOString() },
+      });
+      setTrialEnds(toDateInput(newEnd.toISOString()));
+      toast.success(`Teste grátis estendido até ${newEnd.toLocaleDateString("pt-BR")}.`);
+      onChange();
+    } catch (err: any) {
+      toast.error(err.message || "Erro ao estender o teste grátis.");
+    } finally {
+      setExtendingTrial(false);
     }
   };
 
@@ -1640,6 +1671,22 @@ function FullControlPanel({ plan, storeName, currentDisplay, onChange }: {
           </>
         )}
       </div>
+
+      {!editing && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={handleExtendTrial}
+          disabled={extendingTrial}
+          className="w-full text-xs"
+        >
+          {extendingTrial ? (
+            <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Estendendo...</>
+          ) : (
+            <><Clock className="h-3 w-3 mr-1" /> Estender teste grátis +7 dias</>
+          )}
+        </Button>
+      )}
 
       {!editing && Number(plan.monthly_fee) > 0 && (
         <Button

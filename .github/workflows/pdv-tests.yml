@@ -10,7 +10,7 @@ jobs:
   pdv-tests:
     name: Vitest - PDV
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -25,5 +25,15 @@ jobs:
         # PR torna o step bloqueante (remove o continue-on-error).
         continue-on-error: true
         run: npm audit --audit-level=high
+      - name: Typecheck (tsc --noEmit)
+        # Fase 0, item 0.1 (A8): o portão que faltava — o build do Vite
+        # (esbuild) não faz type-check, então um hook sem import passava
+        # no CI e quebrava em runtime na tela do lojista (2026-11-05).
+        # O tsconfig raiz é solution-style (files: [] + references), então
+        # o `tsc --noEmit` pelado não checaria nenhum arquivo: aponta-se
+        # explicitamente para os dois projetos (app + node/vite.config).
+        run: bunx tsc --noEmit -p tsconfig.app.json && bunx tsc --noEmit -p tsconfig.node.json
       - name: Run PDV test suite
-        run: bun run test:pdv
+        # Fase 0, item 0.1 (A8) + 0.2 (F4-estática): suíte completa, que
+        # inclui o `test:pdv` ampliado (7 arquivos fora de src/pages/pdv).
+        run: bun run test

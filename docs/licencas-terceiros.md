@@ -97,6 +97,8 @@ pacote no registro. **Nenhum pacote ficou como não-verificado.**
 | `@tanstack/react-query` | ^5.83.0 | MIT |
 | `@types/leaflet` | ^1.9.21 | MIT |
 | `@types/papaparse` | ^5.5.2 | MIT |
+| `@zxing/browser` | ^0.2.1 | MIT |
+| `@zxing/library` | (transitiva de `@zxing/browser`) | MIT |
 | `@vercel/analytics` | ^2.0.1 | MIT |
 | `@vercel/speed-insights` | ^2.0.0 | Apache-2.0 |
 | `canvas-confetti` | ^1.9.3 | ISC |

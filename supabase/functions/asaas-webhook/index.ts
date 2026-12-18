@@ -235,8 +235,12 @@ Deno.serve(async (req) => {
 
     if (isMonthly) {
       // 2a) avança ciclo de cobrança da loja
+// mesmo dia do mês que vem (trava p/ fevereiro: dia 31 vira 28)
       const next = new Date();
-      next.setUTCDate(next.getUTCDate() + 30);
+      const targetMonth = next.getUTCMonth() + 1;
+      const targetYear = next.getUTCFullYear() + Math.floor(targetMonth / 12);
+      const lastDay = new Date(Date.UTC(targetYear, (targetMonth % 12) + 1, 0)).getUTCDate();
+      next.setUTCFullYear(targetYear, targetMonth % 12, Math.min(next.getUTCDate(), lastDay));
       const { error: planErr } = await supabase
         .from("store_plans")
         .update({
