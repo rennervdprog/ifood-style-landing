@@ -160,7 +160,29 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
      hasUnpaidBill; // ← exige fatura existente
  
    const shouldBlockMensalidade = isTrialExpired || hasUnpaidBill || isOverdue;
-   const shouldBlock = shouldBlockMensalidade || isRepasseBlocked;
+
+   // P0: nunca bloquear com caixa aberto. Se o teste expirou (ou a
+   // mensalidade venceu) com o turno aberto, o lojista termina a venda,
+   // faz sangria e fecha o caixa normalmente; o bloqueio só vale para
+   // abrir um novo caixa depois do fechamento (pdv_open_session no
+   // servidor + tela de abertura). Repasse bloqueado segue a regra dele.
+   const { data: openSession } = useQuery({
+     queryKey: ["guard-open-pdv-session", storeId],
+     queryFn: async () => {
+       const { data } = await supabase
+         .from("pdv_sessions")
+         .select("id, opened_at")
+         .eq("store_id", storeId)
+         .eq("status", "open")
+         .limit(1)
+         .maybeSingle();
+       return data as { id: string; opened_at: string } | null;
+     },
+     enabled: !!storeId && shouldBlockMensalidade,
+     refetchInterval: 30_000,
+   });
+   const hasOpenCashSession = !!openSession;
+   const shouldBlock = (shouldBlockMensalidade && !hasOpenCashSession) || isRepasseBlocked;
 
   // Poll for payment confirmation
   useEffect(() => {
@@ -228,8 +250,30 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
   // 🔓 Bypass da MENSALIDADE quando ela é R$0 (Essencial gratuito) — as
   // condições acima já exigem monthlyFee > 0. O bloqueio por REPASSE não
   // tem bypass: vale pra qualquer plano, porque as vendas estão pausadas.
-  if (!shouldBlock) {
-    return <>{children}</>;
+  // Após o bloqueio, Relatórios/Financeiro/Meu Plano continuam visíveis
+  // (leitura + pagar): o guard envolve o painel inteiro, então libera
+  // essas abas pela URL em vez de trancar tudo.
+  const tabParam = (() => {
+    try { return new URLSearchParams(window.location.search).get("tab"); } catch { return null; }
+  })();
+  const isReadOnlyTab = tabParam === "finance" || tabParam === "subscription" || tabParam === "reports";
+
+  if (!shouldBlock || (shouldBlockMensalidade && !isRepasseBlocked && isReadOnlyTab)) {
+    return (
+      <>
+        {shouldBlockMensalidade && hasOpenCashSession && !isRepasseBlocked && (
+          <div className="bg-primary text-primary-foreground text-center text-xs font-bold px-4 py-2">
+            Seu teste/mensalidade venceu, mas o caixa está aberto: termine a venda, faça a sangria e feche o caixa normalmente. Para abrir um novo caixa, assine por Pix em Meu Plano.
+          </div>
+        )}
+        {shouldBlock && isReadOnlyTab && (
+          <div className="bg-primary text-primary-foreground text-center text-xs font-bold px-4 py-2">
+            Acesso em modo leitura: assine por Pix em Meu Plano para voltar a vender. Seus dados estão guardados.
+          </div>
+        )}
+        {children}
+      </>
+    );
   }
 
   const handleGenerateRepassePix = async () => {

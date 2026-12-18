@@ -5,7 +5,7 @@
  *     "Sem seção — organizar depois"; sem seção escolhida, o salvamento
  *     é bloqueado com erro INLINE junto ao campo ("Escolha uma seção
  *     para o produto") — nada é salvo sem seção.
- *  2. CRIAR SEÇÃO SEM SAIR DO FORMULÁRIO: botão "+ Criar nova seção"
+ *  2. CRIAR SEÇÃO SEM SAIR DO FORMULÁRIO: botão "+ Criar nova {sectionLabel.toLowerCase()}"
  *     abre um campo inline que cria a seção com os mesmos dados do
  *     MenuBuilder (store_id, nome, sort_order) e já a seleciona; a
  *     lista do painel é invalidada para o MenuBuilderTeste recarregar.
@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetClose } from "@/components/ui/sheet";
 import { ProductFormInlineTeste, ProductFormData } from "./ProductCardTeste";
+import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 
 type ProductSection = { id: string; name: string };
 
@@ -65,6 +66,8 @@ export const ProductSheetTeste = ({
   storeCategories,
 }: ProductSheetProps) => {
   const queryClient = useQueryClient();
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
+  const sectionLabel = isPdvOnlyStore ? "Categoria" : "Seção";
   // Salvar do formulário, registrado pelo ProductFormInlineTeste para o
   // rodapé fixo deste painel (o botão fica sempre visível, sem rolar).
   const saveFnRef = useRef<(() => void) | null>(null);
@@ -93,7 +96,7 @@ export const ProductSheetTeste = ({
       .single();
     setCreatingSection(false);
     if (error || !data) {
-      toast.error("Erro ao criar seção");
+      toast.error(`Erro ao criar ${sectionLabel.toLowerCase()}`);
       return;
     }
     const created = { id: (data as any).id as string, name };
@@ -102,7 +105,7 @@ export const ProductSheetTeste = ({
     setSectionError(undefined);
     setShowNewSection(false);
     setNewSectionName("");
-    toast.success("Seção criada!");
+    toast.success(`${sectionLabel} criada!`);
     queryClient.invalidateQueries({ queryKey: ["menu-sections", storeId] });
   };
 
@@ -111,7 +114,7 @@ export const ProductSheetTeste = ({
   // era possível pelo "Mover de seção" escondido no card.
   const handleSave = (data: ProductFormData) => {
     if (mode === "create" && !targetSectionId) {
-      setSectionError("Escolha uma seção para o produto");
+      setSectionError(`Escolha uma ${sectionLabel.toLowerCase()} para o produto`);
       return;
     }
     onSave(data, targetSectionId || null);
@@ -134,6 +137,77 @@ export const ProductSheetTeste = ({
     ? sections.find((section) => section.id === targetSectionId)?.name || null
     : null;
 
+  const categorySlot = (
+        <div className="px-5 pt-4">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-1.5">
+              <label htmlFor="product-section-teste" className="text-sm font-bold text-foreground">
+                {mode === "create" ? `${sectionLabel} *` : sectionLabel}
+              </label>
+              <select
+                id="product-section-teste"
+                value={targetSectionId}
+                onChange={(event) => {
+                  setTargetSectionId(event.target.value);
+                  setSectionError(undefined);
+                }}
+                aria-invalid={!!sectionError}
+                className={`w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none ${sectionError ? "border-destructive" : "border-border"}`}
+              >
+                <option value="" disabled>Escolha uma {sectionLabel.toLowerCase()}…</option>
+                {allSections.map((section) => (
+                  <option key={section.id} value={section.id}>{section.name}</option>
+                ))}
+              </select>
+              {sectionError && (
+                <p role="alert" className="text-sm font-medium text-destructive">{sectionError}</p>
+              )}
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {targetSectionName
+                  ? <>Este produto será salvo em <strong className="text-foreground">{targetSectionName}</strong>.</>
+                  : allSections.length === 0
+                    ? `Sua loja ainda não tem nenhuma ${sectionLabel.toLowerCase()} — crie a primeira abaixo.`
+                    : `Todo produto precisa de uma ${sectionLabel.toLowerCase()} para ficar organizado e fácil de achar.`}
+              </p>
+              {!showNewSection ? (
+                <button
+                  type="button"
+                  onClick={() => setShowNewSection(true)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Criar nova {sectionLabel.toLowerCase()}
+                </button>
+              ) : (
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={newSectionName}
+                    onChange={(event) => setNewSectionName(event.target.value)}
+                    placeholder={`Nome da nova ${sectionLabel.toLowerCase()}`}
+                    className="flex-1 min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateSection}
+                    disabled={!newSectionName.trim() || creatingSection}
+                    className="rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    {creatingSection ? "Criando…" : "Criar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNewSection(false);
+                      setNewSectionName("");
+                    }}
+                    className="px-2 text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </div>
+        </div>  );
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -151,13 +225,14 @@ export const ProductSheetTeste = ({
             </SheetTitle>
             {mode === "edit" && (
               <SheetDescription className="text-xs truncate">
-                Troque a seção no campo logo abaixo, se precisar
+                Troque a categoria no formulário, se precisar
               </SheetDescription>
             )}
           </div>
         </SheetHeader>
 
-        {/* Live preview — como aparece pro cliente */}
+        {/* Live preview — como aparece pro cliente (delivery) */}
+        {!isPdvOnlyStore && (
         <div className="px-5 pt-4">
           <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-2">Pré-visualização</p>
           <div className="bg-card border border-border rounded-xl p-3 flex items-start gap-3">
@@ -192,76 +267,7 @@ export const ProductSheetTeste = ({
           )}
         </div>
 
-        <div className="px-5 pt-4">
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-1.5">
-              <label htmlFor="product-section-teste" className="text-sm font-bold text-foreground">
-                {mode === "create" ? "Seção *" : "Seção"}
-              </label>
-              <select
-                id="product-section-teste"
-                value={targetSectionId}
-                onChange={(event) => {
-                  setTargetSectionId(event.target.value);
-                  setSectionError(undefined);
-                }}
-                aria-invalid={!!sectionError}
-                className={`w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none ${sectionError ? "border-destructive" : "border-border"}`}
-              >
-                <option value="" disabled>Escolha uma seção…</option>
-                {allSections.map((section) => (
-                  <option key={section.id} value={section.id}>{section.name}</option>
-                ))}
-              </select>
-              {sectionError && (
-                <p role="alert" className="text-sm font-medium text-destructive">{sectionError}</p>
-              )}
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {targetSectionName
-                  ? <>Este produto será salvo em <strong className="text-foreground">{targetSectionName}</strong>.</>
-                  : allSections.length === 0
-                    ? "Sua loja ainda não tem nenhuma seção — crie a primeira abaixo."
-                    : "Todo produto precisa de uma seção para ficar organizado e fácil de achar."}
-              </p>
-              {!showNewSection ? (
-                <button
-                  type="button"
-                  onClick={() => setShowNewSection(true)}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Criar nova seção
-                </button>
-              ) : (
-                <div className="flex gap-2 pt-1">
-                  <input
-                    type="text"
-                    value={newSectionName}
-                    onChange={(event) => setNewSectionName(event.target.value)}
-                    placeholder="Nome da nova seção"
-                    className="flex-1 min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCreateSection}
-                    disabled={!newSectionName.trim() || creatingSection}
-                    className="rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                  >
-                    {creatingSection ? "Criando…" : "Criar"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowNewSection(false);
-                      setNewSectionName("");
-                    }}
-                    className="px-2 text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              )}
-            </div>
-        </div>
-
+        )}
         <div className="p-5">
           <ProductFormInlineTeste
             initial={initial}
@@ -273,6 +279,7 @@ export const ProductSheetTeste = ({
             onChange={setLive}
             hideFooter
             onRegisterSave={(fn) => { saveFnRef.current = fn; }}
+            categorySlot={categorySlot}
           />
         </div>
 

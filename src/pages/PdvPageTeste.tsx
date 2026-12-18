@@ -1241,8 +1241,11 @@ const PdvPageTeste = () => {
 
   // Sem trial (documento já usou o teste) e sem pagamento também não
   // libera o PDV: só assina via Pix ou o acesso para, sem dívida.
+  // P0: com o caixa aberto nunca bloqueia — termina a venda, sangria e
+  // fecha normalmente. O bloqueio vale para abrir um novo caixa.
   const isPdvTrialExpired =
     !isAdmin &&
+    !currentSession &&
     storePlan.planType === "pdv_only" &&
     !storePlan.isInTrial &&
     storePlan.monthlyFee > 0 &&
@@ -1808,6 +1811,7 @@ const PdvPageTeste = () => {
                           hideSectionTabs
                           allProducts={products}
                           stockMap={stockMap}
+                          onUnknownCode={(code) => setPendingBarcode(code)}
                           scrollTopSlot={
                             <>
                               {isSnackBar && (
@@ -1874,6 +1878,7 @@ const PdvPageTeste = () => {
                       searchInputRef={searchInputRef}
                       allProducts={products}
                     stockMap={stockMap}
+                      onUnknownCode={(code) => setPendingBarcode(code)}
                       scrollTopSlot={
                         <>
                           <PdvNowCard

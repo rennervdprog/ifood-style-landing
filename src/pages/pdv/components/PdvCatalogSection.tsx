@@ -2,6 +2,7 @@ import { Search, Plus, Minus, Layers, Loader2, X, Hash } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
 import { useState, type RefObject, type ReactNode } from "react";
+import { findProductByScan } from "@/lib/barcode";
 import type { Product, MenuSection } from "@/pages/pdv/types";
 
 /** Tempo que o destaque "adicionado" fica visível no card — Fase 4 item 4.8. */
@@ -29,6 +30,8 @@ interface Props {
   allProducts?: Product[];
   /** Mapa de estoque: product_id -> {quantity, min_quantity, track_stock} */
   stockMap?: Map<string, any>;
+  /** Código digitado/bipado sem produto: abre vincular/cadastrar. */
+  onUnknownCode?: (code: string) => void;
 }
 
 interface ProductCardProps {
@@ -127,15 +130,15 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
 export const PdvCatalogSection = ({
   search, setSearch, sections, activeSection, setActiveSection,
   grouped, prodLoading, getQty, addItem, decItem, searchInputRef, topSlot,
-  scrollTopSlot, hideSectionTabs, allProducts, stockMap,
+  scrollTopSlot, hideSectionTabs, allProducts, stockMap, onUnknownCode,
 }: Props) => {
   const [code, setCode] = useState("");
   const submitCode = () => {
     const c = code.trim();
     if (!c || !allProducts) return;
-    const found = allProducts.find(
-      (p) => (p.pdv_short_code || "").toLowerCase() === c.toLowerCase(),
-    );
+    // EAN exato, código interno e cód. curto — digitar o código da
+    // embalagem + Enter funciona igual ao leitor de beep.
+    const found = findProductByScan(allProducts, c);
     if (found) {
       // Mesma trava de esgotado do card (PdvProductCard.handleAdd).
       const stock = stockMap?.get(found.id);
@@ -154,8 +157,10 @@ export const PdvCatalogSection = ({
       }
       addItem(found);
       setCode("");
+    } else if (onUnknownCode) {
+      onUnknownCode(c);
     } else {
-      toast.error(`Produto não encontrado para o código "${c}"`);
+      toast.error(`Produto não encontrado para o código ${c}`);
     }
   };
   return (
@@ -167,12 +172,12 @@ export const PdvCatalogSection = ({
         <div className="relative shrink-0">
           <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
-            type="text" inputMode="numeric" placeholder="Cód"
+            type="text" inputMode="numeric" placeholder="Código"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submitCode(); }}
-            className="w-20 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-            title="Código curto do produto (Enter pra adicionar)"
+            className="w-32 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+            title="Código de barras, código interno ou cód. curto (Enter pra adicionar)"
           />
         </div>
         <div className="relative flex-1">
@@ -181,6 +186,11 @@ export const PdvCatalogSection = ({
             ref={searchInputRef}
             type="text" placeholder="Buscar produto ou código…"
             value={search} onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !allProducts) return;
+              const found = findProductByScan(allProducts, search.trim());
+              if (found) { addItem(found); setSearch(""); }
+            }}
             className="w-full py-3 pl-11 pr-10 bg-[#F4F4F5] rounded-2xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
           {search && (

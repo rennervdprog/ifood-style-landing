@@ -68,7 +68,7 @@ export const PdvLinkBarcodeDialog = ({ code, products, onClose, onLinked }: Prop
       <div className="w-full max-w-md bg-background rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85dvh] flex flex-col">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-black text-base">Código não encontrado</h2>
+            <h2 className="font-black text-base">Produto não encontrado para o código {normalized}</h2>
             <p className="text-sm text-muted-foreground">
               O código <b className="text-foreground">{normalized}</b> ainda não é de
               nenhum produto. Vincule a um produto para o próximo bipe cair direto
@@ -125,6 +125,12 @@ export const PdvLinkBarcodeDialog = ({ code, products, onClose, onLinked }: Prop
           ))}
         </div>
 
+        <a
+          href={`/admin/cardapio?barcode=${encodeURIComponent(normalized)}`}
+          className="w-full h-11 rounded-2xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center"
+        >
+          Cadastrar produto novo com esse código
+        </a>
         <button
           type="button"
           onClick={onClose}
