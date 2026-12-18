@@ -105,7 +105,7 @@ const painPoints = [
  const features = [
    { icon: Smartphone, title: "Cardápio Digital", desc: "Link exclusivo para seus clientes pedirem sem precisar baixar aplicativos." },
    { icon: QrCode, title: "Mesas e Balcão", desc: "QR Code para autoatendimento no local, agilizando o serviço e evitando filas." },
-   { icon: CreditCard, title: "PIX Automático", desc: "Confirmação instantânea de pagamento. Esqueça a conferência manual de extratos." },
+   { icon: CreditCard, title: "Pix Direto da loja", desc: "O cliente paga no Pix da sua loja e envia o comprovante. Sem taxa do ItaSuper sobre o Pix." },
    { icon: Bell, title: "Gestão de Pedidos", desc: "Painel inteligente com alertas sonoros e notificações para você não perder nada." },
    { icon: Utensils, title: "Personalização", desc: "Cardápio com fotos HD, adicionais, combos e opções de personalização total." },
    { icon: BarChart3, title: "Dashboard", desc: "Relatórios de vendas, produtos mais pedidos e horários de maior movimento." },
@@ -120,7 +120,7 @@ const plans = [
 
 const faqs = [
   { q: "Preciso baixar algum aplicativo?", a: "Não! Você gerencia tudo pelo navegador do celular ou computador. Seus clientes também pedem direto pelo link, sem instalar nada." },
-  { q: "Como funciona o PIX automático?", a: "Quando o cliente escolhe PIX, geramos um QR Code automaticamente. Assim que ele paga, a confirmação é instantânea — sem precisar conferir extrato." },
+  { q: "Como funciona o Pix?", a: "É o Pix Direto: o cliente paga na chave Pix da sua loja e envia o comprovante no pedido. O dinheiro cai direto na sua conta, sem taxa do ItaSuper e sem repasse no meio." },
   { q: "Posso trocar de plano depois?", a: "Sim! Você pode migrar entre planos a qualquer momento. Basta solicitar pelo painel da loja e o admin aprova a troca." },
   { q: "O plano Essencial cobra alguma comissão?", a: "Não! Zero comissão. Começa em R$ 0/mês e passa para R$ 89,90/mês quando sua loja acumular R$ 5.000 em vendas dentro da janela de análise de 60 dias. Na entrega, o cliente paga R$ 0,99 a mais: você cobra R$ 5 de entrega, o cliente paga R$ 5,99. Os R$ 5 são seus; os R$ 0,99 ficam com a plataforma. E o Pix do cliente é 100% seu, sem taxa." },
   { q: "Como recebo os pedidos?", a: "Você recebe notificação sonora e push no celular em tempo real. O painel mostra todos os pedidos organizados para você gerenciar." },

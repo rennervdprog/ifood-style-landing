@@ -23,7 +23,7 @@ const FAQS = [
   },
   {
     q: "E se a internet cair no meio do rush?",
-    a: "Você continua vendendo. O PDV tem modo offline de verdade: as vendas entram na fila e sincronizam sozinhas quando a internet volta — sem duplicar.",
+    a: "A venda pode ficar numa fila no aparelho e tenta sincronizar quando a conexão volta. Sendo direto: é uma ajuda, não uma garantia — se o aparelho desligar, a fila encher ou o app fechar, a venda pode não chegar. Pra movimento forte, o certo é ter internet estável no caixa.",
   },
   {
     q: "Como funciona a ficha técnica?",
@@ -87,11 +87,11 @@ const FEATURES = [
   {
     num: "4",
     icon: WifiOff,
-    title: "Vende até sem internet",
-    desc: "Caiu a internet no meio do rush? Continua vendendo. As vendas ficam na fila e sincronizam sozinhas quando volta — sem duplicar nada.",
+    title: "Se a internet cair, tem fila",
+    desc: "Caiu a internet no meio do rush? A venda pode ficar numa fila no aparelho e tenta sincronizar quando a conexão volta. É uma ajuda, não uma garantia — pra movimento forte, o certo é internet estável no caixa.",
     bullets: [
-      `Modo offline real — fila de até ${MAX_ENTRIES} vendas`,
-      "Sincronização automática, sem duplicar",
+      `Fila no aparelho de até ${MAX_ENTRIES} vendas, sem garantia de entrega`,
+      "Tenta sincronizar quando a conexão volta",
       "Indicador Online/Offline sempre visível",
     ],
   },
@@ -113,7 +113,7 @@ const PRICE_FEATURES = [
   "Fechamento de caixa anti-fraude",
   "Operadores com PIN + auditoria",
   "Relatórios: curva ABC, horário de pico, ranking por operador",
-  "Modo offline",
+  "Fila offline no aparelho (sem garantia)",
   "Mesas e comandas",
 ];
 
@@ -203,7 +203,7 @@ export default function PdvLandingPage() {
               <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 text-sm font-semibold text-muted-foreground justify-center md:justify-start">
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> Sem instalar nada</span>
                 <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> R$ 0 por venda</span>
-                <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> Vende até sem internet</span>
+                <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600" strokeWidth={3} /> Fila se a internet cair</span>
               </div>
             </div>
             <div><PhoneMock /></div>

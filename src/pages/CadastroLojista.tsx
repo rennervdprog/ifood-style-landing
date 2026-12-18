@@ -84,8 +84,6 @@ const CadastroLojista = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const referralCode = searchParams.get("ref") || "";
-  const promoCode = (searchParams.get("promo") || "").toUpperCase();
-  const promoCity = searchParams.get("city") || "";
   const [step, setStep] = useState(0);
   const [email, setEmail] = useState("");
   const [confirmEmail, setConfirmEmail] = useState("");
@@ -134,14 +132,6 @@ const CadastroLojista = () => {
       setStoreCategory("restaurante");
     }
   }, [selectedPlan, storeCategory]);
-  // Promo de captação: força plano Essencial (fixed) e pula a etapa de plano.
-  useEffect(() => {
-    if (promoCode) {
-      setSelectedPlan("fixed");
-      setStep((s) => (s === 0 ? 1 : s));
-    }
-  }, [promoCode]);
-
   // Afiliados (item 1.2): pré-preenche o código de indicação — primeiro o
   // ?ref desta URL, senão o código guardado pela captura global (App).
   // Só na montagem: referralCode é o ?ref da URL inicial da página.
@@ -568,23 +558,6 @@ const CadastroLojista = () => {
             } catch { /* ignore */ }
           }
 
-          // Aplica promo de captação (ex: LONDRINA10 — Essencial R$ 0/mês travado)
-          if (promoCode) {
-            try {
-              const { data: promoRes } = await (supabase as any).rpc("apply_promo_to_store", {
-                _store_id: storeRow.id,
-                _code: promoCode,
-              });
-              if (promoRes?.success) {
-                toast.success(`🎉 Vaga garantida! Plano Essencial R$ 0/mês ativado.`);
-              } else if (promoRes?.error === "sold_out") {
-                toast.warning("Vagas da promoção esgotadas — sua loja ficou no plano Essencial padrão.");
-              }
-            } catch {
-              // não bloqueia o cadastro
-            }
-          }
-
           // Link store to moderator if referral code present
           if (referralCode && storeRow.id) {
             try {
@@ -701,17 +674,6 @@ const CadastroLojista = () => {
         <div className="mx-4 mt-2 bg-accent/20 border border-accent rounded-xl px-4 py-2 text-xs text-accent-foreground flex items-center gap-2">
           <Users className="h-4 w-4" />
           <span>Cadastro via indicação: <span className="font-bold font-mono">{referralCode}</span></span>
-        </div>
-      )}
-
-      {/* Promo Banner — campanha de captação */}
-      {promoCode && (
-        <div className="mx-4 mt-2 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-xl px-4 py-3 text-xs flex items-center gap-2 shadow-md">
-          <Crown className="h-5 w-5 text-yellow-300 shrink-0" />
-          <span className="leading-snug">
-            🎉 <strong>Vaga {promoCity || "promocional"} garantida!</strong><br />
-            Plano Essencial travado em <strong>R$ 0/mês</strong> — sem comissão.
-          </span>
         </div>
       )}
 
@@ -1154,12 +1116,12 @@ const CadastroLojista = () => {
                         {isPlatformCity ? (
                           <span className="text-xs bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full">✅ Plataforma Completa</span>
                         ) : (
-                          <span className="text-xs bg-amber-500/10 text-amber-600 px-2 py-0.5 rounded-full">📱 Cardápio Digital</span>
+                          <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">📱 Cardápio Digital</span>
                         )}
                       </p>
                       {street && <p className="text-xs text-muted-foreground mt-1">{street}{addressNumber ? `, ${addressNumber}` : ""}{neighborhood ? ` - ${neighborhood}` : ""}</p>}
                       {!isPlatformCity && (
-                        <p className="text-xs text-amber-600 mt-1">
+                        <p className="text-xs text-muted-foreground mt-1">
                           A entrega é organizada pela própria loja: o Lojista escolhe, contrata e paga o motoboy fora da Plataforma. Use as ferramentas de integração para facilitar a operação.
                         </p>
                       )}

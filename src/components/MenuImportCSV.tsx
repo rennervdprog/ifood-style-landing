@@ -416,7 +416,7 @@ export default function MenuImportCSV({ storeId }: MenuImportCSVProps) {
           <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
             <p className="text-xs text-foreground font-medium mb-1">💡 Como usar:</p>
             <ol className="text-[11px] text-muted-foreground space-y-1 list-decimal list-inside">
-              <li>Abra o <strong>Anota Aí</strong> → Cardápio → selecione tudo e copie</li>
+              <li>Abra o <strong>sistema onde está seu cardápio atual</strong> → Cardápio → selecione tudo e copie</li>
               <li>Cole o texto abaixo e clique em "Processar com IA"</li>
               <li>Ou envie um arquivo PDF/texto do cardápio</li>
             </ol>
@@ -425,7 +425,7 @@ export default function MenuImportCSV({ storeId }: MenuImportCSVProps) {
           <textarea
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
-             placeholder="Cole aqui o texto do cardápio do Anota Aí ou qualquer outro..."
+             placeholder="Cole aqui o texto do seu cardápio atual..."
             className="w-full h-32 bg-secondary text-foreground text-xs px-3 py-2 rounded-lg border border-border focus:border-primary focus:outline-none resize-none"
           />
 
