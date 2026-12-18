@@ -274,7 +274,7 @@ const CouponManagerReorg = ({ storeId, isAdmin }: CouponManagerProps) => {
           )}
           {form.discount_type === "free_shipping" && (
             <div className="text-xs bg-primary/10 border border-primary/30 text-primary dark:text-primary rounded-lg p-2 leading-relaxed">
-              ⚠️ <strong>Atenção:</strong> ao oferecer frete grátis, sua loja absorve a taxa fixa de <strong>R$ 0,99</strong> da plataforma por pedido (modelo iFood/Rappi). O cliente vê R$ 0,00 de entrega; o valor é debitado do seu repasse.
+              ⚠️ <strong>Atenção:</strong> ao oferecer frete grátis, sua loja absorve a taxa fixa de <strong>R$ 0,99</strong> da plataforma por pedido. O cliente vê R$ 0,00 de entrega; o valor é debitado do seu repasse.
             </div>
           )}
           <input
