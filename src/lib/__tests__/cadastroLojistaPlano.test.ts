@@ -97,7 +97,7 @@ describe("CadastroLojista — payloads que o PostgREST aceita", () => {
     // fechada no banco (trava de colunas + policies admin-only).
     expect(front).not.toContain('from("store_plans").update({');
     expect(front).not.toContain('from("store_addons").upsert({');
-    const block = sliceBetween(front, 'selectedPlan === "pdv_only"', "trackPageView");
+    const block = sliceBetween(front, "aqui só fecha a loja", "trackPageView");
     expect(block).not.toContain("plan_type");
     expect(block).toContain("is_visible: false");
     expect(block).toContain("is_open: false");
