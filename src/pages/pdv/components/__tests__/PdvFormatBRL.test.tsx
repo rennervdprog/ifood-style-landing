@@ -86,8 +86,12 @@ function FechamentoHarness() {
 }
 
 describe("PdvFechamentoScreen — valor contado", () => {
-  it("o esperado de R$ 1.234,56 mostra o separador de milhar", () => {
+  it("o esperado de R$ 1.234,56 mostra o separador de milhar", async () => {
+    const user = userEvent.setup();
     render(<FechamentoHarness />);
+    // Conferência cega: antes de confirmar a contagem o esperado não aparece.
+    expect(screen.queryByText(/1\.234,56/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /confirmar contagem/i }));
     // "O sistema esperava R$ 1.234,56" e a caixa "Falta R$ 1.234,56".
     expect(screen.getAllByText(/1\.234,56/).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/1234,56/)).not.toBeInTheDocument();

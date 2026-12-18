@@ -2,6 +2,7 @@ import { ArrowLeft, Monitor, Keyboard, ArrowUpCircle, ArrowDownCircle, Lock, Loa
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { supabase } from "@/integrations/supabase/client";
 import SignOutConfirm from "@/components/SignOutConfirm";
 import {
@@ -58,7 +59,7 @@ export const PdvTopbar = ({
     };
   }, []);
   return (
-    <header className="h-12 border-b border-border bg-card flex items-center px-3 gap-2 shrink-0">
+    <header className="h-14 sm:h-12 border-b border-border bg-card flex items-center px-3 gap-2 shrink-0">
       {isPdvOnly ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -99,12 +100,12 @@ export const PdvTopbar = ({
           <ArrowLeft className="h-4 w-4" />
         </button>
       )}
-      <div className="w-px h-5 bg-border" />
-      <Monitor className="h-4 w-4 text-primary shrink-0" />
+      <div className="w-px h-5 bg-border hidden sm:block" />
+      <Monitor className="h-4 w-4 text-primary shrink-0 hidden sm:block" />
       <div className="flex-1 min-w-0">
         <span className="block text-xs font-bold text-foreground truncate">{storeName}</span>
         <span className="text-xs text-emerald-500 font-semibold ml-2 hidden sm:inline">
-          ● {turnoVendasCount} pedidos · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
+          ● {plural(turnoVendasCount, "pedido")} · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
           {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Ticket médio <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}
         </span>
       </div>
@@ -112,7 +113,7 @@ export const PdvTopbar = ({
       <div className="flex items-center gap-1 shrink-0">
         <div
           title={online ? "Online — sincronizado" : "Offline — sem conexão"}
-          className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border ${
+          className={`${online ? "hidden sm:flex" : "flex"} items-center gap-1 px-1.5 py-1 rounded-lg border ${
             online
               ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600"
               : "bg-red-500/10 border-red-500/30 text-red-600 animate-pulse"
@@ -145,11 +146,6 @@ export const PdvTopbar = ({
             <span className="text-xs font-bold text-foreground max-w-32 truncate">{operatorName}</span>
           </div>
         )}
-        {operatorName && (
-          <div title={operatorName} className="sm:hidden w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center justify-center">
-            {initial}
-          </div>
-        )}
         <button
           onClick={onShowShortcuts}
           title="Atalhos de teclado"
@@ -157,37 +153,45 @@ export const PdvTopbar = ({
         >
           <Keyboard className="h-3.5 w-3.5" />
         </button>
+        {/* Rótulo sempre visível: no mobile fica embaixo do ícone (texto
+            curto), no sm+ ao lado. Antes era hidden no mobile e o operador
+            tinha que adivinhar o ícone. */}
         <button
           onClick={onSuprimento}
           title="Suprimento"
-          className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
+          aria-label="Suprimento"
+          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
         >
           <ArrowUpCircle className="h-3.5 w-3.5" />
-          <span className="hidden sm:block">Suprimento</span>
+          <span>Suprimento</span>
         </button>
         <button
           onClick={onSangria}
           title="Sangria"
-          className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
+          aria-label="Sangria"
+          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
         >
           <ArrowDownCircle className="h-3.5 w-3.5" />
-          <span className="hidden sm:block">Sangria</span>
+          <span>Sangria</span>
         </button>
         <button
           onClick={onFechar} disabled={loading}
-          className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-muted-foreground bg-muted hover:bg-muted/80 transition-colors border border-border"
+          title="Fechar caixa"
+          aria-label="Fechar caixa"
+          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-muted-foreground bg-muted hover:bg-muted/80 transition-colors border border-border"
         >
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
-          <span className="hidden sm:block">Fechar</span>
+          <span>Fechar caixa</span>
         </button>
         {isPdvOnly && (
           <SignOutConfirm redirectTo="/portal-parceiro">
             <button
               title="Sair da conta"
-              className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-red-600 bg-red-500/8 hover:bg-red-500/15 transition-colors border border-red-500/20"
+              aria-label="Sair"
+              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none text-red-600 bg-red-500/8 hover:bg-red-500/15 transition-colors border border-red-500/20"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:block">Sair</span>
+              <span>Sair</span>
             </button>
           </SignOutConfirm>
         )}

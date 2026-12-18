@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -252,7 +253,7 @@ export default function FinanceConciliation({ storeId, storeName }: { storeId: s
           <section className="border border-border bg-card">
             <div className="border-b border-border px-4 py-3">
               <h3 className="text-sm font-black text-foreground">Quanto entrou no período</h3>
-              <p className="text-[11px] text-muted-foreground">{valid.length} pedidos válidos{cancelledCount > 0 ? ` · ${cancelledCount} cancelados fora da conta` : ""}</p>
+              <p className="text-[11px] text-muted-foreground">{plural(valid.length, "pedido válido", "pedidos válidos")}{cancelledCount > 0 ? ` · ${plural(cancelledCount, "cancelado", "cancelados")} fora da conta` : ""}</p>
             </div>
             <div className="space-y-2 px-4 py-3 text-sm">
               <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Vendas de itens</span><span className="font-bold tabular-nums">{formatBRL(sumItens)}</span></div>
@@ -265,7 +266,7 @@ export default function FinanceConciliation({ storeId, storeName }: { storeId: s
                 Período anterior ({fmtShort(prevRange.start)} a {fmtShort(prevRange.end)}):{" "}
                 {prevValid.length > 0 ? (
                   <>
-                    <strong className="text-foreground">{formatBRL(prevTotal)}</strong> em {prevValid.length} pedidos ·{" "}
+                    <strong className="text-foreground">{formatBRL(prevTotal)}</strong> em {plural(prevValid.length, "pedido")} ·{" "}
                     <span className={`font-bold ${deltaPct >= 0 ? "text-emerald-600" : "text-destructive"}`}>
                       {deltaPct >= 0 ? "▲" : "▼"} {Math.abs(deltaPct).toFixed(1).replace(".", ",")}%
                     </span>

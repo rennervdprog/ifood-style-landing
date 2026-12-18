@@ -86,6 +86,7 @@ const PdvCardapioPage = () => {
   });
 
   const pdvAccess = useStorePdvAccess(store?.id);
+  const isPdvOnlyStore = pdvAccess.source === "pdv_only";
 
   const cats = useMemo(() => {
     if (!store) return [] as string[];
@@ -110,7 +111,7 @@ const PdvCardapioPage = () => {
   useEffect(() => {
     if (!store?.id || pdvAccess.isLoading) return;
     if (!pdvAccess.enabled) {
-      toast.error("Ative o módulo PDV pra usar o caixa e o cardápio.");
+      toast.error("Ative o módulo PDV pra usar o caixa e os produtos.");
       navigate("/admin?tab=plano", { replace: true });
     }
   }, [store?.id, pdvAccess.enabled, pdvAccess.isLoading, navigate]);
@@ -150,7 +151,7 @@ const PdvCardapioPage = () => {
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="w-px h-5 bg-border" />
-        <span className="text-sm font-bold">Cardápio · {store.name}</span>
+        <span className="text-sm font-bold">{isPdvOnlyStore ? "Produtos" : "Cardápio"} · {store.name}</span>
       </header>
 
       {/* Sub-abas: Cardápio / Adicionais / Pizza-Pastel */}
@@ -159,10 +160,10 @@ const PdvCardapioPage = () => {
           {(isApparel
             ? [
                 { key: "boutique" as SubTab, label: "Modelos & Grade", icon: Shirt },
-                { key: "cardapio" as SubTab, label: "Cardápio simples", icon: BookOpen },
+                { key: "cardapio" as SubTab, label: isPdvOnlyStore ? "Produtos simples" : "Cardápio simples", icon: BookOpen },
               ]
             : ([
-                { key: "cardapio", label: "Cardápio", icon: BookOpen },
+                { key: "cardapio", label: isPdvOnlyStore ? "Produtos" : "Cardápio", icon: BookOpen },
                 { key: "adicionais", label: "Adicionais", icon: Layers },
                 ...(isSnackBar
                   ? [{ key: "combos" as SubTab, label: "Combos", icon: Package2 }]

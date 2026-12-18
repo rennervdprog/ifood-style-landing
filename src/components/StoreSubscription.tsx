@@ -21,6 +21,7 @@ import PlansComparisonTable from "@/components/PlansComparisonTable";
 import PlanFeeBreakdown from "@/components/fees/PlanFeeBreakdown";
 import DeliveryFeeExplainer from "@/components/fees/DeliveryFeeExplainer";
 import StoreAddonsPanel from "@/components/StoreAddonsPanel";
+import { getPlanBillingDisplay, formatDayMonth } from "@/lib/planBillingDisplay";
 
 interface Props {
   storeId: string;
@@ -115,7 +116,31 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
   // estendido sem mover a data) e a tela mostrava duas histórias ao mesmo
   // tempo (banner 21/jan × cobrança 15/nov). Exibição apenas; nada muda no banco.
   const effectiveNextBilling = plan.isInTrial && plan.trialEndsAt ? plan.trialEndsAt : plan.nextBillingDate;
-  const nextBillingLabel = plan.isInTrial ? "Primeira cobrança (fim do período grátis)" : "Próxima cobrança";
+  const nextBillingLabel = plan.isInTrial ? "Primeira cobrança depois do teste" : "Próxima cobrança";
+  // Item 5: "Teste grátis até DD/MM, faltam X dias" no teste; fora dele,
+  // próxima cobrança com data e valor. O next_billing_date cru (~+30d)
+  // nunca é exibido durante o teste.
+  const billing = getPlanBillingDisplay({
+    trialEndsAt: plan.trialEndsAt,
+    nextBillingDate: plan.nextBillingDate,
+    monthlyFee: plan.monthlyFee,
+  });
+  // Duração real do teste pela janela gravada (started_at → trial_ends_at);
+  // sem started_at, o Somente PDV é de 7 dias. Nada de denominador fixo
+  // de 60 dias, que fazia o teste de 7 parecer assinatura longa.
+  const trialTotalDays = (() => {
+    if (!plan.trialEndsAt) return 7;
+    const end = new Date(plan.trialEndsAt).getTime();
+    const start = plan.startedAt ? new Date(plan.startedAt).getTime() : NaN;
+    if (!Number.isNaN(start) && end > start) {
+      return Math.min(366, Math.max(1, Math.ceil((end - start) / 86400000)));
+    }
+    return plan.planType === "pdv_only" ? 7 : Math.max(1, plan.trialDaysLeft);
+  })();
+  const trialProgress = Math.min(
+    100,
+    Math.max(0, ((trialTotalDays - plan.trialDaysLeft) / trialTotalDays) * 100),
+  );
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedPlan, setSelectedPlan] = useState<StorePlanType | null>(null);
@@ -278,7 +303,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
             </div>
             <div className="flex flex-col items-end gap-1 shrink-0">
               <Badge className="bg-background text-foreground border border-border/60">
-                {plan.isInTrial ? `Período grátis · ${plan.trialDaysLeft} ${plan.trialDaysLeft === 1 ? "dia" : "dias"}` : "Ativo"}
+                {plan.isInTrial && plan.trialEndsAt ? `Teste grátis até ${formatDayMonth(plan.trialEndsAt)}` : "Ativo"}
               </Badge>
               {plan.isVip && (
                 <Badge className="bg-primary text-primary-foreground border-transparent gap-1">
@@ -296,11 +321,10 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
               <div className="flex items-center gap-2 mb-2">
                 <Gift className="h-4 w-4 text-primary" />
                 <p className="text-xs font-bold text-primary">
-                  Período grátis · {plan.trialDaysLeft} {plan.trialDaysLeft === 1 ? "dia restante" : "dias restantes"}
+                  {billing.headline}
                 </p>
               </div>
-              {/* 4.10: trial real é de 60 dias (estava hardcoded 7) */}
-              <Progress value={Math.min(100, Math.max(0, ((60 - plan.trialDaysLeft) / 60) * 100))} className="h-1.5" />
+              <Progress value={trialProgress} className="h-1.5" />
             </div>
           )}
 
@@ -312,7 +336,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 {plan.monthlyFee > 0 ? formatBRL(plan.monthlyFee) : "Grátis"}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {plan.monthlyFee > 0 ? "cobrada todo mês" : "sem mensalidade"}
+                {plan.monthlyFee > 0 ? (plan.isInTrial ? "só depois do teste grátis" : "cobrada todo mês") : "sem mensalidade"}
               </p>
             </div>
             <div className="rounded-xl border border-border/60 bg-muted/30 p-4">

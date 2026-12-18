@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Bell, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import { isCapacitorNative, registerCapacitorPush } from "@/lib/capacitorNative";
 
 const NotificationPrompt = () => {
@@ -28,8 +29,29 @@ const NotificationPrompt = () => {
     const dismissed = localStorage.getItem("notif-prompt-dismissed");
     if (dismissed && Date.now() - Number(dismissed) < 3 * 24 * 60 * 60 * 1000) return;
 
-    const timer = setTimeout(() => setShow(true), 5000);
-    return () => clearTimeout(timer);
+    // Loja Somente PDV não tem delivery: o banner ("seu pedido está pronto
+    // ou a caminho") não aparece para quem só tem loja pdv_only. Busca
+    // leve, mesmo campo que o useStorePdvAccess lê (stores.plan_type).
+    // Se a consulta falhar, mantém o comportamento atual (mostra).
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    (async () => {
+      try {
+        const { data } = await (supabase as any)
+          .from("stores")
+          .select("plan_type")
+          .eq("owner_id", user.id);
+        const plans = ((data || []) as { plan_type: string | null }[]).map(r => r.plan_type);
+        if (plans.length > 0 && plans.every(p => p === "pdv_only")) return;
+      } catch {
+        // sem plano confirmado, segue o fluxo normal
+      }
+      if (!cancelled) timer = setTimeout(() => setShow(true), 5000);
+    })();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [user]);
 
   const handleEnable = async () => {

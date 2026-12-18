@@ -2,6 +2,7 @@ import { useMemo, useState, lazy, Suspense, Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { Calendar as CalIcon, Download, ArrowUpRight, ArrowDownRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { openWhatsApp } from "@/lib/whatsapp";
@@ -567,7 +568,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
     bairrosStats.forEach((b) => lines.push(`${b.label},${b.count},${formatCurrency(b.revenue)}`));
     lines.push("");
     lines.push("CLIENTES");
-    lines.push(`Identificados pelo telefone,${clientesStats.periodIdentified} de ${clientesStats.periodValid} pedidos do período`);
+    lines.push(`Identificados pelo telefone,${clientesStats.periodIdentified} de ${plural(clientesStats.periodValid, "pedido do período", "pedidos do período")}`);
     lines.push(`Novos no período,${clientesStats.novos}`);
     lines.push(`Recorrentes no período,${clientesStats.recorrentes}`);
     clientesStats.recompra.forEach((r) => lines.push(`Recompra ${r.window} dias,${r.active ? r.pct.toFixed(1) : "0"}% (${r.repeat} de ${r.active} clientes)`));
@@ -745,7 +746,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
               <div className="bg-card/60 rounded-2xl p-4 border border-border/30">
                 <p className="text-[10px] text-muted-foreground font-semibold uppercase">🔥 Horário de Pico</p>
                 <p className="text-lg font-black text-foreground mt-1">{pico?.hora != null ? `${String(pico.hora).padStart(2, "0")}:00` : "—"}</p>
-                <p className="text-[10px] text-muted-foreground">{pico?.pedidos ? `${pico.pedidos} pedidos` : "Sem dados"}</p>
+                <p className="text-[10px] text-muted-foreground">{pico?.pedidos ? plural(pico.pedidos, "pedido") : "Sem dados"}</p>
               </div>
               <div className="bg-card/60 rounded-2xl p-4 border border-border/30">
                 <p className="text-[10px] text-muted-foreground font-semibold uppercase">📅 Melhor Dia</p>
@@ -807,7 +808,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
                         {heatmap.grid[dow].map((n, h) => (
                           <span
                             key={h}
-                            title={`${WEEKDAYS[dow]} ${String(h).padStart(2, "0")}h: ${n} pedidos`}
+                            title={`${WEEKDAYS[dow]} ${String(h).padStart(2, "0")}h: ${plural(n, "pedido")}`}
                             className={`h-3.5 rounded-[3px] ${n === 0 ? "bg-muted" : ""}`}
                             style={
                               n > 0
@@ -824,7 +825,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
               {heatmap.peak.dow >= 0 && (
                 <p className="text-[11px] text-muted-foreground mt-3">
                   📌 <strong className="text-foreground">
-                    Seu pico é {WEEKDAYS_FULL[heatmap.peak.dow]} às {String(heatmap.peak.hour).padStart(2, "0")}h ({heatmap.peak.count} pedidos).
+                    Seu pico é {WEEKDAYS_FULL[heatmap.peak.dow]} às {String(heatmap.peak.hour).padStart(2, "0")}h ({plural(heatmap.peak.count, "pedido")}).
                   </strong>
                   {heatBestDay && heatPeakHour
                     ? ` Na semana, o dia mais forte é ${WEEKDAYS_FULL[heatBestDay.dow]} e a hora mais forte é ${String(heatPeakHour.hora).padStart(2, "0")}h.`
@@ -875,7 +876,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">Perdido com cancelamentos</p>
                 <p className="text-xl font-black text-destructive">
                   {formatCurrency(cancelStats.totalAmount)}{" "}
-                  <span className="text-xs font-bold text-muted-foreground">em {cancelStats.total} pedidos</span>
+                  <span className="text-xs font-bold text-muted-foreground">em {plural(cancelStats.total, "pedido")}</span>
                 </p>
               </div>
               <div className="space-y-2">
@@ -1035,7 +1036,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
                         <circle cx={mapData.store.x} cy={mapData.store.y} r={7} fill="#1c1c1e" stroke="#fff" strokeWidth={2.5} />
                       )}
                     </svg>
-                    <p className="text-[10px] text-muted-foreground mt-2">{mapData.withCoords} de {mapData.total} pedidos do período têm coordenadas ({mapData.total ? Math.round((mapData.withCoords / mapData.total) * 100) : 0}%) — o mapa acende nos pedidos válidos. O ranking por bairro, acima, vale pra todos os pedidos.</p>
+                    <p className="text-[10px] text-muted-foreground mt-2">{mapData.withCoords} de {plural(mapData.total, "pedido do período", "pedidos do período")} com coordenadas ({mapData.total ? Math.round((mapData.withCoords / mapData.total) * 100) : 0}%) — o mapa acende nos pedidos válidos. O ranking por bairro, acima, vale pra todos os pedidos.</p>
                   </>
                 )}
               </div>
@@ -1085,7 +1086,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
         <div className="space-y-4">
           <div className="bg-card/60 rounded-2xl p-5 border border-border/30">
             <p className="text-xs font-bold text-foreground mb-1">👥 Clientes do período</p>
-            <p className="text-[10px] text-muted-foreground mb-4">A ligação é pelo telefone — é o que amarra pedido logado, pedido guest e WhatsApp. Cobertura: {clientesStats.periodIdentified} de {clientesStats.periodValid} pedidos válidos do período têm cliente identificado ({clientesStats.coveragePct.toFixed(0)}%).</p>
+            <p className="text-[10px] text-muted-foreground mb-4">A ligação é pelo telefone — é o que amarra pedido logado, pedido guest e WhatsApp. Cobertura: {clientesStats.periodIdentified} de {plural(clientesStats.periodValid, "pedido válido do período", "pedidos válidos do período")} com cliente identificado ({clientesStats.coveragePct.toFixed(0)}%).</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-muted/60 p-3">
                 <p className="text-[10px] font-bold text-muted-foreground">NOVOS NO PERÍODO</p>
@@ -1121,7 +1122,7 @@ export default function StoreReportsPanel({ storeId, storeName }: { storeId: str
                   <div key={c.phone} className="flex items-center gap-3 rounded-xl border border-border/50 bg-card px-3 py-2.5">
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-foreground truncate">{c.name || "Cliente"}</p>
-                      <p className="text-[10px] text-muted-foreground">Último pedido {fmtPtBR(c.last)} · há {c.daysAgo} dias · {c.totalOrders} pedidos · {formatCurrency(c.totalSpent)}</p>
+                      <p className="text-[10px] text-muted-foreground">Último pedido {fmtPtBR(c.last)} · há {plural(c.daysAgo, "dia")} · {plural(c.totalOrders, "pedido")} · {formatCurrency(c.totalSpent)}</p>
                     </div>
                     <button
                       onClick={() => handleRecall(c)}

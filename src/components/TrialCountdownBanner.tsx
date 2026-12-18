@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/utils";
 import type { StorePlanFeatures } from "@/hooks/useStorePlan";
+import { getPlanBillingDisplay, formatDayMonth } from "@/lib/planBillingDisplay";
 
 /**
  * Contagem do teste grátis de 7 dias do Somente PDV no painel.
@@ -85,8 +86,14 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
   const state = trialBannerState(storePlan);
   if (!state) return null;
 
-  const daysLeft = storePlan.trialDaysLeft;
   const isLastDay = state === "last_day";
+  // "Teste grátis até DD/MM, faltam X dias" — mesma leitura do Financeiro
+  // e do Meu Plano (item 5); o next_billing_date não entra durante o teste.
+  const billing = getPlanBillingDisplay({
+    trialEndsAt: storePlan.trialEndsAt,
+    nextBillingDate: storePlan.nextBillingDate,
+    monthlyFee: storePlan.monthlyFee,
+  });
 
   const handleGeneratePix = async () => {
     setLoading(true);
@@ -141,12 +148,12 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
           Teste grátis
         </span>
         <p className={`text-sm font-semibold ${isLastDay ? "text-white" : "text-foreground"}`}>
-          {isLastDay
-            ? "Seu teste termina hoje"
-            : `Teste grátis: ${daysLeft === 1 ? "falta 1 dia" : `faltam ${daysLeft} dias`}`}
+          {isLastDay && storePlan.trialEndsAt
+            ? `Seu teste termina hoje (${formatDayMonth(storePlan.trialEndsAt)})`
+            : billing.headline}
           <span className={`font-normal ${isLastDay ? "text-neutral-300" : "text-muted-foreground"}`}>
             {" "}
-            · Depois, R$ 120/mês fixos, sem taxa por venda. Sem cartão cadastrado — você decide no fim.
+            · Depois, {formatBRL(storePlan.monthlyFee > 0 ? storePlan.monthlyFee : 120)}/mês fixos, sem taxa por venda. Sem cartão cadastrado — você decide no fim.
           </span>
         </p>
         {state !== "calm" && !pixData && (

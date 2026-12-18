@@ -74,7 +74,7 @@ describe("D11 — os dois fluxos de caixa se distinguem pela fonte", () => {
 
     expect(await screen.findByText("Fluxo de caixa — PDV")).toBeInTheDocument();
     expect(
-      screen.getByText("Movimentos do PDV no mês: vendas, sangrias e suprimentos"),
+      screen.getByText("Vendas do mês + suprimentos − sangrias. Não é o dinheiro da gaveta."),
     ).toBeInTheDocument();
     // O cartão continua somando os movimentos: 100 + 10 − 20 = 90.
     expect(await screen.findByText(/90,00/)).toBeInTheDocument();

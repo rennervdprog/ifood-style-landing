@@ -196,7 +196,12 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
   // onSave continua sendo chamado e o gate segue no MenuBuilderTeste.
   const [attempted, setAttempted] = useState(false);
   const nameError = attempted && !form.name.trim() ? "Preencha o nome do produto" : undefined;
-  const priceError = attempted && (!form.price || Number(form.price) <= 0) ? "Preencha o preço do produto" : undefined;
+  const priceError =
+    attempted &&
+    (!form.price || Number(form.price) <= 0) &&
+    !((form.metadata as any)?.sold_by_weight && Number((form.metadata as any)?.price_per_kg ?? 0) > 0)
+      ? "Preencha o preço do produto"
+      : undefined;
   const weightError =
     attempted && (form.metadata as any)?.sold_by_weight && !(Number((form.metadata as any)?.price_per_kg ?? 0) > 0)
       ? "Defina o preço por kg para vender por peso"
@@ -457,7 +462,14 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
 
       {weightError && <p role="alert" className="text-sm font-medium text-destructive">{weightError}</p>}
 
-      {/* Vender por peso agora é exclusivo do PDV — criar pela tela do PDV (botão "Novo produto por peso"). */}
+      {/* Por peso: criar é na tela do PDV ("Novo produto por peso"); aqui
+          só aparece para quem JÁ é por peso, para editar o preço do kg. */}
+      {!!(form.metadata as any)?.sold_by_weight && (
+        <WeightToggleField
+          metadata={form.metadata || {}}
+          onChange={(metadata) => setForm((p) => ({ ...p, metadata }))}
+        />
+      )}
 
       {/* Somente PDV (F1): aparece so no caixa, some da loja online e dos apps */}
       <div className="bg-muted/50 rounded-lg p-3 space-y-2">
@@ -511,7 +523,7 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
                   {(form.metadata as any).current_stock} <span className="text-sm font-normal">unidades</span>
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Para ajustar, use a aba <strong>Estoque</strong> no menu Cardápio
+                  Para ajustar, use a aba <strong>Estoque</strong>
                 </p>
               </div>
             ) : (
@@ -692,7 +704,7 @@ const ProductCardTesteImpl = (props: ProductCardProps) => {
               return <AdminBadgeTeste variant={status.variant}>{status.label}</AdminBadgeTeste>;
             })()}
             {(product.metadata as any)?.pdv_only && (
-              <span className="text-[10px] font-bold uppercase bg-primary/10 text-primary px-1.5 py-0.5 rounded">Somente PDV</span>
+              <span className="text-[10px] font-bold uppercase bg-primary text-primary-foreground px-1.5 py-0.5 rounded">Somente PDV</span>
             )}
             {product.promo_active && Number(product.promo_price) > 0 && (
               <span className="text-[10px] font-bold uppercase bg-primary text-primary-foreground px-1.5 py-0.5 rounded">Promoção</span>
@@ -728,6 +740,11 @@ const ProductCardTesteImpl = (props: ProductCardProps) => {
                 <AdminMoneyTeste value={formatBRL(Number(product.promo_price))} className="text-primary font-black" />
                 <span className="text-xs text-muted-foreground line-through">{formatBRL(Number(product.price))}</span>
               </span>
+            ) : (product as any).sold_by_weight || (product.metadata as any)?.sold_by_weight ? (
+              <AdminMoneyTeste
+                value={`${formatBRL(Number((product as any).price_per_kg ?? (product.metadata as any)?.price_per_kg ?? product.price))}/kg`}
+                className="text-primary font-black"
+              />
             ) : (
               <AdminMoneyTeste value={formatBRL(Number(product.price))} className="text-primary font-black" />
             )}

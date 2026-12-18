@@ -38,7 +38,7 @@ export const SectionNav = ({
 
   return (
     <>
-      <nav className="-mx-2 overflow-x-auto border-b border-border px-2 pb-3 lg:hidden" aria-label="Seções do cardápio">
+      <nav className="-mx-2 overflow-x-auto border-b border-border px-2 pb-3 lg:hidden" aria-label="Seções">
         <div className="flex min-w-max items-center gap-1.5">
           {allItems.map((item) => {
             const Icon = getIcon(item.id);
@@ -63,7 +63,7 @@ export const SectionNav = ({
         </div>
       </nav>
 
-      <aside className="sticky top-4 hidden w-56 shrink-0 self-start border-r border-border pr-4 lg:block" aria-label="Seções do cardápio">
+      <aside className="sticky top-4 hidden w-56 shrink-0 self-start border-r border-border pr-4 lg:block" aria-label="Seções">
         <div className="mb-2 flex items-center justify-between px-2 py-2">
           <h3 className="text-sm font-black text-foreground">Seções</h3>
           <button onClick={onManage} className="inline-flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground" title="Gerenciar seções">

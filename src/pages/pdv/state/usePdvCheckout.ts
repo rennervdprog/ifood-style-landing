@@ -466,6 +466,15 @@ export function usePdvCheckout() {
         queryClient.invalidateQueries({
           queryKey: ["pdv-stock"],
         });
+        // Item 6: "Mais vendidos" e o Financeiro (gaveta/saldo do mês)
+        // recarregam após a venda — sem cache velho escondendo produto
+        // vendido pela primeira vez.
+        queryClient.invalidateQueries({ queryKey: ["pdv-favorites", store.id] });
+        queryClient.invalidateQueries({ queryKey: ["pdv-financeiro-gaveta", store.id] });
+        queryClient.invalidateQueries({ queryKey: ["pdv-financeiro-fluxo-mes", store.id] });
+        queryClient.invalidateQueries({ queryKey: ["pdv-financeiro-recebido-mes", store.id] });
+        queryClient.invalidateQueries({ queryKey: ["pdv-relatorio-orders", store.id] });
+        queryClient.invalidateQueries({ queryKey: ["pdv-relatorio-movements", store.id] });
         onSuccess({ orderId, stockDecremented: rpcSucceeded, offlineQueued });
         // SEM toast de sucesso aqui: a tela "Venda concluída!" já é a
         // confirmação visual da venda. O toast antigo ("✅ Venda

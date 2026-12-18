@@ -6,6 +6,7 @@ import { Receipt } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { startOfMonth, endOfMonth } from "date-fns";
 import QueryErrorState from "@/components/QueryErrorState";
+import { plural } from "@/lib/plural";
 
 /**
  * Ticket médio (PDV) — mês corrente, só vendas do balcão.
@@ -51,7 +52,7 @@ export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) 
               {formatBRL(data?.avg ?? 0)}
             </div>
             <div className="text-xs text-muted-foreground">
-              por venda no balcão · {data?.count ?? 0} vendas no mês
+              por venda no balcão · {plural(data?.count ?? 0, "venda no mês", "vendas no mês")}
             </div>
           </>
         ) : (

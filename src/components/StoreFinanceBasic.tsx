@@ -8,6 +8,7 @@ import {
   TimerReset, ShieldAlert, Smartphone,
 } from "lucide-react";
 import { sumMoney, averageMoney, formatCurrency, formatBRL, multiplyMoney, subtractMoney } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { REPASSE_RULES } from "@/lib/repasseRules";
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfDay, endOfDay, subWeeks, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -584,7 +585,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
               <div className="relative">
                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">Faturamento</p>
                 <p className="text-2xl font-black text-foreground mt-1 tracking-tight">{formatBRL(totalRevenue)}</p>
-                <p className="text-[10px] text-muted-foreground mt-1">{completedOrders.length} pedidos</p>
+                <p className="text-[10px] text-muted-foreground mt-1">{plural(completedOrders.length, "pedido")}</p>
               </div>
             </div>
 
@@ -670,7 +671,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
                         fontSize: "12px",
                         color: "hsl(var(--foreground))",
                       }}
-                      formatter={(value: number) => [`${value} pedidos`, "Horário"]}
+                      formatter={(value: number) => [plural(value, "pedido"), "Horário"]}
                     />
                     <Bar dataKey="pedidos" fill={COLORS.blue} radius={[4, 4, 0, 0]} />
                   </BarChart>
@@ -726,7 +727,7 @@ const PIE_COLORS = [COLORS.green, COLORS.blue, COLORS.amber];
               </div>
               <p className="text-2xl font-black text-emerald-400">{formatBRL(paymentBreakdown.pix.total)}</p>
               <p className="text-[10px] text-muted-foreground mt-1">
-                {pixOrders.length} pedidos via Pix Direto. O Pix é 100% da loja, sem taxa.
+                {plural(pixOrders.length, "pedido")} via Pix Direto. O Pix é 100% da loja, sem taxa.
               </p>
               <div className="mt-2 rounded-xl bg-emerald-500/5 border border-emerald-500/10 p-2.5">
                 <p className="text-[10px] text-emerald-400 font-semibold">✅ Valor já depositado na sua conta — nada a fazer</p>

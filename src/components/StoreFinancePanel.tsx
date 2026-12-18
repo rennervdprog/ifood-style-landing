@@ -18,6 +18,7 @@ import {
 } from "@/lib/pixSafeGuard";
 import { SIMULATION_MODE, createSimulatedPixCharge, simulatePaymentDelay } from "@/lib/pixSimulation";
 import { multiplyMoney, subtractMoney, sumMoney, averageMoney, formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { REPASSE_RULES } from "@/lib/repasseRules";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip,
@@ -654,7 +655,7 @@ const NEON_COLORS = {
             <p className="text-2xl font-black text-foreground mt-1 tracking-tight">
               {formatBRL(totalSales)}
             </p>
-            <p className="text-[10px] text-muted-foreground mt-1">{completedOrders.length} pedidos</p>
+            <p className="text-[10px] text-muted-foreground mt-1">{plural(completedOrders.length, "pedido")}</p>
           </div>
         </div>
 
@@ -729,12 +730,12 @@ const NEON_COLORS = {
             <div className="text-center">
               <p className="text-[10px] text-muted-foreground">Delivery</p>
               <p className="text-sm font-black text-primary">{formatBRL(chartUnified.totalDelivery)}</p>
-              <p className="text-[9px] text-muted-foreground">{chartUnified.deliveryOrders.length} pedidos</p>
+              <p className="text-[9px] text-muted-foreground">{plural(chartUnified.deliveryOrders.length, "pedido")}</p>
             </div>
             <div className="text-center border-x border-border/30">
               <p className="text-[10px] text-muted-foreground">PDV</p>
               <p className="text-sm font-black text-blue-500">{formatBRL(chartUnified.totalPdv)}</p>
-              <p className="text-[9px] text-muted-foreground">{chartUnified.pdvOrders.length} vendas</p>
+              <p className="text-[9px] text-muted-foreground">{plural(chartUnified.pdvOrders.length, "venda")}</p>
             </div>
             <div className="text-center">
               <p className="text-[10px] text-muted-foreground">Total</p>

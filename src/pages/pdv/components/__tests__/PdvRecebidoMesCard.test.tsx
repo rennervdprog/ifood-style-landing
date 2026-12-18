@@ -52,7 +52,8 @@ describe("PdvRecebidoMesCard — rótulo D10 (bruto)", () => {
     expect(await screen.findByText("Recebido no mês (bruto)")).toBeInTheDocument();
     // Total (R$ 1.000,00) + repartição por forma (Dinheiro, mesmo valor).
     expect(await screen.findAllByText("R$ 1.000,00")).toHaveLength(2);
-    expect(screen.getByText(/1 vendas no balcão/)).toBeInTheDocument();
+    // Plural correto (item 6): 1 venda, não "1 vendas".
+    expect(screen.getByText(/1 venda no balcão/)).toBeInTheDocument();
     expect(screen.getByText(/valores brutos/)).toBeInTheDocument();
 
     expect(screen.queryByText("Recebido no mês (PDV)")).not.toBeInTheDocument();

@@ -4,6 +4,7 @@ import DailyMenuManager from "@/components/DailyMenuManager";
 import MenuImportCSV from "@/components/MenuImportCSV";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 import { toast } from "sonner";
 import {
   barcodeValidationError,
@@ -62,6 +63,8 @@ const PRODUCT_FIELDS =
 
 const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuilderProps) => {
   const queryClient = useQueryClient();
+  // Loja Somente PDV (plano pdv_only): a tela fala "Produtos", nao "Cardapio".
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
 
   // ---------- UI state ----------
   const [activeSection, setActiveSection] = useState<SectionScope>("all");
@@ -115,11 +118,11 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
         ({ data, error } = await fetchProducts(PRODUCT_FIELDS));
       }
       if (error) throw error;
+      // Painel lista TODOS os produtos vendáveis, inclusive "Somente PDV"
+      // (metadata.pdv_only) e os vendidos por peso — eles somem só da
+      // vitrine publica. Fora da lista: ingrediente e arquivado (hidden).
       return (data || []).filter(
         (p: any) =>
-          !p?.metadata?.pdv_only &&
-          !p?.sold_by_weight &&
-          !p?.metadata?.sold_by_weight &&
           !p?.metadata?.hidden &&
           !p?.metadata?.is_ingredient
       );
@@ -422,7 +425,11 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       toast.error("Preencha o nome do produto");
       return null;
     }
-    if (!formData.price || finalPrice <= 0) {
+    const soldByWeight = !!formData.metadata?.sold_by_weight;
+    const pricePerKg = Number(formData.metadata?.price_per_kg ?? 0) || null;
+    // Produto por peso (criado no PDV) tem price=0: o preço que vale é o
+    // do kg — não bloquear a edição dele pedindo o preço unitário.
+    if ((!formData.price || finalPrice <= 0) && !(soldByWeight && pricePerKg)) {
       toast.error("Preencha o preço do produto");
       return null;
     }
@@ -434,8 +441,6 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
     }
     const barcode = normalizeBarcode(formData.barcode || "") || null;
 
-    const soldByWeight = !!formData.metadata?.sold_by_weight;
-    const pricePerKg = Number(formData.metadata?.price_per_kg ?? 0) || null;
     if (soldByWeight && (!pricePerKg || pricePerKg <= 0)) {
       toast.error("Defina o preço por kg para vender por peso");
       return null;
@@ -621,6 +626,9 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       description: product.description ?? null,
       image_url: product.image_url ?? null,
       metadata: (product as any).metadata ?? {},
+      sold_by_weight: !!(product as any).sold_by_weight,
+      price_per_kg: (product as any).price_per_kg ?? null,
+      weight_unit: (product as any).weight_unit || "kg",
       is_available: false,
     } as any);
     if (error) {
@@ -885,6 +893,9 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       description: p.description ?? null,
       image_url: p.image_url ?? null,
       metadata: p.metadata ?? {},
+      sold_by_weight: !!p.sold_by_weight,
+      price_per_kg: p.price_per_kg ?? null,
+      weight_unit: p.weight_unit || "kg",
       is_available: false,
     }));
     const { error } = await supabase.from("products").insert(rows as any);
@@ -1012,7 +1023,12 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       sectionId: product.section_id || null,
       initial: {
         name: product.name,
-        price: Number(product.price).toFixed(2),
+        // Produto por peso criado no PDV tem price=0 e o valor no
+        // price_per_kg — o campo de preço abre com o preço do kg.
+        price: (Number(product.price) > 0
+          ? Number(product.price)
+          : Number((product as any).price_per_kg ?? (product as any).metadata?.price_per_kg ?? 0)
+        ).toFixed(2),
         description: product.description || "",
         image_url: product.image_url || "",
         promo_active: !!(product as any).promo_active,
@@ -1064,7 +1080,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       onToggleOutOfStock={() => toggleProductOutOfStock(product.id, (product as any).metadata)}
       onDelete={() => deleteProductConfirm(product.id, product.name)}
       onDuplicate={() => duplicateProduct(product)}
-      onCopyLink={() => copyProductLink(product)}
+      onCopyLink={isPdvOnlyStore || (product as any)?.metadata?.pdv_only ? undefined : () => copyProductLink(product)}
       onEdit={() => openEdit(product)}
       onOpenRecipe={() => setRecipeProduct(product)}
       isEditing={false}
@@ -1115,10 +1131,10 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
   return (
     <div className="w-full">
       <header className="mb-4 border-b border-border px-1 pb-4">
-        <p className={adminTextRoles.caption}>Operação / Cardápio</p>
+        <p className={adminTextRoles.caption}>{isPdvOnlyStore ? "Operação / Produtos" : "Operação / Cardápio"}</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className={adminTextRoles.pageTitle}>Cardápio</h2>
+            <h2 className={adminTextRoles.pageTitle}>{isPdvOnlyStore ? "Produtos" : "Cardápio"}</h2>
             <p className={cn(adminTextRoles.body, "mt-1 text-muted-foreground")}>Mantenha seus produtos organizados e prontos para vender.</p>
           </div>
           <p className={adminTextRoles.caption}><span className="text-primary">{activeCount} ativos</span>{pausedCount > 0 ? ` · ${pausedCount} pausados` : ""} · {sections?.length || 0} {(sections?.length || 0) === 1 ? "seção" : "seções"}</p>
@@ -1173,7 +1189,8 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
           onCreateProduct={openFirstProduct}
           onCreateSection={() => setSectionSheetOpen(true)}
           onOpenImport={() => setImportOpen(true)}
-          onOpenDailyMenu={storeCategory !== "adegas" ? () => setDailyMenuOpen(true) : undefined}
+          isPdvOnlyStore={isPdvOnlyStore}
+          onOpenDailyMenu={storeCategory !== "adegas" && !isPdvOnlyStore ? () => setDailyMenuOpen(true) : undefined}
         />
       ) : (
         <div className="flex flex-col lg:flex-row gap-4">
@@ -1205,7 +1222,8 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
               onOpenImport={() => setImportOpen(true)}
               onOpenDailyMenu={() => setDailyMenuOpen(true)}
               onOpenSectionManage={() => setSectionSheetOpen(true)}
-              disableDailyMenu={storeCategory === "adegas"}
+              disableDailyMenu={storeCategory === "adegas" || isPdvOnlyStore}
+              isPdvOnlyStore={isPdvOnlyStore}
             />
 
             {/* Section header */}
@@ -1352,7 +1370,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
               <ArrowLeft className="h-4 w-4" />
               Voltar
             </SheetClose>
-            <SheetTitle className="text-base leading-tight truncate flex-1">Importar cardápio</SheetTitle>
+            <SheetTitle className="text-base leading-tight truncate flex-1">{isPdvOnlyStore ? "Importar produtos" : "Importar cardápio"}</SheetTitle>
           </SheetHeader>
           <div className="p-5">
             <MenuImportCSV storeId={storeId} />
@@ -1361,7 +1379,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       </Sheet>
 
       {/* Daily menu sheet */}
-      {storeCategory !== "adegas" && (
+      {storeCategory !== "adegas" && !isPdvOnlyStore && (
         <Sheet open={dailyMenuOpen} onOpenChange={setDailyMenuOpen}>
           <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto p-0">
             <SheetHeader className="sticky top-0 z-20 bg-background border-b border-border px-3 py-3 flex-row items-center gap-2 space-y-0">
@@ -1374,7 +1392,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
             <div className="p-5">
               <DailyMenuManager
                 storeId={storeId}
-                products={products || []}
+                products={(products || []).filter((p: any) => !p?.metadata?.pdv_only)}
                 onUpdate={invalidateProducts}
               />
             </div>
@@ -1416,19 +1434,23 @@ const EmptyState = ({
   onCreateSection,
   onOpenImport,
   onOpenDailyMenu,
+  isPdvOnlyStore,
 }: {
   onCreateProduct: () => void;
   onCreateSection: () => void;
   onOpenImport: () => void;
   onOpenDailyMenu?: () => void;
+  isPdvOnlyStore?: boolean;
 }) => (
   <div className="bg-card border border-border rounded-2xl p-8 text-center max-w-lg mx-auto">
     <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary/10 flex items-center justify-center">
       <Sparkles className="h-6 w-6 text-primary" />
     </div>
-    <h3 className="text-lg font-bold text-foreground">Vamos montar seu cardápio</h3>
+    <h3 className="text-lg font-bold text-foreground">{isPdvOnlyStore ? "Vamos montar seus produtos?" : "Vamos montar seu cardápio"}</h3>
     <p className="text-sm text-muted-foreground mt-1">
-      Comece pelo primeiro produto, crie uma seção para organizar melhor ou importe um cardápio de CSV.
+      {isPdvOnlyStore
+        ? "Comece pelo primeiro produto, crie uma seção para organizar melhor ou importe seus produtos de um CSV."
+        : "Comece pelo primeiro produto, crie uma seção para organizar melhor ou importe um cardápio de CSV."}
     </p>
     <div className="flex flex-col sm:flex-row gap-2 justify-center mt-5">
       <button
