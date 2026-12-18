@@ -124,7 +124,10 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
     trialEndsAt: plan.trialEndsAt,
     nextBillingDate: plan.nextBillingDate,
     monthlyFee: plan.monthlyFee,
+    planType: plan.planType,
+    lastBilledAt: plan.lastBilledAt,
   });
+  const isPendingSubscription = billing.state === "pending_subscription";
   // Duração real do teste pela janela gravada (started_at → trial_ends_at);
   // sem started_at, o Somente PDV é de 7 dias. Nada de denominador fixo
   // de 60 dias, que fazia o teste de 7 parecer assinatura longa.
@@ -303,7 +306,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
             </div>
             <div className="flex flex-col items-end gap-1 shrink-0">
               <Badge className="bg-background text-foreground border border-border/60">
-                {plan.isInTrial && plan.trialEndsAt ? `Teste grátis até ${formatDayMonth(plan.trialEndsAt)}` : "Ativo"}
+                {plan.isInTrial && plan.trialEndsAt ? `Teste grátis até ${formatDayMonth(plan.trialEndsAt)}` : isPendingSubscription ? "Assinatura pendente" : "Assinatura ativa"}
               </Badge>
               {plan.isVip && (
                 <Badge className="bg-primary text-primary-foreground border-transparent gap-1">
@@ -315,6 +318,15 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
         </div>
 
         <CardContent className="p-5 space-y-4">
+          {isPendingSubscription && (
+            <div className="rounded-xl bg-primary/10 border border-primary/20 p-3">
+              <p className="text-xs font-bold text-primary">{billing.headline}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Sem teste grátis neste documento e sem cobrança automática: o PDV libera depois do pagamento por Pix.
+              </p>
+            </div>
+          )}
+
           {/* Trial progress */}
           {plan.isInTrial && (
             <div className="rounded-xl bg-primary/10 border border-primary/20 p-3">
@@ -391,7 +403,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
           )}
 
           {/* Next billing callout */}
-          {plan.monthlyFee > 0 && effectiveNextBilling && (
+          {plan.monthlyFee > 0 && effectiveNextBilling && !isPendingSubscription && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card p-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">

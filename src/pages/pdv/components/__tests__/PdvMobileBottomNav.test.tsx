@@ -9,13 +9,13 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}</div>;
 }
 
-function renderNav() {
+function renderNav(isPdvOnlyStore = false) {
   return render(
     <MemoryRouter initialEntries={["/admin/pdv"]}>
       <Routes>
         <Route
           path="/admin/pdv"
-          element={<PdvMobileBottomNav tab="venda" onChange={() => {}} />}
+          element={<PdvMobileBottomNav tab="venda" onChange={() => {}} isPdvOnlyStore={isPdvOnlyStore} />}
         />
         <Route path="/admin/cardapio" element={<LocationProbe />} />
         <Route path="/admin/pdv/kds" element={<LocationProbe />} />
@@ -61,5 +61,17 @@ describe("PdvMobileBottomNav — Cozinha (KDS) no mobile (item 2.15)", () => {
     await user.click(kds);
 
     expect(await screen.findByTestId("location")).toHaveTextContent("/admin/pdv/kds");
+  });
+});
+
+describe("PdvMobileBottomNav — Somente PDV", () => {
+  it("mostra 'Produtos' (não 'Cardápio') no sheet 'Mais' e navega igual", async () => {
+    const user = userEvent.setup();
+    renderNav(true);
+    await user.click(screen.getByRole("tab", { name: "Mais opções" }));
+    expect(screen.queryByRole("button", { name: "Cardápio" })).not.toBeInTheDocument();
+    const produtos = await screen.findByRole("button", { name: "Produtos" });
+    await user.click(produtos);
+    expect(await screen.findByTestId("location")).toHaveTextContent("/admin/cardapio");
   });
 });

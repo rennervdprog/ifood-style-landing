@@ -138,8 +138,10 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
    // 1. Trial expired and never paid (original check)
    // 2. Has a pending monthly/subscription payment (recurring billing unpaid)
    // 3. Billing date is in the past AND fatura já foi gerada
+   // Trial vencido OU sem trial (documento já usou o teste), nunca
+   // pagou: PDV só libera depois da assinatura paga por Pix.
    const isTrialExpired =
-     storePlan.trialEndsAt !== null &&
+     storePlan.planType === "pdv_only" &&
      !storePlan.isInTrial &&
      storePlan.monthlyFee > 0 &&
      !storePlan.lastBilledAt;
@@ -326,7 +328,7 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
               {isRepasseBlocked ? <Lock className="h-8 w-8 text-destructive" /> : <Clock className="h-8 w-8 text-white" />}
             </div>
             <h1 className="text-2xl font-black text-foreground">
-              {isRepasseBlocked ? "Sua loja está pausada" : isRecurring ? "Mensalidade pendente" : "Período de teste expirou"}
+              {isRepasseBlocked ? "Sua loja está pausada" : isRecurring ? "Mensalidade pendente" : storePlan.trialEndsAt ? "Período de teste expirou" : "Assinatura pendente"}
             </h1>
             <p className="text-muted-foreground leading-relaxed">
               {isRepasseBlocked ? (
@@ -343,8 +345,9 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
                 </>
               ) : (
                 <>
-                  Seu período de teste no plano{" "}
-                  <span className="font-bold text-primary">{planLabel}</span> terminou.
+                  {storePlan.trialEndsAt ? "Seu período de teste no plano" : "Este documento já usou o teste grátis. Para liberar o plano"}{" "}
+                  <span className="font-bold text-primary">{planLabel}</span>
+                  {storePlan.trialEndsAt ? " terminou." : ", assine por Pix."}
                   Seus produtos, vendas e configurações estão guardados — pagou, volta tudo
                   de onde parou. Para continuar usando todos os recursos, ative seu plano.
                 </>

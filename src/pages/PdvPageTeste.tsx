@@ -1238,10 +1238,11 @@ const PdvPageTeste = () => {
     </div>
   );
 
+  // Sem trial (documento já usou o teste) e sem pagamento também não
+  // libera o PDV: só assina via Pix ou o acesso para, sem dívida.
   const isPdvTrialExpired =
     !isAdmin &&
     storePlan.planType === "pdv_only" &&
-    storePlan.trialEndsAt !== null &&
     !storePlan.isInTrial &&
     storePlan.monthlyFee > 0 &&
     !storePlan.lastBilledAt;
@@ -1985,6 +1986,7 @@ const PdvPageTeste = () => {
           setTab(t);
         }}
         showMeuPlano={pdvAccess.source === "pdv_only"}
+        isPdvOnlyStore={pdvAccess.source === "pdv_only"}
       />
 
       {/* ── MODAL DE PRODUTO (adicionais, bordas, observações) ── */}

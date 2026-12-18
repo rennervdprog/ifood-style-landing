@@ -22,13 +22,18 @@ import { getPlanBillingDisplay, formatDayMonth } from "@/lib/planBillingDisplay"
  * poder assinar antes de expirar sem criar um fluxo de pagamento novo.
  */
 
-export type TrialBannerState = "calm" | "ending" | "last_day" | null;
+export type TrialBannerState = "calm" | "ending" | "last_day" | "pending_subscription" | null;
 
 export function trialBannerState(
-  plan: Pick<StorePlanFeatures, "planType" | "trialEndsAt" | "isInTrial" | "trialDaysLeft">,
+  plan: Pick<StorePlanFeatures, "planType" | "trialEndsAt" | "isInTrial" | "trialDaysLeft" | "monthlyFee" | "lastBilledAt">,
   now: Date = new Date(),
 ): TrialBannerState {
-  if (plan.planType !== "pdv_only" || !plan.trialEndsAt || !plan.isInTrial) return null;
+  if (plan.planType !== "pdv_only") return null;
+  // Sem trial e sem pagamento (documento já usou o teste): pendente.
+  if (!plan.isInTrial && plan.monthlyFee > 0 && !plan.lastBilledAt && !plan.trialEndsAt) {
+    return "pending_subscription";
+  }
+  if (!plan.trialEndsAt || !plan.isInTrial) return null;
   const end = new Date(plan.trialEndsAt);
   if (Number.isNaN(end.getTime()) || end <= now) return null;
   const endOfToday = new Date(now);
@@ -93,7 +98,10 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
     trialEndsAt: storePlan.trialEndsAt,
     nextBillingDate: storePlan.nextBillingDate,
     monthlyFee: storePlan.monthlyFee,
+    planType: storePlan.planType,
+    lastBilledAt: storePlan.lastBilledAt,
   });
+  const isPendingSubscription = state === "pending_subscription";
 
   const handleGeneratePix = async () => {
     setLoading(true);
@@ -145,16 +153,18 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
           }`}
         >
           <Clock className="h-3.5 w-3.5" />
-          Teste grátis
+          {isPendingSubscription ? "Assinatura pendente" : "Teste grátis"}
         </span>
         <p className={`text-sm font-semibold ${isLastDay ? "text-white" : "text-foreground"}`}>
           {isLastDay && storePlan.trialEndsAt
             ? `Seu teste termina hoje (${formatDayMonth(storePlan.trialEndsAt)})`
             : billing.headline}
-          <span className={`font-normal ${isLastDay ? "text-neutral-300" : "text-muted-foreground"}`}>
-            {" "}
-            · Depois, {formatBRL(storePlan.monthlyFee > 0 ? storePlan.monthlyFee : 120)}/mês fixos, sem taxa por venda. Sem cartão cadastrado — você decide no fim.
-          </span>
+          {!isPendingSubscription && (
+            <span className={`font-normal ${isLastDay ? "text-neutral-300" : "text-muted-foreground"}`}>
+              {" "}
+              Sem taxa por venda e sem cartão cadastrado — você decide no fim.
+            </span>
+          )}
         </p>
         {state !== "calm" && !pixData && (
           <Button
