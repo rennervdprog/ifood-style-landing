@@ -5,8 +5,10 @@ import { startOfMonth, endOfMonth } from "date-fns";
 /**
  * Saldo do mês do balcão — fonte única do Financeiro do PDV.
  *
- * Fórmula (a mesma que o PdvFluxoCaixaCard sempre usou):
- *   saldo = vendas finalizadas do balcão no mês + suprimentos − sangrias
+ * Resultado do mês = vendas finalizadas do balcão no mês.
+ * Sangria não é despesa e suprimento/troco não são receita: são
+ * movimento de gaveta e ficam fora do resultado (só aparecem na
+ * conta da gaveta).
  * Fonte: pdv_movements do mês, com a venda cruzada com orders.status —
  * só conta o pedido `finalizado` do balcão (venda cancelada fica fora;
  * movimento `cancellation` não é somado). Sangria/suprimento não têm
@@ -42,10 +44,9 @@ export function usePdvSaldoMes(storeId: string) {
         } else if (m.type === "sangria") sangrias += v;
         else if (m.type === "suprimento") suprimentos += v;
       });
-      const entradas = vendas + suprimentos;
-      const saidas = sangrias;
-      return { vendas, sangrias, suprimentos, entradas, saidas, saldo: entradas - saidas };
+      return { vendas, sangrias, suprimentos, entradas: vendas, saidas: 0, saldo: vendas };
     },
     enabled: !!storeId,
+    refetchInterval: 30_000,
   });
 }

@@ -27,6 +27,10 @@ interface Props {
   onViewReports?: () => void;
   /** Se fornecido, exibe botão "Meu Plano" (usado por lojas PDV Only). */
   onViewPlan?: () => void;
+  /** Caixa fechado: Produtos, Estoque e Financeiro sem abrir o caixa. */
+  onViewProducts?: () => void;
+  onViewStock?: () => void;
+  onViewFinance?: () => void;
   /** Se true, exibe botão "Sair da conta" no fim da tela (lojas PDV Only). */
   showSignOut?: boolean;
   /** Se true (lojas PDV Only), esconde o botão "voltar" — o painel /admin
@@ -40,7 +44,7 @@ const CHANGE_CHIPS = [
   { label: "R$ 200", value: 200 },
 ];
 
-export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, showSignOut, isPdvOnly }: Props) => {
+export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, onViewProducts, onViewStock, onViewFinance, showSignOut, isPdvOnly }: Props) => {
   const navigate = useNavigate();
   const { operator, setOperator } = usePdvOperator(storeId);
   const [pinOpen, setPinOpen] = useState(false);
@@ -325,6 +329,26 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 Consultar vendas anteriores sem abrir o caixa
               </p>
             </>
+          )}
+
+          {(onViewProducts || onViewStock || onViewFinance) && (
+            <div className="grid grid-cols-3 gap-2">
+              {onViewProducts && (
+                <button type="button" onClick={onViewProducts} className="h-12 bg-card border border-border hover:border-primary/40 text-foreground font-black text-xs rounded-2xl active:scale-[0.98] transition-all">
+                  Produtos
+                </button>
+              )}
+              {onViewStock && (
+                <button type="button" onClick={onViewStock} className="h-12 bg-card border border-border hover:border-primary/40 text-foreground font-black text-xs rounded-2xl active:scale-[0.98] transition-all">
+                  Estoque
+                </button>
+              )}
+              {onViewFinance && (
+                <button type="button" onClick={onViewFinance} className="h-12 bg-card border border-border hover:border-primary/40 text-foreground font-black text-xs rounded-2xl active:scale-[0.98] transition-all">
+                  Financeiro
+                </button>
+              )}
+            </div>
           )}
 
           {onViewPlan && (

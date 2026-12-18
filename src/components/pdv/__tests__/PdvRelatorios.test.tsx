@@ -137,8 +137,8 @@ describe("PdvRelatorios — ranking conta pedidos, fallback preserva o split (D8
     expect(screen.getByText("Operador Teste")).toBeInTheDocument();
     // "10 pedidos" aparece 2×: no KPI de Vendas e na linha do ranking.
     // Sem a correção, o ranking mostraria "15 pedidos" (só 1× "10 pedidos").
-    expect(screen.getAllByText("10 pedidos")).toHaveLength(2);
-    expect(screen.queryByText("15 pedidos")).not.toBeInTheDocument();
+    expect(screen.getAllByText("10 vendas")).toHaveLength(2);
+    expect(screen.queryByText("15 vendas")).not.toBeInTheDocument();
     // Total do operador não muda: 10 × R$ 100 (aparece no KPI, no
     // ranking e no centro do gráfico de pagamento).
     expect(screen.getAllByText(/1\.000,00/).length).toBeGreaterThan(0);

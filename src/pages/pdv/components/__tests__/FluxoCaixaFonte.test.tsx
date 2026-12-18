@@ -69,20 +69,20 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe("D11 — os dois fluxos de caixa se distinguem pela fonte", () => {
-  it("PDV: título 'Fluxo de caixa — PDV' + subtítulo dos movimentos do mês", async () => {
+  it("PDV: título 'Resultado do mês' + subtítulo das vendas do balcão", async () => {
     renderWithQuery(<PdvFluxoCaixaCard storeId="demo-store" />);
 
-    expect(await screen.findByText("Fluxo de caixa — PDV")).toBeInTheDocument();
+    expect(await screen.findByText("Resultado do mês")).toBeInTheDocument();
     expect(
-      screen.getByText("Vendas do mês + suprimentos − sangrias. Não é o dinheiro da gaveta."),
+      screen.getByText("Recebido em vendas no balcão. Troco, sangria e suprimento não entram aqui."),
     ).toBeInTheDocument();
     // O cartão continua somando os movimentos: 100 + 10 − 20 = 90.
-    expect(await screen.findByText(/90,00/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/100,00/)).length).toBeGreaterThan(0);
   });
 
   it("PDV: o título não diz 'Financeiro'", async () => {
     renderWithQuery(<PdvFluxoCaixaCard storeId="demo-store" />);
-    await screen.findByText("Fluxo de caixa — PDV");
+    await screen.findByText("Resultado do mês");
     expect(screen.queryByText(/Financeiro/)).toBeNull();
   });
 

@@ -71,14 +71,26 @@ export function usePdvCatalog(params: {
     queryFn: async () => {
       const baseFields =
         "id, name, price, image_url, section_id, is_available, store_id, description, metadata, sold_by_weight, price_per_kg, weight_unit, pdv_short_code, pdv_sort_order, printer_target";
-      const fetchProducts = (fields: string) =>
-        supabase
-          .from("products")
-          .select(fields as any)
-          .eq("store_id", storeId)
-          .eq("is_available", true)
-          .order("pdv_sort_order", { ascending: true, nullsFirst: false })
-          .order("name");
+      // Paginação em blocos: sem range, o PostgREST trunca em 1000 e
+      // mercado com catálogo grande perde produto em silêncio.
+      const fetchProducts = async (fields: string) => {
+        const pageSize = 1000;
+        const all: any[] = [];
+        for (let from = 0; ; from += pageSize) {
+          const { data, error } = await supabase
+            .from("products")
+            .select(fields as any)
+            .eq("store_id", storeId)
+            .eq("is_available", true)
+            .order("pdv_sort_order", { ascending: true, nullsFirst: false })
+            .order("name")
+            .range(from, from + pageSize - 1);
+          if (error) return { data: null, error };
+          all.push(...((data || []) as any[]));
+          if (!data || data.length < pageSize) break;
+        }
+        return { data: all, error: null };
+      };
       // `barcode` entra por migration própria: enquanto ela não for
       // aplicada no banco vivo, o select com a coluna erra inteiro —
       // nesse caso repete sem a coluna para a venda não ficar sem

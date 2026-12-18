@@ -34,6 +34,8 @@ const POLL_MS = 60_000;
 const CRITICAL_ROUTES = [
   /^\/checkout/,
   /^\/cart/,
+  // PDV de verdade: nunca mostrar no meio da venda; aparece ao sair.
+  /^\/(admin|admin-teste)\/pdv/,
   /^\/pdv/,
   /^\/motoboy/,
   /^\/driver/,
