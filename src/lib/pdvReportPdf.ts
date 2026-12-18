@@ -250,7 +250,7 @@ export function buildPdvReportPdf(input: PdvReportPdfInput): Blob {
     [
       ["Faturamento", formatBRL(stats.totalSales)],
       ["Nº de vendas", String(stats.count)],
-      ["Ticket médio", formatBRL(stats.avgTicket)],
+      ["Valor médio por venda", formatBRL(stats.avgTicket)],
       ["Descontos", formatBRL(stats.totalDiscount)],
       ["Comissão plataforma", formatBRL(stats.totalCommission)],
     ],
