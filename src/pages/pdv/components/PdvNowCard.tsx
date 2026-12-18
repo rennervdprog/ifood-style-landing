@@ -79,9 +79,9 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
         </span>
       </div>
       <div className="grid grid-cols-3 gap-2 mb-2">
-        <Stat label="Vendas" value={formatBRL(vendasTotal)} />
-        <Stat label="Pedidos" value={String(vendasCount)} />
-        <Stat label="Ticket médio" value={formatBRL(ticketMedio)} />
+        <Stat label="Faturamento" value={formatBRL(vendasTotal)} />
+        <Stat label="Vendas" value={String(vendasCount)} />
+        <Stat label="Valor médio por venda" value={formatBRL(ticketMedio)} />
       </div>
       {(topProducts.length > 0 || lastSales.length > 0) && (
         <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60">

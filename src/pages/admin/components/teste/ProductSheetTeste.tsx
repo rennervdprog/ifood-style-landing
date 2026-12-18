@@ -113,7 +113,7 @@ export const ProductSheetTeste = ({
   // Na edição, a seção escolhida aqui também é salva — antes a troca só
   // era possível pelo "Mover de seção" escondido no card.
   const handleSave = (data: ProductFormData) => {
-    if (mode === "create" && !targetSectionId) {
+    if (mode === "create" && !targetSectionId && !isPdvOnlyStore) {
       setSectionError(`Escolha uma ${sectionLabel.toLowerCase()} para o produto`);
       return;
     }
@@ -141,7 +141,7 @@ export const ProductSheetTeste = ({
         <div className="px-5 pt-4">
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-1.5">
               <label htmlFor="product-section-teste" className="text-sm font-bold text-foreground">
-                {mode === "create" ? `${sectionLabel} *` : sectionLabel}
+                {mode === "create" && !isPdvOnlyStore ? `${sectionLabel} *` : sectionLabel}
               </label>
               <select
                 id="product-section-teste"
@@ -153,7 +153,11 @@ export const ProductSheetTeste = ({
                 aria-invalid={!!sectionError}
                 className={`w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none ${sectionError ? "border-destructive" : "border-border"}`}
               >
-                <option value="" disabled>Escolha uma {sectionLabel.toLowerCase()}…</option>
+                {isPdvOnlyStore ? (
+                  <option value="">Sem categoria</option>
+                ) : (
+                  <option value="" disabled>Escolha uma {sectionLabel.toLowerCase()}…</option>
+                )}
                 {allSections.map((section) => (
                   <option key={section.id} value={section.id}>{section.name}</option>
                 ))}
@@ -164,9 +168,11 @@ export const ProductSheetTeste = ({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {targetSectionName
                   ? <>Este produto será salvo em <strong className="text-foreground">{targetSectionName}</strong>.</>
-                  : allSections.length === 0
-                    ? `Sua loja ainda não tem nenhuma ${sectionLabel.toLowerCase()} — crie a primeira abaixo.`
-                    : `Todo produto precisa de uma ${sectionLabel.toLowerCase()} para ficar organizado e fácil de achar.`}
+                  : isPdvOnlyStore
+                    ? "Sem categoria está tudo bem — você pode organizar depois."
+                    : allSections.length === 0
+                      ? `Sua loja ainda não tem nenhuma ${sectionLabel.toLowerCase()} — crie a primeira abaixo.`
+                      : `Todo produto precisa de uma ${sectionLabel.toLowerCase()} para ficar organizado e fácil de achar.`}
               </p>
               {!showNewSection ? (
                 <button

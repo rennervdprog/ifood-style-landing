@@ -95,7 +95,7 @@ const features = [
   { key: "allowPix", label: "Pagamento via PIX", icon: CreditCard },
   { key: "allowLoyalty", label: "Programa de fidelidade", icon: Heart },
   { key: "allowBanners", label: "Banners promocionais", icon: ImageIcon },
-  { key: "allowScheduling", label: "Agendamento de pedidos", icon: Clock },
+  { key: "allowScheduling", label: "Agendamento", icon: Clock },
   { key: "allowFullReports", label: "Relatórios completos", icon: BarChart3 },
   { key: "allowPlatformDelivery", label: "Motoboys próprios", icon: Truck },
 ];
@@ -341,7 +341,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
           )}
 
           {/* Price summary — 2 big metrics */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className={`grid gap-3 ${plan.planType === "pdv_only" ? "grid-cols-1" : "grid-cols-2"}`}>
             <div className="rounded-xl border border-border/60 bg-muted/30 p-4">
               <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Mensalidade</p>
               <p className="text-2xl font-bold text-foreground mt-1">
@@ -351,6 +351,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 {plan.monthlyFee > 0 ? (plan.isInTrial ? "só depois do teste grátis" : "cobrada todo mês") : "sem mensalidade"}
               </p>
             </div>
+            {plan.planType !== "pdv_only" && (
             <div className="rounded-xl border border-border/60 bg-muted/30 p-4">
               <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
                 {plan.isFixedPlan ? "Taxa por pedido PIX" : "Taxa por pedido"}
@@ -366,6 +367,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                   : "sobre o subtotal"}
               </p>
             </div>
+            )}
           </div>
 
           {/* Delivery fee disclosure (paid by client) — reflete override VIP */}

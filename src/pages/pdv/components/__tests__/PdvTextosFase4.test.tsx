@@ -93,7 +93,7 @@ describe("PDV Fase 4 (4.11) — textos e rótulos unificados", () => {
     expect(setMovReason).toHaveBeenCalledWith("fornecedor");
   });
 
-  it("topbar: 'Ticket médio', nunca 'tkt'", () => {
+  it("topbar: 'Valor médio por venda', nunca 'tkt' nem 'ticket médio'", () => {
     render(
       <MemoryRouter>
         <PdvTopbar
@@ -110,7 +110,7 @@ describe("PDV Fase 4 (4.11) — textos e rótulos unificados", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/Ticket médio/)).toBeInTheDocument();
+    expect(screen.getByText(/Valor médio por venda/)).toBeInTheDocument();
     expect(screen.queryByText(/tkt/)).not.toBeInTheDocument();
   });
 
