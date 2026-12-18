@@ -25,7 +25,7 @@ const BASE = {
 };
 
 function rpcOk(data: any) {
-  return vi.fn(async () => ({ data, error: null }));
+  return vi.fn(async (_payload: any) => ({ data, error: null }));
 }
 
 describe("recordMovement (A2/F9)", () => {
@@ -34,7 +34,7 @@ describe("recordMovement (A2/F9)", () => {
     const res = await recordMovement(rpc, BASE);
     expect(res).toEqual({ movementId: "mov-1", idempotent: false });
     expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc.mock.calls[0][0]).toMatchObject({
+    expect(rpc.mock.calls[0]![0]).toMatchObject({
       store_id: "store-a2",
       session_id: "session-a2",
       type: "sangria",
@@ -97,6 +97,6 @@ describe("movementKeyFor (chave de idempotência do gesto)", () => {
     const rpc2 = rpcOk({ movement_id: "mov-1", idempotent: true });
     const res = await recordMovement(rpc2, { ...BASE, clientUuid: key.uuid });
     expect(res.idempotent).toBe(true);
-    expect(rpc1.mock.calls[0][0].client_uuid).toBe(rpc2.mock.calls[0][0].client_uuid);
+    expect(rpc1.mock.calls[0]![0].client_uuid).toBe(rpc2.mock.calls[0]![0].client_uuid);
   });
 });
