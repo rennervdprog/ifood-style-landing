@@ -153,13 +153,12 @@ export function usePdvSession(params: {
   const closeSession = useCallback(
     async (args: {
       countedAmount: number;
-      expectedAmount: number;
       blindClose: boolean;
       denominationCounts: Record<string, number>;
       managerPin: string;
     }) => {
       if (!currentSession || !storeId) return false;
-      const { countedAmount, expectedAmount, blindClose, denominationCounts, managerPin } = args;
+      const { countedAmount, blindClose, denominationCounts, managerPin } = args;
       if (!managerPin) {
         toast.error("PIN de gerente é obrigatório para fechar o caixa.");
         return false;
@@ -171,7 +170,9 @@ export function usePdvSession(params: {
           _store_id: storeId,
           _pin: managerPin,
           _counted_amount: countedAmount,
-          _expected_amount: expectedAmount,
+          // Bloco 4 M2: o esperado é recalculado no servidor
+          // (abertura + dinheiro + suprimentos - sangrias); o front
+          // não declara mais expected_amount.
           _closing_method: blindClose ? "blind" : "open",
           _denomination_count:
             Object.keys(denominationCounts).length > 0 ? denominationCounts : null,
