@@ -4,9 +4,12 @@ import { ArrowDownLeft, ArrowUpRight, Wallet } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import QueryErrorState from "@/components/QueryErrorState";
 import { usePdvSaldoMes } from "@/pages/pdv/components/usePdvSaldoMes";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { startOfMonth, endOfMonth } from "date-fns";
 
 /**
- * Fluxo de caixa — PDV (mês corrente).
+ * Resultado do mês (mês corrente).
  * Entradas = vendas do balcão + suprimentos · Saídas = sangrias.
  * A conta e a fonte (pdv_movements cruzado com orders.status, venda
  * cancelada fora — D3) vivem em usePdvSaldoMes, compartilhadas com o
@@ -15,6 +18,38 @@ import { usePdvSaldoMes } from "@/pages/pdv/components/usePdvSaldoMes";
  */
 export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
   const { data, isLoading, isSuccess, refetch } = usePdvSaldoMes(storeId);
+  // Custo da mercadoria vendida no mês (product_costs). Sem custo
+  // cadastrado, o item fica fora do lucro e entra no aviso — nunca
+  // inventa margem.
+  const { data: lucro } = useQuery({
+    queryKey: ["pdv-financeiro-lucro-mes", storeId],
+    queryFn: async () => {
+      const start = startOfMonth(new Date()).toISOString();
+      const end = endOfMonth(new Date()).toISOString();
+      const [{ data: orders }, { data: costs }] = await Promise.all([
+        (supabase.from("orders" as any) as any)
+          .select("id, order_items(product_id, quantity, unit_price)")
+          .eq("store_id", storeId).eq("order_source", "pdv").eq("status", "finalizado")
+          .gte("created_at", start).lte("created_at", end),
+        (supabase.from("product_costs" as any) as any)
+          .select("product_id, cost_price").eq("store_id", storeId),
+      ]);
+      const costMap = new Map<string, number>((costs || []).map((c: any) => [c.product_id, Number(c.cost_price)]));
+      let custo = 0, receitaComCusto = 0, semCusto = 0;
+      for (const o of orders || []) {
+        for (const item of o.order_items || []) {
+          const qty = Number(item.quantity || 0);
+          const c = item.product_id ? costMap.get(item.product_id) : undefined;
+          if (c === undefined) { semCusto += qty; continue; }
+          custo += c * qty;
+          receitaComCusto += Number(item.unit_price || 0) * qty;
+        }
+      }
+      return { custo, lucroBruto: receitaComCusto - custo, receitaComCusto, semCusto };
+    },
+    enabled: !!storeId,
+    refetchInterval: 30_000,
+  });
 
   return (
     <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
@@ -22,10 +57,10 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
-              Fluxo de caixa — PDV
+              Resultado do mês
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Vendas do mês + suprimentos − sangrias. Não é o dinheiro da gaveta.
+              Recebido em vendas no balcão. Troco, sangria e suprimento não entram aqui.
             </p>
           </div>
           <Wallet className="h-4 w-4 text-primary" />
@@ -38,7 +73,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
         ) : isSuccess ? (
           <>
             <div className="flex items-baseline gap-2">
-              <span className="text-xs text-muted-foreground">Saldo do mês</span>
+              <span className="text-xs text-muted-foreground">Recebido em vendas</span>
               <span
                 className={`text-3xl font-black tabular-nums ${
                   (data?.saldo ?? 0) >= 0
@@ -53,8 +88,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowDownLeft className="h-3 w-3 text-emerald-500" />
-                  Entradas
-                  <span className="text-muted-foreground">(vendas + suprimentos)</span>
+                  Vendas do mês
                 </span>
                 <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                   {formatBRL(data?.entradas ?? 0)}
@@ -63,18 +97,37 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <ArrowUpRight className="h-3 w-3 text-red-500" />
-                  Saídas
-                  <span className="text-muted-foreground">(sangrias)</span>
+                  Sangrias (gaveta, não é despesa)
                 </span>
                 <span className="font-bold tabular-nums text-red-500">
-                  {formatBRL(data?.saidas ?? 0)}
+                  {formatBRL(data?.sangrias ?? 0)}
                 </span>
               </div>
             </div>
+            {lucro && (
+              <div className="pt-1 space-y-1.5 border-t border-border/50">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Custo da mercadoria vendida</span>
+                  <span className="font-bold tabular-nums">{formatBRL(lucro.custo)}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Lucro bruto</span>
+                  <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatBRL(lucro.lucroBruto)}
+                    {lucro.receitaComCusto > 0 ? ` (${Math.round((lucro.lucroBruto / lucro.receitaComCusto) * 100)}%)` : ""}
+                  </span>
+                </div>
+                {lucro.semCusto > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {lucro.semCusto} item(ns) vendido(s) sem custo cadastrado — fora do lucro.
+                  </p>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <QueryErrorState
-            title="Não foi possível carregar o fluxo de caixa"
+            title="Não foi possível carregar o resultado do mês"
             onRetry={() => refetch()}
           />
         )}

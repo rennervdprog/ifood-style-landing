@@ -89,11 +89,11 @@ describe("PdvFluxoCaixaCard — fluxo mensal exclui cancelados (D3)", () => {
   it("mostra R$ 100 de vendas com 1 válida de R$ 100 + 1 cancelada de R$ 80 (T4)", async () => {
     renderCard();
 
-    // Saldo do mês: vendas 100 + suprimento 10 − sangria 20 = R$ 90.
-    expect(await screen.findByText("R$ 90,00")).toBeInTheDocument();
-    // Entradas: vendas 100 + suprimento 10 = R$ 110 (a cancelada fora).
-    expect(screen.getByText("R$ 110,00")).toBeInTheDocument();
-    // Saídas: sangria R$ 20.
+    // Resultado do mês: só vendas R$ 100 (suprimento/sangria são gaveta).
+    expect((await screen.findAllByText("R$ 100,00")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("R$ 90,00")).not.toBeInTheDocument();
+    expect(screen.queryByText("R$ 110,00")).not.toBeInTheDocument();
+    // Sangria aparece como movimento de gaveta: R$ 20.
     expect(screen.getByText("R$ 20,00")).toBeInTheDocument();
 
     // O número errado da auditoria não aparece em lugar nenhum.

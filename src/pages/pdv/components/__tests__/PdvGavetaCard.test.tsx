@@ -51,15 +51,15 @@ function renderCard() {
 }
 
 describe("PdvGavetaCard — gaveta × saldo do mês × troco inicial", () => {
-  it("turno aberto: gaveta R$ 140, saldo do mês R$ 90, troco R$ 50", async () => {
+  it("turno aberto: gaveta R$ 140, resultado do mês R$ 100, troco R$ 50", async () => {
     mockSession = { id: "s1", opening_amount: 50, opened_at: "2026-12-18T11:00:00Z", status: "open" };
     renderCard();
-    expect(await screen.findByText("Em gaveta agora")).toBeTruthy();
+    expect(await screen.findByText("Dinheiro da gaveta")).toBeTruthy();
     expect(screen.getByText(/R\$\s?140,00/)).toBeTruthy();
-    expect(screen.getByText("Saldo do mês")).toBeTruthy();
-    expect(screen.getByText(/R\$\s?90,00/)).toBeTruthy();
+    expect(screen.getByText("Resultado do mês")).toBeTruthy();
+    expect(screen.getAllByText(/R\$\s?100,00/).length).toBeGreaterThan(0);
     expect(screen.getByText("Troco inicial")).toBeTruthy();
-    expect(screen.getByText(/R\$\s?50,00/)).toBeTruthy();
+    expect(screen.getAllByText(/R\$\s?50,00/).length).toBeGreaterThan(0);
   });
 
   it("sem turno aberto: caixa fechado, sem número falso na gaveta", async () => {
@@ -67,7 +67,7 @@ describe("PdvGavetaCard — gaveta × saldo do mês × troco inicial", () => {
     renderCard();
     expect(await screen.findByText("Caixa fechado")).toBeTruthy();
     expect(screen.queryByText(/R\$\s?140,00/)).toBeNull();
-    // Saldo do mês continua existindo (é do mês, não do turno).
-    expect(screen.getByText(/R\$\s?90,00/)).toBeTruthy();
+    // Resultado do mês continua existindo (é do mês, não do turno).
+    expect(screen.getByText(/R\$\s?100,00/)).toBeTruthy();
   });
 });

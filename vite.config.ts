@@ -218,7 +218,7 @@ export default defineConfig(({ mode }) => ({
         // após o usuário fechar/abrir a aba (ou aceitar o prompt manual),
         // evitando reload no meio de um pedido.
         skipWaiting: false,
-        clientsClaim: false,
+        clientsClaim: true,
         runtimeCaching: [
           {
             // Assets próprios com hash no nome (imutáveis por 1 ano no

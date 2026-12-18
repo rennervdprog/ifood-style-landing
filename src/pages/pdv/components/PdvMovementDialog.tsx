@@ -11,7 +11,7 @@ const REASONS: Record<"sangria" | "suprimento", { slug: string; label: string }[
   ],
   suprimento: [
     { slug: "troco_inicial", label: "Troco inicial" },
-    { slug: "reforco_troco", label: "Suprimento" },
+    { slug: "reforco_troco", label: "Troco" },
     { slug: "deposito", label: "Depósito" },
     { slug: "outro", label: "Outro" },
   ],

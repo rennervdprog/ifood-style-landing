@@ -62,6 +62,7 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
       };
     },
     enabled: !!storeId,
+    refetchInterval: 30_000,
   });
 
   const isLoading = gaveta.isLoading || saldoMes.isLoading;
@@ -72,7 +73,7 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
       <CardContent className="space-y-3 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
-            Caixa e mês — sem confundir
+            Dinheiro da gaveta × Resultado do mês
           </div>
           <Archive className="h-4 w-4 text-primary" />
         </div>
@@ -95,7 +96,7 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                Em gaveta agora
+                Dinheiro da gaveta
               </p>
               {gaveta.data?.open === true ? (
                 <>
@@ -103,10 +104,10 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
                     {formatBRL(gaveta.data.emGaveta)}
                   </p>
                   <p className="text-xs leading-snug text-muted-foreground">
-                    Dinheiro que deve estar na gaveta neste turno: troco inicial +{" "}
-                    {formatBRL(gaveta.data.dinheiroTurno)} em dinheiro −{" "}
+                    Conta aberta: troco inicial {formatBRL(gaveta.data.trocoInicial)} +{" "}
+                    {formatBRL(gaveta.data.dinheiroTurno)} de vendas em dinheiro −{" "}
                     {formatBRL(gaveta.data.sangrias)} de sangrias +{" "}
-                    {formatBRL(gaveta.data.suprimentos)} de suprimentos.
+                    {formatBRL(gaveta.data.suprimentos)} de suprimentos = esperado em gaveta.
                   </p>
                 </>
               ) : (
@@ -122,7 +123,7 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
 
             <div className="space-y-1">
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                Saldo do mês
+                Resultado do mês
               </p>
               <p
                 className={`text-2xl font-black tabular-nums ${
@@ -132,8 +133,8 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
                 {formatBRL(saldoMes.data?.saldo ?? 0)}
               </p>
               <p className="text-xs leading-snug text-muted-foreground">
-                Resultado do mês no balcão: vendas do mês + suprimentos − sangrias. Não é
-                o dinheiro da gaveta.
+                Só vendas do balcão no mês. Troco inicial, sangria e suprimento são
+                movimento de gaveta — não são receita nem despesa aqui.
               </p>
             </div>
 
