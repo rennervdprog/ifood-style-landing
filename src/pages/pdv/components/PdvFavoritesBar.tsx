@@ -5,8 +5,13 @@ import { chunk } from "@/lib/batch";
 import { formatBRL } from "@/lib/utils";
 import type { Product } from "@/pages/pdv/types";
 
-/** Fase 4 item 4.8 (F6-estática). */
-const FAVORITES_STALE_MS = 5 * 60_000;
+/**
+ * Sem staleTime longo (item 6): a venda finalizada invalida
+ * ["pdv-favorites", storeId] (usePdvCheckout + GlobalRealtimeSync) e a
+ * barra recarrega na hora — produto vendido pela primeira vez aparece
+ * sem esperar cache velho de 5 minutos.
+ */
+const FAVORITES_STALE_MS = 0;
 const FAVORITES_ORDERS_LIMIT = 500;
 
 interface Props {
@@ -38,6 +43,9 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
         .eq("store_id", storeId)
         .gte("created_at", since.toISOString())
         .neq("status", "cancelado")
+        // Mais recentes primeiro: sem order, o limit(500) podia deixar a
+        // venda de agora (produto novo) fora da amostra em loja movimentada.
+        .order("created_at", { ascending: false })
         .limit(FAVORITES_ORDERS_LIMIT);
       const ids = (orders || []).map((o: any) => o.id);
       if (!ids.length) return [] as string[];

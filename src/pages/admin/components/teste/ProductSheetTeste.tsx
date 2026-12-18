@@ -220,7 +220,7 @@ export const ProductSheetTeste = ({
                   ? <>Este produto será salvo em <strong className="text-foreground">{targetSectionName}</strong>.</>
                   : allSections.length === 0
                     ? "Sua loja ainda não tem nenhuma seção — crie a primeira abaixo."
-                    : "Todo produto precisa de uma seção para o cliente achar no cardápio."}
+                    : "Todo produto precisa de uma seção para ficar organizado e fácil de achar."}
               </p>
               {!showNewSection ? (
                 <button

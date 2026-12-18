@@ -197,7 +197,7 @@ describe("Espelho /admin-teste — guarda de fidelidade nas fontes reais", () =>
     const src = read("../../pages/admin/sections/MenuBuilderTeste.tsx");
     expect(src).toContain("onOpenDailyMenu?: () => void");
     expect(src).toContain(
-      'onOpenDailyMenu={storeCategory !== "adegas" ? () => setDailyMenuOpen(true) : undefined}',
+      'onOpenDailyMenu={storeCategory !== "adegas" && !isPdvOnlyStore ? () => setDailyMenuOpen(true) : undefined}',
     );
     expect(src).toContain("Cardápio do dia");
   });

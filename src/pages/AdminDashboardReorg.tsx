@@ -100,6 +100,7 @@ import { requestNotificationPermission, notifyNewOrder, pushNotifyDeliveryAvaila
 import { AUTO_PRINT_SWEEP_STATUSES } from "@/lib/printAgent";
 import { sendPushNotification } from "@/lib/firebase";
 import { addMoney, averageMoney, formatBRL, formatCurrency, sumMoney } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { useStorePlan } from "@/hooks/useStorePlan";
 import { useAvisosCount } from "./admin/useAvisosCount";
 import { REPASSE_RULES } from "@/lib/repasseRules";
@@ -2002,7 +2003,7 @@ const AdminDashboardReorg = () => {
             </div>
             <div className="text-right">
               <AdminMoneyReorg value={formatBRL(todayTotal)} className="text-foreground" />
-              <p className="text-xs text-muted-foreground">{todayCount} pedidos</p>
+              <p className="text-xs text-muted-foreground">{plural(todayCount, "pedido")}</p>
             </div>
           </div>
         </div>
@@ -2103,7 +2104,7 @@ const AdminDashboardReorg = () => {
               <p className="text-xs text-muted-foreground hidden lg:block">
                 {dashboardTab === "dashboard" && "Resumo do dia em tempo real"}
                 {dashboardTab === "avisos" && (avisosCount > 0 ? `${avisosCount} pendência${avisosCount > 1 ? "s" : ""} para resolver` : "Sem pendências")}
-                {dashboardTab === "orders" && `${orderCounters.total} pedidos ativos`}
+                {dashboardTab === "orders" && plural(orderCounters.total, "pedido ativo", "pedidos ativos")}
                 {dashboardTab === "clients" && `${clientAnalytics.length} clientes registrados`}
                 {dashboardTab === "menu" && "Gerencie seu cardápio"}
                 {dashboardTab === "stock" && "Gerencie seu cardápio"}

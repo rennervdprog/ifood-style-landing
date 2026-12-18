@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { startOfMonth, endOfMonth, subMonths } from "date-fns";
 
 const MONTHS_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -95,7 +96,7 @@ export default function RecebidoNoMesCard({ storeId }: { storeId: string }) {
           <>
             <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400">{formatBRL(data?.total ?? 0)}</div>
             <div className="text-[11px] text-muted-foreground">
-              {data?.count ?? 0} pedidos entregues · já descontadas taxas
+              {plural(data?.count ?? 0, "pedido entregue", "pedidos entregues")} · já descontadas taxas
             </div>
             {(data?.prevTotal ?? 0) > 0 ? (
               <div className={`flex items-center gap-1 text-[11px] font-bold ${momDelta >= 0 ? "text-emerald-600" : "text-destructive"}`}>

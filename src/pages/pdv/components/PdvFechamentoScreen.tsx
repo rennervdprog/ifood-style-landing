@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Lock, Loader2, Receipt, EyeOff, Eye, Scale, Check } from "lucide-react";
+import { ArrowLeft, Lock, Loader2, Receipt, EyeOff, Scale, Check } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,20 +37,28 @@ interface Props {
 export const PdvFechamentoScreen = ({
   currentSession, sessionSummary, closingAmount, setClosingAmount,
   saldoEsperado, turnoSangrias, turnoSuprimentos,
-  blindClose, setBlindClose, setDenominationCounts,
+  // blindClose/setBlindClose seguem na interface (o pai grava o método
+  // "blind" no fechamento), mas não há mais botão de revelar: a
+  // conferência é cega por padrão e o esperado só aparece depois que o
+  // operador confirma a contagem.
+  setDenominationCounts,
   onBack, onConfirm, loading, storeId: propStoreId,
 }: Props) => {
   const byPayment: Record<string, number> = sessionSummary?.by_payment || {};
   const diffAmount = parseBRL(closingAmount) - saldoEsperado;
   // Fase 2: fechamento de caixa exige PIN do gerente.
   const [managerGateOpen, setManagerGateOpen] = useState(false);
+  // Contagem confirmada = trava o valor contado e só então revela o
+  // esperado/diferença. Sem a trava, bastava digitar qualquer valor,
+  // ler o esperado e ajustar a contagem pra bater.
+  const [countConfirmed, setCountConfirmed] = useState(false);
   const storeId = propStoreId || currentSession?.store_id;
   const hasAmount = !!closingAmount && !Number.isNaN(parseBRL(closingAmount));
   const isOk = hasAmount && Math.abs(diffAmount) < 0.05;
   const { confirm, ConfirmDialog } = useConfirmDialog();
 
   // Passo atual do stepper (visual): 1 = contar, 2 = comparar, 3 = autorizar, 4 = pronto
-  const currentStep = managerGateOpen ? 3 : hasAmount ? 2 : 1;
+  const currentStep = managerGateOpen ? 3 : countConfirmed ? 2 : 1;
 
   const handleContinue = async () => {
     if (!closingAmount || Number.isNaN(parseBRL(closingAmount))) {
@@ -165,7 +173,7 @@ export const PdvFechamentoScreen = ({
             <div className="flex-1 pb-6">
               <p className="text-base font-bold">Quanto tem na gaveta?</p>
               <p className="text-sm text-muted-foreground mt-0.5">Conte o dinheiro e digite o valor.</p>
-              {!managerGateOpen && (
+              {!managerGateOpen && !countConfirmed && (
                 <div className="mt-3 space-y-3">
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">R$</span>
@@ -187,9 +195,21 @@ export const PdvFechamentoScreen = ({
                       if (total > 0) setClosingAmount(formatBRLDisplay(total));
                     }}
                   />
+                  <button
+                    type="button"
+                    disabled={!hasAmount}
+                    onClick={() => setCountConfirmed(true)}
+                    className="w-full h-12 rounded-2xl border-2 border-primary text-primary font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-40"
+                  >
+                    <Check className="h-4 w-4" strokeWidth={3} />
+                    Confirmar contagem
+                  </button>
+                  <p className="text-xs text-muted-foreground text-center">
+                    Depois de confirmar, o valor contado não muda mais nesta tela.
+                  </p>
                 </div>
               )}
-              {managerGateOpen && (
+              {(managerGateOpen || countConfirmed) && (
                 <p className="text-2xl font-extrabold mt-2 tabular-nums">{formatBRL(parseBRL(closingAmount))}</p>
               )}
             </div>
@@ -201,42 +221,31 @@ export const PdvFechamentoScreen = ({
             {renderStepDot(2)}
             <div className="flex-1 pb-6">
               <p className="text-base font-bold">Confere com o esperado?</p>
-              {!blindClose ? (
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  O sistema esperava <b className="text-foreground">{formatBRL(saldoEsperado)}</b>.
+              {!countConfirmed ? (
+                <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                  <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                  Conferência cega: o esperado aparece depois que você confirmar a contagem.
                 </p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                  <EyeOff className="h-3.5 w-3.5" /> Fechamento cego: o esperado está oculto.
-                </p>
+                <>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    O sistema esperava <b className="text-foreground">{formatBRL(saldoEsperado)}</b>
+                    {" "}e você contou <b className="text-foreground">{formatBRL(parseBRL(closingAmount))}</b>.
+                  </p>
+                  <div className={`mt-2.5 rounded-xl px-4 py-3 flex justify-between items-center font-bold ${
+                    isOk ? "bg-green-600/10 text-green-700 dark:text-green-400"
+                    : diffAmount > 0 ? "bg-green-600/10 text-green-700 dark:text-green-400"
+                    : "bg-red-500/10 text-red-600 dark:text-red-400"
+                  }`}>
+                    <span className="text-sm uppercase tracking-wide">
+                      {isOk ? "Conferido" : diffAmount > 0 ? "Sobra" : "Falta"}
+                    </span>
+                    <span className="text-xl font-extrabold tabular-nums">
+                      {isOk ? "—" : formatBRL(Math.abs(diffAmount))}
+                    </span>
+                  </div>
+                </>
               )}
-              {hasAmount && !blindClose && (
-                <div className={`mt-2.5 rounded-xl px-4 py-3 flex justify-between items-center font-bold ${
-                  isOk ? "bg-green-600/10 text-green-700 dark:text-green-400"
-                  : diffAmount > 0 ? "bg-green-600/10 text-green-700 dark:text-green-400"
-                  : "bg-red-500/10 text-red-600 dark:text-red-400"
-                }`}>
-                  <span className="text-sm uppercase tracking-wide">
-                    {isOk ? "Conferido" : diffAmount > 0 ? "Sobra" : "Falta"}
-                  </span>
-                  <span className="text-xl font-extrabold tabular-nums">
-                    {isOk ? "—" : formatBRL(Math.abs(diffAmount))}
-                  </span>
-                </div>
-              )}
-              {hasAmount && blindClose && (
-                <p className="text-xs text-muted-foreground font-bold mt-2">
-                  A diferença será calculada após confirmar.
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={() => setBlindClose(v => !v)}
-                className="mt-2 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
-              >
-                {blindClose ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                {blindClose ? "Mostrar valor esperado" : "Fechamento cego (anti-fraude)"}
-              </button>
             </div>
           </div>
           <div className="w-0.5 bg-border ml-6 -mt-4 mb-0 h-4" />
@@ -261,7 +270,10 @@ export const PdvFechamentoScreen = ({
           </div>
         </div>
 
-        {/* Resumo do turno (compacto) */}
+        {/* Resumo do turno (compacto) — só depois da contagem confirmada:
+            troco inicial + dinheiro por pagamento + sangrias/suprimentos
+            deixariam calcular o esperado antes de contar. */}
+        {countConfirmed && (
         <details className="mt-4 bg-card rounded-2xl border border-border">
           <summary className="p-4 text-sm font-bold flex items-center gap-2 cursor-pointer list-none">
             <Receipt className="h-4 w-4 text-primary" /> Resumo do turno
@@ -317,6 +329,7 @@ export const PdvFechamentoScreen = ({
             )}
           </div>
         </details>
+        )}
       </div>
 
       {/* CTA fixo */}
@@ -326,7 +339,7 @@ export const PdvFechamentoScreen = ({
       >
         <button
           onClick={handleContinue}
-          disabled={loading || !hasAmount}
+          disabled={loading || !hasAmount || !countConfirmed}
           className="w-full h-14 bg-primary text-white font-extrabold text-base rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-5 w-5" />}

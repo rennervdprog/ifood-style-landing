@@ -7,6 +7,7 @@ import PdvRecebidoMesCard from "@/pages/pdv/components/PdvRecebidoMesCard";
 import PdvFluxoCaixaCard from "@/pages/pdv/components/PdvFluxoCaixaCard";
 import PdvTicketMedioPdvCard from "@/pages/pdv/components/PdvTicketMedioPdvCard";
 import PdvExtratoCaixaCard from "@/pages/pdv/components/PdvExtratoCaixaCard";
+import PdvGavetaCard from "@/pages/pdv/components/PdvGavetaCard";
 
 interface Props {
   storeId: string;
@@ -46,6 +47,8 @@ export default function PdvFinanceiro({ storeId, storeName, onPayClick }: Props)
 
   return (
     <div className="p-3 sm:p-4 space-y-3 max-w-3xl mx-auto w-full">
+      {/* Gaveta do turno × saldo do mês × troco inicial, separados (item 4). */}
+      <PdvGavetaCard storeId={storeId} />
       <div className="grid gap-3 sm:grid-cols-2">
         <ValorAPagarCard storeId={storeId} onPayClick={onPayClick} />
         <PdvRecebidoMesCard storeId={storeId} />

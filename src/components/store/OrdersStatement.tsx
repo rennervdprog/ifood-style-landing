@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { Download, FileText, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { printThermalReceipt } from "@/lib/thermalPrint";
@@ -342,7 +343,7 @@ export default function OrdersStatement({ storeId, storeName }: { storeId: strin
       </div>
       {hasFilters && (
         <p className="text-[11px] text-muted-foreground mt-2">
-          Mostrando <strong className="text-foreground">{filtered.length}</strong> de {(orders || []).length} pedidos do período — resumo, relatório e CSV valem pro recorte.
+          Mostrando <strong className="text-foreground">{filtered.length}</strong> de {plural((orders || []).length, "pedido do período", "pedidos do período")} — resumo, relatório e CSV valem pro recorte.
         </p>
       )}
 

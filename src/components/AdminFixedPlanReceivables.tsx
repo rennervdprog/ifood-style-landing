@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Crown, Truck, Wallet, AlertCircle, Calendar } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
+import { getPlanBillingDisplay } from "@/lib/planBillingDisplay";
 
 /**
  * Painel exclusivo do admin: mostra quanto a plataforma tem a receber
@@ -169,7 +170,15 @@ const AdminFixedPlanReceivables = () => {
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground mt-2">
                 <span className="flex items-center gap-1">
-                  <Calendar className="w-3 h-3" /> Próx. cobrança: <strong>{formatDate(row.next_billing_date)}</strong>
+                  <Calendar className="w-3 h-3" />{" "}
+                  {/* Em teste, não mostrar o next_billing_date cru (~+30d). */}
+                  <strong>
+                    {getPlanBillingDisplay({
+                      trialEndsAt: row.trial_ends_at,
+                      nextBillingDate: row.next_billing_date,
+                      monthlyFee: row.monthly,
+                    }).headline}
+                  </strong>
                 </span>
                 {row.last_billed_at && (
                   <span>Última: {formatDate(row.last_billed_at)}</span>

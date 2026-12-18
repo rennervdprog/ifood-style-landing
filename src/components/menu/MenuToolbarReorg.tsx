@@ -31,6 +31,7 @@ interface MenuToolbarProps {
   onOpenDailyMenu: () => void;
   onOpenSectionManage: () => void;
   disableDailyMenu?: boolean;
+  isPdvOnlyStore?: boolean;
 }
 
 const PRIMARY_FILTERS: { id: ProductFilter; label: string }[] = [
@@ -53,6 +54,7 @@ export const MenuToolbarReorg = ({
   onOpenDailyMenu,
   onOpenSectionManage,
   disableDailyMenu,
+  isPdvOnlyStore,
 }: MenuToolbarProps) => (
   <div className="sticky top-0 z-20 -mx-2 border-b border-border bg-background/95 px-2 py-3 backdrop-blur">
     <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -88,7 +90,7 @@ export const MenuToolbarReorg = ({
         <button onClick={onToggleSelectionMode} className={cn("hidden h-10 items-center gap-2 border px-3 text-xs font-bold sm:inline-flex", selectionMode ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted")}>
           <CheckSquare className="h-4 w-4" /> Selecionar vários
         </button>
-        <button onClick={onOpenImport} className="inline-flex h-10 items-center gap-2 border border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-muted" title="Importar cardápio (CSV)">
+        <button onClick={onOpenImport} className="inline-flex h-10 items-center gap-2 border border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-muted" title={isPdvOnlyStore ? "Importar produtos (CSV)" : "Importar cardápio (CSV)"}>
           <Upload className="h-4 w-4" /><span className="hidden md:inline">Importar CSV</span>
         </button>
         {!disableDailyMenu && (

@@ -306,7 +306,14 @@ export const ProductFormInline = ({ initial, onSave, onCancel, storeCategory, st
         />
       )}
 
-      {/* Vender por peso agora é exclusivo do PDV — criar pela tela do PDV (botão "Novo produto por peso"). */}
+      {/* Por peso: criar é na tela do PDV ("Novo produto por peso"); aqui
+          só aparece para quem JÁ é por peso, para editar o preço do kg. */}
+      {!!(form.metadata as any)?.sold_by_weight && (
+        <WeightToggleField
+          metadata={form.metadata || {}}
+          onChange={(metadata) => setForm((p) => ({ ...p, metadata }))}
+        />
+      )}
 
       {/* Somente PDV (F1): aparece so no caixa, some da loja online e dos apps */}
       <div className="bg-muted/50 rounded-lg p-3 space-y-2">
@@ -360,7 +367,7 @@ export const ProductFormInline = ({ initial, onSave, onCancel, storeCategory, st
                   {(form.metadata as any).current_stock} <span className="text-sm font-normal">unidades</span>
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Para ajustar, use a aba <strong>Estoque</strong> no menu Cardápio
+                  Para ajustar, use a aba <strong>Estoque</strong>
                 </p>
               </div>
             ) : (
@@ -519,7 +526,7 @@ const ProductCardImpl = (props: ProductCardProps) => {
               <span className="text-[10px] font-bold uppercase bg-muted text-muted-foreground px-1.5 py-0.5 rounded">Pausado</span>
             )}
             {(product.metadata as any)?.pdv_only && (
-              <span className="text-[10px] font-bold uppercase bg-primary/10 text-primary px-1.5 py-0.5 rounded">Somente PDV</span>
+              <span className="text-[10px] font-bold uppercase bg-primary text-primary-foreground px-1.5 py-0.5 rounded">Somente PDV</span>
             )}
             {isOOS && product.is_available && (
               <span className="text-[10px] font-bold uppercase bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded">Esgotado</span>
@@ -527,7 +534,11 @@ const ProductCardImpl = (props: ProductCardProps) => {
           </div>
           {product.description && <p className="text-xs text-muted-foreground line-clamp-2">{product.description}</p>}
           <div className="flex items-center justify-between mt-1">
-            <span className="text-sm font-black text-primary">{formatBRL(Number(product.price))}</span>
+            <span className="text-sm font-black text-primary">
+              {(product as any).sold_by_weight || (product.metadata as any)?.sold_by_weight
+                ? `${formatBRL(Number((product as any).price_per_kg ?? (product.metadata as any)?.price_per_kg ?? product.price))}/kg`
+                : formatBRL(Number(product.price))}
+            </span>
             <div className="flex items-center gap-0.5 flex-shrink-0">
               <button onClick={onEdit} className="p-2 rounded-lg hover:bg-muted transition-colors" title="Editar">
                 <Edit2 className="h-4 w-4 text-foreground" />
