@@ -208,7 +208,7 @@ const PizzaSizesCatalogManager = ({ storeId }: Props) => {
         <p className="text-[11px] text-foreground/80 leading-relaxed">
           Define os <b>tamanhos</b> uma vez na loja e uma <b>tabela de preços por categoria de sabor</b>
           (Tradicional, Especial, Premium...). Cada novo sabor só escolhe a categoria — o preço sai automático.
-          É o padrão que iFood, Anota AI e Goomer usam.
+          É o padrão dos cardápios profissionais de pizzaria.
         </p>
         {!catalogReady && (
           <button
