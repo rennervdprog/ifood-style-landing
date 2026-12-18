@@ -92,7 +92,7 @@ describe("PDV Fase 3 (f) — rótulos unificados", () => {
     expect(setMovReason).toHaveBeenCalledWith("retirada_dono");
   });
 
-  it("topbar conta pedidos ('3 pedidos'), nunca '3 vendas'", () => {
+  it("topbar conta vendas ('3 vendas') — balcão não é pedido", () => {
     render(
       <MemoryRouter>
         <PdvTopbar
@@ -109,7 +109,7 @@ describe("PDV Fase 3 (f) — rótulos unificados", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/3 pedidos/)).toBeInTheDocument();
-    expect(screen.queryByText(/3 vendas/)).not.toBeInTheDocument();
+    expect(screen.getByText(/3 vendas/)).toBeInTheDocument();
+    expect(screen.queryByText(/3 pedidos/)).not.toBeInTheDocument();
   });
 });

@@ -92,11 +92,26 @@ const getDateRange = (period: Period, custom?: { start: string; end: string }) =
 };
 
 /** Badge de variação % vs período anterior (verde = alta, vermelho = queda). */
-function VariationBadge({ current, previous }: { current: number; previous: number }) {
-  if (!previous || previous <= 0) return null;
-  const pct = ((current - previous) / previous) * 100;
+export function VariationBadge({ current, previous, formatDelta }: {
+  current: number;
+  previous: number;
+  formatDelta?: (delta: number) => string;
+}) {
+  // Período anterior zerado: aviso claro, nunca divisão por zero nem % inventado.
+  if (!previous || previous <= 0) {
+    return (
+      <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+        sem dados no período anterior
+      </span>
+    );
+  }
+  const delta = current - previous;
+  const pct = (delta / previous) * 100;
   const up = pct >= 0;
   const Icon = up ? TrendingUp : TrendingDown;
+  const deltaLabel = formatDelta
+    ? formatDelta(Math.abs(delta))
+    : Math.abs(delta).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
   return (
     <span
       className={`inline-flex items-center gap-0.5 text-xs font-black px-1.5 py-0.5 rounded-full tabular-nums ${
@@ -107,7 +122,7 @@ function VariationBadge({ current, previous }: { current: number; previous: numb
       title={`Período anterior: ${previous.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`}
     >
       <Icon className="h-2.5 w-2.5" />
-      {Math.abs(pct).toFixed(1)}%
+      {up ? "+" : "−"}{deltaLabel} ({Math.abs(pct).toFixed(1)}%)
     </span>
   );
 }
@@ -585,7 +600,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         lines.push(`${String(hour).padStart(2, "0")}:00;${count}`);
       });
       if (stats.peakHour) {
-        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${plural(stats.peakHour.count, "pedido")})`);
+        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${plural(stats.peakHour.count, "venda")})`);
       }
     }
     const csv = "\uFEFF" + lines.join("\n");
@@ -762,7 +777,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Faturamento</p>
                   {!sessionId && (
                     <span className="ml-auto">
-                      <VariationBadge current={stats.totalSales} previous={prevData?.total ?? 0} />
+                      <VariationBadge current={stats.totalSales} previous={prevData?.total ?? 0} formatDelta={(d) => formatBRL(d)} />
                     </span>
                   )}
                 </div>
@@ -781,12 +796,12 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Valor médio por venda</p>
                   {!sessionId && (
                     <span className="ml-auto">
-                      <VariationBadge current={stats.avgTicket} previous={prevData?.avg ?? 0} />
+                      <VariationBadge current={stats.avgTicket} previous={prevData?.avg ?? 0} formatDelta={(d) => formatBRL(d)} />
                     </span>
                   )}
                 </div>
                 <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.avgTicket)}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">por venda (ticket médio)</p>
+                <p className="text-xs text-muted-foreground mt-0.5">por venda</p>
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
@@ -938,7 +953,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   <Clock className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Horário de Pico</h3>
                   <span className="text-xs bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full ml-auto tabular-nums">
-                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {plural(stats.peakHour.count, "pedido")}
+                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {plural(stats.peakHour.count, "venda")}
                   </span>
                 </div>
                 <div className="h-36">

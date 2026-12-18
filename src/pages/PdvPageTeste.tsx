@@ -1288,7 +1288,7 @@ const PdvPageTeste = () => {
         </header>
         <div className="flex-1 overflow-y-auto">
           {noSessionView === "estoque" ? (
-            <StockTab storeId={store.id} />
+            <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
           ) : (
             <PdvFinanceiro storeId={store.id} storeName={store.name || ""} onPayClick={pdvAccess.source === "pdv_only" ? () => { setNoSessionView(null); setPlanNoSession(true); } : undefined} />
           )}
@@ -1496,7 +1496,7 @@ const PdvPageTeste = () => {
         <Scale className="h-5 w-5 text-muted-foreground shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-black text-foreground leading-tight">Novo produto por peso</p>
-          <p className="text-xs text-muted-foreground leading-tight">Exclusivo do PDV · não vai pro cardápio</p>
+          <p className="text-xs text-muted-foreground leading-tight">Exclusivo do PDV · não aparece na loja online</p>
         </div>
         <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
       </button>
@@ -1601,6 +1601,7 @@ const PdvPageTeste = () => {
           setTab(t);
         }}
         showMeuPlano={pdvAccess.source === "pdv_only"}
+        isPdvOnlyStore={pdvAccess.source === "pdv_only"}
       />
 
       {/* ── HISTÓRICO ── */}
@@ -1677,7 +1678,7 @@ const PdvPageTeste = () => {
       {/* ── ESTOQUE ── */}
       {tab === "estoque" && store?.id && (
         <div className="flex-1 overflow-y-auto">
-          <StockTab storeId={store.id} />
+          <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
         </div>
       )}
 
@@ -2213,8 +2214,8 @@ const PdvPageTeste = () => {
       <button
         type="button"
         onClick={() => navigate("/admin/cardapio")}
-        title="Gerenciar cardápio"
-        aria-label="Gerenciar cardápio"
+        title={pdvAccess.source === "pdv_only" ? "Gerenciar produtos" : "Gerenciar cardápio"}
+        aria-label={pdvAccess.source === "pdv_only" ? "Gerenciar produtos" : "Gerenciar cardápio"}
         className="hidden md:flex fixed bottom-4 right-4 z-40 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all items-center justify-center border-2 border-background"
       >
         <Plus className="h-6 w-6" />
