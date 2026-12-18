@@ -163,5 +163,8 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.pdv_record_movement(jsonb) FROM PUBLIC;
+-- Item 4 (18/12): os default privileges do Supabase concedem EXECUTE a
+-- anon na criacao; REVOKE FROM PUBLIC nao remove esse grant explicito.
+REVOKE EXECUTE ON FUNCTION public.pdv_record_movement(jsonb) FROM anon;
 GRANT EXECUTE ON FUNCTION public.pdv_record_movement(jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.pdv_record_movement(jsonb) TO service_role;
