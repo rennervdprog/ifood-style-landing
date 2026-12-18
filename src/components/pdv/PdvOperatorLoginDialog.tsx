@@ -13,8 +13,9 @@ interface Props {
   /**
    * Chamado após o PIN ser validado no servidor. O 2º argumento é o PIN
    * digitado, entregue só nesta chamada para que o chamador o revalide
-   * no servidor dentro da ação autorizada (A3: fechamento) — nunca é
-   * guardado em estado, storage ou log.
+   * no servidor dentro da ação autorizada (A3: fechamento; A2: sangria
+   * via `pdv_record_movement`) — nunca é guardado em estado, storage
+   * ou log. Chamadores que não precisam do PIN ignoram o 2º argumento.
    */
   onLogin: (op: PdvOperator, pin?: string) => void;
   /**
@@ -31,7 +32,9 @@ interface Props {
  * Dialog de login por PIN do operador do PDV.
  * - Lista operadores ativos; ao selecionar, mostra teclado numérico.
  * - Se não há operadores, permite criar o primeiro inline (dono da loja).
- * - Nunca guarda o PIN em memória além do submit.
+ * - Nunca guarda o PIN em memória além do submit: o PIN verificado é
+ *   devolvido ao chamador (2º arg de onLogin) só para ser reapresentado
+ *   a uma RPC no mesmo gesto — nunca persistido em state ou storage.
  */
 
 /* ── Fase 3: bloqueio após 5 PINs errados (15 min) ── */
