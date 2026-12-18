@@ -69,6 +69,31 @@ export function calcPdvTurnoResumo(
   };
 }
 
+/**
+ * Ids de pedidos cancelados de um turno — união das duas fontes que o front
+ * já usa: (a) movimento type='cancellation' em pdv_movements (o que o PDV
+ * ao vivo lê) e (b) orders.status='cancelado' (o que o Histórico lê).
+ *
+ * D2: a definição de pdv_cancel_sale não existe no repo (só a chamada e um
+ * REVOKE) e o corpo deployado só pode ser lido com o banco de volta
+ * (Fase 5/P1). Enquanto não se prova que a RPC insere o movimento, a união
+ * garante que a venda cancelada some dos totais do turno qualquer que seja
+ * a fonte que existir no banco.
+ */
+export function getCanceledOrderIds(
+  movements: any[],
+  orders?: Array<{ id: string; status?: string | null }> | null
+): Set<string> {
+  const ids = new Set<string>();
+  (movements ?? []).forEach((m: any) => {
+    if (m?.type === "cancellation" && m?.order_id) ids.add(m.order_id as string);
+  });
+  (orders ?? []).forEach((o) => {
+    if (o?.status === "cancelado" && o?.id) ids.add(o.id);
+  });
+  return ids;
+}
+
 /** Linha de sessão de caixa pelo id. */
 export function usePdvSession(sessionId?: string | null) {
   return useQuery({
