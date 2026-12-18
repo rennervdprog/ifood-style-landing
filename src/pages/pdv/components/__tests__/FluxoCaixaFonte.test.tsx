@@ -18,7 +18,9 @@ import FluxoCaixaPanel from "@/components/finance/FluxoCaixaPanel";
 
 const TABLE_ROWS: Record<string, unknown[]> = {
   pdv_movements: [
-    { type: "sale", amount: 100 },
+    // D3 (#861): a venda só conta com o pedido finalizado do balcão
+    // (join orders) — fixture acompanha o formato que o banco devolve.
+    { type: "sale", amount: 100, orders: { status: "finalizado", order_source: "pdv" } },
     { type: "sangria", amount: 20 },
     { type: "suprimento", amount: 10 },
   ],
