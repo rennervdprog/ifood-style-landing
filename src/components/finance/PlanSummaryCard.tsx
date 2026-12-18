@@ -76,7 +76,7 @@ export default function PlanSummaryCard({ storeId }: Props) {
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <Row icon={<Calendar className="h-3.5 w-3.5" />} label={inTrial ? "Depois do teste" : "Mensalidade"} value={Number(plan.monthly_fee) > 0 ? `${formatBRL(Number(plan.monthly_fee))}/mês` : "Grátis"} />
-          {Number(plan.commission_rate) > 0 && (
+          {(plan.plan_type as string) !== "pdv_only" && Number(plan.commission_rate) > 0 && (
             <Row icon={<Percent className="h-3.5 w-3.5" />} label="Comissão" value={`${Number(plan.commission_rate)}% por pedido`} />
           )}
           {showDelivery && (

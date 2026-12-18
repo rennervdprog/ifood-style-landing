@@ -50,6 +50,7 @@ import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   storeId: string;
+  isPdvOnlyStore?: boolean;
 }
 
 interface StockItem {
@@ -61,6 +62,8 @@ interface StockItem {
   min_quantity: number;
   track_stock: boolean;
   unit: string;
+  barcode?: string | null;
+  internal_code?: string | null;
   is_ingredient?: boolean;
 }
 
@@ -73,7 +76,7 @@ const MOVEMENT_LABELS: Record<string, string> = {
   return: "Devolução",
 };
 
-export default function StockTab({ storeId }: Props) {
+export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showOnlyLow, setShowOnlyLow] = useState(false);
@@ -101,7 +104,7 @@ export default function StockTab({ storeId }: Props) {
     queryFn: async () => {
       const { data: products } = await supabase
         .from("products")
-        .select("id, name, price, image_url")
+        .select("id, name, price, image_url, barcode, internal_code, metadata")
         .eq("store_id", storeId)
         .eq("is_available", true)
         .order("name");
@@ -121,6 +124,8 @@ export default function StockTab({ storeId }: Props) {
           min_quantity: s ? Number(s.min_quantity) : 0,
           track_stock: s ? s.track_stock : false,
           unit: s?.unit || "un",
+          barcode: p.barcode ?? null,
+          internal_code: p.internal_code ?? p.metadata?.internal_code ?? null,
         } as StockItem;
       });
     },
@@ -133,7 +138,7 @@ export default function StockTab({ storeId }: Props) {
     queryFn: async () => {
       const { data: prods } = await supabase
         .from("products")
-        .select("id, name, price, image_url, metadata")
+        .select("id, name, price, image_url, barcode, internal_code, metadata")
         .eq("store_id", storeId)
         .order("name");
       const { data: stocks } = await supabase
@@ -154,6 +159,8 @@ export default function StockTab({ storeId }: Props) {
             min_quantity: s ? Number(s.min_quantity) : 0,
             track_stock: s ? s.track_stock : false,
             unit: s?.unit || "un",
+            barcode: p.barcode ?? null,
+            internal_code: p.internal_code ?? p.metadata?.internal_code ?? null,
             is_ingredient: true,
           } as StockItem;
         });
@@ -335,9 +342,20 @@ export default function StockTab({ storeId }: Props) {
     onError: (e: any) => toast.error(pdvErrorMessage(e)),
   });
 
+  // Busca por nome (parcial), código de barras (EAN) e código interno —
+  // mesmo critério da venda e da lista de produtos.
+  const matchesSearch = (item: StockItem) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    if (item.product_name.toLowerCase().includes(q)) return true;
+    const digits = q.replace(/\D/g, "");
+    const codeMatch = (code?: string | null) =>
+      !!code && (code.toLowerCase().includes(q) || (!!digits && code.replace(/\D/g, "").includes(digits)));
+    return codeMatch(item.barcode) || codeMatch(item.internal_code);
+  };
+
   const filtered = items.filter((item) => {
-    if (search && !item.product_name.toLowerCase().includes(search.toLowerCase()))
-      return false;
+    if (!matchesSearch(item)) return false;
     if (showOnlyLow) {
       // Usa a mesma lógica do RPC: track ativo E quantidade <= mínimo
       return item.track_stock && Number(item.quantity) <= Number(item.min_quantity);
@@ -348,9 +366,7 @@ export default function StockTab({ storeId }: Props) {
   const trackedItems = items.filter((i) => i.track_stock);
   const notTracked = items.filter((i) => !i.track_stock);
   const trackedInsumos = insumos.filter((i) => i.track_stock);
-  const insumosFiltrados = insumos.filter(
-    (i) => !search || i.product_name.toLowerCase().includes(search.toLowerCase()),
-  );
+  const insumosFiltrados = insumos.filter(matchesSearch);
 
   // KPIs do estoque (produtos controlados + insumos)
   const allTracked = [...trackedItems, ...trackedInsumos];
@@ -696,7 +712,7 @@ export default function StockTab({ storeId }: Props) {
           Insumos — só estoque ({insumosFiltrados.length})
         </h3>
         <p className="text-xs text-muted-foreground mb-2">
-          Arroz, feijão, óleo… não aparecem no cardápio nem pra clientes. São os ingredientes das fichas técnicas. É dos insumos que a ficha técnica baixa o estoque a cada venda.
+          {isPdvOnlyStore ? "Arroz, feijão, óleo… não aparecem na loja online nem pra clientes." : "Arroz, feijão, óleo… não aparecem no cardápio nem pra clientes."} São os ingredientes das fichas técnicas. É dos insumos que a ficha técnica baixa o estoque a cada venda.
         </p>
         {insumosFiltrados.length > 0 && (
           <div className="space-y-2">
@@ -861,7 +877,7 @@ export default function StockTab({ storeId }: Props) {
           </p>
           <p className="text-xs text-muted-foreground mt-1">
             {items.length === 0
-              ? "Cadastre produtos no cardápio para controlar o estoque"
+              ? isPdvOnlyStore ? "Cadastre produtos para controlar o estoque" : "Cadastre produtos no cardápio para controlar o estoque"
               : "Tente buscar por outro nome ou código"}
           </p>
         </div>

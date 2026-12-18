@@ -39,7 +39,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore
     { id: "cardapio" as PdvTab, label: isPdvOnlyStore ? "Produtos" : "Cardápio", icon: UtensilsCrossed, href: "/admin/cardapio" },
     // Item 2.15: o KDS era órfão — zero links no app, só por URL digitada.
     // Mesmo padrão do item acima: não é aba do PDV, carrega `href` e navega.
-    { id: "kds" as PdvTab, label: "Cozinha (KDS)", icon: ChefHat, href: "/admin/pdv/kds" },
+    ...(isPdvOnlyStore ? [] : [{ id: "kds" as PdvTab, label: "Cozinha (KDS)", icon: ChefHat, href: "/admin/pdv/kds" }]),
     { id: "turnos", label: "Turnos", icon: Receipt },
     { id: "estoque" as PdvTab, label: "Estoque", icon: Package },
     { id: "financeiro" as PdvTab, label: "Financeiro", icon: Wallet },
@@ -68,7 +68,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore
         className="md:hidden shrink-0 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5">
-          {PRIMARY.map(({ id, label, icon: Icon }) => {
+          {(isPdvOnlyStore ? PRIMARY.map((t) => t.id === "mesas" ? { id: "estoque" as PdvTab, label: "Estoque", icon: Package } : t) : PRIMARY).map(({ id, label, icon: Icon }) => {
             const active = tab === id;
             return (
               <button

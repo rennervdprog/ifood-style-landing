@@ -8,6 +8,8 @@ interface Props {
   /** Mostra as abas "Meu Plano" e "Configurações" (apenas lojas PDV Only,
    *  que não têm acesso ao painel `/admin` completo). */
   showMeuPlano?: boolean;
+  /** Somente PDV: sem Mesas nem Cozinha (KDS) — linguagem de restaurante. */
+  isPdvOnlyStore?: boolean;
 }
 
 const BASE_TABS: { id: PdvTab; label: string; icon: any }[] = [
@@ -22,15 +24,16 @@ const BASE_TABS: { id: PdvTab; label: string; icon: any }[] = [
   { id: "auditoria" as PdvTab, label: "Auditoria", icon: FileText },
 ];
 
-export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
+export const PdvTabs = ({ tab, onChange, showMeuPlano, isPdvOnlyStore }: Props) => {
   const navigate = useNavigate();
+  const baseTabs = isPdvOnlyStore ? BASE_TABS.filter((t) => t.id !== "mesas") : BASE_TABS;
   const tabs = showMeuPlano
     ? [
-        ...BASE_TABS,
+        ...baseTabs,
         { id: "meu_plano" as PdvTab, label: "Meu Plano", icon: CreditCard },
         { id: "configuracoes" as PdvTab, label: "Configurações", icon: Settings },
       ]
-    : BASE_TABS;
+    : baseTabs;
   return (
   <div
     role="tablist"
@@ -56,6 +59,7 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
     {/* KDS não é uma aba do PDV (PdvTab) — é a rota /admin/pdv/kds.
         Item 2.15: antes só chegava lá digitando a URL; o botão navega
         em vez de trocar de aba, mesmo padrão do "Cardápio" no mobile. */}
+    {!isPdvOnlyStore && (<>
     <span className="w-px self-stretch my-2 bg-border shrink-0" aria-hidden="true" />
     <button
       type="button"
@@ -66,6 +70,7 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano }: Props) => {
     >
       <ChefHat className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Cozinha</span>
     </button>
+    </>)}
   </div>
   );
 };

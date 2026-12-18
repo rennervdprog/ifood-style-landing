@@ -105,8 +105,8 @@ export const PdvTopbar = ({
       <div className="flex-1 min-w-0">
         <span className="block text-xs font-bold text-foreground truncate">{storeName}</span>
         <span className="text-xs text-emerald-500 font-semibold ml-2 hidden sm:inline">
-          ● {plural(turnoVendasCount, "pedido")} · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
-          {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Ticket médio <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}
+          ● {plural(turnoVendasCount, "venda")} · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
+          {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Valor médio por venda <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}
         </span>
       </div>
 
