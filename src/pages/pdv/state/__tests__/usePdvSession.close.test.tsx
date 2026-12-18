@@ -62,7 +62,6 @@ function Harness({ pin = "1234" }: { pin?: string }) {
         onClick={async () => {
           const ok = await closeSession({
             countedAmount: 150,
-            expectedAmount: 140,
             blindClose: false,
             denominationCounts: {},
             managerPin: pin,
@@ -100,7 +99,7 @@ describe("usePdvSession.closeSession — fechamento por RPC com PIN (A3)", () =>
       _store_id: "store-a3",
       _pin: "1234",
       _counted_amount: 150,
-      _expected_amount: 140,
+      // Bloco 4 M2: sem _expected_amount — o servidor recalcula.
       _closing_method: "open",
       _denomination_count: null,
     });
