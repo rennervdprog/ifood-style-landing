@@ -74,7 +74,7 @@ export default function SnackBarComboBuilderDialog({ combo, storeId, onClose, on
         <div className="sticky top-0 bg-background border-b border-border px-4 py-3 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-black">{combo.name}</h3>
-            <p className="text-[11px] text-primary font-bold">{formatBRL(Number(combo.price))}</p>
+            <p className="text-sm text-primary font-bold">{formatBRL(Number(combo.price))}</p>
           </div>
           <button onClick={onClose} className="p-1.5 rounded hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>

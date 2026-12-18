@@ -1,4 +1,6 @@
 import { Route, Navigate } from "react-router-dom";
+import { RouteMeta } from "@/routes/meta";
+import { ROUTES } from "@/routes/manifest";
 import {
   AuthPage,
   PartnerLogin,
@@ -15,7 +17,7 @@ export const authRoutes = (
     <Route path="/parceiro" element={<PartnerOnboarding />} />
     <Route path="/parceiro/login" element={<Navigate to="/portal-parceiro" replace />} />
     <Route path="/cadastro-entregador" element={<Navigate to="/cadastro-motoboy-loja" replace />} />
-    <Route path="/cadastro-lojista" element={<CadastroLojista />} />
+    <Route path="/cadastro-lojista" element={<><RouteMeta path={ROUTES.lojista.cadastroLojista} /><CadastroLojista /></>} />
     <Route path="/cadastro-motoboy-loja" element={<CadastroMotoboyLoja />} />
     {/* /convite-rede/:code — aceite do convite de gerente de subloja (Fase 2) */}
     <Route path="/convite-rede/:code" element={<ConviteRede />} />

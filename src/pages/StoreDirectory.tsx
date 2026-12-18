@@ -327,7 +327,8 @@ const StoreDirectory = () => {
   }
 
   // F4: sem numeros inventados — enquanto a contagem viva nao chega (ou
-  // se a consulta falhar), selo e faixa mostram placeholder neutro.
+  // se a consulta falhar), o selo usa texto neutro e a faixa de estatisticas
+  // simplesmente nao aparece. Nada de "— lojas ativas / — cidades".
   const storesCount = liveStats?.stores;
   const citiesCount = liveStats?.cities;
   const essential = PLANS.fixed;
@@ -354,7 +355,9 @@ const StoreDirectory = () => {
           </div>
         </section>
 
-        <section className="border-y border-border bg-card px-5 py-6 md:px-6 md:py-8"><div className="mx-auto grid max-w-6xl grid-cols-3 divide-x divide-border"><Metric value={liveStats ? `${storesCount}+` : "—"} label="lojas ativas" /><Metric value={liveStats ? String(citiesCount) : "—"} label="cidades" /><Metric value="0%" label="comissão por pedido" /></div></section>
+        {liveStats && (
+          <section className="border-y border-border bg-card px-5 py-6 md:px-6 md:py-8"><div className="mx-auto grid max-w-6xl grid-cols-3 divide-x divide-border"><Metric value={`${storesCount}+`} label="lojas ativas" /><Metric value={String(citiesCount)} label="cidades" /><Metric value="0%" label="comissão por pedido" /></div></section>
+        )}
 
         <section className="px-5 py-12 md:px-6 md:py-16"><div className="mx-auto max-w-6xl"><div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card md:grid-cols-6">{SEGMENTS.map(({ icon: Icon, title }) => <div key={title} className="flex flex-col items-center gap-2 px-2 py-4 text-center md:py-5"><Icon className="h-5 w-5 text-primary" /><span className="text-[10px] font-black md:text-xs">{title}</span></div>)}</div></div></section>
 

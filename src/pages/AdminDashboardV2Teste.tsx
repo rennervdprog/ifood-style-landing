@@ -90,6 +90,7 @@ import { REPASSE_RULES } from "@/lib/repasseRules";
 import { useAttendantRequests } from "./admin/useAttendantRequests";
 import { useRepassePending } from "./admin/useRepassePending";
 import TrialExpiredGuard from "@/components/TrialExpiredGuard";
+import TrialCountdownBanner from "@/components/TrialCountdownBanner";
 import {
   ALERT_SOUND_URL,
   CASH_REGISTER_SOUND_URL,
@@ -1805,6 +1806,7 @@ const AdminDashboardTeste = () => {
 
   return (
     <TrialExpiredGuard storePlan={storePlan} storeId={store?.id || ""}>
+    <TrialCountdownBanner storePlan={storePlan} storeId={store?.id || ""} />
     <div className="min-h-screen bg-background flex native-app">
       <SimulationBanner />
 
@@ -2160,7 +2162,7 @@ const AdminDashboardTeste = () => {
               />
               </Suspense>
               </ErrorBoundary>
-              {store?.plan_type !== "pdv_only" && (
+              {(store as any)?.plan_type !== "pdv_only" && (
                 <Suspense fallback={null}>
                   <ManualOrderFlow
                     open={manualFlowOpen}

@@ -6,6 +6,8 @@ import { Search, ArrowRight, Rocket, Bike, TrendingUp } from "lucide-react";
 import NewsletterSignup from "@/components/blog/NewsletterSignup";
 import { BlogCard, BlogCover, blogCategoryStyle, formatBlogDate } from "@/components/blog/BlogCover";
 import { supabase } from "@/integrations/supabase/client";
+import EmptyState from "@/components/EmptyState";
+import { withQueryTimeout } from "@/lib/queryTimeout";
 
 interface BlogPost {
   id: string;
@@ -64,26 +66,43 @@ function fmtDate(s: string | null) {
 export default function BlogIndex() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [q, setQ] = useState("");
   const [activeCat, setActiveCat] = useState<string>("Todos");
   const [journey, setJourney] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      const { data } = await (supabase as any)
-        .from("blog_posts")
-        .select(
-          "id, slug, title, excerpt, cover_url, author, published_at, tags, category, reading_minutes, featured"
-        )
-        .eq("published", true)
-        .lte("published_at", new Date().toISOString())
-        .order("featured", { ascending: false })
-        .order("published_at", { ascending: false })
-        .limit(50);
-      setPosts((data as BlogPost[]) || []);
-      setLoading(false);
+      setLoading(true);
+      setLoadError(false);
+      try {
+        const { data, error } = await withQueryTimeout(async () =>
+          (supabase as any)
+            .from("blog_posts")
+            .select(
+              "id, slug, title, excerpt, cover_url, author, published_at, tags, category, reading_minutes, featured"
+            )
+            .eq("published", true)
+            .lte("published_at", new Date().toISOString())
+            .order("featured", { ascending: false })
+            .order("published_at", { ascending: false })
+            .limit(50),
+        );
+        if (error) throw error;
+        if (!cancelled) setPosts((data as BlogPost[]) || []);
+      } catch {
+        if (!cancelled) {
+          setPosts([]);
+          setLoadError(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     })();
-  }, []);
+    return () => { cancelled = true; };
+  }, [loadAttempt]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -168,16 +187,16 @@ export default function BlogIndex() {
   return (
     <>
       <Helmet>
-        <title>Blog ItaSuper — delivery, lojistas e Itatinga</title>
+        <title>Blog ItaSuper — gestão, PDV e delivery para lojistas</title>
         <meta
           name="description"
-          content="Guias, comparativos e dicas para restaurantes, lanchonetes e mercados venderem mais no delivery em Itatinga e região."
+          content="Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery."
         />
         <link rel="canonical" href={`${SITE_URL}/blog`} />
         <meta property="og:title" content="Blog ItaSuper" />
         <meta
           property="og:description"
-          content="Guias, comparativos e dicas para vender mais no delivery."
+          content="Guias e dicas para organizar caixa, vendas e delivery da sua loja."
         />
         <meta property="og:url" content={`${SITE_URL}/blog`} />
         <meta property="og:type" content="website" />
@@ -270,6 +289,13 @@ export default function BlogIndex() {
                 </div>
               ))}
             </div>
+          ) : loadError ? (
+            <EmptyState
+              title="Não foi possível carregar os artigos"
+              description="A conexão com o ItaSuper falhou ou demorou demais. Os artigos não sumiram — tente de novo em instantes."
+              actionLabel="Tentar de novo"
+              onAction={() => setLoadAttempt((attempt) => attempt + 1)}
+            />
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-10 text-center">
               <p className="text-muted-foreground">

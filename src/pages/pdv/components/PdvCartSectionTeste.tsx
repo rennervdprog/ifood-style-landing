@@ -134,7 +134,7 @@ export const PdvCartSectionTeste = ({
   return (
   <div className={mobileScroll ? "flex flex-col min-h-0 overflow-visible" : "flex flex-col h-full min-h-0 overflow-hidden"}>
     {/* Cabeçalho */}
-    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-amber-500/40 bg-amber-500/5" : "border-border"}`}>
+    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-primary/40" : "border-border"}`}>
       <div className="flex items-center justify-between">
         <PdvTableSelector
           storeId={storeId}
@@ -151,14 +151,14 @@ export const PdvCartSectionTeste = ({
               selecionada — sem ele, a mesa ocupada só pela seleção ficava presa. */}
           {(!cartEmpty || selectedTabId) && (
             <button onClick={handleClearSale} aria-label="Limpar venda" title="Limpar venda (ESC)"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
+              className="min-w-11 min-h-11 flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
               <RotateCcw className="h-4 w-4 text-muted-foreground" />
             </button>
           )}
         </div>
       </div>
       {inTabMode && (
-        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1.5 font-semibold">
+        <p className="text-xs text-primary mt-1.5 font-semibold">
           Modo comanda — itens serão acumulados sem cobrar.
         </p>
       )}
@@ -176,7 +176,7 @@ export const PdvCartSectionTeste = ({
       ) : cart.map((item, idx) => (
         <div key={`${item.id}__${(item.addons||[]).map(a=>a.name).join(",")}__${item.metadata?.weight_grams ?? ""}__${idx}`} className="px-2.5 py-2 rounded-xl hover:bg-muted/30 group transition-colors">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0">
               <span className="text-xs font-black text-primary">
                 {item.metadata?.weight_grams
                   ? `${item.metadata.weight_grams}g`
@@ -196,13 +196,13 @@ export const PdvCartSectionTeste = ({
                 </p>
               )}
               {item.observations && !item.metadata?.weight_grams && (
-                <p className="text-xs text-amber-600 italic truncate">"{item.observations}"</p>
+                <p className="text-xs text-muted-foreground italic truncate">"{item.observations}"</p>
               )}
             </div>
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>
             {/* removeItem(idx) — índice da linha, não do produto */}
             <button onClick={() => { setPendingRemoveIndex(idx); setGatePurpose("remove"); }} aria-label="Remover item"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0">
+              className="min-w-11 min-h-11 flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -224,11 +224,11 @@ export const PdvCartSectionTeste = ({
           <kbd className="ml-1 px-1.5 py-0.5 rounded bg-muted text-xs font-black text-muted-foreground">F3</kbd>
           <ChevronDown className={`h-3 w-3 ml-auto transition-transform ${showDiscount ? "rotate-180" : ""}`} />
         </button>
-        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+        <p className="mt-1 text-xs text-foreground">
           Acima de 10% de desconto, o sistema pede o PIN do gerente antes de aplicar.
         </p>
         {showDiscount && (
-          <div className="mt-2 rounded-xl border border-warning/30 bg-warning/10 px-2.5 py-2">
+          <div className="mt-2 rounded-xl border border-border bg-muted px-2.5 py-2">
             <p className="text-xs font-bold text-foreground">
               Acima de 10%, o PIN do gerente será pedido
             </p>

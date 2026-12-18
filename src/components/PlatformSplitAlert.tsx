@@ -167,7 +167,7 @@ const PlatformSplitAlert = ({ storeId, storeName, splitPerOrder, onGoToFinance }
 
             {/* Explicação */}
             <p className="text-xs text-muted-foreground leading-relaxed text-center">
-              Você tem <strong className="text-foreground">{formatBRL(total)}</strong> em taxas e comissões de vendas pagas fora do PIX online. Para regularizar a loja e voltar a receber pedidos, efetue o pagamento via PIX.
+              Você tem <strong className="text-foreground">{formatBRL(total)}</strong> em taxas e comissões de vendas recebidas direto pela loja. Para regularizar a loja e voltar a receber pedidos, efetue o pagamento via PIX.
             </p>
 
             {/* Detalhamento */}
@@ -229,7 +229,7 @@ const PlatformSplitAlert = ({ storeId, storeName, splitPerOrder, onGoToFinance }
                 Taxas e comissões em aberto
               </h3>
               <div className="text-[10px] text-muted-foreground mt-0.5 space-y-0.5">
-                <p>Custos operacionais de vendas pagas fora do PIX online, conforme seu plano e recursos usados.</p>
+                <p>Custos operacionais de vendas recebidas direto pela loja, conforme seu plano e recursos usados.</p>
                 <p>Regularize via PIX para manter a operação disponível.</p>
               </div>
             </div>
@@ -248,7 +248,7 @@ const PlatformSplitAlert = ({ storeId, storeName, splitPerOrder, onGoToFinance }
         <div className="rounded-xl p-3 bg-blue-500/10 border border-blue-500/20 flex items-start gap-2">
           <Banknote className="h-4 w-4 text-blue-400 shrink-0 mt-0.5" />
           <div className="text-xs font-medium text-blue-400 space-y-1">
-            <p>Vendas pagas em <strong>dinheiro, cartão na entrega ou PIX maquininha</strong> podem acumular custos operacionais aqui.</p>
+            <p>Vendas pagas em <strong>dinheiro, cartão na entrega ou Pix Direto</strong> podem acumular custos operacionais aqui.</p>
             <p>O sistema pode gerar uma cobrança PIX na <strong>segunda-feira</strong> quando o ciclo atingir <strong>{formatBRL(REPASSE_RULES.MIN_AUTO_CHARGE_BRL)}</strong>.</p>
             <p>Uma cobrança pendente por {REPASSE_RULES.SUSPENSION_DAYS} dias pode bloquear novos pedidos. Saldo de {formatBRL(REPASSE_RULES.BLOCK_THRESHOLD_BRL)} ou mais também pode bloquear a loja até a regularização.</p>
             {(Number(repasse > 0) + Number(comissao > 0) + Number(pdv > 0)) >= 1 && (

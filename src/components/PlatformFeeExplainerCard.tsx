@@ -11,7 +11,7 @@ interface Props {
 /**
  * Card permanente no Dashboard explicando a taxa de R$ X/entrega.
  * - A taxa é PAGA PELO CLIENTE (somada à taxa de entrega).
- * - A parcela da plataforma é acompanhada em vendas pagas fora do PIX online.
+ * - A parcela da plataforma é acompanhada em vendas recebidas direto pela loja.
  * - Cobrança semanal quando o ciclo atingir o mínimo vigente.
  * Estado colapsado é persistido por loja em localStorage.
  */
@@ -69,10 +69,10 @@ export default function PlatformFeeExplainerCard({ storeId, splitPerOrder }: Pro
             <strong>A taxa de {valorFmt} por entrega é paga pelo cliente</strong> — ela já vem somada à taxa de entrega no checkout.
           </p>
           <p className="text-xs text-foreground leading-relaxed">
-            Em pedidos pagos em <strong>dinheiro, cartão na entrega ou PIX maquininha</strong>, a parcela da plataforma é registrada em <strong>taxas e comissões em aberto</strong>, pois o valor é recebido diretamente pela loja.
+            Em pedidos pagos em <strong>dinheiro, cartão na entrega ou Pix Direto</strong>, a parcela da plataforma é registrada em <strong>taxas e comissões em aberto</strong>, pois o valor é recebido diretamente pela loja.
           </p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Pedidos pagos por <strong>PIX online no app</strong> seguem o fluxo automático de pagamento; a taxa operacional aplicável é tratada nesse próprio fluxo.
+            O Pix pago pelo cliente vai 100% para a loja, sem taxa. Só os R$ 0,99 da entrega ficam com a plataforma.
           </p>
 
           {/* Timeline */}

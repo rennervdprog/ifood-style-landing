@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ShoppingCart, LayoutGrid, History, BarChart3, MoreHorizontal,
   Receipt, CreditCard, Settings, X, Wallet, Package,
-  Users, FileText, UtensilsCrossed
+  Users, FileText, UtensilsCrossed, ChefHat
 } from "lucide-react";
 import type { PdvTab } from "@/pages/pdv/types";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -36,6 +36,9 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
   // Por isso o item carrega `href` e navega em vez de trocar de aba.
   const secondary: { id: PdvTab; label: string; icon: any; href?: string }[] = [
     { id: "cardapio" as PdvTab, label: "Cardápio", icon: UtensilsCrossed, href: "/admin/cardapio" },
+    // Item 2.15: o KDS era órfão — zero links no app, só por URL digitada.
+    // Mesmo padrão do "Cardápio": não é aba do PDV, carrega `href` e navega.
+    { id: "kds" as PdvTab, label: "Cozinha (KDS)", icon: ChefHat, href: "/admin/pdv/kds" },
     { id: "turnos", label: "Turnos", icon: Receipt },
     { id: "estoque" as PdvTab, label: "Estoque", icon: Package },
     { id: "financeiro" as PdvTab, label: "Financeiro", icon: Wallet },
@@ -74,15 +77,15 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
                 onClick={() => pick(id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] transition-all active:scale-95 ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-14 transition-all active:scale-95 ${
                   active ? "text-primary" : "text-muted-foreground"
                 }`}
               >
                 {active && (
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-primary" />
                 )}
-                <Icon className={`h-[22px] w-[22px] ${active ? "stroke-[2.5]" : ""}`} />
-                <span className={`text-[10px] leading-none ${active ? "font-black" : "font-semibold"}`}>
+                <Icon className={`h-6 w-6 ${active ? "stroke-[2.5]" : ""}`} />
+                <span className={`text-xs leading-none ${active ? "font-black" : "font-semibold"}`}>
                   {label}
                 </span>
               </button>
@@ -92,15 +95,15 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
             role="tab"
             aria-label="Mais opções"
             onClick={() => setMoreOpen(true)}
-            className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] transition-all active:scale-95 ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-14 transition-all active:scale-95 ${
               moreActive ? "text-primary" : "text-muted-foreground"
             }`}
           >
             {moreActive && (
               <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-primary" />
             )}
-            <MoreHorizontal className="h-[22px] w-[22px]" />
-            <span className={`text-[10px] leading-none ${moreActive ? "font-black" : "font-semibold"}`}>
+            <MoreHorizontal className="h-6 w-6" />
+            <span className={`text-xs leading-none ${moreActive ? "font-black" : "font-semibold"}`}>
               Mais
             </span>
           </button>
@@ -137,7 +140,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
                     }
                     setMoreOpen(false);
                   }}
-                  className={`min-h-[88px] rounded-xl border p-3 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 ${
+                  className={`min-h-24 rounded-xl border p-3 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 ${
                     active
                       ? "bg-primary/10 border-primary/40 text-primary"
                       : "bg-card border-border text-foreground hover:bg-muted/50"
