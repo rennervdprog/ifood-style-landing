@@ -12,6 +12,7 @@ import { formatCep, fetchCep, resolveAddress } from "@/lib/location";
 import { PLANS, NEW_STORE_PLAN_TYPES, DELIVERY_FEE_NOTE } from "@/lib/plansInfo";
 import { CURRENT_TERMS_VERSION, CURRENT_PRIVACY_VERSION } from "@/lib/legalVersions";
 import { matrizSignupErrorMessage } from "@/lib/matrizSignupError";
+import { isDocumentoJaCadastradoError, lojistaSignupErrorMessage } from "@/lib/lojistaSignupError";
 import {
   normalizeReferralCode,
   getStoredReferralCode,
@@ -360,6 +361,7 @@ const CadastroLojista = () => {
         // 'commission_only' (DEFAULT da coluna), ignorando a escolha do usuário.
         let createdStoreId: string | null = null;
         let rpcOk = false;
+        let lastRpcError: unknown = null;
         for (let rpcAttempt = 1; rpcAttempt <= 3 && !rpcOk; rpcAttempt++) {
           try {
             const { data: storeIdRpc, error: rpcErr } = await (supabase as any).rpc(
@@ -380,6 +382,10 @@ const CadastroLojista = () => {
             );
             if (rpcErr) {
               console.warn(`register_as_lojista tentativa ${rpcAttempt} falhou:`, rpcErr.message);
+              lastRpcError = rpcErr;
+              // F1 do E2E: documento já cadastrado é recusa definitiva —
+              // repetir a RPC não muda o resultado, só atrasa a mensagem.
+              if (isDocumentoJaCadastradoError(rpcErr)) break;
               if (rpcAttempt < 3) await new Promise(r => setTimeout(r, rpcAttempt * 1500));
             } else {
               rpcOk = true;
@@ -389,6 +395,8 @@ const CadastroLojista = () => {
             }
           } catch (rpcEx) {
             console.warn(`register_as_lojista tentativa ${rpcAttempt} exceção:`, rpcEx);
+            lastRpcError = rpcEx;
+            if (isDocumentoJaCadastradoError(rpcEx)) break;
             if (rpcAttempt < 3) await new Promise(r => setTimeout(r, rpcAttempt * 1500));
           }
         }
@@ -397,7 +405,12 @@ const CadastroLojista = () => {
           // um plano e o sistema deve respeitar. Sem a RPC, o fallback cria
           // 'commission_only' (legado), que não foi o selecionado.
           setLoading(false);
-          toast.error("Não foi possível ativar o plano escolhido. Tente novamente em alguns instantes.");
+          // Mensagem mapeada (documento já cadastrado e demais recusas
+          // claras da RPC); o resto mantém a genérica de plano daqui.
+          toast.error(lojistaSignupErrorMessage(
+            lastRpcError,
+            "Não foi possível ativar o plano escolhido. Tente novamente em alguns instantes.",
+          ));
           return;
         }
 
@@ -664,7 +677,7 @@ const CadastroLojista = () => {
         });
       }
     } catch (err: any) {
-      toast.error(err.message || "Erro ao cadastrar.");
+      toast.error(lojistaSignupErrorMessage(err, "Erro ao cadastrar."));
     } finally {
       setLoading(false);
     }
