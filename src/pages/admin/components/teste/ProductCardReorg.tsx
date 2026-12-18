@@ -828,6 +828,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
 
   const isOOS = !!product?.metadata?.out_of_stock;
   const [showAddonActions, setShowAddonActions] = useState(false);
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
   const hasAnyAddons = (linkedGroups?.length || 0) + (addonGroups?.length || 0) > 0;
   // Adicionais recolhidos por padrão: a lista sempre expandida deixava o
   // cartão 2-3x mais alto que os vizinhos e quebrava a grade.
@@ -891,9 +892,9 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
           {product.description && <p className="text-xs text-muted-foreground line-clamp-2">{product.description}</p>}
           {/* Tela 3, item 6: o card mostra a seção do produto. */}
           <p className="text-xs text-muted-foreground">
-            Seção:{" "}
+            {isPdvOnlyStore ? "Categoria:" : "Seção:"}{" "}
             <span className="font-bold text-foreground">
-              {sections?.find((s: any) => s.id === product.section_id)?.name || "Sem seção"}
+              {sections?.find((s: any) => s.id === product.section_id)?.name || (isPdvOnlyStore ? "Sem categoria" : "Sem seção")}
             </span>
           </p>
           {(product.barcode || product.internal_code || product.metadata?.internal_code) && (
@@ -971,7 +972,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Produto</DropdownMenuLabel>
                   <DropdownMenuItem onClick={onStartMove}>
-                    <ArrowRightLeft className="h-4 w-4 mr-2 text-muted-foreground" /> Mover de seção
+                    <ArrowRightLeft className="h-4 w-4 mr-2 text-muted-foreground" /> {isPdvOnlyStore ? "Mover de categoria" : "Mover de seção"}
                   </DropdownMenuItem>
                   {onOpenRecipe && (
                     <DropdownMenuItem onClick={onOpenRecipe}>
@@ -1004,7 +1005,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
           <div className="flex flex-wrap gap-1.5">
             {product.section_id && (
               <button onClick={() => onMoveProduct(product.id, null)} className="text-xs bg-muted text-muted-foreground px-3 py-1.5 rounded-lg hover:bg-muted/80 transition-colors">
-                Sem Seção
+                {isPdvOnlyStore ? "Sem categoria" : "Sem Seção"}
               </button>
             )}
             {sections.filter((s: any) => s.id !== product.section_id).map((s: any) => (
@@ -1019,7 +1020,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
 
       {/* Resumo dos adicionais: recolhido por padrão, com a contagem.
           Um toque abre a edição (blocos abaixo). */}
-      {hasAnyAddons && (
+      {!isPdvOnlyStore && hasAnyAddons && (
         <button
           type="button"
           onClick={() => setAddonsOpen((v) => !v)}
@@ -1041,7 +1042,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
           </span>
         </button>
       )}
-      {(!hasAnyAddons || addonsOpen) && (
+      {!isPdvOnlyStore && (!hasAnyAddons || addonsOpen) && (
       <>
       {/* Linked addon groups */}
       {linkedGroups && linkedGroups.length > 0 && (
@@ -1138,7 +1139,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
       )}
 
       {/* Action row */}
-      {!hasAnyAddons && !showAddonActions && !showLinkAddon && !showAddonForm && (
+      {!isPdvOnlyStore && !hasAnyAddons && !showAddonActions && !showLinkAddon && !showAddonForm && (
         <button
           onClick={() => setShowAddonActions(true)}
           className="mt-2 text-xs text-primary hover:underline flex items-center gap-1"
@@ -1146,7 +1147,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
           <ChevronDown className="h-3 w-3" /> Adicionais deste produto
         </button>
       )}
-      {((hasAnyAddons && addonsOpen) || showAddonActions || showLinkAddon || showAddonForm) && (
+      {!isPdvOnlyStore && ((hasAnyAddons && addonsOpen) || showAddonActions || showLinkAddon || showAddonForm) && (
       <div className="mt-2 flex flex-wrap gap-2">
         <button onClick={() => { setAddonsOpen(true); setShowLinkAddon(true); }} className="inline-flex items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/5" title="Reutiliza um grupo de adicionais já criado em outro produto">
           <Link2 className="h-3 w-3" /> Usar adicional existente
