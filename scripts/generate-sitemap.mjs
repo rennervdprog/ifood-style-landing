@@ -5,16 +5,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const SITE = "https://www.itasuper.com.br";
+// Bloco 6 (E2E 18/12): /pdv entra; área logada (/cliente,
+// /portal-parceiro) sai. Cidades/lojas seguem derivadas do banco.
 const STATIC_PATHS = [
   "/",
-  "/cliente",
+  "/pdv",
   "/planos",
   "/cadastro-lojista",
   "/cadastro-entregador",
   "/cadastro-motoboy-loja",
   "/download",
   "/links",
-  "/portal-parceiro",
   "/termos-de-uso",
   "/politica-de-privacidade",
   "/blog",
