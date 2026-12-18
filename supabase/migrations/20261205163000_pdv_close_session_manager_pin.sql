@@ -102,4 +102,7 @@ $function$;
 
 -- Sem anon: o fechamento exige sessão autenticada (direção do item F8).
 REVOKE ALL ON FUNCTION public.pdv_close_session(uuid, uuid, text, numeric, numeric, text, jsonb) FROM PUBLIC;
+-- Item 4 (18/12): os default privileges do Supabase concedem EXECUTE a
+-- anon na criacao; REVOKE FROM PUBLIC nao remove esse grant explicito.
+REVOKE EXECUTE ON FUNCTION public.pdv_close_session(uuid, uuid, text, numeric, numeric, text, jsonb) FROM anon;
 GRANT EXECUTE ON FUNCTION public.pdv_close_session(uuid, uuid, text, numeric, numeric, text, jsonb) TO authenticated, service_role;
