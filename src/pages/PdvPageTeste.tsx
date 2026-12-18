@@ -1038,7 +1038,6 @@ const PdvPageTeste = () => {
     };
     const ok = await closeSession({
       countedAmount: parseBRL(closingAmount),
-      expectedAmount: saldoEsperado,
       blindClose,
       denominationCounts,
       managerPin,
