@@ -37,6 +37,7 @@ import {
   Pizza, Scale, Bike, UtensilsCrossed, ScanLine,
 } from "lucide-react";
 import { PdvHistorico, PdvSessionsList } from "@/components/pdv/PdvHistorico";
+import { getCanceledOrderIds } from "@/components/pdv/usePdvTurnoResumo";
 import ProductDetailModal from "@/components/ProductDetailModal";
 import type { CartAddon } from "@/contexts/CartContext";
 import { fetchProductAddons } from "@/lib/productAddons";
@@ -521,6 +522,21 @@ const PdvPageTeste = () => {
     },
     enabled: !!currentSession?.id,
     refetchInterval: PDV_MOVEMENTS_REFETCH_MS,
+  });
+
+  // ── Pedidos do turno (id + status) ──
+  // Mesma queryKey do Histórico — compartilha o cache. Segunda fonte dos
+  // cancelados (D2): orders.status='cancelado'. Leitura só; sem escrita.
+  const { data: sessionOrders = [] } = useQuery({
+    queryKey: ["pdv-session-orders", currentSession?.id],
+    queryFn: async () => {
+      const { data } = await (supabase as any).from("orders")
+        .select("id, status")
+        .eq("pdv_session_id" as any, currentSession!.id)
+        .in("status", ["finalizado", "cancelado"]);
+      return (data || []) as any[];
+    },
+    enabled: !!currentSession?.id,
   });
 
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
@@ -1033,8 +1049,12 @@ const PdvPageTeste = () => {
   };
 
   // ── Totais do turno ──
-  // Pedidos cancelados: excluir seus movimentos dos totais (evita "falta" fantasma no caixa)
-  const canceledOrderIds = new Set(movements.filter(m => m.type === "cancellation").map((m: any) => m.order_id));
+  // Pedidos cancelados: excluir seus movimentos dos totais (evita "falta" fantasma no caixa).
+  // D2: união do movimento type='cancellation' com orders.status='cancelado' —
+  // a RPC pdv_cancel_sale vive só no banco e ainda não se provou que ela insere
+  // o movimento (Fase 5/P1); com as duas fontes, o cancelado some dos totais
+  // qualquer que seja a fonte que existir no banco.
+  const canceledOrderIds = getCanceledOrderIds(movements, sessionOrders);
   const turnoVendido = sumMoney(movements.filter(m => m.type === "sale" && !canceledOrderIds.has((m as any).order_id)).map(m => m.amount));
   const turnoDinheiro = sumMoney(movements.filter(m => m.type === "sale" && m.payment_method === "dinheiro" && !canceledOrderIds.has((m as any).order_id)).map(m => m.amount));
   const turnoSangrias = sumMoney(movements.filter(m => m.type === "sangria").map(m => m.amount));
