@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ShoppingCart, LayoutGrid, History, BarChart3, MoreHorizontal,
-  Receipt, CreditCard, Settings, X, Wallet, Package,
+  Receipt, CreditCard, Settings, Wallet, Package,
   Users, FileText, UtensilsCrossed, ChefHat
 } from "lucide-react";
 import type { PdvTab } from "@/pages/pdv/types";
@@ -115,15 +115,10 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
           side="bottom"
           className="rounded-t-2xl border-t p-0 pb-[env(safe-area-inset-bottom)]"
         >
+          {/* Sem X próprio aqui: o SheetContent já traz o botão de fechar
+              (com sr-only "Fechar") no canto — dois X ficavam sobrepostos. */}
           <SheetHeader className="px-4 pt-4 pb-2 flex-row items-center justify-between">
             <SheetTitle className="text-base font-black">Mais opções</SheetTitle>
-            <button
-              onClick={() => setMoreOpen(false)}
-              aria-label="Fechar"
-              className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </SheetHeader>
           <div className="grid grid-cols-2 gap-2 p-4 pt-2">
             {secondary.map(({ id, label, icon: Icon, href }) => {

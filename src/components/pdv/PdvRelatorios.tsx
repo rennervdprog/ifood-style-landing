@@ -2,6 +2,8 @@ import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
+import { computeBarChartYMax, formatAxisValue } from "@/lib/chartScale";
 import {
   TrendingUp, TrendingDown, ShoppingBag, BarChart3, Clock,
   Banknote, CreditCard, Smartphone, Loader2,
@@ -550,7 +552,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         lines.push(`${String(hour).padStart(2, "0")}:00;${count}`);
       });
       if (stats.peakHour) {
-        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${stats.peakHour.count} pedidos)`);
+        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${plural(stats.peakHour.count, "pedido")})`);
       }
     }
     const csv = "\uFEFF" + lines.join("\n");
@@ -727,7 +729,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 </div>
                 <p className="text-xl font-black tabular-nums text-primary">{formatBRL(stats.totalSales)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                  {stats.count} pedido{stats.count !== 1 ? "s" : ""}
+                  {plural(stats.count, "pedido")}
                   {!sessionId && (
                     <VariationBadge current={stats.count} previous={prevData?.count ?? 0} />
                   )}
@@ -775,7 +777,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               </div>
               <div className="h-44">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dailyRevenue} margin={{ top: 4, right: 4, bottom: 0, left: -8 }}>
+                  <BarChart data={dailyRevenue} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.5} />
                     <XAxis
                       dataKey="label"
@@ -785,11 +787,16 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                       minTickGap={24}
                     />
                     <YAxis
-                      tick={{ fontSize: 8, fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }}
                       tickLine={false}
                       axisLine={false}
-                      width={44}
-                      tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${v}`)}
+                      width={40}
+                      // Escala proporcional ao maior dia (item 6): base 0,
+                      // teto com folga legível — sem cortar o pico nem
+                      // inflar dia fraco. Dia sem venda entra como 0.
+                      domain={[0, computeBarChartYMax(dailyRevenue.map((d) => d.total))]}
+                      tickCount={5}
+                      tickFormatter={(v: number) => formatAxisValue(v)}
                     />
                     <Tooltip
                       content={<PdvChartTooltip formatter={(v) => formatBRL(v)} />}
@@ -872,7 +879,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   <Clock className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Horário de Pico</h3>
                   <span className="text-xs bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full ml-auto tabular-nums">
-                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {stats.peakHour.count} pedidos
+                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {plural(stats.peakHour.count, "pedido")}
                   </span>
                 </div>
                 <div className="h-36">
@@ -891,6 +898,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         tickLine={false}
                         axisLine={false}
                         allowDecimals={false}
+                        domain={[0, computeBarChartYMax(hourData.map((d) => d.vendas))]}
                         width={28}
                       />
                       <Tooltip
@@ -985,7 +993,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 mb-0.5">
                             <p className="text-xs font-semibold text-foreground truncate">{o.name}</p>
-                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{o.count} pedidos</span>
+                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{plural(o.count, "pedido")}</span>
                           </div>
                           <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
                             <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />

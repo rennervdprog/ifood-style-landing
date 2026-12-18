@@ -70,13 +70,13 @@ describe("trialBannerState", () => {
 describe("TrialCountdownBanner — render", () => {
   it("faltam 5 dias: banner calmo, sem botão Pix", () => {
     renderBanner(makePlan({ trialEndsAt: inDays(5), trialDaysLeft: 5 }));
-    expect(screen.getByText(/Teste grátis: faltam 5 dias/)).toBeTruthy();
+    expect(screen.getByText(/Teste grátis até \d{2}\/\d{2}, faltam 5 dias/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Assinar por Pix/ })).toBeNull();
   });
 
   it("faltam 2 dias: banner com botão Assinar por Pix", () => {
     renderBanner(makePlan({ trialEndsAt: inDays(2), trialDaysLeft: 2 }));
-    expect(screen.getByText(/Teste grátis: faltam 2 dias/)).toBeTruthy();
+    expect(screen.getByText(/Teste grátis até \d{2}\/\d{2}, faltam 2 dias/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Assinar por Pix/ })).toBeTruthy();
   });
 

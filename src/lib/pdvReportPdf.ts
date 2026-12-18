@@ -27,6 +27,7 @@
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 
 // ─── tipos (mesmas formas que a visão de impressão consumia) ─────────────────
 
@@ -313,7 +314,7 @@ export function buildPdvReportPdf(input: PdvReportPdfInput): Blob {
   doc.setTextColor(75, 85, 99);
   if (stats.peakHour) {
     doc.text(
-      `Horário de pico: ${String(stats.peakHour.hour).padStart(2, "0")}:00 — ${stats.peakHour.count} vendas`,
+      `Horário de pico: ${String(stats.peakHour.hour).padStart(2, "0")}:00 — ${plural(stats.peakHour.count, "venda")}`,
       MARGIN_X,
       y,
     );

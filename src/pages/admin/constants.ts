@@ -126,6 +126,7 @@ export const dashboardGroups: DashboardGroup[] = [
   {
     key: "cardapio",
     label: "Cardápio",
+    pdvLabel: "Produtos",
     icon: UtensilsCrossed,
     subTabs: [
       { key: "menu", label: "Produtos", icon: UtensilsCrossed },

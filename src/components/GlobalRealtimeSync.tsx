@@ -217,6 +217,12 @@ const GlobalRealtimeSync = () => {
         "store-report",
         "reorder-products",
         "popular-products",
+        // Item 6: "Mais vendidos" do PDV e cards do Financeiro recarregam
+        // quando uma venda entra (inclusive de outro aparelho).
+        "pdv-favorites",
+        "pdv-financeiro-gaveta",
+        "pdv-financeiro-fluxo-mes",
+        "pdv-financeiro-recebido-mes",
       ].forEach((prefix) => invalidateScoped(prefix, storeId));
 
       if (driverId) {
@@ -246,6 +252,9 @@ const GlobalRealtimeSync = () => {
       }
       invalidateScoped("pdv-historico", storeId);
       invalidateScoped("pdv-sessions-list", storeId);
+      invalidateScoped("pdv-favorites", storeId);
+      invalidateScoped("pdv-financeiro-gaveta", storeId);
+      invalidateScoped("pdv-financeiro-fluxo-mes", storeId);
       invalidateScoped("pdv-relatorio-orders", storeId);
       invalidateScoped("pdv-relatorio-movements", storeId);
       invalidateScoped("pdv-movements-chart", storeId);

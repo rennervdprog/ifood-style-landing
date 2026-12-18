@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -457,7 +458,7 @@ export default function FinanceResult({ storeId, storeName }: { storeId: string;
           <div className="space-y-3">
             <p className="text-sm text-foreground">
               Você precisa vender <strong>{formatCurrency(beDay || 0)} por dia</strong>
-              {beOrdersDay != null && <> (≈ <strong>{Math.max(1, Math.round(beOrdersDay))} pedidos</strong>)</>} pra empatar o mês — total de <strong>{formatCurrency(beMonth)}</strong> em {now.toLocaleDateString("pt-BR", { month: "long" })}.
+              {beOrdersDay != null && <> (≈ <strong>{plural(Math.max(1, Math.round(beOrdersDay)), "pedido")}</strong>)</>} pra empatar o mês — total de <strong>{formatCurrency(beMonth)}</strong> em {now.toLocaleDateString("pt-BR", { month: "long" })}.
             </p>
             <div>
               <div className="flex items-baseline justify-between gap-2 text-xs">

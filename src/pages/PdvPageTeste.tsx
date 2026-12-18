@@ -314,8 +314,9 @@ const PdvPageTeste = () => {
   // Fechamento
   const [closingAmount, setClosingAmount] = useState("");
   const [sessionSummary, setSessionSummary] = useState<any>(null);
-  // Fechamento cego (não vê esperado até confirmar)
-  const [blindClose, setBlindClose] = useState(false);
+  // Fechamento cego por padrão (não vê o esperado até confirmar a
+  // contagem) — sem botão de revelar antes de contar.
+  const [blindClose, setBlindClose] = useState(true);
   const [denominationCounts, setDenominationCounts] = useState<Record<string, number>>({});
 
   // ── Admin: seletor de loja (super admin opera qualquer loja, ex.: lojas fake) ──
@@ -1521,7 +1522,10 @@ const PdvPageTeste = () => {
   return (
     <div className="pdv-shell fixed inset-0 bg-background flex flex-col overflow-hidden">
 
-      {store?.id && <PdvDeliveryAlerts storeId={store.id} />}
+      {/* Alerta de pedidos de delivery não faz sentido em loja Somente PDV. */}
+      {store?.id && !pdvAccess.isLoading && pdvAccess.source !== "pdv_only" && (
+        <PdvDeliveryAlerts storeId={store.id} />
+      )}
 
       {/* Alerta de cobrança em aberto — CTA leva à aba Financeiro */}
       {store?.id && (

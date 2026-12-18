@@ -7,6 +7,7 @@ import { formatBRL } from "@/lib/utils";
 import { paymentMethodLabel } from "@/lib/orderLabels";
 import { startOfMonth, endOfMonth } from "date-fns";
 import QueryErrorState from "@/components/QueryErrorState";
+import { plural } from "@/lib/plural";
 
 /**
  * Recebido no mês (bruto) — soma das vendas do balcão no mês corrente.
@@ -81,7 +82,7 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
               {formatBRL(data?.total ?? 0)}
             </div>
             <div className="text-xs text-muted-foreground">
-              {data?.count ?? 0} vendas no balcão · valores brutos
+              {plural(data?.count ?? 0, "venda no balcão", "vendas no balcão")} · valores brutos
             </div>
             {(data?.top?.length ?? 0) > 0 && (
               <div className="pt-1 space-y-1 border-t border-border/50">

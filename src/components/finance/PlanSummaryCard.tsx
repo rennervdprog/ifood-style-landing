@@ -4,8 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Crown, Calendar, Percent, Truck, ShoppingCart, Smartphone } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { getPlanBillingDisplay } from "@/lib/planBillingDisplay";
 
 interface Props { storeId: string }
 
@@ -43,10 +42,16 @@ export default function PlanSummaryCard({ storeId }: Props) {
 
   if (!plan) return null;
 
-  // Durante o período grátis, a próxima cobrança real é o fim do trial
-  // (o next_billing_date cru pode estar desatualizado — mesma regra do Meu Plano).
-  const inTrial = !!(plan as any).trial_ends_at && new Date((plan as any).trial_ends_at).getTime() > Date.now();
-  const effectiveNextBilling = inTrial ? (plan as any).trial_ends_at : plan.next_billing_date;
+  // Trial × assinatura (item 5): durante o teste quem manda é o
+  // trial_ends_at — o next_billing_date cru pode estar ~30 dias à frente
+  // e não pode ser exibido como cobrança. Fora do teste, próxima
+  // cobrança = next_billing_date + valor. Leitura só; nada muda no banco.
+  const billing = getPlanBillingDisplay({
+    trialEndsAt: (plan as any).trial_ends_at,
+    nextBillingDate: plan.next_billing_date,
+    monthlyFee: Number(plan.monthly_fee),
+  });
+  const inTrial = billing.state === "trial";
   const deliverySplit = plan.platform_delivery_split_override ?? globalSplit ?? 0.99;
   const showDelivery = plan.plan_type !== "autonomy" && (plan.plan_type as string) !== "pdv_only";
   // C4: Pix online não existe mais — só Pix Direto, sem taxa por pedido.
@@ -63,11 +68,11 @@ export default function PlanSummaryCard({ storeId }: Props) {
             <Crown className="h-5 w-5 text-primary" />
             <span className="font-bold">{PLAN_LABEL[plan.plan_type] ?? plan.plan_type}</span>
           </div>
-          <Badge variant="outline" className="text-xs">Plano ativo</Badge>
+          <Badge variant="outline" className="text-xs">{inTrial ? "Teste grátis" : "Plano ativo"}</Badge>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <Row icon={<Calendar className="h-3.5 w-3.5" />} label="Mensalidade" value={Number(plan.monthly_fee) > 0 ? `${formatBRL(Number(plan.monthly_fee))}/mês` : "Grátis"} />
+          <Row icon={<Calendar className="h-3.5 w-3.5" />} label={inTrial ? "Depois do teste" : "Mensalidade"} value={Number(plan.monthly_fee) > 0 ? `${formatBRL(Number(plan.monthly_fee))}/mês` : "Grátis"} />
           {Number(plan.commission_rate) > 0 && (
             <Row icon={<Percent className="h-3.5 w-3.5" />} label="Comissão" value={`${Number(plan.commission_rate)}% por pedido`} />
           )}
@@ -82,10 +87,12 @@ export default function PlanSummaryCard({ storeId }: Props) {
           )}
         </div>
 
-        {effectiveNextBilling && Number(plan.monthly_fee) > 0 && (
+        {(inTrial || (billing.nextBillingDate && Number(plan.monthly_fee) > 0)) && (
           <div className="text-xs text-muted-foreground border-t pt-2">
-            {inTrial ? "Primeira cobrança (fim do período grátis): " : "Próximo vencimento: "}
-            <strong className="text-foreground">{format(new Date(effectiveNextBilling), "dd 'de' MMMM", { locale: ptBR })}</strong>
+            <strong className="text-foreground">{billing.headline}</strong>
+            {inTrial && Number(plan.monthly_fee) > 0 && (
+              <> · depois, {formatBRL(Number(plan.monthly_fee))}/mês</>
+            )}
           </div>
         )}
       </CardContent>

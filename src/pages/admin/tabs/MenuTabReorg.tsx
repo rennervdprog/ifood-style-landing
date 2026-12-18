@@ -20,6 +20,7 @@ import TutorialHelpButton from "@/components/TutorialHelp";
 import MenuBuilderReorg from "../sections/MenuBuilderReorg";
 import StockTab from "./StockTab";
 import { cn } from "@/lib/utils";
+import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 
 interface Props {
   storeId: string;
@@ -29,6 +30,7 @@ interface Props {
 
 const MenuTabReorg = ({ storeId, storeCategory, initialView = "cardapio" }: Props) => {
   const [view, setView] = useState<"cardapio" | "estoque">(initialView);
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
 
   return (
     <div className="space-y-4">
@@ -36,7 +38,7 @@ const MenuTabReorg = ({ storeId, storeCategory, initialView = "cardapio" }: Prop
       <div
         className="inline-flex rounded-xl border border-border bg-card p-1"
         role="tablist"
-        aria-label="Visualização do cardápio"
+        aria-label={isPdvOnlyStore ? "Visualização dos produtos" : "Visualização do cardápio"}
       >
         <button
           type="button"
@@ -51,7 +53,7 @@ const MenuTabReorg = ({ storeId, storeCategory, initialView = "cardapio" }: Prop
           )}
         >
           <UtensilsCrossed className="h-4 w-4" />
-          Cardápio
+          {isPdvOnlyStore ? "Produtos" : "Cardápio"}
         </button>
         <button
           type="button"

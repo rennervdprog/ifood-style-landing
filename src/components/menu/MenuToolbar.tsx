@@ -25,6 +25,7 @@ interface MenuToolbarProps {
   onOpenDailyMenu: () => void;
   onOpenSectionManage: () => void;
   disableDailyMenu?: boolean;
+  isPdvOnlyStore?: boolean;
 }
 
 const PRIMARY_FILTERS: { id: ProductFilter; label: string }[] = [
@@ -47,6 +48,7 @@ export const MenuToolbar = ({
   onOpenDailyMenu,
   onOpenSectionManage,
   disableDailyMenu,
+  isPdvOnlyStore,
 }: MenuToolbarProps) => (
   <div className="sticky top-0 z-20 -mx-2 border-b border-border bg-background/95 px-2 py-3 backdrop-blur">
     <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -93,7 +95,7 @@ export const MenuToolbar = ({
             <DropdownMenuCheckboxItem checked={filter === "no_image"} onCheckedChange={() => onFilterChange(filter === "no_image" ? "all" : "no_image")}>Sem imagem {filterCounts?.no_image ? `(${filterCounts.no_image})` : ""}</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onOpenSectionManage}>Gerenciar seções</DropdownMenuItem>
-            <DropdownMenuItem onClick={onOpenImport}>Importar cardápio (CSV)</DropdownMenuItem>
+            <DropdownMenuItem onClick={onOpenImport}>{isPdvOnlyStore ? "Importar produtos (CSV)" : "Importar cardápio (CSV)"}</DropdownMenuItem>
             {!disableDailyMenu && <DropdownMenuItem onClick={onOpenDailyMenu}>Cardápio do dia</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
