@@ -19,7 +19,7 @@ describe("getPlanBillingDisplay — trial × assinatura", () => {
     expect(d.state).toBe("trial");
     expect(d.trialDaysLeft).toBe(5);
     expect(d.nextBillingDate).toBeNull();
-    expect(d.headline).toMatch(/^Teste grátis até \d{2}\/\d{2}, faltam 5 dias$/);
+    expect(d.headline).toMatch(/^Teste grátis até \d{2}\/\d{2}\/\d{4}, faltam 5 dias\. Depois, R\$\s?120,00\/mês\.$/);
   });
 
   it("último dia do teste: 'falta 1 dia' (singular)", () => {
@@ -31,7 +31,7 @@ describe("getPlanBillingDisplay — trial × assinatura", () => {
     });
     expect(d.state).toBe("trial");
     expect(d.trialDaysLeft).toBe(1);
-    expect(d.headline).toMatch(/, falta 1 dia$/);
+    expect(d.headline).toMatch(/, falta 1 dia\./);
   });
 
   it("assinatura ativa (trial vencido): próxima cobrança com data e valor", () => {
@@ -44,6 +44,33 @@ describe("getPlanBillingDisplay — trial × assinatura", () => {
     expect(d.state).toBe("active");
     expect(d.nextBillingDate).toBe(inDays(28));
     expect(d.headline).toMatch(/^Próxima cobrança em \d{2}\/\d{2}: R\$\s?120,00$/);
+  });
+
+  it("pdv_only sem trial e sem pagamento: assinatura pendente, sem próxima cobrança de 30d", () => {
+    const d = getPlanBillingDisplay({
+      trialEndsAt: null,
+      nextBillingDate: inDays(30),
+      monthlyFee: 120,
+      planType: "pdv_only",
+      lastBilledAt: null,
+      now: NOW,
+    });
+    expect(d.state).toBe("pending_subscription");
+    expect(d.nextBillingDate).toBeNull();
+    expect(d.headline).toMatch(/Assinatura pendente/);
+  });
+
+  it("pdv_only que já pagou: assinatura ativa com próxima cobrança", () => {
+    const d = getPlanBillingDisplay({
+      trialEndsAt: null,
+      nextBillingDate: inDays(30),
+      monthlyFee: 120,
+      planType: "pdv_only",
+      lastBilledAt: inDays(-1),
+      now: NOW,
+    });
+    expect(d.state).toBe("active");
+    expect(d.nextBillingDate).toBe(inDays(30));
   });
 
   it("sem trial e sem data de cobrança: não inventa data", () => {

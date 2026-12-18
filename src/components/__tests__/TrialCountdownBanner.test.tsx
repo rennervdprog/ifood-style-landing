@@ -60,7 +60,7 @@ describe("trialBannerState", () => {
 
   it("fora do Somente PDV ou sem trial ativo = sem banner", () => {
     expect(trialBannerState(makePlan({ planType: "fixed" }))).toBeNull();
-    expect(trialBannerState(makePlan({ trialEndsAt: null, isInTrial: false, trialDaysLeft: 0 }))).toBeNull();
+    expect(trialBannerState(makePlan({ trialEndsAt: null, isInTrial: false, trialDaysLeft: 0 }))).toBe("pending_subscription");
     expect(
       trialBannerState(makePlan({ trialEndsAt: inDays(-1), isInTrial: false, trialDaysLeft: 0 })),
     ).toBeNull();
@@ -70,13 +70,13 @@ describe("trialBannerState", () => {
 describe("TrialCountdownBanner — render", () => {
   it("faltam 5 dias: banner calmo, sem botão Pix", () => {
     renderBanner(makePlan({ trialEndsAt: inDays(5), trialDaysLeft: 5 }));
-    expect(screen.getByText(/Teste grátis até \d{2}\/\d{2}, faltam 5 dias/)).toBeTruthy();
+    expect(screen.getByText(/Teste grátis até \d{2}\/\d{2}\/\d{4}, faltam 5 dias/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Assinar por Pix/ })).toBeNull();
   });
 
   it("faltam 2 dias: banner com botão Assinar por Pix", () => {
     renderBanner(makePlan({ trialEndsAt: inDays(2), trialDaysLeft: 2 }));
-    expect(screen.getByText(/Teste grátis até \d{2}\/\d{2}, faltam 2 dias/)).toBeTruthy();
+    expect(screen.getByText(/Teste grátis até \d{2}\/\d{2}\/\d{4}, faltam 2 dias/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Assinar por Pix/ })).toBeTruthy();
   });
 

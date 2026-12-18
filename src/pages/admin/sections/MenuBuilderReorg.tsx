@@ -1144,7 +1144,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   const showFullEmpty = totalProducts === 0 && (sections?.length || 0) === 0;
 
   return (
-    <div className="w-full">
+    <div className="w-full pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-0">
       <header className="mb-4 border-b border-border px-1 pb-4">
         <p className={adminTextRoles.caption}>{isPdvOnlyStore ? "Operação / Produtos" : "Operação / Cardápio"}</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
@@ -1351,7 +1351,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       {cardapioView === "produtos" && !showFullEmpty && productSheet === null && selectedIds.size === 0 && (
         <button
           onClick={openCreate}
-          className="lg:hidden fixed bottom-20 right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg hover:bg-primary/90 transition-all active:scale-95 flex items-center gap-2 px-5 py-3 font-bold text-sm"
+          className="lg:hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg hover:bg-primary/90 transition-all active:scale-95 flex items-center gap-2 px-5 py-3 font-bold text-sm"
           aria-label="Novo produto"
         >
           <Plus className="h-5 w-5" /> Novo

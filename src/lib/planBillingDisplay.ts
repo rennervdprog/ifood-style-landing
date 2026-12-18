@@ -17,12 +17,15 @@ export interface PlanBillingInput {
   trialEndsAt?: string | null;
   nextBillingDate?: string | null;
   monthlyFee?: number | null;
+  planType?: string | null;
+  /** Último pagamento confirmado; sem ele e sem trial, pdv_only está pendente. */
+  lastBilledAt?: string | null;
   /** Injetável para teste; padrão: agora. */
   now?: Date;
 }
 
 export interface PlanBillingDisplay {
-  state: "trial" | "active";
+  state: "trial" | "pending_subscription" | "active";
   /** Dias restantes do teste (só no trial; mínimo 1 enquanto ativo). */
   trialDaysLeft: number;
   trialEndsAt: string | null;
@@ -37,6 +40,14 @@ const DAY_MS = 1000 * 60 * 60 * 24;
 
 export function formatDayMonth(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
+export function formatDayMonthYear(iso: string): string {
+  return new Date(iso).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 /** "falta 1 dia" / "faltam 5 dias" — plural correto também no verbo. */
@@ -58,7 +69,22 @@ export function getPlanBillingDisplay(input: PlanBillingInput): PlanBillingDispl
       trialEndsAt: input.trialEndsAt ?? null,
       nextBillingDate: null,
       monthlyFee,
-      headline: `Teste grátis até ${formatDayMonth(trialEnd.toISOString())}, ${trialDaysLeftLabel(trialDaysLeft)}`,
+      headline: `Teste grátis até ${formatDayMonthYear(trialEnd.toISOString())}, ${trialDaysLeftLabel(trialDaysLeft)}.${monthlyFee > 0 ? ` Depois, ${formatBRL(monthlyFee)}/mês.` : ""}`,
+    };
+  }
+
+  // Somente PDV sem trial vigente e sem pagamento confirmado (ex.:
+  // documento que já usou o teste): assinatura pendente. O
+  // next_billing_date cru (+30d do default da coluna) NÃO é cobrança
+  // nem prova de assinatura ativa.
+  if (input.planType === "pdv_only" && monthlyFee > 0 && !input.lastBilledAt) {
+    return {
+      state: "pending_subscription",
+      trialDaysLeft: 0,
+      trialEndsAt: input.trialEndsAt ?? null,
+      nextBillingDate: null,
+      monthlyFee,
+      headline: `Assinatura pendente: assine por ${formatBRL(monthlyFee)}/mês para liberar o PDV.`,
     };
   }
 
