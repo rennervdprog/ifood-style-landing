@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -38,6 +38,9 @@ export function PdvOperatorsManager({ storeId }: Props) {
   // Fase 2: limite de sangria por loja (PIN do gerente acima do valor).
   const [sangriaLimit, setSangriaLimit] = useState("");
   const [sangriaSaving, setSangriaSaving] = useState(false);
+  // PIN do gerente do gate, só em memória (nunca em state persistido):
+  // a RPC pdv_set_sangria_limit reverifica no servidor (Bloco 1).
+  const managerPinRef = useRef<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -82,18 +85,13 @@ export function PdvOperatorsManager({ storeId }: Props) {
     }
     setSangriaSaving(true);
     try {
-      const { data: store } = await supabase
-        .from("stores")
-        .select("settings")
-        .eq("id", storeId)
-        .maybeSingle();
-      const settings = { ...((store as any)?.settings || {}) };
-      if (v === null) delete settings.pdv_sangria_manager_limit;
-      else settings.pdv_sangria_manager_limit = v;
-      const { error } = await supabase
-        .from("stores")
-        .update({ settings })
-        .eq("id", storeId);
+      // Bloco 1 (E2E 18/12): settings.pdv_sangria_manager_limit não muda
+      // mais direto na tabela — só pela RPC, com PIN de gerente.
+      const { error } = await supabase.rpc("pdv_set_sangria_limit" as any, {
+        _store_id: storeId,
+        _limit: v,
+        _manager_pin: managerPinRef.current,
+      } as any);
       if (error) throw error;
       toast.success("Limite de sangria atualizado");
     } catch (e: any) {
@@ -103,7 +101,8 @@ export function PdvOperatorsManager({ storeId }: Props) {
     }
   };
 
-  const handleAuthorized = () => {
+  const handleAuthorized = (_mgr?: unknown, pin?: string) => {
+    managerPinRef.current = pin ?? null;
     setAuthorized(true);
     setShowGate(false);
   };

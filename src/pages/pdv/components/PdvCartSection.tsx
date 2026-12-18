@@ -39,6 +39,9 @@ interface Props {
   mobileScroll?: boolean;
   /** Vai para a tela de pagamento (fluxo: carrinho → pagamento). */
   onGoToPayment: () => void;
+  /** PIN do gerente que autorizou o desconto >10% — o servidor reverifica
+   * no finalize/comanda (Bloco 2). Null quando o desconto é retirado. */
+  onDiscountManagerPin?: (pin: string | null) => void;
 }
 
 export const PdvCartSection = ({
@@ -51,6 +54,7 @@ export const PdvCartSection = ({
   removeItem, loading, orderDone,
   mobileScroll = false,
   onGoToPayment,
+  onDiscountManagerPin,
 }: Props) => {
   // Proteção de desconto: acima de 10% exige PIN do gerente
   const [showManagerGate, setShowManagerGate] = useState(false);
@@ -81,9 +85,10 @@ export const PdvCartSection = ({
     setDiscountInput(clean);
   };
 
-  const handleManagerApproved = () => {
+  const handleManagerApproved = (_mgr: unknown, pin?: string) => {
     if (pendingDiscount !== null) {
       setDiscountInput(pendingDiscount);
+      onDiscountManagerPin?.(pin ?? null);
       toast.success("Desconto autorizado pelo gerente");
     }
     setPendingDiscount(null);

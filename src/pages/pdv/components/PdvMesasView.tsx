@@ -811,7 +811,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
     await performSubmit();
   };
 
-  const performSubmit = async () => {
+  const performSubmit = async (managerPin?: string) => {
     if (method === "dinheiro" && troco < 0) {
       toast.error("Valor recebido menor que o total");
       return;
@@ -822,6 +822,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
         tabId, sessionId,
         payments: [{ method, amount: finalTotal }],
         pdvDiscount: discountAmount,
+        managerPin: managerPin ?? null,
       });
       toast.success("Comanda fechada");
       onDone();
@@ -908,7 +909,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
           open={showDiscountGate}
           storeId={storeId}
           onClose={() => setShowDiscountGate(false)}
-          onLogin={() => { setShowDiscountGate(false); void performSubmit(); }}
+          onLogin={(_mgr, pin) => { setShowDiscountGate(false); void performSubmit(pin); }}
           requiredRole="gerente"
           title="Autorização do gerente"
         />

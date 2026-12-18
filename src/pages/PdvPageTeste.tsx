@@ -307,6 +307,9 @@ const PdvPageTeste = () => {
   // A2: o gate devolve (gerente, PIN) — o PIN é reapresentado à RPC no mesmo
   // gesto e nunca guardado em state (ver PdvOperatorLoginDialog).
   const pendingSangria = useRef<null | ((mgrId: string, managerPin?: string) => void)>(null);
+  // Bloco 2: PIN do gerente que autorizou desconto >10% no carrinho — só
+  // em memória, reapresentado à RPC (finalize/comanda) que reverifica.
+  const discountManagerPinRef = useRef<string | null>(null);
   // A2: chave de idempotência do movimento em andamento — um retry do mesmo
   // gesto reutiliza a chave; o sucesso ou o cancelamento do modal a limpa.
   const movementKeyRef = useRef<{ sig: string; uuid: string } | null>(null);
@@ -578,6 +581,7 @@ const PdvPageTeste = () => {
     }
   };
   const clearSale = () => {
+    discountManagerPinRef.current = null;
     clearSaleCart();
     setCheckoutStep("cart");
     setOrderDone(false);
@@ -685,6 +689,7 @@ const PdvPageTeste = () => {
         payments,
         pdvDiscount: discountAmount,
         commissionRate: storePlan.pdvCommissionRate ?? 0,
+        managerPin: discountManagerPinRef.current,
       });
       queryClient.invalidateQueries({ queryKey: ["pdv-tabs-open", store?.id] });
       queryClient.invalidateQueries({ queryKey: ["pdv-tables", store?.id] });
@@ -737,6 +742,7 @@ const PdvPageTeste = () => {
       tableId,
       pdvCommissionRate: storePlan.pdvCommissionRate ?? 0,
       operatorId: pdvOperator?.id ?? null,
+      discountManagerPin: discountManagerPinRef.current,
     onSuccess: async ({ orderId, stockDecremented, offlineQueued }) => {
       // Item 11 (varredura 2026-10-30): limpa o estado da venda JÁ na
       // conclusão. A tela de sucesso usa só `lastSale` (não lê o carrinho);
@@ -1501,6 +1507,7 @@ const PdvPageTeste = () => {
       removeItem={removeItem}
       loading={loading || checkoutLoading} orderDone={orderDone}
       onGoToPayment={handleGoToPayment}
+      onDiscountManagerPin={(pin) => { discountManagerPinRef.current = pin; }}
       mobileScroll={mobile}
     />
   );

@@ -32,8 +32,8 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
  *
  * - Rede/timeout → a venda cai na fila offline (ou no fallback, se a
  *   fila estiver desligada): pode ser reenviada depois.
- * - "Função inexistente" → a RPC ainda não foi aplicada no banco:
- *   cai no fallback antigo de 3 inserts (backward-compat).
+ * - "Função inexistente" → venda recusada (Bloco 2: escrita direta
+ *   fechada no banco; não existe mais fallback de inserts).
  * - Qualquer outro erro é recusa de NEGÓCIO (ex.: sessão fechada,
  *   estoque insuficiente): a venda é recusada com toast e NADA é
  *   gravado — nem fallback, nem fila. Antes, a sessão fechada caía
@@ -98,6 +98,9 @@ export interface CheckoutContext {
   pdvCommissionRate: number;
   /** Operador PIN logado (Fase 2) — grava em pdv_movements.operator_id. */
   operatorId?: string | null;
+  /** PIN do gerente que autorizou desconto acima de 10% (gate do carrinho).
+   * Vai no payload: o servidor reverifica (pdv_assert_discount_manager_pin). */
+  discountManagerPin?: string | null;
   /** Callbacks de UI após sucesso. Recebe o `orderId` gerado (ou placeholder offline).
    * Fase 2: `stockDecremented=true` quando a RPC já baixou o estoque (o
    * chamador pula a baixa client-side); `offlineQueued=true` quando a venda
@@ -150,6 +153,7 @@ export function usePdvCheckout() {
         tableId,
         pdvCommissionRate,
         operatorId,
+        discountManagerPin,
         onSuccess,
         onClearScheduled,
         onEmptiesFlowStart,
@@ -286,6 +290,7 @@ export function usePdvCheckout() {
           payments: paymentsPayload,
           created_by: createdBy,
           operator_id: operatorId ?? null,
+          manager_pin: discountManagerPin ?? null,
           // Fase 2 (L-02a): baixa o estoque DENTRO da transação do finalize.
           decrement_stock: true,
           items: cart.map((item) => {
@@ -339,8 +344,15 @@ export function usePdvCheckout() {
               if (isRpcNetworkError(message)) {
                 shouldQueueOffline = true;
               } else if (isRpcFunctionMissing(message)) {
-                // RPC ainda não aplicada — fallback antigo (backward-compat).
-                console.warn("[PDV] RPC pdv_finalize_sale ausente, usando fallback:", rpcErr);
+                // Bloco 2 (E2E 18/12): sem fallback de inserts diretos —
+                // escrita direta em orders/order_items/pdv_movements está
+                // fechada no banco. RPC ausente = venda recusada.
+                console.warn("[PDV] RPC pdv_finalize_sale ausente:", rpcErr);
+                toast.error("Não foi possível concluir a venda. Tente de novo.");
+                return;
+              } else if (/manager_pin/i.test(message)) {
+                toast.error("Desconto acima de 10% precisa de autorização do gerente.");
+                return;
               } else {
                 // Outro erro de negócio: recusa sem venda, sem fallback, sem fila.
                 toast.error("Não foi possível concluir a venda. Tente de novo.");
@@ -356,8 +368,12 @@ export function usePdvCheckout() {
               shouldQueueOffline = true;
               console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcCatch);
             } else if (isRpcFunctionMissing(message)) {
-              // RPC ainda não aplicada — fallback antigo (backward-compat).
-              console.warn("[PDV] RPC pdv_finalize_sale ausente, usando fallback:", rpcCatch);
+              console.warn("[PDV] RPC pdv_finalize_sale ausente:", rpcCatch);
+              toast.error("Não foi possível concluir a venda. Tente de novo.");
+              return;
+            } else if (/manager_pin/i.test(message)) {
+              toast.error("Desconto acima de 10% precisa de autorização do gerente.");
+              return;
             } else {
               toast.error(
                 isRpcSessionClosed(message)
@@ -391,73 +407,9 @@ export function usePdvCheckout() {
         }
 
         if (!orderId) {
-          // Fallback (fluxo antigo, não atômico) — mantido até a RPC estar aplicada.
-        const { data: order, error: oe } = await supabase
-          .from("orders")
-          .insert({
-            store_id: store.id,
-            client_id: null,
-            order_source: "pdv",
-            pdv_session_id: session.id,
-            table_identifier: tableId || null,
-            subtotal,
-            delivery_fee: 0,
-            pdv_discount: discountAmount,
-            commission_rate: pdvCommissionRate ?? 0,
-            total_price: finalTotal,
-            app_fee: 0,
-            payment_method: primaryMethod,
-            payments: paymentsPayload,
-            neighborhood: "Balcão",
-            address_details: tableId ? `${tableId} — Presencial` : "Pedido presencial",
-            status: "finalizado",
-          } as any)
-          .select("id")
-          .single();
-        if (oe) throw oe;
-          orderId = order.id;
-
-        // 2) Items (N1 F4: uuid pai + metadata; o erro AGORA é checado —
-        // o insert silencioso criava pedido sem itens + tela de sucesso).
-        const { error: itemsError } = await supabase.from("order_items").insert(
-          cart.map((item) => {
-            const split = splitCartItemId(item);
-            return {
-              order_id: orderId,
-              product_id: split.productId,
-              quantity: item.quantity,
-              unit_price: item.price,
-              addons:
-                item.addons && item.addons.length > 0
-                  ? JSON.stringify(item.addons)
-                  : null,
-              observations: item.observations || null,
-              metadata: split.metadata,
-            };
-          }) as any,
-        );
-        if (itemsError) {
-          // Nunca deixar um pedido oco: desfaz o pedido (best-effort) e
-          // falha ruidosamente — o `catch` externo mostra o erro e a venda
-          // NÃO conclui (mesmo padrão do pedido manual).
-          await supabase.from("orders").delete().eq("id", orderId);
-          throw itemsError;
-        }
-
-        // 3) Movements (uma por forma de pagamento)
-        await supabase.from("pdv_movements" as any).insert(
-          paymentsPayload.map((p) => ({
-            session_id: session.id,
-            store_id: store.id,
-            type: "sale",
-            amount: p.amount,
-            payment_method: p.method,
-            description: tableId || "Venda balcão",
-            order_id: orderId,
-            created_by: createdBy,
-            operator_id: operatorId ?? null,
-          })),
-        );
+          // Sem RPC e sem fila offline não há venda: nada é gravado
+          // (o fallback de inserts diretos foi removido no Bloco 2).
+          return;
         }
 
         queryClient.invalidateQueries({

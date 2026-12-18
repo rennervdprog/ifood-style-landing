@@ -268,7 +268,7 @@ export async function cancelEmptyTab(
 
 export async function rpcCloseTab(args: {
   tabId: string; sessionId: string; payments: { method: string; amount: number }[];
-  pdvDiscount?: number; commissionRate?: number;
+  pdvDiscount?: number; commissionRate?: number; managerPin?: string | null;
 }) {
   const { data, error } = await (supabase as any).rpc("pdv_close_tab", {
     _tab_id: args.tabId,
@@ -276,6 +276,8 @@ export async function rpcCloseTab(args: {
     _payments: args.payments,
     _pdv_discount: args.pdvDiscount ?? 0,
     _commission_rate: args.commissionRate ?? 0,
+    // Bloco 2: desconto acima de 10% reverificado no servidor.
+    _manager_pin: args.managerPin ?? null,
   });
   if (error) throw error;
   return data as string; // order_id
