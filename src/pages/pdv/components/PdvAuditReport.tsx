@@ -5,6 +5,7 @@ import {
   FileText, ShieldCheck, XCircle, ArrowUpFromLine, Loader2, Inbox,
 } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   storeId: string;
@@ -104,7 +105,7 @@ export function PdvAuditReport({ storeId }: Props) {
 
       setItems(list);
     } catch (e: any) {
-      toast.error(e.message || "Erro ao carregar auditoria");
+      toast.error(pdvErrorMessage(e, "Erro ao carregar auditoria"));
     } finally {
       setLoading(false);
     }

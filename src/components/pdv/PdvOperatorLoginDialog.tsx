@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, User, KeyRound, Plus, ArrowLeft, X, Delete, Shield } from "lucide-react";
 import type { PdvOperator } from "@/hooks/usePdvOperator";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Op { id: string; name: string; active: boolean; role?: string }
 
@@ -102,7 +103,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       if (list.length === 0) setStep(requiredRole ? "pick" : "create");
       else setStep("pick");
     } catch (e: any) {
-      toast.error(e.message || "Erro ao carregar operadores");
+      toast.error(pdvErrorMessage(e, "Erro ao carregar operadores"));
     } finally { setLoading(false); }
   };
 
@@ -144,7 +145,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       clearPinFails(mgrFailId);
       setManagerPin(""); setStep("create");
     } catch (e: any) {
-      toast.error(e.message || "Erro ao validar PIN");
+      toast.error(pdvErrorMessage(e, "Erro ao validar PIN"));
     } finally { setBusy(false); }
   };
 
@@ -178,7 +179,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       clearPinFails(selected.id);
       onLogin({ id: r.operator_id, name: r.operator_name, loggedAt: Date.now() }, pin);
     } catch (e: any) {
-      toast.error(e.message || "Erro ao validar PIN");
+      toast.error(pdvErrorMessage(e, "Erro ao validar PIN"));
     } finally { setBusy(false); }
   };
 
@@ -203,7 +204,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       setNewName(""); setNewPin(""); setNewRole("operador");
       await load();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao cadastrar");
+      toast.error(pdvErrorMessage(e, "Erro ao cadastrar"));
     } finally { setBusy(false); }
   };
 

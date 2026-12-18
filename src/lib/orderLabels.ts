@@ -23,6 +23,8 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   maquininha_credito: "Crédito na maquininha",
   maquininha_debito: "Débito na maquininha",
   online: "Online",
+  fiado: "Fiado",
+  cortesia: "Cortesia",
   outros: "Outros",
 };
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { X, AlertTriangle, Loader2, Banknote, Landmark } from "lucide-react";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   order: {
@@ -41,7 +42,7 @@ const CancelOrderModal = ({ order, onClose, onCancelled }: Props) => {
       }
       onCancelled();
     } catch (err: any) {
-      toast.error(err?.message || "Erro ao cancelar pedido.");
+      toast.error(pdvErrorMessage(err, "Erro ao cancelar pedido."));
     } finally {
       setLoading(false);
     }

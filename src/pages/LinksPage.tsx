@@ -151,7 +151,7 @@ const LinksPage = () => {
           </div>
           <h1 className="text-2xl font-bold text-foreground">ItaSuper</h1>
           <p className="text-sm text-muted-foreground mt-1 px-4">
-            Delivery rápido em Itatinga 🛵 Comida, mercado e mais — direto no app.
+            PDV para lojas físicas: caixa, comandas e relatórios, direto no navegador.
           </p>
         </header>
 

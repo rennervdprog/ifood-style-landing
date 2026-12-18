@@ -80,7 +80,7 @@ export default function PlanSummaryCard({ storeId }: Props) {
             <Row icon={<Percent className="h-3.5 w-3.5" />} label="Comissão" value={`${Number(plan.commission_rate)}% por pedido`} />
           )}
           {showDelivery && (
-            <Row icon={<Truck className="h-3.5 w-3.5" />} label="Taxa de plataforma / entrega" value={`${formatBRL(Number(deliverySplit))}`} hint="Paga pelo cliente. Ex.: você cobra R$ 5 de entrega, o cliente paga R$ 5,99." />
+            <Row icon={<Truck className="h-3.5 w-3.5" />} label="Taxa de plataforma / entrega" value={`${formatBRL(Number(deliverySplit))}`} hint="Por padrão, paga pelo cliente (configurável). Ex.: você cobra R$ 5 de entrega, o cliente paga R$ 5,99." />
           )}
           {pixFeePerOrder > 0 && (
             <Row icon={<Smartphone className="h-3.5 w-3.5" />} label="Taxa PIX / pedido" value={`${formatBRL(pixFeePerOrder)}`} />

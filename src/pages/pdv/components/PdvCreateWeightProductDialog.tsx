@@ -3,6 +3,7 @@ import { Scale, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatBRLDisplay, parseBRLCentsInput } from "@/hooks/useBRLInput";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   open: boolean;
@@ -64,7 +65,7 @@ export const PdvCreateWeightProductDialog = ({ open, onClose, storeId, onCreated
       onCreated();
       onClose();
     } catch (e: any) {
-      toast.error(e?.message || "Erro ao criar produto");
+      toast.error(pdvErrorMessage(e, "Erro ao criar produto"));
     } finally {
       setSaving(false);
     }

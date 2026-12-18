@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Recycle, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface OrderItemLite { product_id: string; quantity: number; }
 
@@ -93,7 +94,7 @@ const EmptiesReturnDialog = ({ open, orderId, storeId, items, onClose, onDone }:
       onDone?.();
       onClose();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao registrar devolução.");
+      toast.error(pdvErrorMessage(e, "Erro ao registrar devolução."));
     } finally {
       setSaving(false);
     }

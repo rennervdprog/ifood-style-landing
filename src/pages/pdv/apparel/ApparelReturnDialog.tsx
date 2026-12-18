@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
 import { Loader2, Undo2, Wallet, Banknote } from "lucide-react";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   open: boolean;
@@ -74,7 +75,7 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
       onDone?.();
       onClose();
     } catch (e: any) {
-      toast.error(e?.message || "Falha na devolução.");
+      toast.error(pdvErrorMessage(e, "Falha na devolução."));
     } finally { setSaving(false); }
   };
 

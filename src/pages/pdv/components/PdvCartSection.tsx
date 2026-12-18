@@ -123,7 +123,7 @@ export const PdvCartSection = ({
   return (
   <div className={mobileScroll ? "flex flex-col min-h-0 overflow-visible" : "flex flex-col h-full min-h-0 overflow-hidden"}>
     {/* Cabeçalho */}
-    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-amber-500/40 bg-amber-500/5" : "border-border"}`}>
+    <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-primary/40 bg-card" : "border-border"}`}>
       <div className="flex items-center justify-between">
         <PdvTableSelector
           storeId={storeId}
@@ -147,7 +147,7 @@ export const PdvCartSection = ({
         </div>
       </div>
       {inTabMode && (
-        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1.5 font-semibold">
+        <p className="text-xs text-primary mt-1.5 font-semibold">
           Modo comanda — itens serão acumulados sem cobrar.
         </p>
       )}
@@ -185,7 +185,7 @@ export const PdvCartSection = ({
                 </p>
               )}
               {item.observations && !item.metadata?.weight_grams && (
-                <p className="text-xs text-amber-600 italic truncate">"{item.observations}"</p>
+                <p className="text-xs text-muted-foreground italic truncate">"{item.observations}"</p>
               )}
             </div>
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>
@@ -252,7 +252,7 @@ export const PdvCartSection = ({
             <button
               onClick={onSendToTab}
               disabled={ctaDisabled}
-              className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-amber-500/25 disabled:opacity-50"
+              className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25 disabled:opacity-50"
             >
               {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Enviando...</>
                 : <><Send className="h-4 w-4" /> Enviar {totalItems} {totalItems === 1 ? "item" : "itens"} à comanda</>}

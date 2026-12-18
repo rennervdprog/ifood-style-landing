@@ -25,7 +25,7 @@ export function VipBadge({ diffs, className = "" }: { diffs?: VipDiffs; classNam
       <Tooltip>
         <TooltipTrigger asChild>
           <span
-            className={`inline-flex items-center gap-0.5 text-[9px] font-black bg-amber-500/15 text-amber-600 border border-amber-500/25 px-1.5 py-0.5 rounded-full ${className}`}
+            className={`inline-flex items-center gap-0.5 text-[9px] font-black bg-primary/10 text-primary border border-primary/30 px-1.5 py-0.5 rounded-full ${className}`}
           >
             <Crown className="h-2.5 w-2.5" />
             VIP

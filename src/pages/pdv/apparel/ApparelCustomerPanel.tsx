@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
 import { Loader2, Search, User, Wallet, X, Check } from "lucide-react";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 export interface ApparelCustomer {
   phone: string;
@@ -78,7 +79,7 @@ export default function ApparelCustomerPanel({
       }
       if (rows.length === 0 && !crmRow) toast.info("Nenhum cliente/vale encontrado.");
     } catch (e: any) {
-      toast.error(e?.message || "Falha ao buscar cliente.");
+      toast.error(pdvErrorMessage(e, "Falha ao buscar cliente."));
     } finally { setLoading(false); }
   };
 
