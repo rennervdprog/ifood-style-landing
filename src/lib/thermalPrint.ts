@@ -392,7 +392,7 @@ function renderPaymentBlock(args: {
 
 function renderFooter(): string {
   return `
-<div class="tp-footer"><p>Obrigado pela preferência!</p><p>ItaSuper</p></div>
+<div class="tp-footer"><p>Obrigado pela preferência!</p><p>Cupom não fiscal — sem valor fiscal</p><p>ItaSuper</p></div>
 <div class="tp-divider"></div>
 <div style="text-align:center;font-size:9px;color:#666;line-height:1.4;padding:4px 0">
   <div>Serv. financeiros processados por</div>

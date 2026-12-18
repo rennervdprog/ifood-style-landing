@@ -82,7 +82,7 @@ const painPoints = [
 ];
 
 const features = [
-  { icon: Package, title: "Gestão De Pedidos", desc: "Emissão de nota e mensagem de atualização sobre os pedidos pro WhatsApp (abre o WhatsApp para envio manual)." },
+  { icon: Package, title: "Gestão de pedidos", desc: "Cupom não fiscal do pedido e mensagem de atualização pro WhatsApp (abre o WhatsApp para envio manual). Não emitimos nota fiscal." },
   { icon: BarChart3, title: "Finanças e Relatórios", desc: "Tudo 100% detalhado: saiba qual produto mais vende, qual dia vendeu mais e tenha relatórios de todos os dias." },
   { icon: Truck, title: "Motoboy Integrado", desc: "Ao marcar pedido como pronto, um alerta sonoro avisa instantaneamente o motoboy no aplicativo." },
   { icon: CreditCard, title: "Pagamentos claros", desc: "Pix Direto com comprovante, cartão ou dinheiro no checkout, conforme a operação da loja." },

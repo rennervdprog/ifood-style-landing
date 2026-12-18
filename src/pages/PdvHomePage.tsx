@@ -694,8 +694,8 @@ export default function PdvHomePage() {
               </li>
               <li>
                 <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m2 2 20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="M12 20h.01"/></svg></span>
-                <h3>Vende até sem internet</h3>
-                <p>Caiu a conexão, o caixa continua. Quando volta, tudo sincroniza sozinho.</p>
+                <h3>Se a internet cair, tem fila</h3>
+                <p>A venda pode ficar numa fila no aparelho e tenta sincronizar quando a conexão volta. É uma ajuda, não uma garantia: se o aparelho desligar ou a fila encher, a venda pode não chegar.</p>
               </li>
               <li className="wide">
                 <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
@@ -836,8 +836,8 @@ export default function PdvHomePage() {
                     <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Você monta</span></td>
                   </tr>
                   <tr>
-                    <td>Funciona sem internet</td>
-                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Sim, sincroniza depois</span></td>
+                    <td>Sem internet</td>
+                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Fila no aparelho, sem garantia</span></td>
                     <td><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Sim</span></td>
                     <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Depende</span></td>
                   </tr>
@@ -925,7 +925,7 @@ export default function PdvHomePage() {
               </details>
               <details>
                 <summary>E se a internet cair no meio do movimento?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Você continua vendendo. O caixa funciona sem conexão e <strong>sincroniza tudo sozinho</strong> quando a internet volta — nenhuma venda se perde no caminho.</p>
+                <p className="answer">A venda pode ficar numa <strong>fila no aparelho</strong> e tenta sincronizar quando a conexão volta. Sendo direto: é uma ajuda, <strong>não uma garantia</strong> — se o aparelho desligar, a fila encher ou o app fechar, a venda pode não chegar. Pra movimento forte, o certo é ter internet estável no caixa.</p>
               </details>
               <details>
                 <summary>O que é ficha técnica? Preciso montar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>

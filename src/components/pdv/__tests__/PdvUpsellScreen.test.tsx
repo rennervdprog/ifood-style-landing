@@ -94,7 +94,9 @@ describe("PdvUpsellScreen — ativação do PDV", () => {
     for (const rel of [
       "src/components/StoreAddonsPanel.tsx",
       "src/components/admin/AdminStoreAddonsPanel.tsx",
-      "src/pages/pdv/components/PdvMigratePlanCard.tsx",
+      // PdvMigratePlanCard saiu da lista em 18/12/2026: o Essencial está
+      // em breve e o card não chama mais a manage-store-addon (só lista
+      // de espera), então não há erro de edge pra extrair nele.
     ]) {
       const src = readFileSync(join(root, rel), "utf8");
       expect(src, rel).toContain("getFunctionErrorMessage");
