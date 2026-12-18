@@ -50,7 +50,9 @@ export function PdvCancelSaleDialog({
           forbidden: "Sem permissão",
           order_not_found: "Venda não encontrada",
         };
-        toast.error(map[r?.error] || "Falha no cancelamento");
+        toast.error(r?.error === "pin_locked"
+          ? `PIN bloqueado por ${Math.max(1, Math.ceil((r?.retry_after_seconds ?? 900) / 60))} minuto(s) após tentativas erradas. Tente novamente depois.`
+          : map[r?.error] || "Falha no cancelamento");
         return;
       }
       toast.success(`Cancelada por ${r.operator_name}`);
