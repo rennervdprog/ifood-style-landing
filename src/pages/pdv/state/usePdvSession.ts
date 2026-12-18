@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatBRL } from "@/lib/utils";
 import type { PdvScreen, PdvSession } from "../types";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 // Cache local da sessão aberta, para que o PDV suba offline após reload.
 const SESSION_CACHE_KEY = (storeId: string) => `pdv_open_session_v1:${storeId}`;
@@ -137,7 +138,7 @@ export function usePdvSession(params: {
         toast.success(`Caixa aberto! Troco inicial: ${formatBRL(openingAmount)}`);
         return true;
       } catch (e: any) {
-        toast.error(e.message || "Erro ao abrir caixa.");
+        toast.error(pdvErrorMessage(e, "Erro ao abrir caixa."));
         return false;
       } finally {
         setLoading(false);
@@ -201,7 +202,7 @@ export function usePdvSession(params: {
         setScreen("abertura");
         return true;
       } catch (e: any) {
-        toast.error(e.message || "Erro ao fechar caixa.");
+        toast.error(pdvErrorMessage(e, "Erro ao fechar caixa."));
         return false;
       } finally {
         setLoading(false);

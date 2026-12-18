@@ -1092,7 +1092,7 @@ const PerfilPage = () => {
               iconBg="bg-green-500/10"
               iconColor="text-green-600"
               title="Falar com o Suporte"
-              subtitle="WhatsApp — resposta em minutos"
+              subtitle="WhatsApp — suporte humano"
               onClick={() => window.open(`https://wa.me/5522992796291?text=${encodeURIComponent(`Olá! Sou ${userName} (${user.email}) e preciso de ajuda no ItaSuper.`)}`, "_blank")}
             />
             <MenuRow

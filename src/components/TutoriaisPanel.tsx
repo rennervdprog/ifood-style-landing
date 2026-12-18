@@ -282,7 +282,7 @@ export const TUTORIAIS: TutorialSection[] = [
     steps: [
       {
         title: "Planos de hoje",
-        content: "ESSENCIAL: delivery completo por R$ 89,90/mês — e fica grátis nos meses em que sua loja fatura até R$ 5.000 (janela de 60 dias). SOMENTE PDV: só o caixa, por R$ 120/mês fixos, sem taxa por venda. Nos pedidos de delivery, o cliente paga R$ 0,99 por entrega junto da taxa — é a parte do ItaSuper, que você repassa no acerto semanal.",
+        content: "ESSENCIAL (em breve): delivery completo por R$ 89,90/mês — grátis enquanto o GMV de 60 dias estiver abaixo de R$ 5.000; ao atingir R$ 5.000 ou mais, a mensalidade só começa com aviso de 30 dias e o seu aceite. SOMENTE PDV: só o caixa, por R$ 120/mês fixos, sem taxa por venda. Nos pedidos de delivery, por padrão o cliente paga R$ 0,99 por entrega junto da taxa (dá pra dividir meio a meio ou a loja absorver) — é a parte do ItaSuper, que você repassa no acerto semanal.",
       },
       {
         title: "Quando vence?",
@@ -810,7 +810,7 @@ const QUICK_START = [
 const FAQ = [
   {
     q: "Como recebo o dinheiro dos pedidos?",
-    a: "O cliente paga 100% direto para a sua loja: o PIX cai na sua chave, sem passar pelo ItaSuper, e dinheiro/cartão você recebe na entrega. A parte do ItaSuper (R$ 0,99 por entrega, que o cliente paga junto na taxa) fica com você e é repassada no acerto semanal — a cobrança chega por PIX e a tela Repasse mostra tudo.",
+    a: "O cliente paga 100% direto para a sua loja: o PIX cai na sua chave, sem passar pelo ItaSuper, e dinheiro/cartão você recebe na entrega. A parte do ItaSuper (R$ 0,99 por entrega, que por padrão o cliente paga junto na taxa — dá pra configurar meio a meio ou a loja absorver) fica com você e é repassada no acerto semanal — a cobrança chega por PIX e a tela Repasse mostra tudo.",
   },
   {
     q: "Por que minha loja aparece como fechada?",

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Star, Save, Loader2 } from "lucide-react";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface LoyaltyConfigPanelProps {
   storeId: string;
@@ -115,7 +116,7 @@ const LoyaltyConfigPanel = ({ storeId }: LoyaltyConfigPanelProps) => {
       queryClient.invalidateQueries({ queryKey: ["loyalty-config"] });
       toast.success("Configuração de fidelidade salva!");
     } catch (err: any) {
-      toast.error(err.message || "Erro ao salvar");
+      toast.error(pdvErrorMessage(err, "Erro ao salvar"));
     } finally {
       setSaving(false);
     }

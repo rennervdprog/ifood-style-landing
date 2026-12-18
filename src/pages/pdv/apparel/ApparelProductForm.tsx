@@ -5,6 +5,7 @@ import { Loader2, Plus, Shirt, Trash2, Upload, X, Check } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { compressImage } from "@/lib/compressImage";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   storeId: string;
@@ -170,7 +171,7 @@ export default function ApparelProductForm({ storeId }: Props) {
       qc.invalidateQueries({ queryKey: ["pdv-products", storeId] });
       refetchProducts();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao salvar.");
+      toast.error(pdvErrorMessage(e, "Erro ao salvar."));
     } finally {
       setSaving(false);
     }

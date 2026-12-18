@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { CheckCircle, XCircle, ClipboardList, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   storeId: string;
@@ -81,7 +82,7 @@ export default function InventoryMode({ storeId, onClose }: Props) {
       onClose();
     },
     onError: (e: any) => {
-      toast.error(e?.message || "Erro ao aplicar inventário");
+      toast.error(pdvErrorMessage(e, "Erro ao aplicar inventário"));
     },
   });
 

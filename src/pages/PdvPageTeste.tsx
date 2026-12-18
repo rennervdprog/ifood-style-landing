@@ -125,6 +125,7 @@ import { PdvStoreSettingsPanel } from "@/pages/pdv/components/PdvStoreSettingsPa
 import PdvFinanceiro from "@/pages/pdv/components/PdvFinanceiro";
 import PdvMigratePlanCard from "@/pages/pdv/components/PdvMigratePlanCard";
 import PdvBillingAlert from "@/pages/pdv/components/PdvBillingAlert";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 // Detecta se está em tela mobile (< 768px)
 const useIsMobile = () => {
@@ -656,7 +657,7 @@ const PdvPageTeste = () => {
           `o restante continua no carrinho.`
         );
       } else {
-        toast.error(`Falha ao enviar: ${e?.message ?? "erro"}`);
+        toast.error(pdvErrorMessage(e, "Falha ao enviar"));
       }
       return false;
     } finally {
@@ -698,7 +699,7 @@ const PdvPageTeste = () => {
       setOrderDone(true);
       clearSale();
     } catch (e: any) {
-      toast.error(`Falha ao fechar comanda: ${e?.message ?? "erro"}`);
+      toast.error(pdvErrorMessage(e, "Falha ao fechar comanda"));
     } finally {
       setLoading(false);
     }
@@ -994,7 +995,7 @@ const PdvPageTeste = () => {
       } catch (e) { console.warn("print movement receipt", e); }
       setMovModal(null); setMovValue(""); setMovDesc(""); setMovReason("");
       movementKeyRef.current = null;
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) { toast.error(pdvErrorMessage(e)); }
     finally { setLoading(false); }
   };
 

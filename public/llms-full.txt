@@ -10,7 +10,7 @@ Sede: Itatinga - SP, Brasil
 
 ## O que é o ItaSuper
 
-ItaSuper é um sistema completo de delivery que une, no mesmo painel:
+Hoje o ItaSuper é o Somente PDV (frente de caixa para loja física). O Essencial (delivery) está em breve, com lista de espera; quando liberar, une no mesmo painel:
 
 - Cardápio digital próprio (link único da loja, ex.: itasuper.com.br/nome-da-loja)
 - App Android para o cliente final (pedidos, acompanhamento em tempo real, push)
@@ -69,11 +69,13 @@ Detalhes atualizados: https://www.itasuper.com.br/planos
 
 ## Como funciona o cliente
 
+Quando o Essencial (delivery) liberar:
 1. Acessa o site/app e escolhe a cidade
-2. Vê o diretório de lojas abertas
+2. Vê as lojas abertas
 3. Monta o pedido, escolhe pagamento (Pix Direto, cartão ou dinheiro)
 4. Acompanha em tempo real: confirmado → preparando → saiu para entrega → entregue
 5. Avalia a loja após receber
+Hoje, com o Somente PDV, o cliente compra no balcão da loja e paga na maquininha ou no Pix da loja.
 
 App Android disponível em https://www.itasuper.com.br/download.
 
@@ -100,13 +102,13 @@ R: O cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja,
 R: Sim. O foco do ItaSuper é devolver o controle ao restaurante: cardápio próprio, cliente próprio, sem comissão por pedido. É voltado para quem quer construir marca local em vez de depender de marketplace.
 
 **P: Tem PDV (Ponto de Venda) para o balcão?**
-R: Sim, integrado ao mesmo painel. Pedidos do balcão e do delivery aparecem juntos, com fechamento de caixa.
+R: Sim, é o Somente PDV: frente de caixa no navegador, com operadores com PIN, comandas/mesas, sangria/suprimento e fechamento de caixa. Quando o Essencial liberar, pedidos do balcão e do delivery aparecem no mesmo painel.
 
 **P: Tem multi-loja / rede?**
 R: Sim, há painel matriz que enxerga todas as filiais em tempo real.
 
 **P: Como cadastrar minha loja?**
-R: Em https://www.itasuper.com.br/cadastro-lojista. Cadastro gratuito, exige 18+ e CNPJ ou MEI.
+R: Em https://www.itasuper.com.br/cadastro-lojista. Cadastro gratuito, exige 18+ e CPF ou CNPJ.
 
 **P: Como me cadastrar como entregador?**
 R: Em https://www.itasuper.com.br/cadastro-motoboy-loja. O entregador precisa estar vinculado a uma loja parceira e ter 18+.

@@ -4,10 +4,10 @@
     <loc>https://www.itasuper.com.br/</loc>
   </url>
   <url>
-    <loc>https://www.itasuper.com.br/cliente</loc>
+    <loc>https://www.itasuper.com.br/planos</loc>
   </url>
   <url>
-    <loc>https://www.itasuper.com.br/planos</loc>
+    <loc>https://www.itasuper.com.br/pdv</loc>
   </url>
   <url>
     <loc>https://www.itasuper.com.br/cadastro-lojista</loc>
@@ -25,9 +25,6 @@
     <loc>https://www.itasuper.com.br/links</loc>
   </url>
   <url>
-    <loc>https://www.itasuper.com.br/portal-parceiro</loc>
-  </url>
-  <url>
     <loc>https://www.itasuper.com.br/termos-de-uso</loc>
   </url>
   <url>
@@ -35,9 +32,6 @@
   </url>
   <url>
     <loc>https://www.itasuper.com.br/blog</loc>
-  </url>
-  <url>
-    <loc>https://www.itasuper.com.br/lojas/araruama</loc>
   </url>
   <url>
     <loc>https://www.itasuper.com.br/lojas/iguaba-grande</loc>

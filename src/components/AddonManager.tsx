@@ -7,6 +7,7 @@ import { Plus, Trash2, Edit2, Save, X, ChevronDown, ChevronUp, Package, FileText
 import { formatBRLDisplay, parseBRLCentsInput } from "@/hooks/useBRLInput";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import AddonGroupPreview from "@/components/AddonGroupPreview";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface AddonManagerProps {
   storeId: string;
@@ -282,7 +283,7 @@ const AddonManager = ({ storeId }: AddonManagerProps) => {
       setLinkModalGroupId(null);
       invalidate();
     } catch (e: any) {
-      toast.error(e?.message || "Erro ao atualizar vínculos");
+      toast.error(pdvErrorMessage(e, "Erro ao atualizar vínculos"));
     } finally {
       setLinkSaving(false);
     }

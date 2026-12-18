@@ -19,6 +19,7 @@ import { ProductSheet } from "@/components/menu/ProductSheet";
 import { SectionManageSheet } from "@/components/menu/SectionManageSheet";
 import { BulkActionBar } from "@/components/menu/BulkActionBar";
 import { SortableProductGrid } from "@/components/menu/SortableProductGrid";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface MenuBuilderProps {
   storeId: string;
@@ -548,7 +549,7 @@ const MenuBuilder = ({ storeId, storeCategory, storeCategories }: MenuBuilderPro
               .update({ is_available: false, metadata: newMeta } as any)
               .eq("id", id);
             if (updErr) {
-              toast.error(updErr.message || "Erro ao arquivar");
+              toast.error(pdvErrorMessage(updErr, "Erro ao arquivar"));
               return;
             }
             toast.success("Produto arquivado (tinha pedidos antigos)");
@@ -556,7 +557,7 @@ const MenuBuilder = ({ storeId, storeCategory, storeCategories }: MenuBuilderPro
             invalidateProducts();
             return;
           }
-          toast.error(error.message || "Erro ao excluir");
+          toast.error(pdvErrorMessage(error, "Erro ao excluir"));
           return;
         }
         toast.success("Produto excluído!");

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Recycle, Search } from "lucide-react";
 import { toast } from "sonner";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   open: boolean;
@@ -48,7 +49,7 @@ const PdvEmptiesCustomerDialog = ({ open, orderId, onClose, onFound }: Props) =>
       onFound(data.user_id, data.full_name);
       setInput("");
     } catch (e: any) {
-      toast.error(e.message || "Erro ao buscar cliente.");
+      toast.error(pdvErrorMessage(e, "Erro ao buscar cliente."));
     } finally {
       setLoading(false);
     }

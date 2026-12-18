@@ -848,9 +848,9 @@ const CadastroLojista = () => {
                             <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
                               <p className="text-[12px] font-bold text-foreground mb-1">Como funciona o teste grátis</p>
                               <ul className="text-[11px] text-muted-foreground leading-relaxed space-y-0.5">
-                                <li>• <strong className="text-foreground">Hoje</strong> começa seu teste de 7 dias, com tudo liberado e sem cartão</li>
+                                <li>• <strong className="text-foreground">Hoje</strong> começa seu teste de 7 dias do PDV completo, sem cartão</li>
                                 <li>• <strong className="text-foreground">Dia 5</strong> a gente avisa no painel que está acabando</li>
-                                <li>• <strong className="text-foreground">Dia 7</strong> você decide: assina por Pix por R$ 120/mês ou para sem dever nada</li>
+                                <li>• <strong className="text-foreground">Depois dos 7 dias</strong> você decide: assina por Pix por R$ 120/mês ou para sem dever nada</li>
                               </ul>
                             </div>
                           )}

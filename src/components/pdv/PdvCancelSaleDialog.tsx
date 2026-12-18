@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { X, Loader2, AlertTriangle } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { printCancelReceipt } from "@/lib/thermalPrint";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   open: boolean;
@@ -73,7 +74,7 @@ export function PdvCancelSaleDialog({
       onDone();
       onClose();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao cancelar");
+      toast.error(pdvErrorMessage(e, "Erro ao cancelar"));
     } finally { setBusy(false); }
   };
 

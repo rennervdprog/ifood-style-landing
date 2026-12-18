@@ -46,6 +46,7 @@ import BarcodeScanner from "@/components/BarcodeScanner";
 import { ScanLine } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   storeId: string;
@@ -233,7 +234,7 @@ export default function StockTab({ storeId }: Props) {
       setActivateMin("");
       setActivateUnit("un");
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(pdvErrorMessage(e)),
   });
 
   const deactivateMutation = useMutation({
@@ -249,7 +250,7 @@ export default function StockTab({ storeId }: Props) {
       refresh();
     },
     onError: (e: any) => {
-      toast.error(e?.message || "Erro ao desativar controle");
+      toast.error(pdvErrorMessage(e, "Erro ao desativar controle"));
     },
   });
 
@@ -271,7 +272,7 @@ export default function StockTab({ storeId }: Props) {
       setAdjustQty("");
       setAdjustReason("");
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(pdvErrorMessage(e)),
   });
 
   // Criar insumo: nasce como item só de estoque (metadata.is_ingredient,
@@ -331,7 +332,7 @@ export default function StockTab({ storeId }: Props) {
       setInsumoQty("");
       setInsumoMin("");
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(pdvErrorMessage(e)),
   });
 
   const filtered = items.filter((item) => {

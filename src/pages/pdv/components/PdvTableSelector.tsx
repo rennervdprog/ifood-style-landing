@@ -3,6 +3,7 @@ import { ChevronDown, Users, Receipt, Store, Plus, Check } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePdvTables, rpcOpenTab } from "@/pages/pdv/state/usePdvTables";
 import { toast } from "sonner";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Props {
   storeId: string | undefined | null;
@@ -59,7 +60,7 @@ export const PdvTableSelector = ({
       refresh();
       setOpen(false);
     } catch (e: any) {
-      toast.error(`Falha ao abrir comanda: ${e?.message ?? "erro"}`);
+      toast.error(pdvErrorMessage(e, "Falha ao abrir comanda"));
     }
   };
 
@@ -83,7 +84,7 @@ export const PdvTableSelector = ({
       refresh();
       setOpen(false);
     } catch (e: any) {
-      toast.error(`Falha: ${e?.message ?? "erro"}`);
+      toast.error(pdvErrorMessage(e, "Falha"));
     }
   };
 

@@ -613,7 +613,7 @@ export default function PdvHomePage() {
                 <span className="seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Auditoria de cancelamentos e descontos</span>
               </article>
             </div>
-            <p className="practice"><strong>Na prática:</strong> se some 1,5% do faturamento entre erro, desconto sem registro e venda não lançada, uma loja que fatura R$ 20 mil/mês perde <span className="hl">R$ 300 todo mês</span> — quase 3x o preço do PDV.</p>
+            <p className="practice"><strong>Exemplo:</strong> se some 1,5% do faturamento entre erro, desconto sem registro e venda não lançada, uma loja que fatura R$ 20 mil/mês perde <span className="hl">R$ 300 todo mês</span> — quase 3x o preço do PDV.</p>
           </div>
         </section>
 
@@ -726,7 +726,7 @@ export default function PdvHomePage() {
                 <li>
                   <span className="num">1</span>
                   <h3>Crie a conta e teste grátis</h3>
-                  <p>7 dias com tudo liberado, sem pedir cartão. Se não servir, é só não continuar.</p>
+                  <p>7 dias de PDV completo, sem pedir cartão. Se não servir, é só não continuar.</p>
                 </li>
                 <li>
                   <span className="num">2</span>
@@ -782,7 +782,7 @@ export default function PdvHomePage() {
                   <div className="readout" id="revenueOut">R$ <span>20.000</span></div>
                   <input type="range" id="revenue" min="5000" max="100000" step="1000" defaultValue={20000} aria-describedby="sliderVerdict" />
                   <div className="slider-result">
-                    <div className="row"><span>Se some 1,5% no caixa</span><span className="v loss" id="lossOut">−R$ 300/mês</span></div>
+                    <div className="row"><span>Se some 1,5% no caixa (exemplo)</span><span className="v loss" id="lossOut">−R$ 300/mês</span></div>
                     <div className="row"><span>ItaSuper PDV</span><span className="v pdv">R$ 120/mês</span></div>
                   </div>
                   <p className="slider-verdict" id="sliderVerdict">O que some é 2,5x o preço do PDV.</p>
@@ -913,7 +913,7 @@ export default function PdvHomePage() {
             <div className="faq-card">
               <details>
                 <summary>Como funciona o teste grátis?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Você cria a conta e usa <strong>tudo liberado por 7 dias, sem cadastrar cartão</strong>. No 8º dia, só continua se quiser assinar os R$ 120/mês. Se não assinar, o acesso pausa e seus dados ficam guardados — nada é cobrado sem você decidir.</p>
+                <p className="answer">Você cria a conta e usa o <strong>PDV completo por 7 dias, sem cadastrar cartão</strong>. No 8º dia, só continua se quiser assinar os R$ 120/mês. Se não assinar, o acesso pausa e seus dados ficam guardados — nada é cobrado sem você decidir.</p>
               </details>
               <details>
                 <summary>Sou ruim com tecnologia. Vou conseguir usar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>

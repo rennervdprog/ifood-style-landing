@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Truck, Save, MapPin, DollarSign, Users, Crown } from "lucide-react";
 import { DEFAULT_DELIVERY_FEE_CONFIG, type DeliveryFeeConfig as FeeConfig } from "@/lib/deliveryFee";
 import { formatBRLDisplay, parseBRLCentsInput } from "@/hooks/useBRLInput";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 const BRLInput = ({ value, onChange, placeholder }: { value: string, onChange: (v: string) => void, placeholder?: string }) => {
   const [display, setDisplay] = useState(value && parseFloat(value) > 0 ? formatBRLDisplay(parseFloat(value)) : "");
@@ -130,7 +131,7 @@ const DeliveryFeeConfigPanel = () => {
       toast.success("Configuração de entrega salva!");
       queryClient.invalidateQueries({ queryKey: ["delivery-fee-config"] });
     } catch (err: any) {
-      toast.error(err.message || "Erro ao salvar.");
+      toast.error(pdvErrorMessage(err, "Erro ao salvar."));
     } finally {
       setSaving(false);
     }

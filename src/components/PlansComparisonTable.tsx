@@ -38,12 +38,12 @@ const ROWS: Row[] = [
     values: { fixed: true, pdv_only: true },
   },
   {
-    label: "Motoboy integrado",
+    label: "App do entregador da loja",
     values: { fixed: true, pdv_only: false },
   },
   {
     label: "PDV de balcão",
-    values: { fixed: "+ R$ 49/mês", pdv_only: "Incluído" },
+    values: { fixed: "+ R$ 49/mês (total R$ 138,90)", pdv_only: "Incluído" },
   },
 ];
 
@@ -121,7 +121,7 @@ export default function PlansComparisonTable({
         {publicPreview ? (
           <p>💡 * Preço de referência do Essencial quando ele for liberado. Hoje ele está em breve, com lista de espera; quem já usa não é afetado.</p>
         ) : (
-          <p>💡 * O Essencial começa em R$ 0,00 enquanto o faturamento acumulado no período de análise de 60 dias permanecer até R$ 5.000,00. Depois, a mensalidade de R$ 89,90 pode ser ativada com aviso prévio de 30 dias.</p>
+          <p>💡 * O Essencial começa em R$ 0,00 enquanto o GMV de 60 dias estiver abaixo de R$ 5.000,00. Ao atingir R$ 5.000,00 ou mais, a mensalidade de R$ 89,90 só começa com aviso prévio de 30 dias e o aceite da loja.</p>
         )}
         <p>💡 {DELIVERY_FEE_NOTE}</p>
         <p>No checkout, o cliente paga com Pix Direto e comprovante, cartão ou dinheiro, conforme a configuração da loja. O Pix é 100% da loja, sem taxa.</p>

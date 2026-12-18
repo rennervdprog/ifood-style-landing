@@ -14,6 +14,7 @@ import { printThermalReceipt } from "@/lib/thermalPrint";
 import type { CartItem } from "@/pages/pdv/types";
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 /** TTL dos dados da loja (config de entrega) — Fase 4 item 4.8. */
 const MANUAL_STORE_STALE_MS = 60_000;
@@ -456,7 +457,7 @@ export function PdvDeliveryManualDialog({
       onSuccess();
       onClose();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao criar pedido manual.");
+      toast.error(pdvErrorMessage(e, "Erro ao criar pedido manual."));
     } finally {
       setSaving(false);
     }
