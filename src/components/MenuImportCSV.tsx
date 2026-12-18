@@ -4,42 +4,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Upload, Download, FileSpreadsheet, Loader2, X, AlertTriangle, FileText, Sparkles, ClipboardPaste, FileDown, Edit2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { parseProductCsv, type ParsedCsvProduct } from "@/lib/productCsv";
 
 interface MenuImportCSVProps {
   storeId: string;
 }
 
-interface ParsedProduct {
-  section: string;
-  name: string;
-  description: string;
-  price: number;
-  available: boolean;
-  valid: boolean;
-  error?: string;
-}
+type ParsedProduct = ParsedCsvProduct;
 
 type ImportMode = "csv" | "ai" | "itasuper";
 
 const ITASUPER_SIGNATURE = "itasuper_menu_v1";
 
 function parseCSV(text: string): ParsedProduct[] {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 2) return [];
-  const header = lines[0].toLowerCase().replace(/["\s]/g, "");
-  const sep = header.includes(";") ? ";" : ",";
-  return lines.slice(1).map(row => {
-    const cols = row.split(sep).map(c => c.replace(/^"|"$/g, "").trim());
-    const section = cols[0] || "Sem Seção";
-    const name = cols[1] || "";
-    const description = cols[2] || "";
-    const rawPrice = (cols[3] || "0").replace(",", ".").replace(/[^0-9.]/g, "");
-    const price = parseFloat(rawPrice) || 0;
-    const available = cols[4] ? !["nao", "não", "false", "0", "n"].includes(cols[4].toLowerCase()) : true;
-    const valid = name.length > 0 && price > 0;
-    const error = !name ? "Nome vazio" : price <= 0 ? "Preço inválido" : undefined;
-    return { section, name, description, price, available, valid, error };
-  });
+  return parseProductCsv(text);
 }
 
 function parseItaSuperJSON(text: string): { products: ParsedProduct[]; storeName?: string } | null {
@@ -288,19 +266,87 @@ export default function MenuImportCSV({ storeId }: MenuImportCSVProps) {
         }
       }
 
-      const productsToInsert = valid.map(p => ({
-        store_id: storeId,
-        section_id: sectionMap[p.section.toLowerCase()] || null,
-        name: p.name,
-        description: p.description || null,
-        price: p.price,
-        is_available: p.available,
-      }));
+      // Códigos já existentes na loja: a linha duplicada entra no
+      // relatório de erros sem derrubar as outras.
+      const { data: existingProducts } = await supabase
+        .from("products")
+        .select("name, barcode, metadata")
+        .eq("store_id", storeId);
+      const existingBarcodes = new Map<string, string>();
+      const existingInternals = new Map<string, string>();
+      for (const ep of (existingProducts || []) as any[]) {
+        if (ep.barcode) existingBarcodes.set(String(ep.barcode), ep.name);
+        const internal = ep.metadata?.internal_code;
+        if (internal) existingInternals.set(String(internal).toLowerCase(), ep.name);
+      }
 
-      const { error: prodErr } = await supabase.from("products").insert(productsToInsert);
-      if (prodErr) throw prodErr;
+      let imported = 0;
+      const failures: string[] = [];
+      for (const p of valid) {
+        if (p.barcode && existingBarcodes.has(p.barcode)) {
+          failures.push(`"${p.name}": código de barras ${p.barcode} já é de "${existingBarcodes.get(p.barcode)}"`);
+          continue;
+        }
+        if (p.internalCode && existingInternals.has(p.internalCode.toLowerCase())) {
+          failures.push(`"${p.name}": código interno "${p.internalCode}" já é de "${existingInternals.get(p.internalCode.toLowerCase())}"`);
+          continue;
+        }
+        const payload: Record<string, any> = {
+          store_id: storeId,
+          section_id: sectionMap[p.section.toLowerCase()] || null,
+          name: p.name,
+          description: p.description || null,
+          price: p.price,
+          is_available: p.available,
+          metadata: {
+            ...(p.pdvOnly ? { pdv_only: true } : {}),
+            ...(p.internalCode ? { internal_code: p.internalCode } : {}),
+            ...(p.unit ? { unit: p.unit } : {}),
+            ...(p.stock !== undefined ? { track_stock: true } : {}),
+          },
+          ...(p.barcode ? { barcode: p.barcode } : {}),
+          ...(p.internalCode ? { internal_code: p.internalCode } : {}),
+        };
+        let { data: inserted, error: prodErr } = await (supabase.from("products") as any)
+          .insert(payload).select("id").single();
+        if (prodErr && /internal_code|barcode/.test(String(prodErr.message || ""))) {
+          delete payload.internal_code;
+          ({ data: inserted, error: prodErr } = await (supabase.from("products") as any)
+            .insert(payload).select("id").single());
+        }
+        if (prodErr || !inserted) {
+          failures.push(`"${p.name}": ${prodErr?.message || "erro ao importar"}`);
+          continue;
+        }
+        imported++;
+        if (p.barcode) existingBarcodes.set(p.barcode, p.name);
+        if (p.internalCode) existingInternals.set(p.internalCode.toLowerCase(), p.name);
+        if (p.cost && p.cost > 0) {
+          await (supabase.from("product_costs" as any) as any).upsert(
+            { product_id: inserted.id, store_id: storeId, cost_price: p.cost },
+            { onConflict: "product_id" },
+          );
+        }
+        if (p.stock !== undefined) {
+          try {
+            await supabase.rpc("stock_toggle_tracking" as any, { _product_id: inserted.id, _track: true });
+            if (p.stock > 0) {
+              await supabase.rpc("stock_adjust" as any, {
+                _product_id: inserted.id, _quantity: p.stock, _type: "in", _reason: "Estoque inicial (importação CSV)",
+              });
+            }
+            if (p.minStock !== undefined) {
+              await supabase.rpc("stock_set_min" as any, { _product_id: inserted.id, _min_quantity: p.minStock });
+            }
+          } catch {}
+        }
+      }
 
-      toast.success(`${valid.length} produtos importados com sucesso!`);
+      if (imported > 0) toast.success(`${imported} produtos importados com sucesso!`);
+      if (failures.length > 0) {
+        toast.error(`${failures.length} linha(s) não importada(s): ${failures.slice(0, 3).join(" · ")}${failures.length > 3 ? "…" : ""}`, { duration: 10000 });
+      }
+      if (imported === 0) return;
       queryClient.invalidateQueries({ queryKey: ["menu-sections", storeId] });
       queryClient.invalidateQueries({ queryKey: ["store-products", storeId] });
       setParsed(null);
@@ -315,12 +361,12 @@ export default function MenuImportCSV({ storeId }: MenuImportCSVProps) {
   };
 
   const downloadTemplate = () => {
-    const csv = "Seção;Nome;Descrição;Preço;Disponível\nLanches;X-Burguer;Pão, hambúrguer, queijo e salada;18.90;sim\nLanches;X-Bacon;Pão, hambúrguer, bacon e queijo;22.50;sim\nBebidas;Coca-Cola 350ml;Lata gelada;6.00;sim\nBebidas;Suco Natural;Suco de laranja 500ml;8.00;sim";
+    const csv = "nome;preco;custo;codigo_barras;codigo_interno;estoque;estoque_minimo;unidade;categoria;descricao;somente_pdv\nArroz 5kg;24.90;18.00;7894900011517;ARROZ5;20;5;un;Mercearia;Pacote de 5kg;sim\nCoca-Cola 350ml;6.00;3.50;;COCA350;48;12;un;Bebidas;Lata gelada;sim";
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "modelo_cardapio.csv";
+    a.download = "modelo_produtos.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -352,7 +398,7 @@ export default function MenuImportCSV({ storeId }: MenuImportCSVProps) {
       <div className="flex items-center justify-between">
         <h3 className="font-bold text-sm flex items-center gap-2">
           <FileSpreadsheet className="h-4 w-4 text-primary" />
-          Importar Cardápio
+          Importar produtos
         </h3>
         <button onClick={() => { setOpen(false); setParsed(null); setMode(null); setPasteText(""); setItasuperSource(null); }} className="text-muted-foreground hover:text-foreground">
           <X className="h-4 w-4" />
@@ -395,7 +441,7 @@ export default function MenuImportCSV({ storeId }: MenuImportCSVProps) {
       {mode === "csv" && !parsed && (
         <div className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            Envie um CSV com: <strong>Seção, Nome, Descrição, Preço, Disponível</strong>
+            Envie um CSV com: <strong>nome, preco, custo, codigo_barras, codigo_interno, estoque, estoque_minimo, unidade, categoria, descricao, somente_pdv</strong> (o modelo antigo de 5 colunas também funciona)
           </p>
           <div className="flex gap-2">
             <button onClick={downloadTemplate} className="flex items-center gap-1.5 bg-muted text-muted-foreground px-3 py-2 rounded-lg text-xs hover:bg-muted/80">

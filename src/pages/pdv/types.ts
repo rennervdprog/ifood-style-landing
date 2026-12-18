@@ -21,6 +21,8 @@ export interface Product {
   pdv_short_code?: string | null;
   /** Código de barras (EAN) da embalagem, lido no bipe/câmera. */
   barcode?: string | null;
+  /** Código interno/SKU da loja (produto sem código de fábrica). */
+  internal_code?: string | null;
   /** Ordem custom da grade rápida do PDV. */
   pdv_sort_order?: number | null;
   /** Destino de impressão: 'kitchen' | 'counter' | 'both' (Fase 1 Lanches). */

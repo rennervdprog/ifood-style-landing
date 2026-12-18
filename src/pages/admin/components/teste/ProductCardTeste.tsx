@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import CategoryProductFields from "@/components/CategoryProductFields";
 import { BarcodeField } from "./BarcodeField";
+import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
@@ -76,6 +77,12 @@ export interface ProductFormData {
   promo_price?: string;
   // Código de barras (EAN) da embalagem — bipe/câmera no PDV.
   barcode?: string;
+  // Código interno/SKU da loja (separado do EAN).
+  internal_code?: string;
+  // Custo de compra (product_costs; nunca aparece pro cliente).
+  cost_price?: string;
+  // Ativo/inativo (products.is_available).
+  is_available?: boolean;
 }
 const EMPTY_FORM: ProductFormData = { name: "", price: "", description: "", image_url: "", metadata: {} };
 
@@ -165,6 +172,8 @@ interface ProductFormInlineProps {
   // No painel lateral (ProductSheetTeste), o Salvar mora num rodapé fixo:
   // o formulário esconde os próprios botões e registra o seu salvar.
   hideFooter?: boolean;
+  /** Seletor de categoria/seção (vem do sheet, entra na ordem do form). */
+  categorySlot?: React.ReactNode;
   onRegisterSave?: (fn: () => void) => void;
 }
 
@@ -187,7 +196,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   roupas: "👗 Roupas",
 };
 
-export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategory, storeId, storeCategories, onChange, hideFooter, onRegisterSave }: ProductFormInlineProps) => {
+export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategory, storeId, storeCategories, onChange, hideFooter, onRegisterSave, categorySlot }: ProductFormInlineProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState<ProductFormData>(initial || EMPTY_FORM);
@@ -269,6 +278,31 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
   const [priceDisplay, setPriceDisplay] = useState(
     initial?.price ? formatBRLDisplay(Number(initial.price)) : ""
   );
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
+  const [costDisplay, setCostDisplay] = useState(
+    initial?.cost_price ? formatBRLDisplay(Number(initial.cost_price)) : ""
+  );
+  const handleCostChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    if (!raw.replace(/\D/g, "")) {
+      setCostDisplay("");
+      setForm((p) => ({ ...p, cost_price: "" }));
+      return;
+    }
+    const n = parseBRLCentsInput(raw);
+    setCostDisplay(formatBRLDisplay(n));
+    setForm((p) => ({ ...p, cost_price: n.toFixed(2) }));
+  };
+  // Loja Somente PDV, produto novo: nasce "Somente PDV" ligado e com
+  // controle de estoque ligado — aparece no caixa sem caçar switch.
+  useEffect(() => {
+    if (initial || !isPdvOnlyStore) return;
+    setForm((p) => {
+      const meta = (p.metadata || {}) as Record<string, any>;
+      if (meta.pdv_only !== undefined && meta.track_stock !== undefined) return p;
+      return { ...p, metadata: { ...meta, pdv_only: meta.pdv_only ?? true, track_stock: meta.track_stock ?? true } };
+    });
+  }, [initial, isPdvOnlyStore]);
 
   // Se houver override de preço por tamanho, o preço base do produto vira o MENOR override.
   useEffect(() => {
@@ -316,42 +350,36 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
 
   return (
     <div className="bg-secondary/50 border border-border rounded-xl p-4 space-y-3">
-      {/* Tela 3, item 4: foto em DESTAQUE — primeiro bloco do formulário. */}
-      <div className="rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-3 space-y-2">
-        <label className="text-sm font-bold text-foreground">Foto do produto</label>
-        <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleFileSelect} className="hidden" />
-        {form.image_url ? (
-          <div className="flex items-center gap-3">
-            <img loading="lazy" decoding="async" src={form.image_url} alt="" className="w-20 h-20 rounded-xl object-cover flex-shrink-0" />
-            <div className="flex flex-col items-start gap-1">
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="text-primary text-sm font-bold hover:underline">Trocar foto</button>
-              <button type="button" onClick={handleRemoveImage} className="text-destructive text-sm hover:underline">Remover foto</button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="w-full flex items-center justify-center gap-2 bg-background text-foreground px-3 py-3.5 rounded-xl text-sm font-bold border border-border hover:border-primary hover:text-primary transition-colors"
-          >
-            {uploading ? <><Loader2 className="h-4 w-4 animate-spin" /> Enviando...</> : <><Upload className="h-4 w-4" /> Adicionar foto do produto</>}
-          </button>
-        )}
-        <p className="text-xs text-muted-foreground">A foto aparece para o cliente no cardápio. PNG, JPG ou WEBP.</p>
-      </div>
       <div className="space-y-1.5">
         <label htmlFor="product-name-teste" className="text-sm font-bold text-foreground">Nome do produto *</label>
         <input
           id="product-name-teste"
           type="text"
-          placeholder="Nome do produto *"
+          placeholder={isPdvOnlyStore ? "Ex.: Arroz 5kg" : "Nome do produto *"}
           value={form.name}
           onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
           aria-invalid={!!nameError}
           className={`w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border focus:border-primary focus:outline-none font-medium ${nameError ? "border-destructive" : "border-border"}`}
         />
         {nameError && <p role="alert" className="text-sm font-medium text-destructive">{nameError}</p>}
+      </div>
+      <BarcodeField
+        value={form.barcode || ""}
+        onChange={(barcode) => setForm((p) => ({ ...p, barcode }))}
+      />
+
+      {/* Código interno/SKU: produto sem código de fábrica */}
+      <div className="space-y-1.5">
+        <label htmlFor="product-internal-code" className="text-sm font-bold text-foreground">Código interno (opcional)</label>
+        <input
+          id="product-internal-code"
+          type="text"
+          placeholder="Ex.: ARROZ5 (código da sua loja)"
+          value={form.internal_code || ""}
+          onChange={(e) => setForm((p) => ({ ...p, internal_code: e.target.value }))}
+          className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none font-medium"
+        />
+        <p className="text-xs text-muted-foreground">Diferente do código de barras: é o código que a sua loja inventa. Também encontra o produto no caixa.</p>
       </div>
       <div className="space-y-1.5">
         <label htmlFor="product-price-teste" className="text-sm font-bold text-foreground">Preço</label>
@@ -370,134 +398,69 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
         </div>
         {priceError && <p role="alert" className="text-sm font-medium text-destructive">{priceError}</p>}
       </div>
-      {/* Promoção: liga/desliga e preço promocional aqui mesmo (antes era
-          preciso sair do produto e caçar a aba Promoções). */}
-      <div className="bg-muted/50 rounded-lg p-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-bold">Produto em promoção</p>
-            <p className="text-xs text-muted-foreground">O cliente vê o preço novo e o antigo riscado</p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={promoOn}
-            aria-label="Produto em promoção"
-            onClick={() => setForm((p) => ({ ...p, promo_active: !p.promo_active }))}
-            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors shrink-0 ${promoOn ? "bg-green-600" : "bg-gray-300"}`}
-          >
-            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${promoOn ? "translate-x-6" : "translate-x-1"}`} />
-          </button>
+
+      {/* Custo + margem automática (nunca aparece pro cliente) */}
+      <div className="space-y-1.5">
+        <label htmlFor="product-cost" className="text-sm font-bold text-foreground">Custo (opcional)</label>
+        <div className="flex items-center gap-1.5 bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus-within:border-primary">
+          <span className="text-muted-foreground font-bold">R$</span>
+          <input
+            id="product-cost"
+            type="text"
+            placeholder="0,00"
+            value={costDisplay}
+            onChange={handleCostChange}
+            className="flex-1 min-w-0 bg-transparent focus:outline-none"
+            inputMode="decimal"
+          />
         </div>
-        {promoOn && (
-          <div className="space-y-1.5 pt-1">
-            <label htmlFor="product-promo-price-teste" className="text-xs font-medium">Preço da promoção</label>
-            <div className={`flex items-center gap-1.5 bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border focus-within:border-primary ${promoError ? "border-destructive" : "border-border"}`}>
-              <span className="text-muted-foreground font-bold">R$</span>
-              <input
-                id="product-promo-price-teste"
-                type="text"
-                placeholder="0,00"
-                value={promoDisplay}
-                onChange={handlePromoPriceChange}
-                aria-invalid={!!promoError}
-                className="flex-1 min-w-0 bg-transparent focus:outline-none"
-                inputMode="numeric"
-              />
-            </div>
-            {promoError && <p role="alert" className="text-sm font-medium text-destructive">{promoError}</p>}
-            {promoDiscount > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Desconto de <b className="text-foreground">{promoDiscount}%</b> — o cliente economiza <b className="text-foreground">{formatBRL(baseValue - promoValue)}</b>
-              </p>
-            )}
-          </div>
+        {Number(form.cost_price || 0) > 0 && Number(form.price || 0) > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Margem: <b className="text-foreground">{formatBRL(Number(form.price) - Number(form.cost_price))}</b>
+            {" "}({Math.round(((Number(form.price) - Number(form.cost_price)) / Number(form.price)) * 100)}% do preço de venda). O custo não aparece pro cliente.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">Quanto você paga no produto. Com custo, os relatórios mostram o lucro. Não aparece pro cliente.</p>
         )}
       </div>
+      {/* Unidade de venda */}
       <div className="space-y-1.5">
-        <label htmlFor="product-description-teste" className="text-sm font-bold text-foreground">Descrição</label>
-        <input
-          id="product-description-teste"
-          type="text"
-          placeholder="Ex.: Açaí 500ml com leite ninho e morango"
-          value={form.description}
-          onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-          className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none"
-        />
-      </div>
-      <BarcodeField
-        value={form.barcode || ""}
-        onChange={(barcode) => setForm((p) => ({ ...p, barcode }))}
-      />
-      {availableCategories.length > 1 && (
-        <div className="space-y-1">
-          <label htmlFor="product-category" className="text-xs font-bold text-foreground/70">Categoria do produto</label>
-          <select
-            id="product-category"
-            value={effectiveCategory || ""}
-            onChange={(e) => setForm((p) => ({ ...p, metadata: { ...(p.metadata || {}), product_category: e.target.value } }))}
-            className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none"
-          >
-            {availableCategories.map((c) => (
-              <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>
-            ))}
-          </select>
-          <p className="text-[10px] text-muted-foreground">Escolha a qual categoria da loja este produto pertence.</p>
-        </div>
-      )}
-
-      {effectiveCategory && (
-        <CategoryProductFields
-          category={effectiveCategory}
-          metadata={form.metadata || {}}
-          onChange={(metadata: Record<string, any>) => setForm((p) => ({ ...p, metadata }))}
-          onNameChange={(name: string) => {
-            // Só preenche o nome se estiver vazio (não sobrescreve edição manual)
-            setForm((p) => ({ ...p, name: p.name.trim() ? p.name : name }));
-          }}
-
-          storeId={storeId}
-        />
-      )}
-
-      {weightError && <p role="alert" className="text-sm font-medium text-destructive">{weightError}</p>}
-
-      {/* Por peso: criar é na tela do PDV ("Novo produto por peso"); aqui
-          só aparece para quem JÁ é por peso, para editar o preço do kg. */}
-      {!!(form.metadata as any)?.sold_by_weight && (
-        <WeightToggleField
-          metadata={form.metadata || {}}
-          onChange={(metadata) => setForm((p) => ({ ...p, metadata }))}
-        />
-      )}
-
-      {/* Somente PDV (F1): aparece so no caixa, some da loja online e dos apps */}
-      <div className="bg-muted/50 rounded-lg p-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-bold">Somente PDV</p>
-            <p className="text-xs text-muted-foreground">Aparece só no caixa — some da loja online e dos apps</p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={!!(form.metadata as any)?.pdv_only}
-            onClick={() => setForm((p) => ({
+        <label htmlFor="product-unit" className="text-sm font-bold text-foreground">Unidade</label>
+        <select
+          id="product-unit"
+          value={String((form.metadata as any)?.unit || "un")}
+          onChange={(e) => {
+            const unit = e.target.value;
+            setForm((p) => ({
               ...p,
-              metadata: { ...(p.metadata || {}), pdv_only: !(p.metadata as any)?.pdv_only }
-            }))}
-            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors shrink-0 ${!!(form.metadata as any)?.pdv_only ? "bg-green-600" : "bg-gray-300"}`}
-          >
-            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${!!(form.metadata as any)?.pdv_only ? "translate-x-6" : "translate-x-1"}`} />
-          </button>
-        </div>
+              metadata: {
+                ...(p.metadata || {}),
+                unit,
+                ...(unit === "kg"
+                  ? { sold_by_weight: true, weight_unit: "kg", price_per_kg: Number(p.price || 0) }
+                  : { sold_by_weight: false }),
+              },
+            }));
+          }}
+          className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none"
+        >
+          <option value="un">un — unidade</option>
+          <option value="kg">kg — quilo (vende por peso no caixa)</option>
+          <option value="g">g — grama</option>
+          <option value="L">L — litro</option>
+          <option value="ml">ml — mililitro</option>
+          <option value="caixa">caixa</option>
+          <option value="pacote">pacote</option>
+        </select>
+        {String((form.metadata as any)?.unit || "un") === "kg" && (
+          <p className="text-xs text-muted-foreground">Preço acima é o preço do quilo; no caixa o peso entra na venda.</p>
+        )}
       </div>
-
       {/* Controle de estoque - simples */}
       <div className="bg-muted/50 rounded-lg p-3 space-y-2">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-bold">Controlar estoque?</p>
+            <p className="text-sm font-bold">Controlar estoque</p>
             <p className="text-xs text-muted-foreground">Baixa sozinho a cada venda</p>
           </div>
           <button
@@ -513,7 +476,7 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
             <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${!!(form.metadata as any)?.track_stock ? "translate-x-6" : "translate-x-1"}`} />
           </button>
         </div>
-        {!!(form.metadata as any)?.track_stock && (
+        {true && (
           <div className="space-y-2 pt-1">
             {(form.metadata as any)?.current_stock !== undefined ? (
               /* Modo edição: mostra estoque atual (somente leitura) */
@@ -562,8 +525,219 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
             </div>
           </div>
         )}
+      
+        <div className="flex items-center justify-between pt-1">
+          <p className="text-sm font-bold">Vender mesmo sem estoque?</p>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!!(form.metadata as any)?.allow_oversell}
+            aria-label="Vender mesmo sem estoque"
+            onClick={() => setForm((p) => ({ ...p, metadata: { ...(p.metadata || {}), allow_oversell: !(p.metadata as any)?.allow_oversell } }))}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors shrink-0 ${!!(form.metadata as any)?.allow_oversell ? "bg-green-600" : "bg-gray-300"}`}
+          >
+            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${!!(form.metadata as any)?.allow_oversell ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
+      </div>
+      {categorySlot}
+      {/* Somente PDV (F1): aparece so no caixa, some da loja online e dos apps */}
+      <div className="bg-muted/50 rounded-lg p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-bold">Onde vende: somente no PDV</p>
+            <p className="text-xs text-muted-foreground">Aparece só no caixa — some da loja online e dos apps</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!!(form.metadata as any)?.pdv_only}
+            onClick={() => setForm((p) => ({
+              ...p,
+              metadata: { ...(p.metadata || {}), pdv_only: !(p.metadata as any)?.pdv_only }
+            }))}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors shrink-0 ${!!(form.metadata as any)?.pdv_only ? "bg-green-600" : "bg-gray-300"}`}
+          >
+            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${!!(form.metadata as any)?.pdv_only ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
       </div>
 
+      {/* Tela 3, item 4: foto em DESTAQUE — primeiro bloco do formulário. */}
+      <div className="rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-3 space-y-2">
+        <label className="text-sm font-bold text-foreground">Foto do produto (opcional)</label>
+        <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleFileSelect} className="hidden" />
+        {form.image_url ? (
+          <div className="flex items-center gap-3">
+            <img loading="lazy" decoding="async" src={form.image_url} alt="" className="w-20 h-20 rounded-xl object-cover flex-shrink-0" />
+            <div className="flex flex-col items-start gap-1">
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="text-primary text-sm font-bold hover:underline">Trocar foto</button>
+              <button type="button" onClick={handleRemoveImage} className="text-destructive text-sm hover:underline">Remover foto</button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="w-full flex items-center justify-center gap-2 bg-background text-foreground px-3 py-3.5 rounded-xl text-sm font-bold border border-border hover:border-primary hover:text-primary transition-colors"
+          >
+            {uploading ? <><Loader2 className="h-4 w-4 animate-spin" /> Enviando...</> : <><Upload className="h-4 w-4" /> Adicionar foto do produto</>}
+          </button>
+        )}
+        <p className="text-xs text-muted-foreground">PNG, JPG ou WEBP. Produto sem foto vende igual no caixa.</p>
+      </div>
+      <div className="space-y-1.5">
+        <label htmlFor="product-description-teste" className="text-sm font-bold text-foreground">Descrição (opcional)</label>
+        <input
+          id="product-description-teste"
+          type="text"
+          placeholder={isPdvOnlyStore ? "Ex.: pacote de 5kg (opcional)" : "Ex.: Açaí 500ml com leite ninho e morango"}
+          value={form.description}
+          onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+          className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      {/* Ativo/inativo */}
+      <div className="bg-muted/50 rounded-lg p-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-bold">Produto ativo</p>
+            <p className="text-xs text-muted-foreground">Desligado, ele some do caixa até você ligar de novo</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.is_available !== false}
+            aria-label="Produto ativo"
+            onClick={() => setForm((p) => ({ ...p, is_available: p.is_available === false }))}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors shrink-0 ${form.is_available !== false ? "bg-green-600" : "bg-gray-300"}`}
+          >
+            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${form.is_available !== false ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Raros recolhidos: promoção, validade, bebida alcoólica, categorias especiais */}
+      <details className="bg-muted/50 rounded-lg p-3">
+        <summary className="text-sm font-bold cursor-pointer">Mais opções</summary>
+        <div className="space-y-3 pt-3">
+      {/* Promoção: liga/desliga e preço promocional aqui mesmo (antes era
+          preciso sair do produto e caçar a aba Promoções). */}
+      <div className="bg-muted/50 rounded-lg p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-bold">Produto em promoção</p>
+            <p className="text-xs text-muted-foreground">O cliente vê o preço novo e o antigo riscado</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={promoOn}
+            aria-label="Produto em promoção"
+            onClick={() => setForm((p) => ({ ...p, promo_active: !p.promo_active }))}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors shrink-0 ${promoOn ? "bg-green-600" : "bg-gray-300"}`}
+          >
+            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${promoOn ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
+        {promoOn && (
+          <div className="space-y-1.5 pt-1">
+            <label htmlFor="product-promo-price-teste" className="text-xs font-medium">Preço da promoção</label>
+            <div className={`flex items-center gap-1.5 bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border focus-within:border-primary ${promoError ? "border-destructive" : "border-border"}`}>
+              <span className="text-muted-foreground font-bold">R$</span>
+              <input
+                id="product-promo-price-teste"
+                type="text"
+                placeholder="0,00"
+                value={promoDisplay}
+                onChange={handlePromoPriceChange}
+                aria-invalid={!!promoError}
+                className="flex-1 min-w-0 bg-transparent focus:outline-none"
+                inputMode="numeric"
+              />
+            </div>
+            {promoError && <p role="alert" className="text-sm font-medium text-destructive">{promoError}</p>}
+            {promoDiscount > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Desconto de <b className="text-foreground">{promoDiscount}%</b> — o cliente economiza <b className="text-foreground">{formatBRL(baseValue - promoValue)}</b>
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {availableCategories.length > 1 && (
+        <div className="space-y-1">
+          <label htmlFor="product-category" className="text-xs font-bold text-foreground/70">Categoria do produto</label>
+          <select
+            id="product-category"
+            value={effectiveCategory || ""}
+            onChange={(e) => setForm((p) => ({ ...p, metadata: { ...(p.metadata || {}), product_category: e.target.value } }))}
+            className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none"
+          >
+            {availableCategories.map((c) => (
+              <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>
+            ))}
+          </select>
+          <p className="text-[10px] text-muted-foreground">Escolha a qual categoria da loja este produto pertence.</p>
+        </div>
+      )}
+
+      {effectiveCategory && (
+        <CategoryProductFields
+          category={effectiveCategory}
+          metadata={form.metadata || {}}
+          onChange={(metadata: Record<string, any>) => setForm((p) => ({ ...p, metadata }))}
+          onNameChange={(name: string) => {
+            // Só preenche o nome se estiver vazio (não sobrescreve edição manual)
+            setForm((p) => ({ ...p, name: p.name.trim() ? p.name : name }));
+          }}
+
+          storeId={storeId}
+        />
+      )}
+
+      {weightError && <p role="alert" className="text-sm font-medium text-destructive">{weightError}</p>}
+
+      {/* Por peso: criar é na tela do PDV ("Novo produto por peso"); aqui
+          só aparece para quem JÁ é por peso, para editar o preço do kg. */}
+      {!!(form.metadata as any)?.sold_by_weight && (
+        <WeightToggleField
+          metadata={form.metadata || {}}
+          onChange={(metadata) => setForm((p) => ({ ...p, metadata }))}
+        />
+      )}
+
+
+          <div className="space-y-1.5">
+            <label htmlFor="product-valid-until" className="text-sm font-bold text-foreground">Validade (opcional)</label>
+            <input
+              id="product-valid-until"
+              type="date"
+              value={String((form.metadata as any)?.valid_until || "")}
+              onChange={(e) => setForm((p) => ({ ...p, metadata: { ...(p.metadata || {}), valid_until: e.target.value || undefined } }))}
+              className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-bold">Bebida alcoólica</p>
+              <p className="text-xs text-muted-foreground">Marca o produto como bebida com álcool</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!(form.metadata as any)?.alcoholic}
+              aria-label="Bebida alcoólica"
+              onClick={() => setForm((p) => ({ ...p, metadata: { ...(p.metadata || {}), alcoholic: !(p.metadata as any)?.alcoholic } }))}
+              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors shrink-0 ${!!(form.metadata as any)?.alcoholic ? "bg-green-600" : "bg-gray-300"}`}
+            >
+              <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${!!(form.metadata as any)?.alcoholic ? "translate-x-6" : "translate-x-1"}`} />
+            </button>
+          </div>
+        </div>
+      </details>
       {!hideFooter && (
         <div className="flex gap-2 pt-1">
           <AdminButtonTeste type="button" onClick={handleSave} className="flex-1">
@@ -718,6 +892,13 @@ const ProductCardTesteImpl = (props: ProductCardProps) => {
               {sections?.find((s: any) => s.id === product.section_id)?.name || "Sem seção"}
             </span>
           </p>
+          {(product.barcode || product.internal_code || product.metadata?.internal_code) && (
+            <p className="text-xs text-muted-foreground">
+              {product.barcode ? <>Cód. barras: <span className="font-bold text-foreground">{product.barcode}</span></> : null}
+              {product.barcode && (product.internal_code || product.metadata?.internal_code) ? " · " : null}
+              {(product.internal_code || product.metadata?.internal_code) ? <>Cód. interno: <span className="font-bold text-foreground">{product.internal_code || product.metadata?.internal_code}</span></> : null}
+            </p>
+          )}
           {(() => {
             const st = (product as any)._stock;
             if (!st?.track_stock) return null;

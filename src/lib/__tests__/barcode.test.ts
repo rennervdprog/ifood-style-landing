@@ -21,17 +21,17 @@ describe("normalizeBarcode / isValidBarcode", () => {
 
   it("aceita vazio (campo opcional) e EAN-8/UPC/EAN-13/GTIN-14", () => {
     expect(isValidBarcode("")).toBe(true);
-    expect(isValidBarcode("12345678")).toBe(true);
+    expect(isValidBarcode("12345670")).toBe(true);
     expect(isValidBarcode("123456789012")).toBe(true);
     expect(isValidBarcode("7894900011517")).toBe(true);
-    expect(isValidBarcode("12345678901234")).toBe(true);
+    expect(isValidBarcode("12345678901231")).toBe(true);
   });
 
   it("recusa letra, curto demais e longo demais", () => {
     expect(isValidBarcode("78949000115A")).toBe(false);
     expect(isValidBarcode("1234567")).toBe(false);
     expect(isValidBarcode("123456789012345")).toBe(false);
-    expect(barcodeValidationError("abc")).toMatch(/8 a 14 dígitos/);
+    expect(barcodeValidationError("abc")).toMatch(/só números/);
     expect(barcodeValidationError("7894900011517")).toBeNull();
   });
 });
@@ -86,5 +86,17 @@ describe("erros do banco sem a coluna / duplicado", () => {
       }),
     ).toBe(true);
     expect(isDuplicateBarcodeError({ code: "23505", message: "outra constraint" })).toBe(false);
+  });
+});
+
+describe("dígito verificador GTIN (P1)", () => {
+  it("aceita EAN-13 válido e recusa dígito errado com motivo", async () => {
+    const { isValidBarcode, barcodeValidationError } = await import("@/lib/barcode");
+    expect(isValidBarcode("7894900011517")).toBe(true);
+    expect(isValidBarcode("7894900011518")).toBe(false);
+    expect(barcodeValidationError("7894900011518")).toMatch(/Dígito verificador errado/);
+    expect(barcodeValidationError("12345")).toMatch(/não existe/);
+    expect(barcodeValidationError("789490001151A")).toMatch(/só números/);
+    expect(isValidBarcode("")).toBe(true);
   });
 });

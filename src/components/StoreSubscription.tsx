@@ -21,7 +21,7 @@ import PlansComparisonTable from "@/components/PlansComparisonTable";
 import PlanFeeBreakdown from "@/components/fees/PlanFeeBreakdown";
 import DeliveryFeeExplainer from "@/components/fees/DeliveryFeeExplainer";
 import StoreAddonsPanel from "@/components/StoreAddonsPanel";
-import { getPlanBillingDisplay, formatDayMonth } from "@/lib/planBillingDisplay";
+import { getPlanBillingDisplay, formatDayMonth, trialEndExplanation } from "@/lib/planBillingDisplay";
 
 interface Props {
   storeId: string;
@@ -116,7 +116,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
   // estendido sem mover a data) e a tela mostrava duas histórias ao mesmo
   // tempo (banner 21/jan × cobrança 15/nov). Exibição apenas; nada muda no banco.
   const effectiveNextBilling = plan.isInTrial && plan.trialEndsAt ? plan.trialEndsAt : plan.nextBillingDate;
-  const nextBillingLabel = plan.isInTrial ? "Primeira cobrança depois do teste" : "Próxima cobrança";
+  const nextBillingLabel = "Próxima cobrança";
   // Item 5: "Teste grátis até DD/MM, faltam X dias" no teste; fora dele,
   // próxima cobrança com data e valor. O next_billing_date cru (~+30d)
   // nunca é exibido durante o teste.
@@ -402,8 +402,17 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
             </div>
           )}
 
+          {/* Fim do teste sem ambiguidade: nada é cobrado automaticamente */}
+          {plan.isInTrial && plan.trialEndsAt && (
+            <div className="rounded-xl border border-border/60 bg-card p-3">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {trialEndExplanation(plan.trialEndsAt, plan.monthlyFee)}
+              </p>
+            </div>
+          )}
+
           {/* Next billing callout */}
-          {plan.monthlyFee > 0 && effectiveNextBilling && !isPendingSubscription && (
+          {plan.monthlyFee > 0 && effectiveNextBilling && !isPendingSubscription && !plan.isInTrial && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card p-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
@@ -571,7 +580,7 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
                 <span className="font-medium text-foreground">{formatDateBR(plan.lastBilledAt)}</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-muted-foreground">{nextBillingLabel}</span>
+                <span className="text-muted-foreground">{plan.isInTrial ? "Fim do teste grátis" : nextBillingLabel}</span>
                 <span className="font-medium text-foreground">{formatDateBR(effectiveNextBilling)}</span>
               </div>
             </div>
