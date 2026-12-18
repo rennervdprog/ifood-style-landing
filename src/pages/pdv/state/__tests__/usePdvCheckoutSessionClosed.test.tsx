@@ -16,7 +16,9 @@ import { list as listOutbox } from "../pdvOutbox";
 // `if (!orderId)` — gravando pedido + itens + movimentos por inserts
 // diretos, sem checar a sessão. Estes testes fixam: recusa de
 // negócio = toast + SEM venda, SEM insert, SEM fila; só rede/timeout
-// enfileira; só "função inexistente" cai no fallback antigo.
+// enfileira. Bloco 2 (E2E 18/12): o fallback de inserts diretos foi
+// removido (escrita direta fechada no banco) — "função inexistente"
+// também recusa a venda, sem insert nenhum.
 
 const toastMock = vi.hoisted(() => {
   const fn: any = vi.fn();
@@ -220,7 +222,7 @@ describe("F4-seg — RPC recusa por sessão fechada: sem venda, sem fallback", (
     expect(listOutbox("store1")).toHaveLength(1);
   });
 
-  it("backward-compat: RPC inexistente ainda cai no fallback (os 3 inserts acontecem)", async () => {
+  it("Bloco 2: RPC inexistente recusa a venda — sem fallback, sem inserts", async () => {
     rpcState.mode = "function-missing";
     const onSuccess = vi.fn();
     const user = userEvent.setup();
@@ -229,16 +231,14 @@ describe("F4-seg — RPC recusa por sessão fechada: sem venda, sem fallback", (
     await user.click(screen.getByRole("button", { name: "concluir venda" }));
 
     await waitFor(() =>
-      expect(onSuccess).toHaveBeenCalledWith(
-        expect.objectContaining({ orderId: "order-fallback" })
+      expect(toastMock.error).toHaveBeenCalledWith(
+        "Não foi possível concluir a venda. Tente de novo."
       )
     );
-    expect(screen.getByTestId("status")).toHaveTextContent("sucesso");
-    expect(rpcState.insertCalls).toEqual([
-      "orders",
-      "order_items",
-      "pdv_movements",
-    ]);
+    expect(screen.getByTestId("status")).toHaveTextContent("recusada");
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(rpcState.insertCalls).toEqual([]);
+    expect(listOutbox("store1")).toEqual([]);
   });
 
   it("controle: RPC OK conclui sem inserts (o mock registra inserts quando eles acontecem)", async () => {

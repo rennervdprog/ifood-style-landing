@@ -91,10 +91,15 @@ describe("CadastroLojista — payloads que o PostgREST aceita", () => {
     expect(front).toContain("setAddressState(result.uf || \"\")");
   });
 
-  it("o patch do pdv_only NÃO sobrescreve a mensalidade com o 69.00 legado", () => {
+  it("Blocos 1/2: cadastro NÃO escreve plano/addon direto (RPC é a autoridade)", () => {
     expect(front).not.toContain("monthly_fee: 69");
-    const block = sliceBetween(front, 'from("store_plans").update({', 'eq("store_id", storeRow.id)');
-    expect(block).not.toContain("monthly_fee");
-    expect(block).toContain('plan_type: "pdv_only"');
+    // Escrita direta em store_plans/store_addons e stores.plan_type está
+    // fechada no banco (trava de colunas + policies admin-only).
+    expect(front).not.toContain('from("store_plans").update({');
+    expect(front).not.toContain('from("store_addons").upsert({');
+    const block = sliceBetween(front, "aqui só fecha a loja", "trackPageView");
+    expect(block).not.toContain("plan_type");
+    expect(block).toContain("is_visible: false");
+    expect(block).toContain("is_open: false");
   });
 });

@@ -13,6 +13,7 @@ import { manualQuoteFailureGuidance, manualQuoteFailureMessage, type DeliveryQuo
 import { printThermalReceipt } from "@/lib/thermalPrint";
 import type { CartItem } from "@/pages/pdv/types";
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
+import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 
 /** TTL dos dados da loja (config de entrega) — Fase 4 item 4.8. */
 const MANUAL_STORE_STALE_MS = 60_000;
@@ -89,6 +90,8 @@ export function PdvDeliveryManualDialog({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoteGuidance, setQuoteGuidance] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Bloco 2: desconto acima de 10% pede PIN de gerente (servidor reverifica).
+  const [showDiscountGate, setShowDiscountGate] = useState(false);
   // Passo visível na apresentação em 3 passos (wizardSteps): 2 = cliente, 3 = entrega/pagamento
   const [wizardStep, setWizardStep] = useState<2 | 3>(2);
 
@@ -295,6 +298,15 @@ export function PdvDeliveryManualDialog({
 
   const handleConfirm = async () => {
     if (!canSave || saving) return;
+    if (subtotal > 0 && discountAmount > subtotal * 0.1 + 0.01) {
+      setShowDiscountGate(true);
+      return;
+    }
+    await performConfirm(null);
+  };
+
+  const performConfirm = async (managerPin: string | null) => {
+    if (saving) return;
     setSaving(true);
     try {
       const addressParts = [street, number];
@@ -319,101 +331,72 @@ export function PdvDeliveryManualDialog({
       const quotedStoreAbsorbedFee = Number(quotePricing.platform_fee_store_absorbed || 0);
       const quotedFinalTotal = Math.max(0, addMoney(subtotal, quotedDeliveryFee, -discountAmount));
 
-      const { data: order, error: oe } = await supabase
-        .from("orders")
-        .insert({
-          store_id: storeId,
-          client_id: null,
-          order_source: "manual",
-          // D4 (Fase 3): o pedido manual passa a pertencer ao turno aberto.
-          pdv_session_id: sessionId ?? null,
-          subtotal,
-          delivery_fee: quotedDeliveryFee,
-          delivery_fee_absorbed_by_store: quotedStoreAbsorbedFee,
-          pdv_discount: discountAmount,
-          commission_rate: 0, // Calculada no banco conforme o plano ativo
-          total_price: quotedFinalTotal,
-          app_fee: 0,
-          payment_method: paymentMethod,
-          neighborhood: resolvedAddress.neighborhood || neighborhood,
-          address_details: resolvedAddress.normalized_address || address,
-          delivery_cep: resolvedAddress.cep || cepDigits,
-          delivery_city: resolvedAddress.city || city.trim(),
-          delivery_state: resolvedAddress.state || state.trim().toUpperCase(),
-          client_lat: Number(resolvedAddress.lat),
-          client_lng: Number(resolvedAddress.lng),
-          needs_change: needsChange,
-          change_for: changeValue,
-          status: "preparando",
-          delivery_pin: pin,
-          metadata: {
-            manual_customer: { name: name.trim(), phone: phone.trim() || null, pin },
-            delivery_quote: {
-              policy_version: deliveryQuote?.policy_version || 1,
-              distance_km: Number(deliveryQuote?.distance?.km || 0),
-              distance_source: deliveryQuote?.distance?.source || "haversine",
-              max_delivery_km: deliveryQuote?.distance?.max_km ?? null,
-              destination_precision: resolvedAddress?.precision || "cep",
-              store_delivery_base: Number(quotePricing?.store_delivery_base || 0),
-              platform_fee_customer: Number(quotePricing?.platform_fee_customer || 0),
-              platform_fee_store_absorbed: quotedStoreAbsorbedFee,
-              delivery_fee: quotedDeliveryFee,
-              vip_override_applied: quotePricing?.vip_override_applied ?? null,
-              split_mode: quotePricing?.split_mode ?? null,
-              plan_type: quotePricing?.plan_type ?? null,
+      // Bloco 2 (E2E 18/12): pedido manual só pela RPC
+      // pdv_create_manual_order — insert direto em orders/order_items/
+      // pdv_movements está fechado no banco. A RPC valida dono, itens,
+      // preço, desconto (PIN acima de 10%), sessão e grava pedido +
+      // itens + movimento numa transação só.
+      const { data: rpcRes, error: oe } = await supabase.rpc(
+        "pdv_create_manual_order" as any,
+        {
+          _payload: {
+            store_id: storeId,
+            session_id: sessionId ?? null,
+            subtotal,
+            delivery_fee: quotedDeliveryFee,
+            delivery_fee_absorbed_by_store: quotedStoreAbsorbedFee,
+            pdv_discount: discountAmount,
+            total_price: quotedFinalTotal,
+            payment_method: paymentMethod,
+            neighborhood: resolvedAddress.neighborhood || neighborhood,
+            address_details: resolvedAddress.normalized_address || address,
+            delivery_cep: resolvedAddress.cep || cepDigits,
+            delivery_city: resolvedAddress.city || city.trim(),
+            delivery_state: resolvedAddress.state || state.trim().toUpperCase(),
+            client_lat: Number(resolvedAddress.lat),
+            client_lng: Number(resolvedAddress.lng),
+            needs_change: needsChange,
+            change_for: changeValue,
+            delivery_pin: pin,
+            manager_pin: managerPin,
+            metadata: {
+              manual_customer: { name: name.trim(), phone: phone.trim() || null, pin },
+              delivery_quote: {
+                policy_version: deliveryQuote?.policy_version || 1,
+                distance_km: Number(deliveryQuote?.distance?.km || 0),
+                distance_source: deliveryQuote?.distance?.source || "haversine",
+                max_delivery_km: deliveryQuote?.distance?.max_km ?? null,
+                destination_precision: resolvedAddress?.precision || "cep",
+                store_delivery_base: Number(quotePricing?.store_delivery_base || 0),
+                platform_fee_customer: Number(quotePricing?.platform_fee_customer || 0),
+                platform_fee_store_absorbed: quotedStoreAbsorbedFee,
+                delivery_fee: quotedDeliveryFee,
+                vip_override_applied: quotePricing?.vip_override_applied ?? null,
+                split_mode: quotePricing?.split_mode ?? null,
+                plan_type: quotePricing?.plan_type ?? null,
+              },
             },
+            items: cart.map((item) => {
+              const split = splitCartItemId(item);
+              return {
+                product_id: split.productId,
+                quantity: item.quantity,
+                unit_price: item.price,
+                addons: item.addons && item.addons.length > 0 ? item.addons : null,
+                observations: item.observations || null,
+                metadata: split.metadata,
+              };
+            }),
           },
-        } as any)
-        .select("id")
-        .single();
-      if (oe) throw oe;
-
-      const { error: itemsError } = await supabase.from("order_items").insert(
-        cart.map((item) => {
-          // N1 (F6): id composto quebra o cast `::uuid` do insert. Envia
-          // uuid pai + metadata com a variante (o erro já era checado aqui).
-          const split = splitCartItemId(item);
-          return {
-            order_id: order.id,
-            product_id: split.productId,
-            quantity: item.quantity,
-            unit_price: item.price,
-            addons: item.addons && item.addons.length > 0 ? JSON.stringify(item.addons) : null,
-            observations: item.observations || null,
-            metadata: split.metadata,
-          };
-        }) as any,
+        } as any,
       );
-      if (itemsError) {
-        // Nunca deixar um pedido oco na cozinha: desfaz o pedido (best-effort)
-        // e avisa — sem toast de sucesso se os itens não gravaram.
-        await supabase.from("orders").delete().eq("id", order.id);
-        // Motivo real: a trava de estoque do pedido manual devolve
-        // "O produto X está esgotado." — mostrar o motivo, não o genérico.
-        const stockReason = /O produto .* está esgotado\./.exec(itemsError.message || "")?.[0];
-        throw new Error(stockReason || "Não foi possível salvar os itens do pedido. Tente de novo.");
+      if (oe) {
+        const stockReason = /O produto .* está esgotado\./.exec(oe.message || "")?.[0];
+        throw new Error(stockReason || oe.message || "Não foi possível criar o pedido manual.");
       }
-
-      // D4 (Fase 3): o pedido manual passa a aparecer no turno — movimento
-      // de venda na sessão aberta, mesmo formato do checkout do balcão
-      // (usePdvCheckout). Sem sessão aberta não há movimento (tela de
-      // Pedidos). Best-effort como no checkout: a falha do movimento não
-      // desfaz a venda — só fica registrada no console.
+      const order = { id: (rpcRes as any)?.order_id as string };
       if (sessionId) {
-        const { error: movementError } = await supabase.from("pdv_movements" as any).insert({
-          session_id: sessionId,
-          store_id: storeId,
-          type: "sale",
-          amount: quotedFinalTotal,
-          payment_method: paymentMethod,
-          description: "Venda delivery manual",
-          order_id: order.id,
-        });
-        if (movementError) {
-          console.warn("[PDV] Pedido manual sem movimento no turno:", movementError);
-        } else {
-          queryClient.invalidateQueries({ queryKey: ["pdv-movements", sessionId] });
-        }
+        queryClient.invalidateQueries({ queryKey: ["pdv-movements", sessionId] });
       }
 
       queryClient.invalidateQueries({ queryKey: ["store-orders", storeId] });
@@ -788,6 +771,19 @@ export function PdvDeliveryManualDialog({
           </div>
         )}
       </DialogContent>
+      {showDiscountGate && (
+        <PdvOperatorLoginDialog
+          open={showDiscountGate}
+          storeId={storeId}
+          onClose={() => setShowDiscountGate(false)}
+          onLogin={(_mgr, pin) => {
+            setShowDiscountGate(false);
+            void performConfirm(pin ?? null);
+          }}
+          requiredRole="gerente"
+          title="Autorização do gerente"
+        />
+      )}
     </Dialog>
   );
 }

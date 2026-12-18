@@ -7,14 +7,15 @@ import type { CartItem } from "@/pages/pdv/types";
 
 // D4 (Fase 3, 2026-12-05): o pedido delivery manual não gravava
 // `pdv_session_id` e não inseria nada em `pdv_movements` — a venda não
-// aparecia no turno. Agora, com a sessão plugada, o pedido carrega a
-// sessão e o movimento de venda é gravado no turno.
-// Estes testes TOCAM no botão "Criar pedido manual" e afirmam o que foi
-// enviado ao banco (insert do pedido + insert do movimento), com supabase
-// e cotação mockados — mesmo padrão de cadeia mockada de
-// PdvSessionDetail.test.tsx / PdvKdsPageError.test.tsx.
+// aparecia no turno. Com a sessão plugada, o pedido carrega a sessão e
+// o movimento de venda é gravado no turno.
+// Bloco 2 (E2E 18/12): nada de insert direto — o diálogo chama a RPC
+// pdv_create_manual_order, que grava pedido + itens + movimento numa
+// transação. Estes testes TOCAM no botão "Criar pedido manual" e
+// afirmam o payload da RPC (e que nenhum insert direto acontece).
 
 const inserts: { table: string; payload: any }[] = [];
+const rpcCalls: { name: string; args: any }[] = [];
 
 function makeChain(table: string) {
   const chain: any = {};
@@ -37,6 +38,10 @@ function makeChain(table: string) {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (table: string) => makeChain(table),
+    rpc: async (name: string, args: any) => {
+      rpcCalls.push({ name, args });
+      return { data: { ok: true, order_id: "order-d4" }, error: null };
+    },
     auth: {
       getSession: () =>
         Promise.resolve({
@@ -134,6 +139,7 @@ async function fillAndConfirm(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   inserts.length = 0;
+  rpcCalls.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({ ok: true, json: async () => QUOTE })),
@@ -145,46 +151,40 @@ afterEach(() => {
 });
 
 describe("PdvDeliveryManualDialog — pedido manual aparece no turno (D4)", () => {
-  it("com sessão, grava pdv_session_id no pedido e o movimento de venda no turno", async () => {
+  it("com sessão, chama a RPC com session_id e total — sem insert direto", async () => {
     const user = userEvent.setup();
     renderDialog("session-d4");
 
     await fillAndConfirm(user);
 
     await waitFor(() =>
-      expect(inserts.some((i) => i.table === "pdv_movements")).toBe(true),
+      expect(rpcCalls.some((c) => c.name === "pdv_create_manual_order")).toBe(true),
     );
 
-    const orderInsert = inserts.find((i) => i.table === "orders");
-    expect(orderInsert?.payload.pdv_session_id).toBe("session-d4");
+    const call = rpcCalls.find((c) => c.name === "pdv_create_manual_order");
+    expect(call?.args._payload.session_id).toBe("session-d4");
+    expect(call?.args._payload.store_id).toBe("store-d4");
     // Subtotal R$ 100 + taxa R$ 10 = R$ 110, pago em dinheiro (default).
-    expect(orderInsert?.payload.total_price).toBe(110);
-    expect(orderInsert?.payload.payment_method).toBe("dinheiro");
-
-    const movementInsert = inserts.find((i) => i.table === "pdv_movements");
-    expect(movementInsert?.payload).toMatchObject({
-      session_id: "session-d4",
-      store_id: "store-d4",
-      type: "sale",
-      amount: 110,
-      payment_method: "dinheiro",
-      order_id: "order-d4",
-    });
+    expect(call?.args._payload.total_price).toBe(110);
+    expect(call?.args._payload.payment_method).toBe("dinheiro");
+    expect(call?.args._payload.items).toHaveLength(1);
+    // Bloco 2: nenhum insert direto em orders/order_items/pdv_movements.
+    expect(inserts).toEqual([]);
   });
 
-  it("sem sessão, cria o pedido sem pdv_session_id e sem movimento (tela de Pedidos)", async () => {
+  it("sem sessão, chama a RPC com session_id null (tela de Pedidos)", async () => {
     const user = userEvent.setup();
     renderDialog(undefined);
 
     await fillAndConfirm(user);
 
     await waitFor(() =>
-      expect(inserts.some((i) => i.table === "orders")).toBe(true),
+      expect(rpcCalls.some((c) => c.name === "pdv_create_manual_order")).toBe(true),
     );
 
-    const orderInsert = inserts.find((i) => i.table === "orders");
-    expect(orderInsert?.payload.pdv_session_id).toBeNull();
-    expect(inserts.some((i) => i.table === "pdv_movements")).toBe(false);
+    const call = rpcCalls.find((c) => c.name === "pdv_create_manual_order");
+    expect(call?.args._payload.session_id).toBeNull();
+    expect(inserts).toEqual([]);
   });
 
   it("Fase 4 (4.11) — rótulo unificado 'Troco (opcional)' e placeholder pt-BR 'Ex.: 50,00'", async () => {
