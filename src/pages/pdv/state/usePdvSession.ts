@@ -190,6 +190,8 @@ export function usePdvSession(params: {
             toast.error("Este caixa já foi fechado.");
             // Estado local defasado: ressincroniza com o servidor.
             await checkSession();
+          } else if (r?.error === "pin_locked") {
+            toast.error(`PIN bloqueado por ${Math.max(1, Math.ceil((r?.retry_after_seconds ?? 900) / 60))} minuto(s) após tentativas erradas. Tente novamente depois.`);
           } else if (r?.error === "pin_mismatch" || r?.error === "not_manager") {
             toast.error("PIN de gerente incorreto.");
           } else if (r?.error === "session_not_found") {
