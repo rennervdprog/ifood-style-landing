@@ -102,6 +102,7 @@ const CadastroLojista = () => {
   const [addressState, setAddressState] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [usedTrialAck, setUsedTrialAck] = useState(false);
   const [loadingCep, setLoadingCep] = useState(false);
   const [accountType, setAccountType] = useState<"single" | "matriz">("single");
   const [networkName, setNetworkName] = useState("");
@@ -262,11 +263,17 @@ const CadastroLojista = () => {
               .then((r: any) => (r?.error ? false : r?.data === true)),
             new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
           ]);
-          if (usedTrial) {
+          if (usedTrial && !usedTrialAck) {
+            // Aviso ANTES de concluir: não promete 7 dias de novo.
+            // O lojista confirma e só então o cadastro segue, sabendo
+            // que o PDV libera depois da assinatura paga por Pix.
+            setUsedTrialAck(true);
+            setLoading(false);
             toast.warning(
-              "Este documento já usou o teste grátis — você pode assinar direto por R$ 120/mês",
-              { duration: 10000 },
+              "Este documento já usou o teste grátis. Sem novo teste: assine por R$ 120/mês via Pix para liberar o PDV. Toque em concluir de novo para continuar.",
+              { duration: 12000 },
             );
+            return;
           }
         } catch {
           /* fail-open: erro na checagem nunca bloqueia o cadastro */

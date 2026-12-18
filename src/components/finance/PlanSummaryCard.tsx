@@ -22,7 +22,7 @@ export default function PlanSummaryCard({ storeId }: Props) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("store_plans")
-        .select("plan_type, monthly_fee, commission_rate, pdv_enabled, pdv_fixed_fee_per_sale, next_billing_date, trial_ends_at, platform_delivery_split_override")
+        .select("plan_type, monthly_fee, commission_rate, pdv_enabled, pdv_fixed_fee_per_sale, next_billing_date, trial_ends_at, last_billed_at, platform_delivery_split_override")
         .eq("store_id", storeId)
         .eq("is_active", true)
         .maybeSingle();
@@ -50,8 +50,11 @@ export default function PlanSummaryCard({ storeId }: Props) {
     trialEndsAt: (plan as any).trial_ends_at,
     nextBillingDate: plan.next_billing_date,
     monthlyFee: Number(plan.monthly_fee),
+    planType: plan.plan_type,
+    lastBilledAt: (plan as any).last_billed_at,
   });
   const inTrial = billing.state === "trial";
+  const isPendingSubscription = billing.state === "pending_subscription";
   const deliverySplit = plan.platform_delivery_split_override ?? globalSplit ?? 0.99;
   const showDelivery = plan.plan_type !== "autonomy" && (plan.plan_type as string) !== "pdv_only";
   // C4: Pix online não existe mais — só Pix Direto, sem taxa por pedido.
@@ -68,7 +71,7 @@ export default function PlanSummaryCard({ storeId }: Props) {
             <Crown className="h-5 w-5 text-primary" />
             <span className="font-bold">{PLAN_LABEL[plan.plan_type] ?? plan.plan_type}</span>
           </div>
-          <Badge variant="outline" className="text-xs">{inTrial ? "Teste grátis" : "Plano ativo"}</Badge>
+          <Badge variant="outline" className="text-xs">{inTrial ? "Teste grátis" : isPendingSubscription ? "Assinatura pendente" : "Assinatura ativa"}</Badge>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
@@ -87,12 +90,10 @@ export default function PlanSummaryCard({ storeId }: Props) {
           )}
         </div>
 
-        {(inTrial || (billing.nextBillingDate && Number(plan.monthly_fee) > 0)) && (
+        {(inTrial || isPendingSubscription || (billing.nextBillingDate && Number(plan.monthly_fee) > 0)) && (
           <div className="text-xs text-muted-foreground border-t pt-2">
             <strong className="text-foreground">{billing.headline}</strong>
-            {inTrial && Number(plan.monthly_fee) > 0 && (
-              <> · depois, {formatBRL(Number(plan.monthly_fee))}/mês</>
-            )}
+
           </div>
         )}
       </CardContent>

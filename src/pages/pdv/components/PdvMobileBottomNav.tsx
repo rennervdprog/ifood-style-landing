@@ -12,6 +12,7 @@ interface Props {
   tab: PdvTab;
   onChange: (t: PdvTab) => void;
   showMeuPlano?: boolean;
+  isPdvOnlyStore?: boolean;
 }
 
 const PRIMARY: { id: PdvTab; label: string; icon: any }[] = [
@@ -24,20 +25,20 @@ const PRIMARY: { id: PdvTab; label: string; icon: any }[] = [
 /**
  * Barra de navegação inferior estilo nativo, exclusiva para mobile.
  * Mostra 4 abas principais + botão "Mais" que abre bottom sheet
- * com as secundárias (Cardápio, Turnos, Estoque, Financeiro,
+ * com as secundárias (Produtos/Cardápio, Turnos, Estoque, Financeiro,
  * Operadores, Auditoria, Meu Plano, Configurações).
  */
-export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano }: Props) => {
+export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore }: Props) => {
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
 
-  // "Cardápio" não é uma aba do PDV (PdvTab) — é a página /admin/cardapio,
+  // "Produtos"/"Cardápio" não é uma aba do PDV (PdvTab) — é a página /admin/cardapio,
   // que existe justamente para lojas pdv_only (sem painel do lojista).
   // Por isso o item carrega `href` e navega em vez de trocar de aba.
   const secondary: { id: PdvTab; label: string; icon: any; href?: string }[] = [
-    { id: "cardapio" as PdvTab, label: "Cardápio", icon: UtensilsCrossed, href: "/admin/cardapio" },
+    { id: "cardapio" as PdvTab, label: isPdvOnlyStore ? "Produtos" : "Cardápio", icon: UtensilsCrossed, href: "/admin/cardapio" },
     // Item 2.15: o KDS era órfão — zero links no app, só por URL digitada.
-    // Mesmo padrão do "Cardápio": não é aba do PDV, carrega `href` e navega.
+    // Mesmo padrão do item acima: não é aba do PDV, carrega `href` e navega.
     { id: "kds" as PdvTab, label: "Cozinha (KDS)", icon: ChefHat, href: "/admin/pdv/kds" },
     { id: "turnos", label: "Turnos", icon: Receipt },
     { id: "estoque" as PdvTab, label: "Estoque", icon: Package },
