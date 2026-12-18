@@ -185,7 +185,7 @@ export default function ApparelProductForm({ storeId }: Props) {
           </div>
           <div>
             <h3 className="text-sm font-bold">Novo modelo</h3>
-            <p className="text-[11px] text-muted-foreground">Cadastre o modelo e gere a grade de tamanhos × cores</p>
+            <p className="text-xs text-muted-foreground">Cadastre o modelo e gere a grade de tamanhos × cores</p>
           </div>
         </div>
 
@@ -213,7 +213,7 @@ export default function ApparelProductForm({ storeId }: Props) {
             ) : (
               <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                 <Upload className="h-5 w-5" />
-                <span className="text-[9px] font-bold mt-1">Foto</span>
+                <span className="text-xs font-bold mt-1">Foto</span>
               </div>
             )}
           </button>
@@ -255,7 +255,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                   key={p.label}
                   type="button"
                   onClick={() => { setSizesRaw(p.sizes); setManual([]); }}
-                  className={`text-[10px] font-bold px-2 py-1 rounded-full border transition-colors ${
+                  className={`text-xs font-bold px-2 py-1 rounded-full border transition-colors ${
                     sizesRaw === p.sizes
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-muted/40 text-muted-foreground border-border hover:border-primary"
@@ -295,7 +295,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                     setColorsRaw(next.join(", "));
                     setManual([]);
                   }}
-                  className={`text-[10px] font-bold px-2 py-1 rounded-full border transition-colors ${
+                  className={`text-xs font-bold px-2 py-1 rounded-full border transition-colors ${
                     active
                       ? "bg-fuchsia-500/15 text-fuchsia-600 border-fuchsia-500/40"
                       : "bg-muted/40 text-muted-foreground border-border hover:border-fuchsia-500/50"
@@ -323,10 +323,10 @@ export default function ApparelProductForm({ storeId }: Props) {
         {grid.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-black uppercase text-muted-foreground tracking-wider">
+              <p className="text-xs font-black uppercase text-muted-foreground tracking-wider">
                 Grade — {grid.length} variantes
               </p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Estoque total: <b className="text-foreground">{totalStock}</b> peças
               </p>
             </div>
@@ -395,7 +395,7 @@ export default function ApparelProductForm({ storeId }: Props) {
         )}
 
         <div className="flex items-center justify-between gap-3 pt-1">
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Preço base: <b className="text-foreground">{formatBRL(Number(price || 0))}</b>
           </p>
           <button
@@ -413,13 +413,13 @@ export default function ApparelProductForm({ storeId }: Props) {
       <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold">Modelos cadastrados</h3>
-          <span className="text-[11px] text-muted-foreground">{products?.length || 0} modelos</span>
+          <span className="text-xs text-muted-foreground">{products?.length || 0} modelos</span>
         </div>
         {!products?.length ? (
           <div className="text-center py-8 text-muted-foreground">
             <Shirt className="h-10 w-10 mx-auto mb-2 opacity-20" />
             <p className="text-xs font-medium">Nenhum modelo cadastrado ainda</p>
-            <p className="text-[11px] mt-1">Use o formulário acima para criar o primeiro</p>
+            <p className="text-xs mt-1">Use o formulário acima para criar o primeiro</p>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -440,7 +440,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                         <p className="text-sm font-bold truncate">{p.name}</p>
                         <p className="text-sm font-black text-primary whitespace-nowrap">{formatBRL(Number(p.price))}</p>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         {p.variants.length} variantes · {stockTotal} peças em estoque
                       </p>
                     </div>
@@ -450,7 +450,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                       <span
                         key={i}
                         title={v.sku ? `SKU: ${v.sku}` : undefined}
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                        className={`text-xs px-2 py-0.5 rounded-full font-bold border ${
                           Number(v.stock_qty) > 0
                             ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-400"
                             : "bg-red-500/10 text-red-600 border-red-500/30"
@@ -460,7 +460,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                       </span>
                     ))}
                     {p.variants.length > 8 && (
-                      <span className="text-[10px] px-2 py-0.5 text-muted-foreground font-bold">
+                      <span className="text-xs px-2 py-0.5 text-muted-foreground font-bold">
                         +{p.variants.length - 8}
                       </span>
                     )}

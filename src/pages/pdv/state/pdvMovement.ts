@@ -5,7 +5,7 @@
 // Agora: a RPC verifica dono, sessão aberta, limite e PIN no servidor, e a
 // chave `client_uuid` dedupa duplo clique/retry. Este módulo é a parte
 // "só código" do item — a RPC em si vive na migration
-// `20261205170000_pdv_record_movement_sangria_idempotente.sql` (DRAFT, não
+// `20261205170300_pdv_record_movement_sangria_idempotente.sql` (DRAFT, não
 // aplicada: banco pausado; prova ao vivo na Fase 5).
 
 export interface RecordMovementInput {

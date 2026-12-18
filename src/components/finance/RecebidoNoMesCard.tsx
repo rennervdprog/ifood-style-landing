@@ -48,19 +48,15 @@ export default function RecebidoNoMesCard({ storeId }: { storeId: string }) {
           ? configSplit
           : 0.99;
       const split = Number(plan?.platform_delivery_split_override ?? globalSplit);
-      const isFixed = ["fixed", "supporter", "autonomy"].includes(plan?.plan_type);
       const commissionRate = Number(plan?.commission_rate ?? 0) / 100;
-      const pixFee = isFixed ? 1.99 : 0;
 
       const net = (o: any) => {
         const sub = Number(o.subtotal ?? 0);
         const hasDelivery = Number(o.delivery_fee ?? 0) > 0;
-        // A taxa operacional do Pix vale pro Pix comum E pro Pix direto.
-        const isPix = o.payment_method === "pix" || o.payment_method === "pix_direto";
+        // Item 22: taxa PIX extinta — o Pix é 100% da loja, sem desconto.
         const platformSplit = hasDelivery ? split : 0;
-        const pix = isPix ? pixFee : 0;
         const commission = sub * commissionRate;
-        return sub - platformSplit - pix - commission;
+        return sub - platformSplit - commission;
       };
 
       let liquido = 0;
@@ -87,7 +83,7 @@ export default function RecebidoNoMesCard({ storeId }: { storeId: string }) {
     <Card className="rounded-none border-0 border-l-4 border-l-emerald-500 bg-card shadow-none">
       <CardContent className="space-y-2 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">Recebido líquido no mês</div>
+          <div className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">Recebido no mês (líquido)</div>
           <TrendingUp className="h-4 w-4 text-emerald-500" />
         </div>
         {isLoading ? (

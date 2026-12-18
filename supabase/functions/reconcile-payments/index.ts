@@ -119,7 +119,12 @@ Deno.serve(async (req) => {
       const ref = String(tx.reference_code || "");
       const isMonthly = ref.startsWith("#MENS-") || ref.startsWith("#ASSIN-");
       if (isMonthly) {
-        const next = new Date(); next.setUTCDate(next.getUTCDate() + 30);
+        // mesmo dia do mês que vem (trava p/ fevereiro: dia 31 vira 28)
+        const next = new Date();
+        const targetMonth = next.getUTCMonth() + 1;
+        const targetYear = next.getUTCFullYear() + Math.floor(targetMonth / 12);
+        const lastDay = new Date(Date.UTC(targetYear, (targetMonth % 12) + 1, 0)).getUTCDate();
+        next.setUTCFullYear(targetYear, targetMonth % 12, Math.min(next.getUTCDate(), lastDay));
         await supabase.from("store_plans").update({
           last_billed_at: nowIso, next_billing_date: next.toISOString(), last_billing_attempt_at: null,
         }).eq("store_id", tx.store_id).eq("is_active", true);

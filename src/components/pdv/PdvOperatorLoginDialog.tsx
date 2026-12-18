@@ -11,11 +11,11 @@ interface Props {
   storeId: string;
   onClose: () => void;
   /**
-   * Chamado com o operador autenticado e o PIN que acabou de ser verificado
-   * no servidor. O PIN só volta para o chamador reapresentá-lo a uma RPC no
-   * mesmo gesto (ex.: `pdv_record_movement` verifica o PIN de gerente no
-   * servidor) — nunca guardado em state. Chamadores que não precisam do PIN
-   * ignoram o 2º argumento.
+   * Chamado após o PIN ser validado no servidor. O 2º argumento é o PIN
+   * digitado, entregue só nesta chamada para que o chamador o revalide
+   * no servidor dentro da ação autorizada (A3: fechamento; A2: sangria
+   * via `pdv_record_movement`) — nunca é guardado em estado, storage
+   * ou log. Chamadores que não precisam do PIN ignoram o 2º argumento.
    */
   onLogin: (op: PdvOperator, pin?: string) => void;
   /**
@@ -24,7 +24,7 @@ interface Props {
    * Usado para autorizar sangria acima do limite (Fase 2, item 8).
    */
   requiredRole?: "gerente";
-  /** Título alternativo (ex: "Autorização de gerente"). */
+  /** Título alternativo (ex: "Autorização do gerente"). */
   title?: string;
 }
 
@@ -218,7 +218,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
             <p className="text-sm font-black">
               {step === "create" ? "Cadastrar operador"
                 : step === "pin" ? selected?.name
-                : (title || (requiredRole === "gerente" ? "Autorização de gerente" : "Selecionar operador"))}
+                : (title || (requiredRole === "gerente" ? "Autorização do gerente" : "Selecionar operador"))}
             </p>
           </div>
           <button onClick={onClose} className="p-1 rounded hover:bg-muted"><X className="h-4 w-4" /></button>
@@ -234,7 +234,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
                   <Shield className="h-4 w-4 text-primary" />
                   <p className="text-xs font-black uppercase text-primary">Passo 1 · Cadastre o gerente</p>
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Antes de qualquer operador, é preciso ter <b>ao menos um gerente</b>.
                   O gerente autoriza sangrias acima do limite e libera o cadastro de novos operadores.
                   Depois de criado, você poderá adicionar operadores comuns normalmente.
@@ -242,18 +242,18 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
               </div>
             )}
             <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">Nome</label>
+              <label className="text-xs font-bold uppercase text-muted-foreground">Nome</label>
               <input value={newName} onChange={e => setNewName(e.target.value)} placeholder="Ex: Silvia"
                 className="w-full px-3 py-3 bg-muted/40 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40" />
             </div>
             <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">PIN (4-8 dígitos)</label>
+              <label className="text-xs font-bold uppercase text-muted-foreground">PIN (4-8 dígitos)</label>
               <input value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                inputMode="numeric" placeholder="••••"
+                type="password" inputMode="numeric" placeholder="••••"
                 className="w-full px-3 py-3 bg-muted/40 rounded-xl text-center tracking-[0.5em] text-lg font-black focus:outline-none focus:ring-2 focus:ring-primary/40" />
             </div>
             <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">Perfil</label>
+              <label className="text-xs font-bold uppercase text-muted-foreground">Perfil</label>
               <div className="grid grid-cols-2 gap-2">
                 {(["operador","gerente"] as const).map((r) => (
                   <button key={r} type="button"
@@ -268,7 +268,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {hasManager
                   ? "Gerente pode autorizar sangrias acima do limite configurado."
                   : "O primeiro cadastro precisa ser um gerente. Você poderá criar operadores em seguida."}
@@ -315,7 +315,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-sm truncate">{o.name}</p>
-                  {o.role === "gerente" && <p className="text-[10px] text-primary font-bold uppercase">Gerente</p>}
+                  {o.role === "gerente" && <p className="text-xs text-primary font-bold uppercase">Gerente</p>}
                 </div>
                 <KeyRound className="h-4 w-4 text-muted-foreground" />
               </button>
@@ -332,10 +332,11 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
           <div className="p-5 space-y-4">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Shield className="h-4 w-4 text-primary" />
-              Autorização de gerente para cadastrar novo operador.
+              Autorização do gerente para cadastrar novo operador.
             </div>
             <input
               autoFocus
+              type="password"
               value={managerPin}
               onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
               onKeyDown={(e) => { if (e.key === "Enter") verifyManagerAndOpenCreate(); }}
@@ -365,7 +366,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
                 </button>
               ))}
               <button onClick={() => setPin("")}
-                className="h-14 rounded-xl bg-muted/20 text-[11px] font-bold text-muted-foreground">LIMPAR</button>
+                className="h-14 rounded-xl bg-muted/20 text-xs font-bold text-muted-foreground">LIMPAR</button>
               <button onClick={() => pushDigit("0")}
                 className="h-14 rounded-xl bg-muted/40 hover:bg-muted text-xl font-black active:scale-95">0</button>
               <button onClick={popDigit}

@@ -42,16 +42,16 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500 bg-emerald-500/10" },
   maquininha_credito: { label: "Crédito",        icon: CreditCard, color: "text-blue-500 bg-blue-500/10" },
   maquininha_debito:  { label: "Débito",         icon: CreditCard, color: "text-indigo-500 bg-indigo-500/10" },
-  maquininha_pix:     { label: "PIX Maquininha", icon: Smartphone, color: "text-primary bg-primary/10" },
+  maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary bg-primary/10" },
 };
 
 const PAYMENT_COLORS: Record<string, string> = {
   dinheiro: "#10b981",
   maquininha_credito: "#3b82f6",
   maquininha_debito: "#6366f1",
-  maquininha_pix: "#f97316",
+  maquininha_pix: "#FF6A00",
 };
-const PAYMENT_FALLBACK_COLORS = ["#6b7280", "#a855f7", "#ec4899", "#14b8a6", "#eab308"];
+const PAYMENT_FALLBACK_COLORS = ["#6b7280", "#737373", "#ec4899", "#14b8a6", "#FF6A00"];
 
 const getDateRange = (period: Period, custom?: { start: string; end: string }) => {
   const now = new Date();
@@ -93,7 +93,7 @@ function VariationBadge({ current, previous }: { current: number; previous: numb
   const Icon = up ? TrendingUp : TrendingDown;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 text-[10px] font-black px-1.5 py-0.5 rounded-full tabular-nums ${
+      className={`inline-flex items-center gap-0.5 text-xs font-black px-1.5 py-0.5 rounded-full tabular-nums ${
         up
           ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
           : "bg-red-500/10 text-red-500"
@@ -122,20 +122,20 @@ function PdvChartTooltip({ active, payload, label, formatter }: {
 }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="bg-card border border-border rounded-xl shadow-xl px-3 py-2 min-w-[130px]">
+    <div className="bg-card border border-border rounded-xl shadow-xl px-3 py-2 min-w-32">
       {label !== undefined && label !== "" && (
-        <p className="text-[10px] text-muted-foreground font-semibold mb-1">{label}</p>
+        <p className="text-xs text-muted-foreground font-semibold mb-1">{label}</p>
       )}
       {payload.map((entry, i) => (
         <div key={i} className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span
               className="w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: entry.color ?? entry.payload?.fill ?? "#3b82f6" }}
             />
             {entry.name}
           </span>
-          <span className="text-[11px] font-black tabular-nums text-foreground">
+          <span className="text-sm font-black tabular-nums text-foreground">
             {formatter ? formatter(Number(entry.value)) : entry.value}
           </span>
         </div>
@@ -181,7 +181,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryKey: ["pdv-relatorio-operators", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
-        .select("amount, created_by, operator_id, orders!inner(status)")
+        .select("amount, created_by, operator_id, order_id, orders!inner(status)")
         .eq("store_id", storeId)
         .eq("type", "sale")
         .eq("orders.status", "finalizado");
@@ -190,17 +190,21 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       if (sessionId) q = q.eq("session_id", sessionId);
       const { data } = await q;
       const rows = (data || []) as any[];
-      const map: Record<string, { key: string; operator_id: string | null; user_id: string | null; total: number; count: number }> = {};
+      const map: Record<string, { key: string; operator_id: string | null; user_id: string | null; total: number; orderIds: Set<string>; semPedido: number }> = {};
       rows.forEach((m) => {
         const key = m.operator_id || m.created_by || "sem-operador";
         if (!map[key]) map[key] = {
           key,
           operator_id: m.operator_id || null,
           user_id: m.operator_id ? null : (m.created_by || null),
-          total: 0, count: 0,
+          total: 0, orderIds: new Set<string>(), semPedido: 0,
         };
         map[key].total += Number(m.amount || 0);
-        map[key].count += 1;
+        // D8 (Fase 4): o ranking conta PEDIDOS, não pernas de pagamento —
+        // venda dividida gera um movimento por método, mas é uma venda só.
+        // Mesmo critério do `stats.count` e do comparativo anterior.
+        if (m.order_id) map[key].orderIds.add(m.order_id);
+        else map[key].semPedido += 1;
       });
       const opIds = Object.values(map).map((o) => o.operator_id).filter(Boolean) as string[];
       const userIds = Object.values(map).map((o) => o.user_id).filter(Boolean) as string[];
@@ -219,7 +223,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         .map((o) => ({
           user_id: o.key,
           total: o.total,
-          count: o.count,
+          count: o.orderIds.size + o.semPedido,
           name: names[o.operator_id || o.user_id || ""] || "Sem operador",
         }))
         .sort((a, b) => b.total - a.total);
@@ -233,7 +237,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryFn: async () => {
        let q = (supabase as any)
         .from("orders")
-        .select("id, subtotal, total_price, pdv_discount, payment_method, created_at, commission_rate, pdv_session_id, status, order_items(quantity, unit_price, products(name))")
+        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, order_items(quantity, unit_price, products(name))")
         .eq("store_id", storeId)
         .eq("order_source" as any, "pdv")
         .order("created_at", { ascending: false });
@@ -355,9 +359,21 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         byPayment[k] = (byPayment[k] || 0) + Number(m.amount || 0);
       });
     } else {
+      // D8 (Fase 4): sem movimentos, o split vive em `payments` (pernas do
+      // pedido). Distribuir por perna em vez de colapsar o total inteiro no
+      // método principal. Pedido sem `payments` (legado) mantém o
+      // comportamento antigo: total no método principal.
       validOrders.forEach(o => {
-        const k = o.payment_method || "outros";
-        byPayment[k] = (byPayment[k] || 0) + Number(o.total_price || 0);
+        const legs = Array.isArray((o as any).payments) ? (o as any).payments : [];
+        if (legs.length > 0) {
+          legs.forEach((p: any) => {
+            const k = p?.method || "outros";
+            byPayment[k] = (byPayment[k] || 0) + Number(p?.amount || 0);
+          });
+        } else {
+          const k = o.payment_method || "outros";
+          byPayment[k] = (byPayment[k] || 0) + Number(o.total_price || 0);
+        }
       });
     }
 
@@ -480,7 +496,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     lines.push(`Ticket médio;${stats.avgTicket.toFixed(2)}`);
     lines.push(`Descontos;${stats.totalDiscount.toFixed(2)}`);
     lines.push(`Taxa de desconto;${stats.discountRate.toFixed(1)}%`);
-    lines.push(`Comissão plataforma;${stats.totalCommission.toFixed(2)}`);
+    lines.push(`Comissão da plataforma;${stats.totalCommission.toFixed(2)}`);
     lines.push("");
     // 4.7: comparativo vs período anterior (só no modo período, onde prevData existe)
     if (!isDrillDown && prevData) {
@@ -490,7 +506,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       lines.push(`Faturamento anterior;${prevData.total.toFixed(2)}`);
       lines.push(`Variação faturamento;${varPct(stats.totalSales, prevData.total)}`);
       lines.push(`Vendas anteriores;${prevData.count}`);
-      lines.push(`Variação vendas;${varPct(stats.count, prevData.count)}`);
+      lines.push(`Variação pedidos;${varPct(stats.count, prevData.count)}`);
       lines.push(`Ticket médio anterior;${prevData.avg.toFixed(2)}`);
       lines.push(`Variação ticket médio;${varPct(stats.avgTicket, prevData.avg)}`);
       lines.push("");
@@ -534,7 +550,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         lines.push(`${String(hour).padStart(2, "0")}:00;${count}`);
       });
       if (stats.peakHour) {
-        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${stats.peakHour.count} vendas)`);
+        lines.push(`Pico;${String(stats.peakHour.hour).padStart(2, "0")}:00 (${stats.peakHour.count} pedidos)`);
       }
     }
     const csv = "\uFEFF" + lines.join("\n");
@@ -634,7 +650,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
           <div className="flex gap-1.5 flex-wrap items-center">
             {!isDrillDown && (["today", "week", "month", "custom"] as Period[]).map(p => (
               <button key={p} onClick={() => setPeriod(p)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors ${period === p ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"}`}>
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${period === p ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"}`}>
                 {periodLabels[p]}
               </button>
             ))}
@@ -642,14 +658,14 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               <div className="ml-auto flex gap-1.5">
                 <button
                   onClick={handleExportPdf}
-                  className="px-3 py-1.5 rounded-full text-[11px] font-bold border border-border bg-muted/50 text-muted-foreground hover:bg-muted transition-colors flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-full text-xs font-bold border border-border bg-muted/50 text-muted-foreground hover:bg-muted transition-colors flex items-center gap-1"
                   title="Exportar PDF"
                 >
                   <Printer className="h-3 w-3" /> PDF
                 </button>
                 <button
                   onClick={exportCsv}
-                  className="px-3 py-1.5 rounded-full text-[11px] font-bold border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-colors flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-full text-xs font-bold border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-colors flex items-center gap-1"
                   title="Exportar CSV"
                 >
                   <Download className="h-3 w-3" /> CSV
@@ -666,10 +682,10 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   className="flex-1 px-3 py-2 bg-muted/40 rounded-xl text-xs border border-border/50 focus:outline-none focus:ring-2 focus:ring-primary/30" />
               </div>
               {customDatesInverted && (
-                <p className="text-[11px] font-bold text-red-500">Data inicial maior que a final.</p>
+                <p className="text-xs font-bold text-red-500">Data inicial maior que a final.</p>
               )}
               {period === "custom" && (!customStart || !customEnd) && (
-                <p className="text-[11px] font-bold text-amber-600">Selecione as duas datas — sem elas, são exibidos os dados de hoje.</p>
+                <p className="text-xs font-bold text-primary">Selecione as duas datas — sem elas, são exibidos os dados de hoje.</p>
               )}
             </div>
           )}
@@ -702,7 +718,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
                   <TrendingUp className="h-3.5 w-3.5 text-primary" />
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Faturamento</p>
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Faturamento</p>
                   {!sessionId && (
                     <span className="ml-auto">
                       <VariationBadge current={stats.totalSales} previous={prevData?.total ?? 0} />
@@ -710,8 +726,8 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   )}
                 </div>
                 <p className="text-xl font-black tabular-nums text-primary">{formatBRL(stats.totalSales)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                  {stats.count} venda{stats.count !== 1 ? "s" : ""}
+                <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                  {stats.count} pedido{stats.count !== 1 ? "s" : ""}
                   {!sessionId && (
                     <VariationBadge current={stats.count} previous={prevData?.count ?? 0} />
                   )}
@@ -720,34 +736,33 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <Receipt className="h-3.5 w-3.5 text-blue-500" />
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Ticket Médio</p>
+                  <Receipt className="h-3.5 w-3.5 text-primary" />
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Ticket Médio</p>
                   {!sessionId && (
                     <span className="ml-auto">
                       <VariationBadge current={stats.avgTicket} previous={prevData?.avg ?? 0} />
                     </span>
                   )}
                 </div>
-                <p className="text-xl font-black tabular-nums text-blue-500">{formatBRL(stats.avgTicket)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">por venda</p>
+                <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.avgTicket)}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">por pedido</p>
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <Percent className="h-3.5 w-3.5 text-amber-500" />
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Descontos</p>
+                  <Percent className="h-3.5 w-3.5 text-muted-foreground" />
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Descontos</p>
                 </div>
-                <p className="text-xl font-black tabular-nums text-amber-500">{formatBRL(stats.totalDiscount)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">{stats.discountRate.toFixed(1)}% do total</p>
+                <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalDiscount)}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{stats.discountRate.toFixed(1)}% do total</p>
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" />
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Comissão</p>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-primary" />
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Comissão da plataforma</p>
                 </div>
-                <p className="text-xl font-black tabular-nums text-emerald-500">{formatBRL(stats.totalCommission)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">plataforma</p>
+                <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalCommission)}</p>
               </div>
             </div>
 
@@ -780,7 +795,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                       content={<PdvChartTooltip formatter={(v) => formatBRL(v)} />}
                       cursor={{ fill: "hsl(var(--muted))", opacity: 0.35 }}
                     />
-                    <Bar dataKey="total" name="Faturamento" fill="#3b82f6" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="total" name="Faturamento" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -813,7 +828,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <p className="text-[9px] text-muted-foreground uppercase font-bold tracking-wider">Total</p>
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Total</p>
                   <p className="text-base font-black tabular-nums">{formatBRL(stats.totalSales)}</p>
                 </div>
               </div>
@@ -836,7 +851,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         </div>
                         <span className="text-xs font-semibold text-foreground flex-1">{entry.name}</span>
                         <span className="text-xs font-black tabular-nums text-foreground">{formatBRL(entry.value)}</span>
-                        <span className="text-[10px] text-muted-foreground w-8 text-right tabular-nums">{pct.toFixed(0)}%</span>
+                        <span className="text-xs text-muted-foreground w-8 text-right tabular-nums">{pct.toFixed(0)}%</span>
                       </div>
                       <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden ml-8">
                         <div
@@ -856,8 +871,8 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 <div className="flex items-center gap-2 mb-3">
                   <Clock className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Horário de Pico</h3>
-                  <span className="text-[10px] bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full ml-auto tabular-nums">
-                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {stats.peakHour.count} vendas
+                  <span className="text-xs bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full ml-auto tabular-nums">
+                    {String(stats.peakHour.hour).padStart(2, "0")}:00 — {stats.peakHour.count} pedidos
                   </span>
                 </div>
                 <div className="h-36">
@@ -886,7 +901,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         {hourData.map((d, i) => (
                           <Cell
                             key={i}
-                            fill={d.hour === `${String(stats.peakHour!.hour).padStart(2, "0")}h` ? "#f97316" : "#f9731655"}
+                            fill={d.hour === `${String(stats.peakHour.hour).padStart(2, "0")}h` ? "hsl(var(--primary))" : "hsl(var(--primary) / 0.25)"}
                           />
                         ))}
                       </Bar>
@@ -900,13 +915,13 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
             {stats.topProducts.length > 0 && (
               <div className="bg-card border border-border rounded-2xl p-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <Trophy className="h-4 w-4 text-amber-500" />
+                  <Trophy className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Ranking de Produtos</h3>
-                  <span className="text-[10px] text-muted-foreground ml-auto">Curva ABC</span>
+                  <span className="text-xs text-muted-foreground ml-auto">Curva ABC</span>
                 </div>
-                <p className="text-[10px] text-muted-foreground mb-3">
+                <p className="text-xs text-muted-foreground mb-3">
                   <span className="text-emerald-600 font-bold">A</span> = 80% da receita ·{" "}
-                  <span className="text-amber-500 font-bold">B</span> = 15% ·{" "}
+                  <span className="text-foreground font-bold">B</span> = 15% ·{" "}
                   <span className="text-red-400 font-bold">C</span> = 5%
                 </p>
 
@@ -914,7 +929,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   {(expandProducts ? stats.topProducts : stats.topProducts.slice(0, 5)).map((p, i) => {
                     const abcColors: Record<string, string> = {
                       A: "bg-emerald-500/15 text-emerald-600 border-emerald-500/30",
-                      B: "bg-amber-500/15 text-amber-600 border-amber-500/30",
+                      B: "bg-muted text-foreground border-border",
                       C: "bg-red-400/15 text-red-500 border-red-400/30",
                     };
                     const maxRevenue = stats.topProducts[0]?.revenue || 1;
@@ -922,19 +937,19 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
                     return (
                       <div key={p.name} className="flex items-center gap-2">
-                        <span className="text-[10px] font-black text-muted-foreground w-4 tabular-nums">{i + 1}</span>
+                        <span className="text-xs font-black text-muted-foreground w-4 tabular-nums">{i + 1}</span>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 mb-0.5">
                             <p className="text-xs font-semibold text-foreground truncate">{p.name}</p>
-                            <span className={`text-[9px] font-black px-1 py-0.5 rounded border ${abcColors[p.abc]}`}>{p.abc}</span>
+                            <span className={`text-xs font-black px-1 py-0.5 rounded border ${abcColors[p.abc]}`}>{p.abc}</span>
                           </div>
                           <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
-                            <div className="h-full bg-amber-500/70 rounded-full" style={{ width: `${pct}%` }} />
+                            <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
                           </div>
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-xs font-black tabular-nums text-foreground">{formatBRL(p.revenue)}</p>
-                          <p className="text-[10px] text-muted-foreground tabular-nums">{p.qty}x</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">{p.qty}x</p>
                         </div>
                       </div>
                     );
@@ -966,11 +981,11 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                     const share = stats.totalSales > 0 ? (o.total / stats.totalSales) * 100 : 0;
                     return (
                       <div key={o.user_id} className="flex items-center gap-2">
-                        <span className="text-[10px] font-black text-muted-foreground w-4 tabular-nums">{i + 1}</span>
+                        <span className="text-xs font-black text-muted-foreground w-4 tabular-nums">{i + 1}</span>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 mb-0.5">
                             <p className="text-xs font-semibold text-foreground truncate">{o.name}</p>
-                            <span className="text-[9px] font-bold text-muted-foreground tabular-nums">{o.count} vendas</span>
+                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{o.count} pedidos</span>
                           </div>
                           <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
                             <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
@@ -978,7 +993,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-xs font-black tabular-nums text-foreground">{formatBRL(o.total)}</p>
-                          <p className="text-[10px] text-muted-foreground tabular-nums">{share.toFixed(0)}%</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</p>
                         </div>
                       </div>
                     );
@@ -992,3 +1007,4 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     </>
   );
 };
+

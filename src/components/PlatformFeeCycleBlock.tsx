@@ -57,7 +57,7 @@ export default function PlatformFeeCycleBlock({ storeId }: Props) {
         <div className="min-w-0">
           <h3 className="text-sm font-bold text-foreground">{FINANCE_COPY.weeklyChargeTitle}</h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            Acompanhe os custos operacionais de vendas pagas fora do PIX online.
+            Acompanhe os custos operacionais de vendas recebidas direto pela loja.
           </p>
         </div>
         <span className={`text-[10px] font-semibold px-2 py-1 rounded-full border ${cur.cls} shrink-0`}>

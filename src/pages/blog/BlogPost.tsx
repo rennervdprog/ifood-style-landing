@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import NewsletterSignup from "@/components/blog/NewsletterSignup";
 import { BlogCard, BlogCover, blogCategoryStyle } from "@/components/blog/BlogCover";
+import EmptyState from "@/components/EmptyState";
+import { withQueryTimeout } from "@/lib/queryTimeout";
 
 const BlogComments = lazy(() => import("@/components/blog/BlogComments"));
 
@@ -80,25 +82,46 @@ export default function BlogPostPage() {
   const [post, setPost] = useState<BlogPost | null>(null);
   const [related, setRelated] = useState<RelatedPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [progress, setProgress] = useState(0);
   const articleRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data } = await (supabase as any)
-        .from("blog_posts")
-        .select("*")
-        .eq("slug", slug)
-        .eq("published", true)
-        .lte("published_at", new Date().toISOString())
-        .maybeSingle();
-      setPost((data as BlogPost) || null);
-      setLoading(false);
-      window.scrollTo({ top: 0 });
+      setLoadError(false);
+      try {
+        const { data, error } = await withQueryTimeout(async () =>
+          (supabase as any)
+            .from("blog_posts")
+            .select("*")
+            .eq("slug", slug)
+            .eq("published", true)
+            .lte("published_at", new Date().toISOString())
+            .maybeSingle(),
+        );
+        if (error) throw error;
+        if (!cancelled) setPost((data as BlogPost) || null);
+      } catch {
+        if (!cancelled) {
+          setPost(null);
+          setLoadError(true);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          window.scrollTo({ top: 0 });
+        }
+      }
     })();
-  }, [slug]);
+    return () => { cancelled = true; };
+  }, [slug, loadAttempt]);
 
   // Track view (anonymous, throttled per session)
   useEffect(() => {
@@ -106,28 +129,39 @@ export default function BlogPostPage() {
     const key = `blog_view_${slug}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-    (supabase as any).rpc("blog_increment_view", {
-      _slug: slug,
-      _ip_hash: null,
-      _user_agent: navigator.userAgent.slice(0, 200),
-      _referrer: document.referrer ? document.referrer.slice(0, 500) : null,
-    }).then(() => {}, () => {});
+    void withQueryTimeout(
+      (supabase as any).rpc("blog_increment_view", {
+        _slug: slug,
+        _ip_hash: null,
+        _user_agent: navigator.userAgent.slice(0, 200),
+        _referrer: document.referrer ? document.referrer.slice(0, 500) : null,
+      }),
+    ).catch(() => {});
   }, [slug]);
 
   // load related (same category, different slug)
   useEffect(() => {
     if (!post) return;
+    let cancelled = false;
     (async () => {
-      const { data } = await (supabase as any)
-        .from("blog_posts")
-        .select("id, slug, title, excerpt, cover_url, category, reading_minutes, published_at")
-        .eq("published", true)
-        .lte("published_at", new Date().toISOString())
-        .neq("id", post.id)
-        .order("published_at", { ascending: false })
-        .limit(3);
-      setRelated(((data as RelatedPost[]) || []).slice(0, 3));
+      try {
+        const { data, error } = await withQueryTimeout(async () =>
+          (supabase as any)
+            .from("blog_posts")
+            .select("id, slug, title, excerpt, cover_url, category, reading_minutes, published_at")
+            .eq("published", true)
+            .lte("published_at", new Date().toISOString())
+            .neq("id", post.id)
+            .order("published_at", { ascending: false })
+            .limit(3),
+        );
+        if (error) throw error;
+        if (!cancelled) setRelated(((data as RelatedPost[]) || []).slice(0, 3));
+      } catch {
+        if (!cancelled) setRelated([]);
+      }
     })();
+    return () => { cancelled = true; };
   }, [post]);
 
   // reading progress
@@ -162,6 +196,28 @@ export default function BlogPostPage() {
     return (
       <main className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
+      </main>
+    );
+  }
+
+  if (!post && loadError) {
+    return (
+      <main className="min-h-screen bg-background">
+        <div className="container mx-auto max-w-3xl px-4 py-10">
+          <Helmet>
+            <title>Não foi possível carregar o artigo — Blog ItaSuper</title>
+            <meta name="robots" content="noindex" />
+          </Helmet>
+          <EmptyState
+            title="Não foi possível carregar este artigo"
+            description="A conexão com o ItaSuper falhou ou demorou demais. Isso não significa que o artigo foi removido — tente de novo em instantes."
+            actionLabel="Tentar de novo"
+            onAction={() => setLoadAttempt((attempt) => attempt + 1)}
+          />
+          <Link to="/blog" className="mt-4 inline-block text-primary hover:underline">
+            ← Voltar ao blog
+          </Link>
+        </div>
       </main>
     );
   }

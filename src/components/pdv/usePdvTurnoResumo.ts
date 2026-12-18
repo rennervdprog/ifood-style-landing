@@ -54,11 +54,23 @@ export function calcPdvTurnoResumo(
     const k = m.payment_method || "outros";
     byPayment[k] = (byPayment[k] || 0) + Number(m.amount);
   });
+  // D1 (Fase 2): conta PEDIDOS, não movimentos — a venda dividida gera um
+  // movimento por forma de pagamento, mas é uma venda só. Mesma regra de
+  // turnoVendasCount (PdvPageTeste) e de total_orders da RPC
+  // get_pdv_session_summary: pedidos distintos + movimentos sem order_id.
+  const orderIds = new Set<string>();
+  let semPedido = 0;
+  sales.forEach((m: any) => {
+    const oid = m.order_id as string | null;
+    if (oid) orderIds.add(oid);
+    else semPedido += 1;
+  });
+  const salesCount = orderIds.size + semPedido;
   return {
     opening,
     closing,
     totalVendido,
-    salesCount: sales.length,
+    salesCount,
     totalSangrias,
     totalSuprimentos,
     dinheiro,
@@ -67,6 +79,31 @@ export function calcPdvTurnoResumo(
     isOk,
     byPayment,
   };
+}
+
+/**
+ * Ids de pedidos cancelados de um turno — união das duas fontes que o front
+ * já usa: (a) movimento type='cancellation' em pdv_movements (o que o PDV
+ * ao vivo lê) e (b) orders.status='cancelado' (o que o Histórico lê).
+ *
+ * D2: a definição de pdv_cancel_sale não existe no repo (só a chamada e um
+ * REVOKE) e o corpo deployado só pode ser lido com o banco de volta
+ * (Fase 5/P1). Enquanto não se prova que a RPC insere o movimento, a união
+ * garante que a venda cancelada some dos totais do turno qualquer que seja
+ * a fonte que existir no banco.
+ */
+export function getCanceledOrderIds(
+  movements: any[],
+  orders?: Array<{ id: string; status?: string | null }> | null
+): Set<string> {
+  const ids = new Set<string>();
+  (movements ?? []).forEach((m: any) => {
+    if (m?.type === "cancellation" && m?.order_id) ids.add(m.order_id as string);
+  });
+  (orders ?? []).forEach((o) => {
+    if (o?.status === "cancelado" && o?.id) ids.add(o.id);
+  });
+  return ids;
 }
 
 /** Linha de sessão de caixa pelo id. */

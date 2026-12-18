@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { citySlug, cityDisplay } from "@/lib/citySlug";
 import { getStoreOpenStatus, type OpeningHour } from "@/lib/storeStatus";
+import EmptyState from "@/components/EmptyState";
+import { withQueryTimeout } from "@/lib/queryTimeout";
 
 interface StoreRow {
   id: string;
@@ -17,10 +19,20 @@ interface StoreRow {
   force_closed: boolean | null;
   rating: number | null;
   address_city: string | null;
+  address_state: string | null;
   address_neighborhood: string | null;
 }
 
 const BASE_URL = "https://itasuper.lovable.app";
+
+function cityNameFromSlug(slug: string) {
+  const parts = slug.split("-").filter(Boolean);
+  const uf = parts.length > 1 && parts[parts.length - 1].length === 2
+    ? parts.pop()?.toUpperCase()
+    : null;
+  const city = cityDisplay(parts.join(" "));
+  return uf ? `${city} - ${uf}` : city;
+}
 
 export default function CityStoresPage() {
   const { cidade } = useParams<{ cidade: string }>();
@@ -30,61 +42,99 @@ export default function CityStoresPage() {
   const [hoursByStore, setHoursByStore] = useState<Map<string, OpeningHour[]>>(new Map());
   const [holidaysByStore, setHolidaysByStore] = useState<Map<string, { date: string; reason: string | null }[]>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [cityName, setCityName] = useState<string>("");
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data } = await (supabase as any)
-        .from("stores_public")
-        .select("id, name, slug, image_url, category, is_open, force_closed, rating, address_city, address_neighborhood")
-        .eq("status", "ativo")
-        .limit(200);
-      if (cancelled) return;
-      const filtered = ((data || []) as StoreRow[]).filter(
-        (s) => citySlug(s.address_city) === slug,
-      );
-      const cityRaw = filtered[0]?.address_city || slug.replace(/-/g, " ");
-      setCityName(cityDisplay(cityRaw));
-      setStores(filtered);
-      // Mesma regra de aberto/fechado da página da loja: cruza opening_hours
-      // (antes a vitrine usava só is_open/force_closed e marcava "Aberto"
-      // para loja fora do horário de funcionamento).
-      if (filtered.length > 0) {
-        const { data: hoursData } = await supabase
-          .from("opening_hours")
-          .select("store_id, day_of_week, open_time, close_time, is_closed_all_day")
-          .in("store_id", filtered.map((s) => s.id));
+      setLoadError(false);
+      setCityName(cityNameFromSlug(slug));
+      try {
+        // Timeout na operação inteira (lojas + horários + feriados): com o
+        // banco fora, a página chega ao estado de erro em vez de ficar em
+        // "Carregando..." ou fingir que a cidade tem zero lojas.
+        const result = await withQueryTimeout(async () => {
+          const { data, error } = await (supabase as any)
+            .from("stores_public")
+            .select("id, name, slug, image_url, category, is_open, force_closed, rating, address_city, address_state, address_neighborhood")
+            .eq("status", "ativo")
+            .limit(200);
+          if (error) throw error;
+
+          const filtered = ((data || []) as StoreRow[]).filter((store) => {
+            const cityOnly = citySlug(store.address_city);
+            const cityWithState = citySlug(
+              [store.address_city, store.address_state].filter(Boolean).join("-"),
+            );
+            // Aceita /lojas/itatinga e /lojas/itatinga-sp. Antes, a URL com
+            // UF nunca casava porque só o nome da cidade era comparado.
+            return slug === cityOnly || slug === cityWithState;
+          });
+          const hours = new Map<string, OpeningHour[]>();
+          const holidays = new Map<string, { date: string; reason: string | null }[]>();
+
+          // Mesma regra de aberto/fechado da página da loja: cruza
+          // opening_hours (antes a vitrine usava só is_open/force_closed e
+          // marcava "Aberto" para loja fora do horário de funcionamento).
+          // Horários/feriados são complementares: se falharem, a lista ainda
+          // aparece usando is_open/force_closed, sem esconder as lojas.
+          if (filtered.length > 0) {
+            const ids = filtered.map((store) => store.id);
+            const [{ data: hoursData }, { data: holidaysData }] = await Promise.all([
+              supabase
+                .from("opening_hours")
+                .select("store_id, day_of_week, open_time, close_time, is_closed_all_day")
+                .in("store_id", ids),
+              (supabase as any)
+                .from("store_holidays")
+                .select("store_id, date, reason")
+                .in("store_id", ids),
+            ]);
+
+            for (const h of (hoursData || []) as Array<OpeningHour & { store_id: string }>) {
+              const list = hours.get(h.store_id) || [];
+              list.push(h);
+              hours.set(h.store_id, list);
+            }
+            for (const h of (holidaysData || []) as Array<{ store_id: string; date: string; reason: string | null }>) {
+              const list = holidays.get(h.store_id) || [];
+              list.push({ date: h.date, reason: h.reason });
+              holidays.set(h.store_id, list);
+            }
+          }
+
+          return { filtered, hours, holidays };
+        });
+
         if (cancelled) return;
-        const map = new Map<string, OpeningHour[]>();
-        for (const h of (hoursData || []) as Array<OpeningHour & { store_id: string }>) {
-          const list = map.get(h.store_id) || [];
-          list.push(h);
-          map.set(h.store_id, list);
-        }
-        setHoursByStore(map);
-        const { data: holidaysData } = await (supabase as any)
-          .from("store_holidays")
-          .select("store_id, date, reason")
-          .in("store_id", filtered.map((s) => s.id));
+        const firstStore = result.filtered[0];
+        setCityName(
+          firstStore?.address_city
+            ? `${cityDisplay(firstStore.address_city)}${firstStore.address_state ? ` - ${firstStore.address_state.toUpperCase()}` : ""}`
+            : cityNameFromSlug(slug),
+        );
+        setStores(result.filtered);
+        setHoursByStore(result.hours);
+        setHolidaysByStore(result.holidays);
+      } catch {
         if (cancelled) return;
-        const hMap = new Map<string, { date: string; reason: string | null }[]>();
-        for (const h of (holidaysData || []) as Array<{ store_id: string; date: string; reason: string | null }>) {
-          const list = hMap.get(h.store_id) || [];
-          list.push({ date: h.date, reason: h.reason });
-          hMap.set(h.store_id, list);
-        }
-        setHolidaysByStore(hMap);
+        setStores([]);
+        setHoursByStore(new Map());
+        setHolidaysByStore(new Map());
+        setLoadError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, loadAttempt]);
 
   const title = cityName ? `Lojas em ${cityName} - ItaSuper` : "Lojas - ItaSuper";
   const description = cityName
-    ? `Veja todas as lojas, restaurantes e mercados em ${cityName} no ItaSuper. Peça delivery rápido ou retire na loja.`
+    ? `Lojas, restaurantes e mercados em ${cityName} no ItaSuper. Veja cardápios e peça direto com a loja.`
     : "Lojas no ItaSuper.";
   const canonical = `${BASE_URL}/lojas/${slug}`;
 
@@ -149,7 +199,7 @@ export default function CityStoresPage() {
               Lojas em {cityName || "..."}
             </h1>
             <p className="text-[11px] text-muted-foreground leading-tight">
-              {loading ? "Carregando..." : `${stores.length} ${stores.length === 1 ? "estabelecimento" : "estabelecimentos"}`}
+              {loading ? "Carregando..." : loadError ? "Não foi possível carregar agora" : stores.length === 0 ? "Nenhuma loja disponível" : `${stores.length} ${stores.length === 1 ? "estabelecimento" : "estabelecimentos"}`}
             </p>
           </div>
         </div>
@@ -176,7 +226,17 @@ export default function CityStoresPage() {
           <h2 className="text-2xl font-black tracking-tight">Lojas</h2>
         </div>
 
-        {!loading && stores.length === 0 && (
+        {!loading && loadError && (
+          <EmptyState
+            icon={<StoreIcon className="h-6 w-6" />}
+            title="Não foi possível carregar as lojas"
+            description="A conexão com o ItaSuper falhou ou demorou demais. Tente de novo em instantes."
+            actionLabel="Tentar de novo"
+            onAction={() => setLoadAttempt((attempt) => attempt + 1)}
+          />
+        )}
+
+        {!loading && !loadError && stores.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center rounded-2xl border border-dashed border-border bg-muted/20">
             <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-3">
               <StoreIcon className="h-6 w-6 text-muted-foreground" />
@@ -239,7 +299,7 @@ export default function CityStoresPage() {
                         </span>
                       )}
                       {typeof s.rating === "number" && s.rating > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-300/70 bg-amber-50 dark:bg-amber-500/10 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-primary/30 bg-primary/10 text-[11px] font-semibold text-primary">
                           <span className="text-[10px]">★</span>
                           {s.rating.toFixed(1).replace(".", ",")}
                         </span>
