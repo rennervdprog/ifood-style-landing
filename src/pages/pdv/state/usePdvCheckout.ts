@@ -194,15 +194,17 @@ export function usePdvCheckout() {
           const grams = Number((item.metadata as any)?.weight_grams) || 0;
           let needed = Math.abs(item.quantity);
           if (grams > 0) {
-            // Espelho exato de stock_effective_sale_qty: ficha → kg;
+            // Espelho exato de stock_effective_sale_qty (Bloco 3 A5: a
+            // pesagem é por unidade — gramas x quantidade): ficha → kg;
             // estoque em kg → gramas/1000; qualquer outra unidade (ou
             // ausente) → gramas sem conversão.
+            const totalGrams = grams * Math.abs(item.quantity);
             if (recipeSet.has(item.id)) {
-              needed = grams / 1000;
+              needed = totalGrams / 1000;
             } else if (s?.unit === "kg") {
-              needed = grams / 1000;
+              needed = totalGrams / 1000;
             } else {
-              needed = grams;
+              needed = totalGrams;
             }
           }
           const prev = requiredByProduct.get(item.id);
@@ -353,6 +355,17 @@ export function usePdvCheckout() {
               } else if (/manager_pin/i.test(message)) {
                 toast.error("Desconto acima de 10% precisa de autorização do gerente.");
                 return;
+              } else if (/client_uuid_conflict/i.test(message)) {
+                // Bloco 3 A8: identificador já usado — nada foi vendido;
+                // concluir de novo gera um identificador novo.
+                toast.error("Esta venda não foi registrada. Conclua de novo.");
+                return;
+              } else if (/invalid_weight/i.test(message)) {
+                toast.error("Informe o peso do produto para concluir a venda.");
+                return;
+              } else if (/missing_variant/i.test(message)) {
+                toast.error("Escolha o tamanho/cor do produto para concluir a venda.");
+                return;
               } else {
                 // Outro erro de negócio: recusa sem venda, sem fallback, sem fila.
                 toast.error("Não foi possível concluir a venda. Tente de novo.");
@@ -373,6 +386,15 @@ export function usePdvCheckout() {
               return;
             } else if (/manager_pin/i.test(message)) {
               toast.error("Desconto acima de 10% precisa de autorização do gerente.");
+              return;
+            } else if (/client_uuid_conflict/i.test(message)) {
+              toast.error("Esta venda não foi registrada. Conclua de novo.");
+              return;
+            } else if (/invalid_weight/i.test(message)) {
+              toast.error("Informe o peso do produto para concluir a venda.");
+              return;
+            } else if (/missing_variant/i.test(message)) {
+              toast.error("Escolha o tamanho/cor do produto para concluir a venda.");
               return;
             } else {
               toast.error(
