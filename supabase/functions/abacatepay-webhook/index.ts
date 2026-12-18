@@ -83,8 +83,12 @@ Deno.serve(async (req) => {
     const meta: any = tx.metadata || {};
 
     if (isMonthly) {
+// mesmo dia do mês que vem (trava p/ fevereiro: dia 31 vira 28)
       const next = new Date();
-      next.setUTCDate(next.getUTCDate() + 30);
+      const targetMonth = next.getUTCMonth() + 1;
+      const targetYear = next.getUTCFullYear() + Math.floor(targetMonth / 12);
+      const lastDay = new Date(Date.UTC(targetYear, (targetMonth % 12) + 1, 0)).getUTCDate();
+      next.setUTCFullYear(targetYear, targetMonth % 12, Math.min(next.getUTCDate(), lastDay));
       await supabase.from("store_plans").update({
         last_billed_at: nowIso,
         next_billing_date: next.toISOString(),

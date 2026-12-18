@@ -23,7 +23,7 @@ import { queryClient } from "@/lib/queryClient";
 import { USER_ROUTING_QUERY_KEY } from "@/hooks/useUserRouting";
 import PlanFeeBreakdown from "@/components/fees/PlanFeeBreakdown";
 import WhyThisCharge from "@/components/fees/WhyThisCharge";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 
 const storeCategories = Constants.public.Enums.store_category;
 
@@ -73,6 +73,12 @@ const STEPS = [
   { label: "Dados", icon: User },
 ];
 
+// Plano Essencial em breve (estratégia PDV primeiro, 14/12/2026): o card
+// não seleciona; tocar mostra a explicação e a lista de espera no WhatsApp.
+const WAITLIST_WHATSAPP_URL =
+  "https://wa.me/5522992796291?text=" +
+  encodeURIComponent("Olá! Quero entrar na lista de espera do plano Essencial (delivery) do ItaSuper. Me avisa quando liberar?");
+
 const CadastroLojista = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -101,8 +107,13 @@ const CadastroLojista = () => {
   const [accountType, setAccountType] = useState<"single" | "matriz">("single");
   const [networkName, setNetworkName] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // Qualificação (auditoria 15/12/2026, item 17): opcional, nunca trava o
+  // cadastro. Vai nos metadados do signup (auth user_metadata); exibir no
+  // Super Admin é pendência de banco.
+  const [receivesWhatsappOrders, setReceivesWhatsappOrders] = useState<"" | "sim" | "nao">("");
+  const [whatsappOrdersPerDay, setWhatsappOrdersPerDay] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [selectedPlan, setSelectedPlan] = useState<"fixed" | "pdv_only" | "">("");
+  const [selectedPlan, setSelectedPlan] = useState<"fixed" | "pdv_only" | "">("pdv_only");
   const [acceptedDynamic, setAcceptedDynamic] = useState(false);
   // Afiliados (item 1.2): código de indicação da loja. Pré-preenchido pelo
   // link (?ref) ou pelo código guardado na captura; se o lojista digitar ou
@@ -248,6 +259,29 @@ const CadastroLojista = () => {
 
     setLoading(true);
     try {
+      // Trial de 7 dias do Somente PDV — anti-abuso: o mesmo CPF/CNPJ não
+      // ganha o teste grátis duas vezes. A checagem é só um AVISO gentil:
+      // nunca trava nem atrasa o cadastro. Se a RPC ainda não existir no
+      // banco (migration em PR separado), falhar ou demorar, segue normal.
+      if (selectedPlan === "pdv_only") {
+        try {
+          const usedTrial = await Promise.race([
+            (supabase as any)
+              .rpc("document_used_trial", { p_document: sanitizeDocument(document) })
+              .then((r: any) => (r?.error ? false : r?.data === true)),
+            new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
+          ]);
+          if (usedTrial) {
+            toast.warning(
+              "Este documento já usou o teste grátis — você pode assinar direto por R$ 120/mês",
+              { duration: 10000 },
+            );
+          }
+        } catch {
+          /* fail-open: erro na checagem nunca bloqueia o cadastro */
+        }
+      }
+
       // Antifraude: valida CNPJ na Receita (BrasilAPI) — bloqueia BAIXADA/INAPTA/SUSPENSA
       const docDigits = sanitizeDocument(document);
       if (docDigits.length === 14) {
@@ -292,6 +326,11 @@ const CadastroLojista = () => {
                address_number: addressNumber.trim(),
                neighborhood: neighborhood,
                selected_plan: selectedPlan,
+               receives_whatsapp_orders: receivesWhatsappOrders || null,
+               whatsapp_orders_per_day:
+                 receivesWhatsappOrders === "sim" && whatsappOrdersPerDay.trim()
+                   ? Number(whatsappOrdersPerDay.replace(/\D/g, "")) || null
+                   : null,
              },
         },
       });
@@ -705,7 +744,7 @@ const CadastroLojista = () => {
                 <div className="text-center mb-2">
                   <h2 className="text-lg font-black text-foreground">Escolha seu plano</h2>
                   <p className="text-xs text-muted-foreground mt-1">
-                    <strong className="text-foreground">Sem comissão por pedido.</strong> Você recebe 100% de cada venda.
+                    <strong className="text-foreground">7 dias grátis no PDV, sem cartão.</strong> Sem taxa por venda.
                   </p>
                 </div>
 
@@ -726,7 +765,11 @@ const CadastroLojista = () => {
                           : "border-border bg-card hover:border-primary/40"
                       }`}
                     >
-                      {p.badge && (
+                      {isDynamic ? (
+                        <span className="absolute -top-2.5 right-4 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-md whitespace-nowrap bg-neutral-900 text-white">
+                          Em breve
+                        </span>
+                      ) : p.badge && (
                         <span className="absolute -top-2.5 right-4 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-md whitespace-nowrap bg-primary text-primary-foreground">
                           {p.badge}
                         </span>
@@ -734,7 +777,14 @@ const CadastroLojista = () => {
                       {/* Header compacto — sempre visível, seleciona o plano */}
                       <button
                         type="button"
+                        aria-disabled={isDynamic}
                         onClick={() => {
+                          if (isDynamic) {
+                            // Essencial em breve: não seleciona — expande a
+                            // explicação e o botão da lista de espera.
+                            setExpandedPlan("fixed");
+                            return;
+                          }
                           setSelectedPlan(id);
                           if (id === "pdv_only") {
                             import("@/lib/pageView").then((m) =>
@@ -757,27 +807,45 @@ const CadastroLojista = () => {
                               {p.monthlyFee === 0 ? "Grátis" : `R$${p.monthlyFee.toFixed(2).replace(".", ",")}`}
                             </span>
                             {p.monthlyFee > 0 && <span className="text-[10px] text-muted-foreground ml-0.5">/mês</span>}
-                            {id === "fixed" && <span className="block text-[11px] text-emerald-600 font-bold mt-0.5">grátis até R$ 5.000</span>}
+                            {id === "fixed" && <span className="block text-[11px] text-muted-foreground font-bold mt-0.5">preço de referência</span>}
+                            {id === "pdv_only" && <span className="block text-[11px] text-primary font-bold mt-0.5">7 dias grátis, depois R$ 120/mês</span>}
                           </div>
                         </div>
 
-                        {/* Chips comparativos */}
+                        {/* Chips comparativos — PDV é só caixa: nada de
+                            comissão/Pix de pedido online no card dele. */}
                         <div className="flex flex-wrap gap-1.5 mt-3">
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
-                            Comissão {p.commissionRate === 0 ? "0%" : `${p.commissionRate}%`}
-                          </span>
-                          {p.pixFee === 0 ? (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
-                              Pix 100% seu
-                            </span>
+                          {id === "pdv_only" ? (
+                            <>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
+                                Sem taxa por venda
+                              </span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Recebe na sua maquininha ou Pix
+                              </span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Sem delivery
+                              </span>
+                            </>
                           ) : (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
-                              PIX R${p.pixFee.toFixed(2).replace(".", ",")}
-                            </span>
+                            <>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Comissão {p.commissionRate === 0 ? "0%" : `${p.commissionRate}%`}
+                              </span>
+                              {p.pixFee === 0 ? (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
+                                  Pix 100% seu
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                  PIX R${p.pixFee.toFixed(2).replace(".", ",")}
+                                </span>
+                              )}
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
+                                Entrega +R$ 0,99, pago pelo cliente
+                              </span>
+                            </>
                           )}
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-foreground/80">
-                            {id === "pdv_only" ? "Sem delivery" : "Entrega +R$ 0,99, pago pelo cliente"}
-                          </span>
                         </div>
                       </button>
 
@@ -796,12 +864,26 @@ const CadastroLojista = () => {
                       {isExpanded && (
                         <div className="px-4 pb-4 pt-1 space-y-3 border-t border-border/50">
                           {isDynamic && (
+                            <div className="rounded-lg bg-card border border-border px-3 py-2.5 space-y-2">
+                              <p className="text-[12px] text-foreground leading-relaxed">
+                                <strong>O delivery está em breve.</strong> Estamos liberando primeiro o PDV; o plano Essencial abre na sequência. Entre na lista de espera e a gente te avisa no WhatsApp quando liberar. Quem já usa o Essencial não é afetado.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => window.open(WAITLIST_WHATSAPP_URL, "_blank")}
+                                className="w-full border-2 border-border bg-card text-foreground font-bold py-2.5 rounded-xl text-[13px] flex items-center justify-center gap-2 hover:border-primary/40 transition-colors"
+                              >
+                                <MessageCircle className="h-4 w-4 text-primary" /> Entrar na lista de espera
+                              </button>
+                            </div>
+                          )}
+                          {id === "pdv_only" && (
                             <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
-                              <p className="text-[12px] font-bold text-foreground mb-1">Como funciona</p>
+                              <p className="text-[12px] font-bold text-foreground mb-1">Como funciona o teste grátis</p>
                               <ul className="text-[11px] text-muted-foreground leading-relaxed space-y-0.5">
-                                <li>• <strong className="text-foreground">Você começa de graça.</strong> A mensalidade só começa quando a loja vender R$ 5.000 em até 60 dias</li>
-                                <li>• <strong className="text-foreground">Antes de cobrar qualquer coisa,</strong> você recebe um aviso de 30 dias e precisa aceitar</li>
-                                <li>• Enquanto não atingir, você não paga mensalidade. E a entrega não sai do seu bolso: quem paga é o cliente</li>
+                                <li>• <strong className="text-foreground">Hoje</strong> começa seu teste de 7 dias, com tudo liberado e sem cartão</li>
+                                <li>• <strong className="text-foreground">Dia 5</strong> a gente avisa no painel que está acabando</li>
+                                <li>• <strong className="text-foreground">Dia 7</strong> você decide: assina por Pix por R$ 120/mês ou para sem dever nada</li>
                               </ul>
                             </div>
                           )}
@@ -815,30 +897,25 @@ const CadastroLojista = () => {
                             ))}
                           </ul>
 
-                          {id !== "pdv_only" && (
-                            <p className="text-[11px] text-muted-foreground leading-relaxed">
-                              O <strong>PDV de balcão</strong> é um módulo à parte (R$ 49/mês), independente do plano. Você pode ativar/cancelar quando quiser em "Meu Plano".
-                            </p>
+                          {id === "pdv_only" ? (
+                            <div className="rounded-xl border border-border bg-card p-3">
+                              <p className="text-[12px] text-foreground leading-relaxed">
+                                Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda.
+                              </p>
+                            </div>
+                          ) : (
+                            <PlanFeeBreakdown planId={id} orderValue={50} viaPix={true} />
                           )}
-
-                          <PlanFeeBreakdown planId={id} orderValue={50} viaPix={true} />
 
                           {id !== "pdv_only" && (
                             <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
                               <span>
-                                <>Entrega: você define a taxa, o cliente paga. Exemplo: você cobra R$ 5 → o cliente paga R$ 5,99. Os R$ 5 são seus; os R$ 0,99 ficam com a plataforma.</>
+                                <>Entrega própria da loja: por padrão, os R$ 0,99 são somados à sua taxa e pagos pelo cliente (R$ 5 → R$ 5,99); a loja pode dividir meio a meio ou absorver. <a href="/planos#taxa-entrega" className="font-bold text-primary underline underline-offset-2">Fluxo completo</a>.</>
                               </span>
                               <WhyThisCharge title="Taxa de entrega">{DELIVERY_FEE_NOTE}</WhyThisCharge>
                             </div>
                           )}
 
-                          {isDynamic && (
-                            <div className="rounded-lg bg-card border border-border border-l-[3px] border-l-primary px-3 py-2">
-                              <p className="text-[11px] text-foreground leading-relaxed">
-                                <strong>Plano dinâmico:</strong> começa em R$ 0/mês. Quando sua loja vender <strong>R$ 5.000 em até 60 dias</strong>, a mensalidade passa a <strong>R$ 89,90/mês</strong> — com 30 dias de aviso e seu aceite expresso.
-                              </p>
-                            </div>
-                          )}
                         </div>
                       )}
                     </div>
@@ -847,8 +924,45 @@ const CadastroLojista = () => {
                 </div>
 
                 <p className="text-[12px] text-muted-foreground leading-relaxed text-center">
-                  <strong className="text-foreground">Não sabe qual escolher?</strong> O Essencial é pra vender online. O Somente PDV é só o caixa da loja física.
+                  <strong className="text-foreground">Não sabe qual escolher?</strong> O Somente PDV é o caixa da loja física, disponível agora. O Essencial (delivery) está em breve — entre na lista de espera.
                 </p>
+
+                <p className="text-[12px] text-muted-foreground leading-relaxed text-center">
+                  Pra deixar claro desde o começo: o ItaSuper organiza os clientes que a sua loja já tem. A gente não promete trazer cliente novo.
+                </p>
+
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                  <p className="text-sm font-bold text-foreground">
+                    Você já recebe pedidos pelo WhatsApp?{" "}
+                    <span className="font-medium text-muted-foreground">(opcional)</span>
+                  </p>
+                  <div className="flex gap-2">
+                    {([["sim", "Sim"], ["nao", "Não"]] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setReceivesWhatsappOrders(value)}
+                        className={`flex-1 py-2.5 rounded-2xl border font-bold text-sm active:scale-[0.98] transition-all ${
+                          receivesWhatsappOrders === value
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-card text-foreground"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {receivesWhatsappOrders === "sim" && (
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Quantos por dia, em média?"
+                      value={whatsappOrdersPerDay}
+                      onChange={(e) => setWhatsappOrdersPerDay(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                      className="w-full h-12 px-4 rounded-2xl border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                    />
+                  )}
+                </div>
 
                 {isDynamicPlan && (
                   <div className="rounded-xl border-2 border-primary bg-card p-3">

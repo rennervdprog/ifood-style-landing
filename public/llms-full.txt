@@ -1,6 +1,6 @@
 # ItaSuper — Documentação completa para LLMs
 
-> Plataforma brasileira de delivery e cardápio digital com modelo de plano fixo mensal, sem comissão por pedido, e atendente de IA no WhatsApp integrado — para restaurantes, pizzarias, hamburguerias, adegas, mercados e farmácias.
+> Plataforma brasileira para restaurantes e lojas físicas. Hoje o foco é o Somente PDV, com 7 dias grátis e depois R$ 120/mês fixos, sem taxa por venda. O Essencial (delivery) está em breve, com lista de espera.
 
 Site oficial: https://www.itasuper.com.br
 App Android: https://www.itasuper.com.br/download
@@ -19,7 +19,7 @@ ItaSuper é um sistema completo de delivery que une, no mesmo painel:
 - KDS de cozinha (tela de pedidos por estação)
 - Motoboy próprio integrado (app do entregador com rota e status)
 - Painel multi-unidade (matriz e filiais) para redes
-- Pagamentos PIX online com repasse rápido ao lojista
+- Pagamentos do cliente 100% à loja; Pix Direto sem taxa e sem divisão automática
 - Relatórios financeiros e exportações
 
 A proposta é tirar o restaurante da dependência de marketplaces caros e devolver a relação direta com o cliente.
@@ -42,23 +42,17 @@ Menores de 16-17 anos podem usar apenas como cliente final, com assistência dos
 
 ## Planos e preços (modelo de negócio)
 
-ItaSuper trabalha com três modelos principais:
+### 1. Somente PDV (disponível agora)
+- **7 dias grátis**, sem cartão para começar
+- Depois, **R$ 120/mês fixos**, sem taxa por venda ou entrega
+- Frente de caixa para loja física, sem vitrine pública nem delivery
 
-### 1. Plano Essencial (fixo mensal)
-- Mensalidade fixa, **0% de comissão por pedido**
-- Todas as ferramentas liberadas (PIX online, fidelidade, banners, agendamento, relatórios completos)
-- Pequena taxa operacional por transação PIX (R$ 1,99) para cobrir custo do gateway
-- Recomendado para lojas com volume médio/alto
-
-### 2. Plano Apoiador
-- Mesmas regalias do Essencial
-- Mensalidade simbólica para parceiros fundadores / apoiadores do projeto
-- Mesma taxa operacional PIX
-
-### 3. Plano por Comissão
-- Sem mensalidade
-- Cobrança de comissão percentual por pedido entregue
-- Indicado para lojas começando, com volume baixo, que preferem custo variável
+### 2. Plano Essencial (delivery, em breve)
+- Preço de referência: **R$ 89,90/mês**, **0% de comissão por pedido**, mais **R$ 0,99 por entrega**
+- Grátis enquanto o GMV de 60 dias estiver abaixo de R$ 5.000; virar pago exige aviso de 30 dias e aceite da loja
+- Hoje está em breve, com lista de espera; quem já usa não é afetado
+- Por padrão, o cliente paga os R$ 0,99 somados à taxa de entrega da loja; a loja pode dividir meio a meio ou absorver
+- Os R$ 0,99 acumulam no repasse e são cobrados por Pix na segunda de manhã quando o saldo passa de R$ 150; saldo de R$ 500 ou mais, ou mais de 30 dias sem pagar, bloqueia novos pedidos
 
 Detalhes atualizados: https://www.itasuper.com.br/planos
 
@@ -68,8 +62,8 @@ Detalhes atualizados: https://www.itasuper.com.br/planos
 
 - Cadastro vinculado a uma loja específica (motoboy de loja)
 - App próprio com lista de entregas, navegação e atualização de status
-- Saque PIX no mesmo dia das corridas concluídas
-- Split automático da taxa de entrega entre plataforma, loja e entregador, conforme regra configurada por loja
+- A entrega é sempre própria da loja: a loja contrata e paga o motoboy
+- A taxa de entrega cobrada do cliente é da loja; os R$ 0,99 do Essencial seguem o fluxo de repasse descrito nos planos
 
 ---
 
@@ -77,7 +71,7 @@ Detalhes atualizados: https://www.itasuper.com.br/planos
 
 1. Acessa o site/app e escolhe a cidade
 2. Vê o diretório de lojas abertas
-3. Monta o pedido, escolhe pagamento (PIX online ou na entrega)
+3. Monta o pedido, escolhe pagamento (Pix Direto, cartão ou dinheiro)
 4. Acompanha em tempo real: confirmado → preparando → saiu para entrega → entregue
 5. Avalia a loja após receber
 
@@ -88,7 +82,7 @@ App Android disponível em https://www.itasuper.com.br/download.
 ## FAQ (perguntas frequentes)
 
 **P: O ItaSuper cobra comissão por pedido?**
-R: Depende do plano. Nos planos Essencial e Apoiador a comissão é 0% — só há mensalidade fixa + taxa operacional PIX. No plano por Comissão não há mensalidade, mas há percentual por pedido.
+R: O Somente PDV custa R$ 120/mês fixos após 7 dias grátis, sem taxa por venda. O Essencial, quando liberar, terá 0% de comissão por pedido, mensalidade de referência de R$ 89,90 e R$ 0,99 por entrega.
 
 **P: Em quais cidades o ItaSuper opera?**
 R: Sede em Itatinga - SP, com expansão ativa para outras cidades do interior paulista. Lista atualizada de lojas por cidade em https://www.itasuper.com.br (cada cidade tem página própria, ex.: /lojas/itatinga).
@@ -97,10 +91,10 @@ R: Sede em Itatinga - SP, com expansão ativa para outras cidades do interior pa
 R: Os dois. O cliente pode pedir pelo site (qualquer navegador) ou baixar o app Android. O lojista também tem app próprio para receber pedidos com notificação push.
 
 **P: Quem entrega o pedido?**
-R: Cada loja escolhe entre entrega própria (motoboy contratado da loja) ou entrega via plataforma (motoboys parceiros do ItaSuper).
+R: A entrega é sempre própria da loja. O ItaSuper não oferece motoboy; a loja contrata e paga o seu entregador.
 
 **P: Como o lojista recebe o dinheiro do PIX?**
-R: O valor cai em conta digital vinculada à loja (subconta) e o lojista pode sacar via PIX, normalmente no mesmo dia ou conforme regra de repasse do plano.
+R: O cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja, sem taxa e sem divisão automática, com comprovante conforme a configuração. O acerto dos R$ 0,99 por entrega do Essencial é separado, pelo repasse semanal.
 
 **P: Funciona como alternativa a marketplaces de delivery?**
 R: Sim. O foco do ItaSuper é devolver o controle ao restaurante: cardápio próprio, cliente próprio, sem comissão por pedido. É voltado para quem quer construir marca local em vez de depender de marketplace.
@@ -145,5 +139,4 @@ R: Em https://www.itasuper.com.br/cadastro-motoboy-loja. O entregador precisa es
 - **PDV**: Ponto de Venda (atendimento balcão)
 - **KDS**: Kitchen Display System (tela de cozinha)
 - **Matriz / Filial**: estrutura para redes com múltiplas unidades
-- **Repasse**: transferência do valor das vendas ao lojista
-- **Split**: divisão automática de valores (entrega, comissão) entre as partes
+- **Repasse**: acerto separado dos R$ 0,99 por entrega do Essencial, acumulado e cobrado por Pix na segunda de manhã quando o saldo passa de R$ 150

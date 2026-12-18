@@ -9,9 +9,10 @@
  * Árvore única, dois mounts: /admin e /admin-teste renderizam o MESMO
  * componente (AdminDashboardReorg); /admin/pdv e /admin-teste/pdv
  * idem (PdvPageTeste). As árvores antigas (AdminDashboardV2,
- * AdminDashboardV2Teste e PdvPage) não podem estar montadas em nenhuma
- * rota do lojista — os arquivos seguem no repo para
- * rollback/consolidação pós-prazo.
+ * AdminDashboardV2Teste) não podem estar montadas em nenhuma rota do
+ * lojista — os arquivos seguem no repo para rollback/consolidação
+ * pós-prazo. O PdvPage foi apagado na Fase 2 do PDV (A7, 2026-12-05):
+ * arquivo morto com baixa dupla de estoque; o vivo é o PdvPageTeste.
  *
  * O teste anda a árvore de elementos de `lojistaRoutes` (sem renderizar:
  * os elementos lazy são comparados por identidade com as constantes de
@@ -27,7 +28,6 @@ import {
   AdminDashboardReorg,
   AdminDashboardV2,
   AdminDashboardV2Teste,
-  PdvPage,
   PdvPageTeste,
 } from "../lazyPages";
 
@@ -77,7 +77,6 @@ describe("alinhamento /admin ← /admin-teste — mounts", () => {
     const mountedTypes = new Set(mounts.map((m) => m.elementType));
     expect(mountedTypes.has(AdminDashboardV2)).toBe(false);
     expect(mountedTypes.has(AdminDashboardV2Teste)).toBe(false);
-    expect(mountedTypes.has(PdvPage)).toBe(false);
   });
 });
 

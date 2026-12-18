@@ -50,7 +50,7 @@ const PdvCardapioPage = () => {
       const { data: adminRole } = await supabase
         .from("user_roles")
         .select("role")
-        .eq("user_id", user!.id)
+        .eq("user_id", user.id)
         .eq("role", "admin")
         .maybeSingle();
 
@@ -70,7 +70,7 @@ const PdvCardapioPage = () => {
       const { data: owned } = await supabase
         .from("stores")
         .select("id, name, category, categories, store_type")
-        .eq("owner_id", user!.id)
+        .eq("owner_id", user.id)
         .maybeSingle();
       if (owned) return owned;
 

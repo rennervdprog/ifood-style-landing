@@ -99,7 +99,7 @@ const VagaPromoPage = () => {
             </div>
           ))}
           <p className="text-[11px] text-muted-foreground pt-2 border-t">
-            Único custo: R$ 2 por pedido entregue (cobrado do cliente, não sai do seu caixa) + R$ 1,99 por PIX recebido.
+            Único custo: R$ 0,99 por pedido entregue (cobrado do cliente, não sai do seu caixa). O Pix é 100% da loja, sem taxa.
           </p>
         </div>
 

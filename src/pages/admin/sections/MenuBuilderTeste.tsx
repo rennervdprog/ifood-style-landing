@@ -5,6 +5,12 @@ import MenuImportCSV from "@/components/MenuImportCSV";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import {
+  barcodeValidationError,
+  isDuplicateBarcodeError,
+  isMissingBarcodeColumnError,
+  normalizeBarcode,
+} from "@/lib/barcode";
 import { Plus, Loader2, Package, Sparkles, ArrowLeft, ChefHat } from "lucide-react";
 /**
  * TELA 3 — CÓPIA DE TESTE (/admin-teste) de src/components/MenuBuilder.tsx.
@@ -95,12 +101,19 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
   const { data: products, isLoading: loadingProducts } = useQuery({
     queryKey: ["store-products", storeId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select(PRODUCT_FIELDS)
-        .eq("store_id", storeId)
-        .order("sort_order", { ascending: true, nullsFirst: false })
-        .order("name");
+      const fetchProducts = (fields: string) =>
+        supabase
+          .from("products")
+          .select(fields)
+          .eq("store_id", storeId)
+          .order("sort_order", { ascending: true, nullsFirst: false })
+          .order("name");
+      // `barcode` entra por migration própria: sem ela no banco vivo o
+      // select erra inteiro — repete sem a coluna para o painel abrir.
+      let { data, error } = await fetchProducts(`${PRODUCT_FIELDS}, barcode`);
+      if (error && isMissingBarcodeColumnError(error)) {
+        ({ data, error } = await fetchProducts(PRODUCT_FIELDS));
+      }
       if (error) throw error;
       return (data || []).filter(
         (p: any) =>
@@ -414,6 +427,13 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       return null;
     }
 
+    const barcodeError = barcodeValidationError(formData.barcode || "");
+    if (barcodeError) {
+      toast.error(barcodeError);
+      return null;
+    }
+    const barcode = normalizeBarcode(formData.barcode || "") || null;
+
     const soldByWeight = !!formData.metadata?.sold_by_weight;
     const pricePerKg = Number(formData.metadata?.price_per_kg ?? 0) || null;
     if (soldByWeight && (!pricePerKg || pricePerKg <= 0)) {
@@ -433,15 +453,15 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       promoPrice = pp;
     }
 
-    return { finalPrice, soldByWeight, pricePerKg, promoPrice };
+    return { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode };
   };
 
   const addProduct = async (sectionId: string | null, formData: ProductFormData) => {
     const validated = validateProductForm(formData);
     if (!validated) return;
-    const { finalPrice, soldByWeight, pricePerKg, promoPrice } = validated;
+    const { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode } = validated;
 
-    const { data: inserted, error } = await supabase.from("products").insert({
+    const insertPayload: Record<string, any> = {
       store_id: storeId,
       section_id: sectionId,
       name: formData.name.trim(),
@@ -454,10 +474,26 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       weight_unit: "kg",
       promo_active: promoPrice !== null,
       promo_price: promoPrice,
-    } as any).select("id").single();
+      ...(barcode ? { barcode } : {}),
+    };
+    let { data: inserted, error } = await supabase
+      .from("products").insert(insertPayload as any).select("id").single();
+    if (error && barcode && isMissingBarcodeColumnError(error)) {
+      // Migration do barcode ainda não aplicada: salva sem o código e avisa.
+      delete insertPayload.barcode;
+      ({ data: inserted, error } = await supabase
+        .from("products").insert(insertPayload as any).select("id").single());
+      if (!error) {
+        toast.warning("Produto salvo, mas o código de barras ainda não está liberado no banco.");
+      }
+    }
     if (error) {
       console.error("[MenuBuilder] insert products failed:", error);
-      toast.error(`Erro ao adicionar produto: ${error.message || error.code || "desconhecido"}`);
+      toast.error(
+        isDuplicateBarcodeError(error)
+          ? "Esse código de barras já está em outro produto desta loja."
+          : `Erro ao adicionar produto: ${error.message || error.code || "desconhecido"}`,
+      );
       return;
     }
     // Controle de estoque: cria registro se ativado no formulário
@@ -496,26 +532,40 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
   const updateProduct = async (id: string, formData: ProductFormData, targetSectionId?: string | null) => {
     const validated = validateProductForm(formData);
     if (!validated) return;
-    const { finalPrice, soldByWeight, pricePerKg, promoPrice } = validated;
+    const { finalPrice, soldByWeight, pricePerKg, promoPrice, barcode } = validated;
 
-    const { error } = await supabase
-      .from("products")
-      .update({
-        name: formData.name.trim(),
-        price: soldByWeight ? pricePerKg || finalPrice : finalPrice,
-        description: formData.description.trim() || null,
-        image_url: formData.image_url.trim() || null,
-        metadata: formData.metadata || {},
-        sold_by_weight: soldByWeight,
-        price_per_kg: soldByWeight ? pricePerKg : null,
-        promo_active: promoPrice !== null,
-        promo_price: promoPrice,
-        // Seção vinda do seletor do painel de edição (quando presente).
-        ...(targetSectionId !== undefined ? { section_id: targetSectionId } : {}),
-      } as any)
-      .eq("id", id);
+    const updatePayload: Record<string, any> = {
+      name: formData.name.trim(),
+      price: soldByWeight ? pricePerKg || finalPrice : finalPrice,
+      description: formData.description.trim() || null,
+      image_url: formData.image_url.trim() || null,
+      metadata: formData.metadata || {},
+      sold_by_weight: soldByWeight,
+      price_per_kg: soldByWeight ? pricePerKg : null,
+      promo_active: promoPrice !== null,
+      promo_price: promoPrice,
+      barcode,
+      // Seção vinda do seletor do painel de edição (quando presente).
+      ...(targetSectionId !== undefined ? { section_id: targetSectionId } : {}),
+    };
+    let { error } = await supabase
+      .from("products").update(updatePayload as any).eq("id", id);
+    if (error && isMissingBarcodeColumnError(error)) {
+      // Migration do barcode ainda não aplicada: salva o resto e avisa
+      // só se havia código para gravar.
+      delete updatePayload.barcode;
+      ({ error } = await supabase
+        .from("products").update(updatePayload as any).eq("id", id));
+      if (!error && barcode) {
+        toast.warning("Produto salvo, mas o código de barras ainda não está liberado no banco.");
+      }
+    }
     if (error) {
-      toast.error("Erro ao atualizar");
+      toast.error(
+        isDuplicateBarcodeError(error)
+          ? "Esse código de barras já está em outro produto desta loja."
+          : "Erro ao atualizar",
+      );
       return;
     }
     // Controle de estoque: atualiza toggle e mínimo
@@ -967,6 +1017,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
         image_url: product.image_url || "",
         promo_active: !!(product as any).promo_active,
         promo_price: (product as any).promo_price ? Number((product as any).promo_price).toFixed(2) : "",
+        barcode: (product as any).barcode || "",
         metadata: {
           ...((product as any).metadata || {}),
           // Usa o estoque real, não o valor desatualizado do metadata

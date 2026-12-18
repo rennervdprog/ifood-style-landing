@@ -134,7 +134,7 @@ const ClientsTabReorgImpl = ({
         .eq("store_id", storeId)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data || [];
+      return (data || []) as any[];
     },
   });
 
@@ -151,7 +151,7 @@ const ClientsTabReorgImpl = ({
         .neq("status", "cancelado")
         .order("created_at", { ascending: true });
       if (error) throw error;
-      return data || [];
+      return (data || []) as any[];
     },
   });
 

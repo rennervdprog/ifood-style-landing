@@ -152,7 +152,7 @@ const pdvPaymentLabels: Record<string, string> = {
   maquininha_credito: "Cartão Crédito",
   maquininha_debito: "Cartão Débito",
   maquininha_pix: "PIX Maquininha",
-  pix: "PIX Online",
+  pix: "PIX",
   cartao: "Cartão na Entrega",
 };
 

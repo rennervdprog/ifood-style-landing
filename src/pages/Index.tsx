@@ -114,7 +114,7 @@ const painPoints = [
  ];
 
 const plans = [
-  { name: "Essencial", price: "R$0", sub: "/mês", desc: "0% comissão", icon: Crown, tags: ["Grátis pra começar", "R$ 89,90 após o gatilho de R$ 5.000"], subtitle: "Comece sem pagar mensalidade. Taxa PIX R$ 1,99 + entrega R$ 0,99 quando aplicável.", popular: true },
+  { name: "Essencial", price: "R$0", sub: "/mês", desc: "0% comissão", icon: Crown, tags: ["Grátis pra começar", "R$ 89,90 após o gatilho de R$ 5.000"], subtitle: "Comece sem pagar mensalidade. Só R$ 0,99 por entrega, pago pelo cliente.", popular: true },
   { name: "Somente PDV", price: "R$120", sub: "/mês", desc: "Só o caixa presencial", icon: CreditCard, tags: ["Sem delivery", "Sem vitrine pública"], subtitle: "Para loja física que não quer delivery: PDV completo no balcão.", popular: false },
 ];
 
@@ -122,7 +122,7 @@ const faqs = [
   { q: "Preciso baixar algum aplicativo?", a: "Não! Você gerencia tudo pelo navegador do celular ou computador. Seus clientes também pedem direto pelo link, sem instalar nada." },
   { q: "Como funciona o PIX automático?", a: "Quando o cliente escolhe PIX, geramos um QR Code automaticamente. Assim que ele paga, a confirmação é instantânea — sem precisar conferir extrato." },
   { q: "Posso trocar de plano depois?", a: "Sim! Você pode migrar entre planos a qualquer momento. Basta solicitar pelo painel da loja e o admin aprova a troca." },
-  { q: "O plano Essencial cobra alguma comissão?", a: "Não! Zero comissão. Começa em R$ 0/mês e passa para R$ 89,90/mês quando sua loja acumular R$ 5.000 em vendas dentro da janela de análise de 60 dias. Há uma taxa PIX online de R$ 1,99 quando aplicável e R$ 0,99 de taxa de plataforma na entrega, conforme a configuração da oferta." },
+  { q: "O plano Essencial cobra alguma comissão?", a: "Não! Zero comissão. Começa em R$ 0/mês e passa para R$ 89,90/mês quando sua loja acumular R$ 5.000 em vendas dentro da janela de análise de 60 dias. Na entrega, o cliente paga R$ 0,99 a mais: você cobra R$ 5 de entrega, o cliente paga R$ 5,99. Os R$ 5 são seus; os R$ 0,99 ficam com a plataforma. E o Pix do cliente é 100% seu, sem taxa." },
   { q: "Como recebo os pedidos?", a: "Você recebe notificação sonora e push no celular em tempo real. O painel mostra todos os pedidos organizados para você gerenciar." },
 ];
 

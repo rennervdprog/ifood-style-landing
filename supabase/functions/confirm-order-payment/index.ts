@@ -127,7 +127,9 @@ async function confirmAndSplit(supabase: any, orderId: string, paymentId: string
       const isFixedPlan = storePlan?.plan_type === "fixed";
       const isOwnDelivery = store.delivery_mode === "own";
 
-      let pixOpFee = 1.99;
+      // Item 22: taxa PIX extinta — o Pix é 100% da loja. O repasse
+      // semanal deduz só o split de entrega (R$ 0,99), nunca taxa de Pix.
+      // (Alinhado com o deployado v53/v54, que já não deduzia o pixOpFee.)
       let platformSplit = 0.99;
       try {
         const { data: feeConfigRow } = await supabase
@@ -137,15 +139,11 @@ async function confirmAndSplit(supabase: any, orderId: string, paymentId: string
           .maybeSingle();
         if (feeConfigRow?.value) {
           const fc = feeConfigRow.value as any;
-          // Chave correta no banco é "pix_fee" dentro do JSON delivery_fee_config
-          pixOpFee = fc.pix_fee ?? fc.pix_operational_fee ?? 1.99;
           platformSplit = fc.platform_split ?? 0.99;
         }
       } catch (_) {}
 
-      const pixOverride = (storePlan as any)?.pix_operational_fee_override;
       const splitOverride = (storePlan as any)?.platform_delivery_split_override;
-      if (pixOverride !== null && pixOverride !== undefined) pixOpFee = Number(pixOverride);
       if (splitOverride !== null && splitOverride !== undefined) platformSplit = Number(splitOverride);
 
       let storeShare = 0;
@@ -153,12 +151,13 @@ async function confirmAndSplit(supabase: any, orderId: string, paymentId: string
 
       const isHybridPlan = storePlan?.plan_type === "hybrid";
       if (isFixedPlan) {
-        // Fixed/Supporter: storeShare = subtotal - PIX fee + delivery líquido
+        // Fixed/Supporter: storeShare = subtotal + delivery líquido
+        // (sem dedução de taxa Pix — extinta no item 22).
         if (isOwnDelivery) {
           const deliveryAfterSplit = Math.max(0, deliveryFee - platformSplit);
-          storeShare = Math.round((subtotal - pixOpFee + deliveryAfterSplit) * 100) / 100;
+          storeShare = Math.round((subtotal + deliveryAfterSplit) * 100) / 100;
         } else {
-          storeShare = Math.round((subtotal - pixOpFee) * 100) / 100;
+          storeShare = Math.round(subtotal * 100) / 100;
         }
       } else if (isHybridPlan) {
         // Hybrid: cobra comissão % sobre subtotal + R$ 0,99 de entrega

@@ -454,7 +454,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
         delivery_fee_base: parsedFeeBase,
         delivery_fee_per_km: parsedFeePerKm,
         // Métodos de pagamento aceitos
-        // PIX online e PIX na maquininha não são oferecidos ao Cliente.
+        // PIX na maquininha não é oferecido ao Cliente.
         // O Cliente usa PIX Direto por comprovante quando a loja habilita sua chave.
         accept_pix_online: false,
         accept_pix_machine: false,

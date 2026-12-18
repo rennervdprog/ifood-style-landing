@@ -7,13 +7,15 @@ import { parseBRL } from "@/hooks/useBRLInput";
 import { printPdvReceipt } from "@/lib/thermalPrint";
 import type { CartItem, PdvSession } from "../types";
 import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
-import { enqueue as outboxEnqueue, isOfflineQueueEnabled } from "./pdvOutbox";
+import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./pdvOutbox";
 import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
 
 /** Timeout de rede para a RPC (Fase 3). */
 const RPC_TIMEOUT_MS = 1500;
 const AUTH_TIMEOUT_MS = 800;
+/** Atraso p/ limpar o carrinho após a venda (a tela de sucesso fica visível antes). */
+const CLEAR_CART_DELAY_MS = 2000;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -23,6 +25,36 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
       (e) => { clearTimeout(t); reject(e); },
     );
   });
+}
+
+/**
+ * F4-seg (Fase 3): classificação do erro da RPC `pdv_finalize_sale`.
+ *
+ * - Rede/timeout → a venda cai na fila offline (ou no fallback, se a
+ *   fila estiver desligada): pode ser reenviada depois.
+ * - "Função inexistente" → a RPC ainda não foi aplicada no banco:
+ *   cai no fallback antigo de 3 inserts (backward-compat).
+ * - Qualquer outro erro é recusa de NEGÓCIO (ex.: sessão fechada,
+ *   estoque insuficiente): a venda é recusada com toast e NADA é
+ *   gravado — nem fallback, nem fila. Antes, a sessão fechada caía
+ *   no fallback e gravava pedido + itens + movimentos por inserts
+ *   diretos, contornando o fechamento do caixa.
+ */
+const RPC_NETWORK_ERROR = /fetch|network|timeout|failed to fetch/i;
+const RPC_FUNCTION_MISSING =
+  /could not find the function|function .* does not exist|PGRST202/i;
+const RPC_SESSION_CLOSED = /sessão de pdv não está aberta|session_not_open/i;
+
+function isRpcNetworkError(message: string): boolean {
+  return RPC_NETWORK_ERROR.test(message);
+}
+
+function isRpcFunctionMissing(message: string): boolean {
+  return RPC_FUNCTION_MISSING.test(message);
+}
+
+function isRpcSessionClosed(message: string): boolean {
+  return RPC_SESSION_CLOSED.test(message);
 }
 
 /**
@@ -297,14 +329,43 @@ export function usePdvCheckout() {
                 toast.error("Estoque insuficiente para concluir a venda. Ajuste o carrinho e tente de novo.");
                 return;
               }
-              shouldQueueOffline = /fetch|network|timeout|failed to fetch/i.test(message);
-              if (!shouldQueueOffline) {
-                console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcErr);
+              // F4-seg (Fase 3): sessão fechada (e qualquer outra recusa de
+              // negócio) NÃO cai no fallback nem na fila — a venda é
+              // recusada e nada é gravado.
+              if (isRpcSessionClosed(message)) {
+                toast.error("Sessão de PDV não está aberta. Reabra o caixa e tente de novo.");
+                return;
+              }
+              if (isRpcNetworkError(message)) {
+                shouldQueueOffline = true;
+              } else if (isRpcFunctionMissing(message)) {
+                // RPC ainda não aplicada — fallback antigo (backward-compat).
+                console.warn("[PDV] RPC pdv_finalize_sale ausente, usando fallback:", rpcErr);
+              } else {
+                // Outro erro de negócio: recusa sem venda, sem fallback, sem fila.
+                toast.error("Não foi possível concluir a venda. Tente de novo.");
+                return;
               }
             }
           } catch (rpcCatch) {
-            shouldQueueOffline = true;
-            console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcCatch);
+            // F4-seg (Fase 3): nem todo throw é offline — o timeout do
+            // withTimeout ("rpc_timeout") e a falha de rede enfileiram;
+            // a recusa de negócio lançada como exceção recusa a venda.
+            const message = String((rpcCatch as any)?.message ?? rpcCatch);
+            if (isRpcNetworkError(message)) {
+              shouldQueueOffline = true;
+              console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcCatch);
+            } else if (isRpcFunctionMissing(message)) {
+              // RPC ainda não aplicada — fallback antigo (backward-compat).
+              console.warn("[PDV] RPC pdv_finalize_sale ausente, usando fallback:", rpcCatch);
+            } else {
+              toast.error(
+                isRpcSessionClosed(message)
+                  ? "Sessão de PDV não está aberta. Reabra o caixa e tente de novo."
+                  : "Não foi possível concluir a venda. Tente de novo.",
+              );
+              return;
+            }
           }
         }
 
@@ -325,7 +386,7 @@ export function usePdvCheckout() {
             offlineQueued = true;
             toast.warning("Venda salva offline — sincroniza quando voltar.");
           } else {
-            toast.error("Fila offline cheia (200). Verifique a conexão.");
+            toast.error(`Fila offline cheia (${MAX_ENTRIES}). Verifique a conexão.`);
           }
         }
 
@@ -362,7 +423,7 @@ export function usePdvCheckout() {
           cart.map((item) => {
             const split = splitCartItemId(item);
             return {
-              order_id: orderId!,
+              order_id: orderId,
               product_id: split.productId,
               quantity: item.quantity,
               unit_price: item.price,
@@ -379,7 +440,7 @@ export function usePdvCheckout() {
           // Nunca deixar um pedido oco: desfaz o pedido (best-effort) e
           // falha ruidosamente — o `catch` externo mostra o erro e a venda
           // NÃO conclui (mesmo padrão do pedido manual).
-          await supabase.from("orders").delete().eq("id", orderId!);
+          await supabase.from("orders").delete().eq("id", orderId);
           throw itemsError;
         }
 
@@ -392,7 +453,7 @@ export function usePdvCheckout() {
             amount: p.amount,
             payment_method: p.method,
             description: tableId || "Venda balcão",
-            order_id: orderId!,
+            order_id: orderId,
             created_by: createdBy,
             operator_id: operatorId ?? null,
           })),
@@ -430,7 +491,7 @@ export function usePdvCheckout() {
             );
             if (hasReturnable) {
               onEmptiesFlowStart({
-                orderId: orderId!,
+                orderId: orderId,
                 items: cart.map((i) => ({ product_id: i.id, quantity: i.quantity })),
               });
             }
@@ -448,7 +509,7 @@ export function usePdvCheckout() {
           const autoPrint = settingsObj.auto_print_pdv !== false;
           // Payload único do recibo (dedup — item 19 do relatório).
           const buildReceiptPayload = () => ({
-            id: orderId!,
+            id: orderId,
             created_at: new Date().toISOString(),
             subtotal,
             pdv_discount: discountAmount,
@@ -531,7 +592,7 @@ export function usePdvCheckout() {
           }
         } catch (e) { console.warn("[PDV] cash drawer skipped:", e); }
 
-        setTimeout(() => onClearScheduled(cart), 2000);
+        setTimeout(() => onClearScheduled(cart), CLEAR_CART_DELAY_MS);
       } catch (e: any) {
         toast.error(e.message || "Erro ao finalizar.");
       } finally {

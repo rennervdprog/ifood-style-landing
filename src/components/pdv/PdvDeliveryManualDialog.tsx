@@ -14,6 +14,9 @@ import { printThermalReceipt } from "@/lib/thermalPrint";
 import type { CartItem } from "@/pages/pdv/types";
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
 
+/** TTL dos dados da loja (config de entrega) — Fase 4 item 4.8. */
+const MANUAL_STORE_STALE_MS = 60_000;
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -24,6 +27,14 @@ interface Props {
   subtotal: number;
   discountAmount: number;
   onSuccess: () => void;
+  /**
+   * D4 (Fase 3): id da sessão (turno) aberta no PDV. Quando presente, o
+   * pedido manual grava `pdv_session_id` e o movimento de venda em
+   * `pdv_movements`, e passa a aparecer no turno. Opcional: a tela de
+   * Pedidos (ManualOrderFlow) não tem sessão — sem ela, o pedido é
+   * criado como hoje (sem sessão, sem movimento).
+   */
+  sessionId?: string | null;
   /** Tela cheia (fluxo da tela de Pedidos). Padrão: janela central (PDV). */
   fullscreen?: boolean;
   /**
@@ -50,7 +61,7 @@ function formatPhoneBR(raw: string) {
 }
 
 export function PdvDeliveryManualDialog({
-  open, onClose, storeId, storeName, storeSettings, cart, subtotal, discountAmount, onSuccess, fullscreen, wizardSteps, onBackToItems,
+  open, onClose, storeId, storeName, storeSettings, cart, subtotal, discountAmount, onSuccess, sessionId, fullscreen, wizardSteps, onBackToItems,
 }: Props) {
   const queryClient = useQueryClient();
 
@@ -106,7 +117,7 @@ export function PdvDeliveryManualDialog({
       return data;
     },
     enabled: open && !!storeId,
-    staleTime: 60_000,
+    staleTime: MANUAL_STORE_STALE_MS,
   });
 
   const handleCepChange = (v: string) => {
@@ -269,7 +280,7 @@ export function PdvDeliveryManualDialog({
                 {done && !active ? "✓" : s.n}
               </span>
               <span
-                className={`text-[11px] leading-tight ${
+                className={`text-xs leading-tight ${
                   active ? "font-bold text-primary" : done ? "font-semibold text-success" : "font-semibold text-muted-foreground"
                 }`}
               >
@@ -314,6 +325,8 @@ export function PdvDeliveryManualDialog({
           store_id: storeId,
           client_id: null,
           order_source: "manual",
+          // D4 (Fase 3): o pedido manual passa a pertencer ao turno aberto.
+          pdv_session_id: sessionId ?? null,
           subtotal,
           delivery_fee: quotedDeliveryFee,
           delivery_fee_absorbed_by_store: quotedStoreAbsorbedFee,
@@ -381,6 +394,28 @@ export function PdvDeliveryManualDialog({
         throw new Error(stockReason || "Não foi possível salvar os itens do pedido. Tente de novo.");
       }
 
+      // D4 (Fase 3): o pedido manual passa a aparecer no turno — movimento
+      // de venda na sessão aberta, mesmo formato do checkout do balcão
+      // (usePdvCheckout). Sem sessão aberta não há movimento (tela de
+      // Pedidos). Best-effort como no checkout: a falha do movimento não
+      // desfaz a venda — só fica registrada no console.
+      if (sessionId) {
+        const { error: movementError } = await supabase.from("pdv_movements" as any).insert({
+          session_id: sessionId,
+          store_id: storeId,
+          type: "sale",
+          amount: quotedFinalTotal,
+          payment_method: paymentMethod,
+          description: "Venda delivery manual",
+          order_id: order.id,
+        });
+        if (movementError) {
+          console.warn("[PDV] Pedido manual sem movimento no turno:", movementError);
+        } else {
+          queryClient.invalidateQueries({ queryKey: ["pdv-movements", sessionId] });
+        }
+      }
+
       queryClient.invalidateQueries({ queryKey: ["store-orders", storeId] });
 
       // Impressão térmica — best-effort
@@ -434,7 +469,7 @@ export function PdvDeliveryManualDialog({
         console.warn("Erro ao imprimir:", e);
       }
 
-      toast.success(`✅ Pedido manual criado! PIN: ${pin}`);
+      toast.success(`Pedido manual criado! PIN: ${pin}`);
       onSuccess();
       onClose();
     } catch (e: any) {
@@ -549,7 +584,7 @@ export function PdvDeliveryManualDialog({
                       {wizardSteps ? "Gerar outro" : "Gerar"}
                     </Button>
                   </div>
-                  <p className="text-[10px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     {wizardSteps
                       ? "Passe esse código para o cliente. Na hora da entrega, o motoboy pede o código para confirmar que entregou para a pessoa certa."
                       : "Informe este PIN ao cliente — o motoboy vai confirmar na entrega."}
@@ -575,13 +610,13 @@ export function PdvDeliveryManualDialog({
                 <MapPin className="h-4 w-4" /> Endereço de entrega
               </h3>
               {wizardSteps && (
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Comece pelo CEP: a rua, o bairro e a cidade preenchem sozinhos. A taxa de entrega é calculada automaticamente com o endereço.
                 </p>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-1">
-                  <Label>{wizardSteps ? "CEP" : <>CEP <span className="text-muted-foreground text-[10px]">(opcional)</span></>}</Label>
+                  <Label>{wizardSteps ? "CEP" : <>CEP <span className="text-muted-foreground text-xs">(opcional)</span></>}</Label>
                   <div className="flex gap-2">
                     <Input
                       value={cep}
@@ -624,15 +659,15 @@ export function PdvDeliveryManualDialog({
                   </span>
                 </div>
                 {feeBreakdown && (
-                  <p className="text-[11px] text-muted-foreground mt-1">{feeBreakdown}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{feeBreakdown}</p>
                 )}
                 {quoteError && (
-                  <p className="text-[11px] font-semibold text-foreground mt-1">{quoteError}</p>
+                  <p className="text-xs font-semibold text-foreground mt-1">{quoteError}</p>
                 )}
                 {quoteGuidance && (
-                  <p className="text-[11px] text-muted-foreground mt-1">{quoteGuidance}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{quoteGuidance}</p>
                 )}
-                <p className="mt-2 text-[11px] text-muted-foreground">{wizardSteps ? "A taxa é calculada pelo sistema com o endereço do cliente — não dá para mudar neste pedido." : "A taxa é definida pela cotação central da loja e não pode ser alterada manualmente neste pedido."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">A taxa é calculada pelo sistema com o endereço do cliente e não pode ser alterada neste pedido.</p>
               </div>
             </section>
 
@@ -662,11 +697,11 @@ export function PdvDeliveryManualDialog({
               </div>
               {paymentMethod === "dinheiro" && (
                 <div>
-                  <Label>Troco para (opcional)</Label>
+                  <Label>Troco (opcional)</Label>
                   <Input
                     value={changeFor}
                     onChange={(e) => setChangeFor(e.target.value)}
-                    placeholder="Ex.: 50.00"
+                    placeholder="Ex.: 50,00"
                     inputMode="decimal"
                   />
                 </div>
@@ -698,9 +733,10 @@ export function PdvDeliveryManualDialog({
             {/* Só "pronto" com cotação válida (item 3b): antes a caixa aparecia
                 com a taxa falhada e o botão desabilitado. */}
             {wizardSteps && canSave && (
-              <div className="rounded-xl border border-success/40 bg-success/5 p-3 text-xs leading-relaxed">
-                ✅ <strong>Pronto para criar.</strong> Ao tocar em “Criar pedido”, ele aparece na tela de Pedidos como{" "}
-                <strong>Preparando</strong>, a notinha imprime e o motoboy confirma a entrega com o PIN <strong>{pin}</strong>.
+              <div className="rounded-xl border border-success/40 bg-success/5 p-3 text-xs leading-relaxed flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-success mt-px" />
+                <span><strong>Pronto para criar.</strong> Ao tocar em “Criar pedido”, ele aparece na tela de Pedidos como{" "}
+                <strong>Preparando</strong>, a notinha imprime e o motoboy confirma a entrega com o PIN <strong>{pin}</strong>.</span>
               </div>
             )}
             </>
