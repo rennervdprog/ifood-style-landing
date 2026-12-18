@@ -154,31 +154,51 @@ export function usePdvSession(params: {
   );
 
   // ── Fecha caixa ──
+  // A3: o fechamento passa pela RPC pdv_close_session — o PIN de gerente
+  // é verificado NO SERVIDOR, na mesma transação, e a sessão só fecha se
+  // ainda estiver aberta. Re-fechar é recusado sem reescrever os valores.
   const closeSession = useCallback(
     async (args: {
       countedAmount: number;
       expectedAmount: number;
       blindClose: boolean;
       denominationCounts: Record<string, number>;
+      managerPin: string;
     }) => {
-      if (!currentSession) return false;
-      const { countedAmount, expectedAmount, blindClose, denominationCounts } = args;
+      if (!currentSession || !storeId) return false;
+      const { countedAmount, expectedAmount, blindClose, denominationCounts, managerPin } = args;
+      if (!managerPin) {
+        toast.error("PIN de gerente é obrigatório para fechar o caixa.");
+        return false;
+      }
       setLoading(true);
       try {
-        const diff = countedAmount - expectedAmount;
-        const { error } = await supabase
-          .from("pdv_sessions" as any)
-          .update({
-            status: "closed",
-            closed_at: new Date().toISOString(),
-            closing_amount: countedAmount,
-            closing_difference: diff,
-            closing_method: blindClose ? "blind" : "open",
-            denomination_count:
-              Object.keys(denominationCounts).length > 0 ? denominationCounts : null,
-          })
-          .eq("id", currentSession.id);
+        const { data, error } = await supabase.rpc("pdv_close_session" as any, {
+          _session_id: currentSession.id,
+          _store_id: storeId,
+          _pin: managerPin,
+          _counted_amount: countedAmount,
+          _expected_amount: expectedAmount,
+          _closing_method: blindClose ? "blind" : "open",
+          _denomination_count:
+            Object.keys(denominationCounts).length > 0 ? denominationCounts : null,
+        } as any);
         if (error) throw error;
+        const r = data as any;
+        if (!r?.ok) {
+          if (r?.error === "session_already_closed") {
+            toast.error("Este caixa já foi fechado.");
+            // Estado local defasado: ressincroniza com o servidor.
+            await checkSession();
+          } else if (r?.error === "pin_mismatch" || r?.error === "not_manager") {
+            toast.error("PIN de gerente incorreto.");
+          } else if (r?.error === "session_not_found") {
+            toast.error("Sessão de caixa não encontrada.");
+          } else {
+            toast.error("Erro ao fechar caixa.");
+          }
+          return false;
+        }
         toast.success("Caixa fechado.");
         if (storeId) writeCachedSession(storeId, null);
         setCurrentSession(null);
@@ -191,7 +211,7 @@ export function usePdvSession(params: {
         setLoading(false);
       }
     },
-    [currentSession, storeId],
+    [currentSession, storeId, checkSession],
   );
 
   return {
