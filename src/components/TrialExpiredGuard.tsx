@@ -433,7 +433,7 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
               <span className="font-bold text-foreground">Plano {planLabel}</span>
             </div>
             <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-black text-foreground">R$ {storePlan.monthlyFee}</span>
+              <span className="text-3xl font-black text-foreground">{formatBRL(storePlan.monthlyFee)}</span>
               <span className="text-muted-foreground">/mês</span>
             </div>
             {storePlan.commissionRate > 0 && (
@@ -464,7 +464,7 @@ export default function TrialExpiredGuard({ storePlan, storeId, children }: Tria
               </Button>
               <p className="text-xs text-center text-muted-foreground">
                 Após o pagamento, o acesso é liberado automaticamente.
-                Cobrança mensal recorrente (a cada 30 dias).
+                Cobrança mensal recorrente, no mesmo dia do mês.
               </p>
             </div>
           ) : (

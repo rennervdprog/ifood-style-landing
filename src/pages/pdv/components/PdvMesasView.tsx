@@ -23,6 +23,7 @@ import {
   type PdvTabRow,
 } from "@/pages/pdv/state/usePdvTables";
 import type { Product, PdvSession } from "@/pages/pdv/types";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 /** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
 const MESAS_TICK_MS = 60_000;
@@ -116,7 +117,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
       refresh();
       setSelectedTabId(tabId);
     } catch (e: any) {
-      toast.error(`Falha ao abrir mesa: ${e?.message ?? "erro"}`);
+      toast.error(pdvErrorMessage(e, "Falha ao abrir mesa"));
     }
   };
 
@@ -409,7 +410,7 @@ function NewTableDialog({ storeId, onClose, onCreated }: { storeId: string; onCl
       toast.success("Mesa criada");
       onCreated();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao criar mesa");
+      toast.error(pdvErrorMessage(e, "Falha ao criar mesa"));
     } finally {
       setSaving(false);
     }
@@ -453,7 +454,7 @@ function QuickTabDialog({ storeId, onClose, onCreated }: { storeId: string; onCl
       const id = await rpcOpenTab({ storeId, code: code.trim() || null, customerName: name.trim() || null });
       onCreated(id);
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao abrir comanda");
+      toast.error(pdvErrorMessage(e, "Falha ao abrir comanda"));
     } finally {
       setSaving(false);
     }
@@ -534,7 +535,7 @@ function TabDrawer({
       haptic.light();
       refetchItems();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao adicionar");
+      toast.error(pdvErrorMessage(e, "Falha ao adicionar"));
     }
   };
 
@@ -543,8 +544,7 @@ function TabDrawer({
       await rpcRemoveTabItem(id);
       refetchItems();
     } catch (e: any) {
-      const msg = e?.message === "item_not_found" ? "Item já removido" : (e?.message ?? "erro");
-      toast.error(msg);
+      toast.error(pdvErrorMessage(e, "Falha ao remover item"));
       refetchItems();
     }
   };
@@ -827,7 +827,7 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
       toast.success("Comanda fechada");
       onDone();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao fechar");
+      toast.error(pdvErrorMessage(e, "Falha ao fechar"));
     } finally {
       setSaving(false);
     }
@@ -937,7 +937,7 @@ function TransferDialog({ tabId, tables, currentTableId, occupiedTableIds, onClo
       toast.success("Comanda transferida");
       onDone();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao transferir");
+      toast.error(pdvErrorMessage(e, "Falha ao transferir"));
     } finally {
       setSaving(false);
     }
@@ -988,7 +988,7 @@ function CancelDialog({ tabId, onClose, onDone }: { tabId: string; onClose: () =
       toast.success("Comanda cancelada");
       onDone();
     } catch (e: any) {
-      toast.error(e?.message ?? "erro");
+      toast.error(pdvErrorMessage(e, "erro"));
     } finally {
       setSaving(false);
     }

@@ -5,6 +5,7 @@ import { formatBRL } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
 import { toast } from "sonner";
 import { Plus, Trash2, Save, UtensilsCrossed } from "lucide-react";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface DailyMenu {
   id: string;
@@ -53,7 +54,7 @@ export default function RestaurantDailyMenuManager({ storeId }: { storeId: strin
       name: draft.name.trim(), description: draft.description.trim() || null,
       price, active: true,
     });
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(pdvErrorMessage(error));
     toast.success("Prato criado.");
     setDraft({ name: "", description: "", price: "" });
     refresh();
@@ -62,7 +63,7 @@ export default function RestaurantDailyMenuManager({ storeId }: { storeId: strin
   const toggle = async (m: DailyMenu) => {
     const { error } = await (supabase as any).from("daily_menus")
       .update({ active: !m.active }).eq("id", m.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(pdvErrorMessage(error));
     toast.success(m.active ? "Prato desativado" : "Prato ativado");
     refresh();
   };
@@ -70,7 +71,7 @@ export default function RestaurantDailyMenuManager({ storeId }: { storeId: strin
   const remove = async (id: string) => {
     if (!confirm("Remover prato?")) return;
     const { error } = await (supabase as any).from("daily_menus").delete().eq("id", id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(pdvErrorMessage(error));
     toast.success("Removido.");
     refresh();
   };

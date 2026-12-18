@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ChevronUp, ChevronDown, Loader2, Save, Palette, Hash } from "lucide-react";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Section { id: string; name: string; sort_order: number; pdv_color: string | null }
 interface Product { id: string; name: string; section_id: string | null; pdv_short_code: string | null; pdv_sort_order: number | null }
@@ -114,7 +115,7 @@ export function PdvQuickGridEditor({ storeId }: { storeId: string }) {
       qc.invalidateQueries({ queryKey: ["pdv-products", storeId] });
       qc.invalidateQueries({ queryKey: ["pdv-sections", storeId] });
     } catch (e: any) {
-      toast.error(e.message || "Erro ao salvar");
+      toast.error(pdvErrorMessage(e, "Erro ao salvar"));
     } finally { setSaving(false); }
   };
 

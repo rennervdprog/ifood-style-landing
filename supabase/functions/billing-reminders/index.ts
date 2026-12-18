@@ -23,6 +23,11 @@ const templates: Record<string, (ctx: { name: string; amount: number; pixCode?: 
   rep_d_minus_1: (c) => `⏰ ${c.storeName || c.name}, seu repasse ItaSuper de ${money(c.amount)} vence *AMANHÃ*.\n\nGere o PIX na aba Repasse do painel e quite em poucos segundos.`,
   rep_d_plus_1: (c) => `⚠️ ${c.storeName || c.name}, seu repasse ItaSuper de ${money(c.amount)} está em atraso.\n\nSe completar 30 dias sem pagar, suas vendas pausam até a quitação. Regularize na aba Repasse do painel.`,
   rep_d_plus_23: (c) => `🚨 ${c.storeName || c.name}, faltam *7 dias* para o repasse de ${money(c.amount)} completar 30 dias em aberto.\n\nSe isso acontecer, suas vendas pausam até o pagamento. Quite o PIX na aba Repasse do painel.`,
+  // Loja Somente PDV: sem linguagem de delivery/aba Repasse.
+  acerto_d_minus_3: (c) => `Olá, ${c.storeName || c.name}! 👋\n\nVocê tem um acerto ItaSuper de ${money(c.amount)} vencendo em *3 dias*.\n\nQuite pelo PIX no painel da loja para manter tudo em dia.`,
+  acerto_d_minus_1: (c) => `⏰ ${c.storeName || c.name}, seu acerto ItaSuper de ${money(c.amount)} vence *AMANHÃ*.\n\nGere o PIX no painel da loja e quite em poucos segundos.`,
+  acerto_d_plus_1: (c) => `⚠️ ${c.storeName || c.name}, seu acerto ItaSuper de ${money(c.amount)} está em atraso.\n\nRegularize o PIX no painel da loja.`,
+  acerto_d_plus_23: (c) => `🚨 ${c.storeName || c.name}, seu acerto ItaSuper de ${money(c.amount)} segue em aberto.\n\nQuite o PIX no painel da loja para manter tudo em dia.`,
 };
 
 const daysDiff = (dueIso: string) => {
@@ -50,7 +55,7 @@ Deno.serve(async (req) => {
 
   const { data: pending, error } = await sb
     .from("financial_transactions")
-    .select("id, store_id, amount, reference_code, created_at, status, metadata, stores!inner(id, name, owner_id)")
+    .select("id, store_id, amount, reference_code, created_at, status, metadata, stores!inner(id, name, owner_id, plan_type)")
     .eq("status", "pending")
     .or("reference_code.like.#MENS-%,reference_code.like.#ASSIN-%,reference_code.like.#REP-%");
   if (error) return json({ error: error.message }, 500);
@@ -91,7 +96,11 @@ Deno.serve(async (req) => {
       ? new Date(dueRaw)
       : new Date(new Date(tx.created_at).getTime() + (isRepasse ? 7 : 3) * 86400000);
     const diff = daysDiff(due.toISOString());
-    const kind = kindByDiff(isRepasse ? "repasse" : "mensalidade", diff);
+    const rawKind = kindByDiff(isRepasse ? "repasse" : "mensalidade", diff);
+    // Somente PDV nao tem aba Repasse nem delivery: acerto generico.
+    const kind = isRepasse && store?.plan_type === "pdv_only" && rawKind
+      ? rawKind.replace("rep_", "acerto_")
+      : rawKind;
     if (!kind) { skipped.push({ id: tx.id, diff, reason: "no_reminder_today" }); continue; }
     const message = templates[kind]({
       name: owner?.full_name || "lojista",

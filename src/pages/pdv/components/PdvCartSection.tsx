@@ -252,7 +252,7 @@ export const PdvCartSection = ({
             <button
               onClick={onSendToTab}
               disabled={ctaDisabled}
-              className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-amber-500/25 disabled:opacity-50"
+              className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-black text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25 disabled:opacity-50"
             >
               {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Enviando...</>
                 : <><Send className="h-4 w-4" /> Enviar {totalItems} {totalItems === 1 ? "item" : "itens"} à comanda</>}

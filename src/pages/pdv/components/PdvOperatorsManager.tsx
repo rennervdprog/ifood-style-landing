@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Operator {
   id: string;
@@ -51,7 +52,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
       if (error) throw error;
       setOperators((data as Operator[]) || []);
     } catch (e: any) {
-      toast.error(e.message || "Erro ao carregar operadores");
+      toast.error(pdvErrorMessage(e, "Erro ao carregar operadores"));
     } finally {
       setLoading(false);
     }
@@ -95,7 +96,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
       if (error) throw error;
       toast.success("Limite de sangria atualizado");
     } catch (e: any) {
-      toast.error(e.message || "Erro ao salvar");
+      toast.error(pdvErrorMessage(e, "Erro ao salvar"));
     } finally {
       setSangriaSaving(false);
     }
@@ -152,7 +153,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
         } else if (msg.includes("invalid_pin")) {
           toast.error("PIN inválido (4 a 8 dígitos)");
         } else {
-          toast.error(msg || "Erro ao salvar");
+          toast.error(pdvErrorMessage(error, "Erro ao salvar"));
         }
         return;
       }
@@ -160,7 +161,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
       setShowForm(false);
       load();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao salvar");
+      toast.error(pdvErrorMessage(e, "Erro ao salvar"));
     } finally {
       setSaving(false);
     }
@@ -187,7 +188,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
       toast.success(op.active ? "Operador desativado" : "Operador ativado");
       load();
     } catch (e: any) {
-      toast.error(e.message || "Erro");
+      toast.error(pdvErrorMessage(e, "Erro"));
     }
   };
 
@@ -212,7 +213,7 @@ export function PdvOperatorsManager({ storeId }: Props) {
       setNewPin("");
       load();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao trocar PIN");
+      toast.error(pdvErrorMessage(e, "Erro ao trocar PIN"));
     } finally {
       setSaving(false);
     }

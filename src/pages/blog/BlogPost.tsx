@@ -394,11 +394,11 @@ export default function BlogPostPage() {
             {/* CTA inline */}
             <div className="not-prose mt-12 rounded-2xl border border-primary/20 bg-primary/5 p-6 md:p-8">
               <h3 className="text-xl md:text-2xl font-extrabold tracking-tight">
-                Quer vender mais com taxa justa?
+                Quer organizar o caixa da sua loja?
               </h3>
               <p className="mt-2 text-sm md:text-base text-muted-foreground">
-                Cadastre sua loja na ItaSuper em 2 minutos — plataforma regional,
-                comissão mais baixa que os grandes apps e suporte humano.
+                Teste o PDV do ItaSuper por 7 dias grátis, sem cartão. Depois,
+                R$ 120/mês fixos, sem taxa por venda.
               </p>
               <Link
                 to="/cadastro-lojista"

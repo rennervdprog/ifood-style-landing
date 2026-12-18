@@ -7,19 +7,19 @@ import { MAX_ENTRIES } from "@/pages/pdv/state/pdvOutbox";
 const FAQS = [
   {
     q: "Como funciona o teste grátis?",
-    a: "Você cria a conta e usa o PDV completo por **7 dias, com tudo liberado e sem cadastrar cartão**. A gente avisa no painel quando estiver acabando. No fim dos 7 dias, você escolhe: assina por Pix por R$ 120/mês e continua de onde parou, ou para por aí — sem dever nada e sem multa. Seus dados ficam guardados.",
+    a: "Você cria a conta e usa o PDV completo por **7 dias, sem cadastrar cartão**. A gente avisa no painel quando estiver acabando. No fim dos 7 dias, você escolhe: assina por Pix por R$ 120/mês e continua de onde parou, ou para por aí — sem dever nada e sem multa. Seus dados ficam guardados.",
   },
   {
     q: "É caro?",
-    a: "Menos de R$ 4 por dia. E considere: perdas médias no varejo são de 1,5% do faturamento em erros e desvios — numa loja de R$ 20 mil/mês, R$ 300 somem todo mês. O PDV se paga só no controle.",
+    a: "Menos de R$ 4 por dia. Faça a conta com a sua loja: se some 1,5% do faturamento entre erro, desconto sem registro e venda não lançada, uma loja de R$ 20 mil/mês perde R$ 300 todo mês — quase 3x o preço do PDV.",
   },
   {
     q: "Sou ruim com tecnologia. Vou conseguir usar?",
-    a: "Sim. Nada para instalar — abre no navegador. Vender é tocar no produto e escolher a forma de pagamento. E no teste grátis, a gente configura tudo com você no WhatsApp.",
+    a: "Sim. Nada para instalar — abre no navegador. Vender é tocar no produto e escolher a forma de pagamento. E no teste grátis, a gente ajuda você a configurar pelo WhatsApp.",
   },
   {
     q: "Meu caderno já funciona. Por que mudar?",
-    a: "Até o dia em que o dinheiro não bate. O caderno não registra quem vendeu, não dá baixa no estoque e não mostra sobra ou falta por turno. Segundo o SEBRAE, 42% das empresas que fecharam não acompanhavam receitas e despesas.",
+    a: "Até o dia em que o dinheiro não bate. O caderno não registra quem vendeu, não dá baixa no estoque e não mostra sobra ou falta por turno — e sem esse controle, o furo só aparece quando o dinheiro já sumiu.",
   },
   {
     q: "E se a internet cair no meio do rush?",
@@ -31,7 +31,7 @@ const FAQS = [
   },
   {
     q: "Tem fidelidade ou multa?",
-    a: "Não. Sem fidelidade, sem multa, sem taxa de adesão. Cancele quando quiser — e seus dados são exportáveis.",
+    a: "Não. Sem fidelidade, sem multa, sem taxa de adesão. Cancele quando quiser — seus relatórios podem ser exportados e seus dados ficam guardados.",
   },
   {
     q: "Serve para o meu tipo de comércio?",
@@ -215,7 +215,7 @@ export default function PdvLandingPage() {
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-center mb-4">Chega de adivinhar para onde foi o dinheiro do caixa.</h2>
             <p className="text-center text-neutral-400 max-w-2xl mx-auto mb-10 md:mb-12 text-base sm:text-lg">
-              Perdas no varejo somem <b className="text-orange-300">1,5% do faturamento todo ano</b> em erros e desvios. Numa loja de R$ 20 mil/mês, são <b className="text-orange-300">R$ 300 jogados fora</b> — quase 3x o preço deste PDV.
+              Exemplo: se some <b className="text-orange-300">1,5% do faturamento</b> entre erro, desconto sem registro e venda não lançada, numa loja de R$ 20 mil/mês são <b className="text-orange-300">R$ 300 todo mês</b> — quase 3x o preço deste PDV.
             </p>
             <div className="grid md:grid-cols-2 gap-5 max-w-4xl mx-auto">
               <div className="rounded-2xl p-6 sm:p-8 bg-[#231a14] border-2 border-[#4a2f1d]">
@@ -405,7 +405,7 @@ export default function PdvLandingPage() {
               <p className="text-sm text-muted-foreground mt-2.5">Sem cartão pra começar · Depois R$ 120/mês · Cancele quando quiser</p>
             </div>
             <p className="text-sm text-muted-foreground mt-6 max-w-xl mx-auto"><b className="text-neutral-900">Feito para lojas com 1 caixa:</b> abertura, venda e fechamento num turno só — com vários operadores se revezando, cada um com seu PIN.</p>
-            <p className="flex items-center justify-center gap-3 mt-7 text-muted-foreground text-base"><ShieldCheck className="h-5 w-5 text-green-600" /><span><b className="text-neutral-900">Sem fidelidade.</b> Cancele quando quiser, sem multa. Seus dados são exportáveis.</span></p>
+            <p className="flex items-center justify-center gap-3 mt-7 text-muted-foreground text-base"><ShieldCheck className="h-5 w-5 text-green-600" /><span><b className="text-neutral-900">Sem fidelidade.</b> Cancele quando quiser, sem multa. Seus relatórios podem ser exportados.</span></p>
           </div>
         </section>
 

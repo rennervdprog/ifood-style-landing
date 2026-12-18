@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { formatBRL } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
 import { Loader2, Plus, Pencil, Trash2, Layers, X, GripVertical } from "lucide-react";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface Slot { name: string; product_ids: string[] }
 interface Combo {
@@ -62,13 +63,13 @@ export default function SnackBarCombosManager({ storeId }: { storeId: string }) 
   const toggleActive = async (c: Combo) => {
     const { error } = await (supabase as any)
       .from("combo_definitions").update({ active: !c.active }).eq("id", c.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(pdvErrorMessage(error));
     invalidate();
   };
   const remove = async (c: Combo) => {
     if (!confirm(`Excluir combo "${c.name}"?`)) return;
     const { error } = await (supabase as any).from("combo_definitions").delete().eq("id", c.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(pdvErrorMessage(error));
     toast.success("Combo excluído");
     invalidate();
   };
@@ -182,7 +183,7 @@ function ComboForm({ storeId, combo, products, onClose, onSaved }: {
       ? await (supabase as any).from("combo_definitions").update(payload).eq("id", combo.id)
       : await (supabase as any).from("combo_definitions").insert(payload);
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(pdvErrorMessage(error));
     toast.success(combo ? "Combo atualizado" : "Combo criado");
     onSaved();
   };

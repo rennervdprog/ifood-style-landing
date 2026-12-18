@@ -7,6 +7,7 @@ import { usePdvOperator } from "@/hooks/usePdvOperator";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import SignOutConfirm from "@/components/SignOutConfirm";
 import { supabase } from "@/integrations/supabase/client";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 interface PdvOperatorListItem {
   id: string;
@@ -105,7 +106,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
       if (error) {
         const msg = error.message || "";
         if (msg.includes("last_manager")) toast.error("Não pode remover o último gerente");
-        else toast.error(msg || "Erro ao salvar");
+        else toast.error(pdvErrorMessage(error, "Erro ao salvar"));
         return;
       }
       toast.success("Operador atualizado");
@@ -113,7 +114,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
       setEditingOp(null);
       await reloadOperators();
     } catch (e: any) {
-      toast.error(e.message || "Erro ao salvar");
+      toast.error(pdvErrorMessage(e, "Erro ao salvar"));
     } finally { setSavingEdit(false); }
   };
 

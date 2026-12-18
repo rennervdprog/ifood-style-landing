@@ -10,6 +10,7 @@ import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
 import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./pdvOutbox";
 import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
+import { pdvErrorMessage } from "@/lib/pdvError";
 
 /** Timeout de rede para a RPC (Fase 3). */
 const RPC_TIMEOUT_MS = 1500;
@@ -577,7 +578,7 @@ export function usePdvCheckout() {
 
         setTimeout(() => onClearScheduled(cart), CLEAR_CART_DELAY_MS);
       } catch (e: any) {
-        toast.error(e.message || "Erro ao finalizar.");
+        toast.error(pdvErrorMessage(e, "Erro ao finalizar."));
       } finally {
         setLoading(false);
       }

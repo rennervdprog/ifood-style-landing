@@ -241,7 +241,7 @@ const DownloadApp = () => {
           <p className="text-[11px] text-muted-foreground">
             <span className="font-bold text-foreground">{app.developer}</span> · {app.name} v{app.version}
           </p>
-          <p className="text-[11px] text-muted-foreground">Feito em Araruama/RJ, para todo o Brasil</p>
+          <p className="text-[11px] text-muted-foreground">Para lojas de todo o Brasil</p>
         </div>
       </div>
     </div>

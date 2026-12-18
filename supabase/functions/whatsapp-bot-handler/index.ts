@@ -484,7 +484,7 @@ async function sendDeliveryFeeInfo(storeId, phone, storeFee, platformFee) {
   if (platformFee > 0) {
     lines.push(`• Plataforma: ${BRL(platformFee)} (mantém o app no ar)`);
   } else {
-    lines.push(`• Plataforma: grátis 🎉`);
+    lines.push(`• Plataforma: sem taxa neste pedido`);
   }
   try {
     await sendText(storeId, phone, lines.join("\n"));
