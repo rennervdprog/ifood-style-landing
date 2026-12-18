@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Constants } from "@/integrations/supabase/types";
 import { maskWhatsApp, isValidWhatsApp, formatWhatsAppNumber } from "@/lib/whatsapp";
 import { getStoredReferralCode, clearStoredReferralCode } from "@/lib/affiliates";
+import { lojistaSignupErrorMessage } from "@/lib/lojistaSignupError";
 
 type PartnerType = "lojista" | "motoboy" | null;
 
@@ -243,7 +244,9 @@ const PartnerOnboarding = () => {
         navigate("/entregador", { replace: true });
       }
     } catch (err: any) {
-      toast.error(err.message || "Erro ao cadastrar.");
+      // F1 do E2E: nunca o erro cru do banco na tela (documento já
+      // cadastrado vira a mensagem clara; o resto, a genérica daqui).
+      toast.error(lojistaSignupErrorMessage(err, "Erro ao cadastrar."));
     } finally {
       setLoading(false);
     }
