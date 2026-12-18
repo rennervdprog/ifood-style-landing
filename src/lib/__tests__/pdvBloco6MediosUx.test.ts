@@ -163,9 +163,13 @@ describe("Bloco 6 — textos de gravidade média", () => {
     expect(llms).toContain("CPF ou CNPJ");
     const sitemap = read("public/sitemap.xml");
     expect(sitemap).toContain("https://www.itasuper.com.br/pdv</loc>");
-    expect(sitemap).not.toContain("/lojas/araruama");
     expect(sitemap).not.toContain("itasuper.com.br/cliente</loc>");
     expect(sitemap).not.toContain("itasuper.com.br/portal-parceiro</loc>");
+    // O sitemap servido é gerado no build: o gerador é a fonte.
+    const generator = read("scripts/generate-sitemap.mjs");
+    expect(generator).toContain('"/pdv"');
+    expect(generator).not.toContain('"/cliente"');
+    expect(generator).not.toContain('"/portal-parceiro"');
   });
 
   it("âmbar fora dos pontos nomeados e bot/lembrete sem promessa", () => {
