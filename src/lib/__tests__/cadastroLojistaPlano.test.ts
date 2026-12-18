@@ -103,4 +103,3 @@ describe("CadastroLojista — payloads que o PostgREST aceita", () => {
     expect(block).toContain("is_open: false");
   });
 });
-});
