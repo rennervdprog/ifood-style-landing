@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/pages/pdv/types";
 import { findProductByScan, matchesProductSearch, productInternalCode } from "@/lib/barcode";
-import { formatStockLabel, isLowStock } from "@/lib/pdvPesoEstoque";
+import { formatStockLabel, isLowStock as isLowStockPeso } from "@/lib/pdvPesoEstoque";
 
 interface Props {
   /** Lista bruta de produtos (a mesma do catálogo e do leitor de código). */
