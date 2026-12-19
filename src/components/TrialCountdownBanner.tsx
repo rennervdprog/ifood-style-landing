@@ -167,7 +167,7 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
             </span>
           )}
         </p>
-        {state !== "calm" && !pixData && (
+        {!pixData && (
           <Button
             size="sm"
             onClick={handleGeneratePix}
@@ -189,7 +189,7 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
         )}
       </div>
 
-      {state !== "calm" && pixData && (
+      {pixData && (
         <div className="mx-auto mt-3 flex max-w-6xl flex-wrap items-center gap-4">
           <p className={`text-lg font-black ${isLastDay ? "text-white" : "text-primary"}`}>
             {formatBRL(pixData.amount)}
