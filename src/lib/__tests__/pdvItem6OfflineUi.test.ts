@@ -75,7 +75,7 @@ describe("Item 6 — offline/UI", () => {
     expect(read("src/components/pdv/PdvRelatorios.tsx")).toContain('label: "Pix manual"');
     expect(read("src/pages/pdv/components/PdvPaymentScreenTeste.tsx"))
       .toContain("O PDV não gera QR Code nem chave Pix");
-    const sql = read("supabase/migrations/20261219140000_pdv_pix_manual.sql");
+    const sql = read("supabase/migrations/20261219140000_pdv_operador_comum_itens_1_a_7.sql");
     expect(sql).toContain("'pix_manual'");
   });
 

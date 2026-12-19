@@ -24,6 +24,15 @@ import type { PdvReportStats, PdvReportOperator } from "@/lib/pdvReportPdf";
 import PdvTurnoConferenciaCard from "@/components/pdv/PdvTurnoConferenciaCard";
 import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 import {
+  byPaymentFromMovements,
+  byPaymentFromOrders,
+  calcPdvLucro,
+  countSales,
+  countSalesByHour,
+  roundCents,
+} from "@/lib/pdvReconciliacao";
+import { formatKg } from "@/lib/pdvPesoEstoque";
+import {
   usePdvSession,
   usePdvSessionMovements,
   calcPdvTurnoResumo,
@@ -207,15 +216,19 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryKey: ["pdv-relatorio-operators", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
-        .select("amount, created_by, operator_id, order_id, orders!inner(status)")
+        .select("amount, created_by, operator_id, order_id, orders(status)")
         .eq("store_id", storeId)
-        .eq("type", "sale")
-        .eq("orders.status", "finalizado");
+        .eq("type", "sale");
       // No drill-down de turno a sessão delimita os dados — sem filtro de data.
       if (!sessionId) q = q.gte("created_at", dateRange.start).lte("created_at", dateRange.end);
       if (sessionId) q = q.eq("session_id", sessionId);
       const { data } = await q;
-      const rows = (data || []) as any[];
+      // Item 5 (19/12): sem !inner — venda sem pedido vinculado ou com
+      // status diferente de "finalizado" sumia da produtividade (a
+      // venda do tomate). Só cancelada fica fora.
+      const rows = ((data || []) as any[]).filter(
+        (m) => m.orders?.status !== "cancelado",
+      );
       const map: Record<string, { key: string; operator_id: string | null; user_id: string | null; total: number; orderIds: Set<string>; semPedido: number }> = {};
       rows.forEach((m) => {
         const key = m.operator_id || m.created_by || "sem-operador";
@@ -263,7 +276,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryFn: async () => {
        let q = (supabase as any)
         .from("orders")
-        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, order_items(product_id, quantity, unit_price, products(name))")
+        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, order_items(product_id, quantity, unit_price, metadata, products(name))")
         .eq("store_id", storeId)
         .eq("order_source" as any, "pdv")
         .order("created_at", { ascending: false });
@@ -286,10 +299,9 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryKey: ["pdv-relatorio-movements", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
-        .select("*, orders!inner(status)")
+        .select("*, orders(status)")
         .eq("store_id", storeId)
         .eq("type", "sale")
-        .eq("orders.status", "finalizado")
         .order("created_at", { ascending: false });
       // No drill-down de turno a sessão delimita os dados — sem filtro de data.
       if (!sessionId) q = q.gte("created_at", dateRange.start).lte("created_at", dateRange.end);
@@ -305,19 +317,17 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryKey: ["pdv-relatorio-prev", storeId, prevRange.start, prevRange.end],
     queryFn: async () => {
       const { data } = await (supabase.from("pdv_movements" as any) as any)
-        .select("amount, order_id, orders!inner(status)")
+        .select("amount, order_id, orders(status)")
         .eq("store_id", storeId)
         .eq("type", "sale")
-        .eq("orders.status", "finalizado")
         .gte("created_at", prevRange.start)
         .lte("created_at", prevRange.end);
-      const rows = (data || []) as { amount: number | string | null; order_id?: string | null }[];
+      const rows = ((data || []) as any[]).filter(
+        (r) => r.orders?.status !== "cancelado",
+      );
       const total = rows.reduce((s, r) => s + Number(r.amount || 0), 0);
       // Vendas = pedidos distintos (venda dividida tem 1 movimento por forma).
-      const prevIds = new Set<string>();
-      let prevSemPedido = 0;
-      rows.forEach(r => { if (r.order_id) prevIds.add(r.order_id); else prevSemPedido += 1; });
-      const count = prevIds.size + prevSemPedido;
+      const count = countSales(rows);
       return { total, count, avg: count > 0 ? total / count : 0 };
     },
     enabled: !!storeId && !sessionId,
@@ -355,30 +365,29 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     const canceledIds = new Set(
       (orders || []).filter((o: any) => o.status === "cancelado").map((o: any) => o.id)
     );
-    const validMovements = movements.filter((m: any) => !canceledIds.has(m.order_id));
+    const validMovements = movements.filter(
+      (m: any) => !canceledIds.has(m.order_id) && m.orders?.status !== "cancelado",
+    );
     const validOrders = (orders || []).filter((o: any) => o.status !== "cancelado");
-    // Usa movements como fonte primária (mais confiável) e orders para detalhes de produto
-    const hasMov = validMovements.length > 0;
-    const hasOrders = validOrders.length > 0;
-    if (!hasMov && !hasOrders) return null;
+    if (validMovements.length === 0 && validOrders.length === 0) return null;
 
-    // Totais financeiros — de movements (mais confiável, não depende de order_items RLS)
-    const totalSales = hasMov
-      ? validMovements.reduce((s: number, m: any) => s + Number(m.amount || 0), 0)
-      : validOrders.reduce((s, o) => s + Number(o.total_price || 0), 0);
-
-    // Vendas = pedidos distintos, não movimentos (venda dividida gera um
-    // movimento por forma de pagamento, mas é uma venda só).
-    const count = hasMov
-      ? (() => {
-          const ids = new Set<string>();
-          let semPedido = 0;
-          validMovements.forEach((m: any) => {
-            if (m.order_id) ids.add(m.order_id); else semPedido += 1;
-          });
-          return ids.size + semPedido;
-        })()
-      : validOrders.length;
+    // Item 5 (19/12): fonte única reconciliada. Pedido é a venda;
+    // movimento cuja venda não está nos pedidos (sem order_id, offline
+    // legado ou fora do recorte de pedidos) entra uma vez só, sem
+    // duplicar quem já está. Assim total, contagem, pagamento, pico e
+    // produtos falam da MESMA lista de vendas.
+    const validOrderIds = new Set(validOrders.map((o: any) => o.id));
+    const extraMovements = validMovements.filter(
+      (m: any) => !m.order_id || !validOrderIds.has(m.order_id),
+    );
+    const extraTotal = extraMovements.reduce(
+      (sum: number, m: any) => sum + Number(m.amount || 0), 0,
+    );
+    const totalSales = roundCents(
+      validOrders.reduce((sum: number, o: any) => sum + Number(o.total_price || 0), 0) +
+        extraTotal,
+    );
+    const count = validOrders.length + countSales(extraMovements);
 
     const totalSubtotal = validOrders.reduce((s, o) => s + Number(o.subtotal || 0), 0);
     const totalDiscount = validOrders.reduce((s, o) => s + Number(o.pdv_discount || 0), 0);
@@ -388,61 +397,20 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     const avgTicket = count > 0 ? totalSales / count : 0;
     const discountRate = totalSubtotal > 0 ? (totalDiscount / totalSubtotal) * 100 : 0;
 
-    // Por método de pagamento — de movements (mais confiável)
-    const byPayment: Record<string, number> = {};
-    if (hasMov) {
-      validMovements.forEach((m: any) => {
-        const k = m.payment_method || "outros";
-        byPayment[k] = (byPayment[k] || 0) + Number(m.amount || 0);
-      });
-    } else {
-      // D8 (Fase 4): sem movimentos, o split vive em `payments` (pernas do
-      // pedido). Distribuir por perna em vez de colapsar o total inteiro no
-      // método principal. Pedido sem `payments` (legado) mantém o
-      // comportamento antigo: total no método principal.
-      validOrders.forEach(o => {
-        const legs = Array.isArray((o as any).payments) ? (o as any).payments : [];
-        if (legs.length > 0) {
-          legs.forEach((p: any) => {
-            const k = p?.method || "outros";
-            byPayment[k] = (byPayment[k] || 0) + Number(p?.amount || 0);
-          });
-        } else {
-          const k = o.payment_method || "outros";
-          byPayment[k] = (byPayment[k] || 0) + Number(o.total_price || 0);
-        }
-      });
-    }
-
-    // Produtos mais vendidos
-    const productMap: Record<string, { name: string; qty: number; revenue: number; cost: number; profit: number; hasCost: boolean }> = {};
-    let totalCost = 0;
-    let revenueWithCost = 0;
-    let qtyWithoutCost = 0;
-    validOrders.forEach(o => {
-      (o.order_items || []).forEach((item: any) => {
-        const name = item.products?.name || "Item";
-        if (!productMap[name]) productMap[name] = { name, qty: 0, revenue: 0, cost: 0, profit: 0, hasCost: false };
-        const qty = Number(item.quantity || 1);
-        const revenue = Number(item.unit_price || 0) * qty;
-        productMap[name].qty += qty;
-        productMap[name].revenue += revenue;
-        const unitCost = item.product_id ? costMap?.get(item.product_id) : undefined;
-        if (unitCost === undefined) {
-          qtyWithoutCost += qty;
-        } else {
-          productMap[name].hasCost = true;
-          productMap[name].cost += unitCost * qty;
-          productMap[name].profit += revenue - unitCost * qty;
-          totalCost += unitCost * qty;
-          revenueWithCost += revenue;
-        }
-      });
+    // Por método de pagamento: pernas dos pedidos (fecham o total) +
+    // movimentos avulsos. A soma é exatamente totalSales — nenhum
+    // método omitido (o débito de R$ 10) nem venda duplicada.
+    const byPayment = byPaymentFromOrders(validOrders);
+    Object.entries(byPaymentFromMovements(extraMovements)).forEach(([k, v]) => {
+      byPayment[k] = roundCents((byPayment[k] || 0) + v);
     });
-    const topProducts = Object.values(productMap)
-      .sort((a, b) => b.revenue - a.revenue);
 
-    // Curva ABC — A = top 80% da receita
+    // Produtos + lucro abatendo desconto (rateio por item; sem custo
+    // fica fora do lucro com aviso; peso usa custo por kg).
+    const lucro = calcPdvLucro(validOrders, costMap);
+    const topProducts = lucro.products;
+
+    // Curva ABC — A = top 80% da receita líquida
     let cumRevenue = 0;
     const totalRevenue = topProducts.reduce((s, p) => s + p.revenue, 0);
     const productsWithABC = topProducts.map(p => {
@@ -451,28 +419,32 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       return { ...p, abc: pct <= 0.8 ? "A" : pct <= 0.95 ? "B" : "C" };
     });
 
-    // Vendas por hora — de movements
-    const byHour: Record<number, number> = {};
-    (hasMov ? validMovements : validOrders).forEach((o: any) => {
-      const h = new Date(o.created_at).getHours();
-      byHour[h] = (byHour[h] || 0) + 1;
-    });
+    // Vendas por hora: cada venda uma vez (dividida não conta 2 no pico).
+    const byHour = countSalesByHour([
+      ...validOrders.map((o: any) => ({ created_at: o.created_at })),
+      ...extraMovements,
+    ]);
     const peakHour = Object.entries(byHour).sort((a, b) => Number(b[1]) - Number(a[1]))[0];
 
     return {
       totalSales, totalSubtotal, totalDiscount, totalCommission,
-      totalCost, grossProfit: revenueWithCost - totalCost, revenueWithCost, qtyWithoutCost,
+      totalCost: lucro.totalCost, grossProfit: lucro.grossProfit,
+      revenueWithCost: lucro.revenueWithCost, qtyWithoutCost: lucro.qtyWithoutCost,
       avgTicket, discountRate, count,
       byPayment, topProducts: productsWithABC,
       byHour,
       peakHour: peakHour ? { hour: Number(peakHour[0]), count: Number(peakHour[1]) } : null,
+      dailyRows: [
+        ...validOrders.map((o: any) => ({ created_at: o.created_at, amount: Number(o.total_price || 0) })),
+        ...extraMovements.map((m: any) => ({ created_at: m.created_at, amount: Number(m.amount || 0) })),
+      ],
     };
   }, [orders, movements, costMap]);
 
   // ── Faturamento por dia (gráfico) ──
   const dailyRevenue = useMemo(() => {
     if (!stats) return [];
-    const rows = (movements.length > 0 ? movements : orders) as any[];
+    const rows = stats.dailyRows as any[];
     const start = new Date(dateRange.start); start.setHours(0, 0, 0, 0);
     const end = new Date(dateRange.end); end.setHours(0, 0, 0, 0);
     const days: { label: string; total: number }[] = [];
@@ -837,7 +809,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                       <span className="text-xs font-bold text-muted-foreground"> · margem {Math.round((stats.grossProfit / stats.revenueWithCost) * 100)}%</span>
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Custo da mercadoria: {formatBRL(stats.totalCost)}
+                      Custo da mercadoria: {formatBRL(stats.totalCost)} · já abatido o desconto
                       {stats.qtyWithoutCost > 0 ? ` · ${stats.qtyWithoutCost} item(ns) sem custo cadastrado, fora do lucro` : ""}
                     </p>
                   </>
@@ -1051,7 +1023,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                         <div className="text-right shrink-0">
                           <p className="text-xs font-black tabular-nums text-foreground">{formatBRL(p.revenue)}</p>
                           <p className="text-xs text-muted-foreground tabular-nums">
-                            {p.qty}x{p.hasCost ? ` · lucro ${formatBRL(p.profit)}` : " · sem custo"}
+                            {p.soldByWeight ? formatKg(p.qty) : `${p.qty}x`}{p.hasCost ? ` · lucro ${formatBRL(p.profit)}` : " · sem custo"}
                           </p>
                         </div>
                       </div>

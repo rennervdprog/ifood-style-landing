@@ -4,6 +4,14 @@ export interface PdvOperator {
   id: string;
   name: string;
   loggedAt: number;
+  /**
+   * Perfil devolvido pela verificação de PIN no servidor
+   * (`pdv_verify_operator_pin` retorna `role`). Sessões salvas antes
+   * de 19/12/2026 não têm o campo: a matriz de permissão trata a
+   * ausência como "sem operador" (fail-closed no backoffice) até o
+   * operador selecionar de novo com PIN.
+   */
+  role?: "operador" | "gerente";
 }
 
 const key = (storeId?: string | null) => `pdv:operator:${storeId ?? "none"}`;

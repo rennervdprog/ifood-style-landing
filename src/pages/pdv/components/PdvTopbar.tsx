@@ -38,6 +38,8 @@ interface Props {
   trialIsLastDay?: boolean;
   /** Fim da sessao do operador (ms) — mostrado no titulo do chip. */
   operatorExpiresAt?: number | null;
+  /** Item 1: operador comum vê só a contagem de vendas, sem faturamento. */
+  hideSensitive?: boolean;
 }
 
 export const PdvTopbar = ({
@@ -46,6 +48,7 @@ export const PdvTopbar = ({
   outboxCount = 0, outboxFlushing = false, onSyncOutbox, isPdvOnly = false,
   onOpenMeuPlano, onOpenConfiguracoes, trialDaysLeft, trialIsLastDay = false,
   operatorExpiresAt,
+  hideSensitive = false,
 }: Props) => {
   const navigate = useNavigate();
   const initial = (operatorName || "").trim().charAt(0).toUpperCase() || "?";
@@ -118,8 +121,9 @@ export const PdvTopbar = ({
           </span>
         )}
         <span className="text-xs text-emerald-500 font-semibold ml-2 hidden sm:inline">
-          ● {plural(turnoVendasCount, "venda")} · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
-          {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Valor médio por venda <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}
+          ● {plural(turnoVendasCount, "venda")}
+          {!hideSensitive && <> · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
+          {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Valor médio por venda <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}</>}
         </span>
       </div>
 

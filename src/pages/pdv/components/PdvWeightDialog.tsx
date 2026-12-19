@@ -4,10 +4,13 @@ import { toast } from "sonner";
 import { formatBRL } from "@/lib/utils";
 import { useBRLInput } from "@/hooks/useBRLInput";
 import type { Product } from "@/pages/pdv/types";
+import { formatKg, stockAvailableKg, type StockLike } from "@/lib/pdvPesoEstoque";
 
 interface Props {
   product: Product | null;
   open: boolean;
+  /** Estoque do produto (product_stock) — saldo mostrado em kg e teto da pesagem. */
+  stock?: StockLike | null;
   onClose: () => void;
   onAdd: (
     product: Product,
@@ -25,7 +28,7 @@ interface Props {
  * ao preço por kg; "Por valor (R$)" — a operadora digita o valor direto e as
  * gramas são derivadas dele (o total cobrado é exatamente o valor digitado).
  */
-export const PdvWeightDialog = ({ product, open, onClose, onAdd }: Props) => {
+export const PdvWeightDialog = ({ product, open, stock, onClose, onAdd }: Props) => {
   const [mode, setMode] = useState<"weight" | "value">("weight");
   const [grams, setGrams] = useState("");
   const {
@@ -92,9 +95,15 @@ export const PdvWeightDialog = ({ product, open, onClose, onAdd }: Props) => {
 
   if (!open || !product) return null;
 
-  const canAdd = mode === "value"
+  // Item 3 (19/12): saldo em kg na tela e pesagem acima do estoque
+  // bloqueia aqui, com mensagem clara (o checkout/finalize conferem
+  // de novo somando as pesagens já no carrinho).
+  const availableKg = stockAvailableKg(stock);
+  const overStock =
+    availableKg !== null && effectiveGrams > 0 && effectiveGrams / 1000 > availableKg + 1e-9;
+  const canAdd = !overStock && (mode === "value"
     ? amountValue > 0 && pricePerKg > 0 && derivedGrams > 0
-    : gramsNum > 0 && total > 0;
+    : gramsNum > 0 && total > 0);
   const per100g = pricePerKg / 10;
 
   const handleAdd = () => {
@@ -124,6 +133,11 @@ export const PdvWeightDialog = ({ product, open, onClose, onAdd }: Props) => {
             <p className="text-xs text-muted-foreground">
               {formatBRL(pricePerKg)} / kg ·{" "}
               <span className="text-foreground/70">{formatBRL(per100g)} a cada 100 g</span>
+              {availableKg !== null && (
+                <span className="block font-bold text-foreground/80">
+                  Estoque: {formatKg(availableKg)}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -210,6 +224,13 @@ export const PdvWeightDialog = ({ product, open, onClose, onAdd }: Props) => {
             </p>
           )}
         </div>
+        )}
+
+        {overStock && availableKg !== null && (
+          <p className="text-xs font-bold text-red-500 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
+            Estoque insuficiente: tem {formatKg(availableKg)}, a pesagem pede{" "}
+            {formatKg(effectiveGrams / 1000)}.
+          </p>
         )}
 
         <div className="rounded-xl bg-primary/8 border border-primary/20 p-3 flex items-center justify-between">

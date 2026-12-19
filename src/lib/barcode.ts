@@ -28,6 +28,17 @@ export function normalizeBarcode(raw: string): string {
 }
 
 /**
+ * Normaliza código interno/curto para comparar: minúsculas e sem
+ * separadores (hífen, espaço, ponto, barra, underline). "BAN-001",
+ * "ban001" e "ban 001" são o mesmo código — item 4 do teste do
+ * operador (19/12/2026): com e sem hífen precisa achar igual na venda,
+ * em Produtos e em Estoque.
+ */
+export function normalizeInternalCode(raw: string | null | undefined): string {
+  return (raw || "").toLowerCase().replace(/[\s\-._/]/g, "");
+}
+
+/**
  * Dígito verificador GTIN (EAN-8, UPC-A, EAN-13, GTIN-14): pesos 3/1
  * alternados a partir da direita (sem contar o próprio verificador).
  */
@@ -78,10 +89,15 @@ export function findProductByScan<T extends BarcodeProductLike>(
   const code = normalizeBarcode(rawCode);
   if (!code) return undefined;
   const lower = code.toLowerCase();
+  const norm = normalizeInternalCode(rawCode);
   return (
     products.find((p) => p.barcode && normalizeBarcode(p.barcode) === code) ??
-    products.find((p) => productInternalCode(p).toLowerCase() === lower) ??
-    products.find((p) => (p.pdv_short_code || "").toLowerCase() === lower) ??
+    products.find(
+      (p) => !!norm && normalizeInternalCode(productInternalCode(p)) === norm,
+    ) ??
+    products.find(
+      (p) => !!norm && normalizeInternalCode(p.pdv_short_code) === norm,
+    ) ??
     products.find((p) => normalizeBarcode(p.id).toLowerCase() === lower) ??
     products.find(
       (p) =>
@@ -100,7 +116,10 @@ export function isMissingBarcodeColumnError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const e = error as { code?: string; message?: string; details?: string };
   const text = `${e.message || ""} ${e.details || ""}`.toLowerCase();
-  if (!text.includes("barcode")) return false;
+  // `internal_code` entra no mesmo select do catálogo: se a coluna dela
+  // é a que falta, o fallback sem as colunas novas também precisa rodar
+  // (senão o catálogo inteiro volta vazio).
+  if (!text.includes("barcode") && !text.includes("internal_code")) return false;
   return (
     e.code === "42703" || // undefined_column
     e.code === "PGRST204" || // coluna fora do schema cache
@@ -117,15 +136,20 @@ export function isDuplicateBarcodeError(error: unknown): boolean {
   return e.code === "23505" && (e.message || "").toLowerCase().includes("barcode");
 }
 
-/** Busca da lista/PDV: nome, código de barras, código interno ou cód. curto. */
+/**
+ * Busca da lista/PDV/Produtos/Estoque: nome, código de barras, código
+ * interno ou cód. curto — exato e parcial, com ou sem hífen
+ * ("BAN-001", "ban001" e "ban-00" encontram o mesmo produto).
+ */
 export function matchesProductSearch(p: BarcodeProductLike, rawQuery: string): boolean {
   const q = (rawQuery || "").trim().toLowerCase();
   if (!q) return true;
   const qDigits = normalizeBarcode(rawQuery);
+  const qNorm = normalizeInternalCode(rawQuery);
   return (
     p.name.toLowerCase().includes(q) ||
     (!!qDigits && !!p.barcode && normalizeBarcode(p.barcode).includes(qDigits)) ||
-    productInternalCode(p).toLowerCase().includes(q) ||
-    (p.pdv_short_code || "").toLowerCase().includes(q)
+    (!!qNorm && normalizeInternalCode(productInternalCode(p)).includes(qNorm)) ||
+    (!!qNorm && normalizeInternalCode(p.pdv_short_code).includes(qNorm))
   );
 }

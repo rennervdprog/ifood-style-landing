@@ -83,7 +83,7 @@ import type {
   PdvTab as Tab,
   PdvCheckoutStep,
 } from "@/pages/pdv/types";
-import { PDV_METHODS, COLOR_MAP, DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
+import { PDV_METHODS, COLOR_MAP } from "@/pages/pdv/constants";
 import { usePdvCatalog } from "@/pages/pdv/state/usePdvCatalog";
 import { usePdvSession } from "@/pages/pdv/state/usePdvSession";
 import { usePdvCart } from "@/pages/pdv/state/usePdvCart";
@@ -135,6 +135,8 @@ const PdvOperatorsManager = lazyTab(() =>
 const PdvAuditReport = lazyTab(() =>
   import("@/pages/pdv/components/PdvAuditReport").then((m) => ({ default: m.PdvAuditReport })),
 );
+import { PdvManagerGate } from "@/pages/pdv/components/PdvManagerGate";
+import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 import { PdvStatusBar } from "@/pages/pdv/components/PdvStatusBar";
 import { PdvSessionCard } from "@/pages/pdv/components/PdvSessionCard";
 const PdvMesasView = lazyTab(() =>
@@ -329,9 +331,12 @@ const PdvPageTeste = () => {
   // Fase 2 item 8 — alçada de gerente para sangria acima do limite.
   const [managerGateOpen, setManagerGateOpen] = useState(false);
   const [clearGateOpen, setClearGateOpen] = useState(false);
+  // Item 1: botão "-" (Ver produtos/busca rápida) segue a mesma regra
+  // de remover item do carrinho — PIN de gerente antes de diminuir.
+  const [pendingDec, setPendingDec] = useState<{ id: string; name: string; price: number } | null>(null);
   // A2: o gate devolve (gerente, PIN) — o PIN é reapresentado à RPC no mesmo
   // gesto e nunca guardado em state (ver PdvOperatorLoginDialog).
-  const pendingSangria = useRef<null | ((mgrId: string, managerPin?: string) => void)>(null);
+  const pendingSangria = useRef<null | ((mgrId: string, managerPin?: string, mgrName?: string) => void)>(null);
   // Bloco 2: PIN do gerente que autorizou desconto >10% no carrinho — só
   // em memória, reapresentado à RPC (finalize/comanda) que reverifica.
   const discountManagerPinRef = useRef<string | null>(null);
@@ -477,21 +482,11 @@ const PdvPageTeste = () => {
   const addonsFlag = useAddonsFlag();
   // Operador logado por PIN (Fase 1) — usado como operator_id nas movimentações.
   const { operator: pdvOperator, setOperator: setPdvOperator } = usePdvOperator(store?.id);
-  // Limite de sangria sem alçada de gerente (default: DEFAULT_SANGRIA_MANAGER_LIMIT).
-  // Fase 2: limite por loja (stores.settings.pdv_sangria_manager_limit)
-  // tem prioridade sobre o global (admin_settings).
-  const { data: sangriaLimit } = useQuery({
-    queryKey: ["pdv-sangria-manager-limit", store?.id, (store as any)?.settings?.pdv_sangria_manager_limit],
-    staleTime: PDV_QUERY_STALE_MS,
-    queryFn: async () => {
-      const storeVal = Number((store as any)?.settings?.pdv_sangria_manager_limit);
-      if (Number.isFinite(storeVal) && storeVal >= 0) return storeVal;
-      const { data } = await supabase.from("admin_settings")
-        .select("value").eq("key", "pdv_sangria_manager_limit").maybeSingle();
-      const v = Number((data?.value as any) ?? DEFAULT_SANGRIA_MANAGER_LIMIT);
-      return Number.isFinite(v) && v >= 0 ? v : DEFAULT_SANGRIA_MANAGER_LIMIT;
-    },
-  });
+  // Item 1: sem gerente autenticado por PIN, valores do turno/gaveta
+  // não aparecem na tela de venda (fechamento cego de verdade).
+  const hideSensitive = pdvOperator?.role !== "gerente";
+  // Item 1: sangria/suprimento sempre com PIN de gerente — o antigo
+  // limite sem alçada não decide mais nada nesta tela.
   // Bloqueia PDV sempre que a loja NÃO tem acesso (não-legacy, sem add-on, não pdv_only).
   // Sem gate real, qualquer loja abria o caixa mesmo sem contratar.
   const showPdvUpsell =
@@ -625,6 +620,13 @@ const PdvPageTeste = () => {
     setOrderDone(false);
     setLastSale(null);
     if (isMobile) setMobileStep("catalog");
+  };
+
+  // Item 1: diminuir quantidade pelo "-" é remover item — mesma
+  // autorização do X do carrinho, sem bypass pelo catálogo/busca.
+  const decItemGated = (id: string) => {
+    const prod = (products as any[]).find((pp: any) => pp.id === id);
+    setPendingDec({ id, name: prod?.name || "Produto", price: Number(prod?.price) || 0 });
   };
 
   // Vai para a tela de pagamento (fluxo: carrinho → pagamento)
@@ -961,19 +963,17 @@ const PdvPageTeste = () => {
     const key = movementKeyFor(sig, movementKeyRef.current);
     movementKeyRef.current = key;
 
-    // Fase 2 item 8 — sangria acima do limite exige PIN de um gerente.
-    // O gate só abre a UI; o limite e o PIN são verificados NO SERVIDOR
-    // pela RPC pdv_record_movement (o PIN volta do diálogo e é reapresentado).
-    const limit = Number(sangriaLimit ?? DEFAULT_SANGRIA_MANAGER_LIMIT);
-    if (type === "sangria" && limit > 0 && amount > limit) {
-      pendingSangria.current = (_managerId: string, managerPin?: string) => {
-        void doInsertMovement(type, amount, managerPin ?? null, key.uuid);
-      };
-      setManagerGateOpen(true);
-      return;
-    }
-
-    await doInsertMovement(type, amount, null, key.uuid);
+    // Item 1: sangria E suprimento sempre com PIN de gerente (antes só
+    // sangria acima do limite; a de R$ 30 passava só com motivo e sem
+    // autorizador registrado). O PIN é reapresentado à RPC, que
+    // verifica no servidor e grava o autorizador (migration nova).
+    pendingSangria.current = (managerId: string, managerPin?: string, managerName?: string) => {
+      void doInsertMovement(type, amount, managerPin ?? null, key.uuid, {
+        id: managerId,
+        name: managerName || "",
+      });
+    };
+    setManagerGateOpen(true);
   };
 
   const doInsertMovement = async (
@@ -981,6 +981,7 @@ const PdvPageTeste = () => {
     amount: number,
     managerPin: string | null,
     clientUuid: string,
+    authorizedBy?: { id: string; name: string } | null,
   ) => {
     if (!currentSession || !store?.id) return;
     setLoading(true);
@@ -991,7 +992,7 @@ const PdvPageTeste = () => {
       // por client_uuid + limite e PIN de gerente verificados no servidor.
       // recordMovement LANÇA quando o banco recusa: sem aceite, sem
       // confirmação, sem comprovante e sem fechar o modal.
-      await recordMovement(
+      const movement = await recordMovement(
         async (payload) => {
           const { data, error } = await supabase.rpc("pdv_record_movement" as any, { _payload: payload } as any);
           return { data, error };
@@ -1008,6 +1009,20 @@ const PdvPageTeste = () => {
           clientUuid,
         },
       );
+      // Item 2: evento com operador, autorizador, valor e motivo.
+      void logPdvAuditEvent({
+        storeId: store.id,
+        eventType: type,
+        operatorId: pdvOperator?.id ?? null,
+        operatorName: pdvOperator?.name ?? null,
+        authorizedById: authorizedBy?.id ?? null,
+        authorizedByName: authorizedBy?.name || null,
+        amount,
+        reason: movReason || null,
+        detail: fullDesc,
+        referenceId: movement.movementId,
+        sessionId: currentSession.id,
+      });
       queryClient.invalidateQueries({ queryKey: ["pdv-movements", currentSession.id] });
       toast.success(type === "sangria" ? `Sangria de ${formatBRL(amount)}` : `Suprimento de ${formatBRL(amount)}`);
       // Comprovante impresso — auditoria física ao lado do caixa.
@@ -1323,11 +1338,18 @@ const PdvPageTeste = () => {
           </div>
         </header>
         <div className="flex-1 overflow-y-auto">
-          {noSessionView === "estoque" ? (
-            <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
-          ) : (
-            <PdvFinanceiro storeId={store.id} storeName={store.name || ""} onPayClick={pdvAccess.source === "pdv_only" ? () => { setNoSessionView(null); setPlanNoSession(true); } : undefined} />
-          )}
+          <PdvManagerGate
+            storeId={store.id}
+            area={noSessionView === "estoque" ? "estoque" : "financeiro"}
+            title={noSessionView === "estoque" ? "Estoque" : "Financeiro"}
+            operator={pdvOperator}
+          >
+            {noSessionView === "estoque" ? (
+              <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
+            ) : (
+              <PdvFinanceiro storeId={store.id} storeName={store.name || ""} onPayClick={pdvAccess.source === "pdv_only" ? () => { setNoSessionView(null); setPlanNoSession(true); } : undefined} />
+            )}
+          </PdvManagerGate>
         </div>
       </div>
     ) : planNoSession && store?.id ? (
@@ -1343,7 +1365,9 @@ const PdvPageTeste = () => {
           </div>
         </header>
         <div className="flex-1 overflow-y-auto">
-          <StoreSubscription storeId={store.id} storeName={store.name || ""} />
+          <PdvManagerGate storeId={store.id} area="meu_plano" title="Meu Plano" operator={pdvOperator}>
+            <StoreSubscription storeId={store.id} storeName={store.name || ""} />
+          </PdvManagerGate>
         </div>
       </div>
     ) : reportsNoSession && store?.id ? (
@@ -1359,7 +1383,9 @@ const PdvPageTeste = () => {
           </div>
         </header>
         <div className="flex-1 overflow-y-auto">
-          <PdvRelatorios storeId={store.id} sessionId={selectedSessionId || undefined} />
+          <PdvManagerGate storeId={store.id} area="relatorios" title="Relatórios" operator={pdvOperator}>
+            <PdvRelatorios storeId={store.id} sessionId={selectedSessionId || undefined} />
+          </PdvManagerGate>
         </div>
       </div>
     ) : (
@@ -1574,6 +1600,8 @@ const PdvPageTeste = () => {
       onDiscountManagerPin={(pin) => { discountManagerPinRef.current = pin; }}
       isPdvOnlyStore={pdvAccess.source === "pdv_only"}
       operatorName={pdvOperator?.name || null}
+      currentOperator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
+      sessionId={currentSession?.id ?? null}
       mobileScroll={mobile}
     />
   );
@@ -1640,6 +1668,7 @@ const PdvPageTeste = () => {
         })()}
         trialIsLastDay={trialBannerState(storePlan) === "last_day"}
         operatorExpiresAt={pdvOperatorExpiresAt(pdvOperator)}
+        hideSensitive={hideSensitive}
       />
 
       <PdvTabs
@@ -1678,20 +1707,22 @@ const PdvPageTeste = () => {
       )}
 
       {/* ── TURNOS ANTERIORES ── */}
-      {tab === "turnos" && (
+      {tab === "turnos" && store?.id && (
         <div className="flex-1 overflow-y-auto p-3">
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Turnos anteriores</p>
-          {store?.id && (
+          {/* Item 1: turnos de outros operadores são área do gerente. */}
+          <PdvManagerGate storeId={store.id} area="turnos" title="Turnos" operator={pdvOperator}>
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Turnos anteriores</p>
             <PdvSessionsList
               storeId={store.id}
               onViewRelatorio={openSessionRelatorio}
             />
-          )}
+          </PdvManagerGate>
         </div>
       )}
 
-      {tab === "relatorios" && (
+      {tab === "relatorios" && store?.id && (
         <div className="flex-1 overflow-y-auto flex flex-col">
+          <PdvManagerGate storeId={store.id} area="relatorios" title="Relatórios" operator={pdvOperator}>
           {/* Breadcrumb quando vindo de um turno específico */}
           {selectedSessionId && (
             <div className="flex items-center gap-2 px-3 py-2 bg-card border-b border-border shrink-0">
@@ -1706,30 +1737,33 @@ const PdvPageTeste = () => {
               <span className="text-xs text-muted-foreground font-semibold">Relatório deste turno</span>
             </div>
           )}
-          {store?.id && (
-            <PdvRelatorios
-              storeId={store.id}
-              sessionId={selectedSessionId || undefined}
-            />
-          )}
+          <PdvRelatorios
+            storeId={store.id}
+            sessionId={selectedSessionId || undefined}
+          />
+          </PdvManagerGate>
         </div>
       )}
 
       {/* ── FINANCEIRO ── */}
       {tab === "financeiro" && store?.id && (
         <div className="flex-1 overflow-y-auto">
+          <PdvManagerGate storeId={store.id} area="financeiro" title="Financeiro" operator={pdvOperator}>
           <PdvFinanceiro
             storeId={store.id}
             storeName={store.name || ""}
             onPayClick={pdvAccess.source === "pdv_only" ? () => setTab("meu_plano") : undefined}
           />
+          </PdvManagerGate>
         </div>
       )}
 
       {/* ── ESTOQUE ── */}
       {tab === "estoque" && store?.id && (
         <div className="flex-1 overflow-y-auto">
-          <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
+          <PdvManagerGate storeId={store.id} area="estoque" title="Estoque" operator={pdvOperator}>
+            <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
+          </PdvManagerGate>
         </div>
       )}
 
@@ -1750,15 +1784,19 @@ const PdvPageTeste = () => {
       {/* ── MEU PLANO (PDV Only) ── */}
       {tab === "meu_plano" && store?.id && (
         <div className="flex-1 overflow-y-auto">
-          <PdvMigratePlanCard storeId={store.id} />
-          <StoreSubscription storeId={store.id} storeName={store.name || ""} />
+          <PdvManagerGate storeId={store.id} area="meu_plano" title="Meu Plano" operator={pdvOperator}>
+            <PdvMigratePlanCard storeId={store.id} />
+            <StoreSubscription storeId={store.id} storeName={store.name || ""} />
+          </PdvManagerGate>
         </div>
       )}
 
       {/* ── CONFIGURAÇÕES DA LOJA (PDV Only) ── */}
       {tab === "configuracoes" && store?.id && (
         <div className="flex-1 overflow-y-auto">
-          <PdvStoreSettingsPanel storeId={store.id} />
+          <PdvManagerGate storeId={store.id} area="configuracoes" title="Configurações" operator={pdvOperator}>
+            <PdvStoreSettingsPanel storeId={store.id} />
+          </PdvManagerGate>
         </div>
       )}
 
@@ -1779,6 +1817,7 @@ const PdvPageTeste = () => {
                   suprimentos={turnoSuprimentos}
                   saldoEsperado={saldoEsperado}
                   drawerEnabled={drawerEnabled}
+                  hideSensitive={hideSensitive}
                 />
                 {/* Busca rápida fixa no caixa (busca + código sem abrir a gaveta) */}
                 {checkoutStep === "cart" && !isApparel && (
@@ -1786,7 +1825,7 @@ const PdvPageTeste = () => {
                     products={products}
                     getQty={getQty}
                     addItem={addItem}
-                    decItem={decItem}
+                    decItem={decItemGated}
                     stockMap={stockMap}
                   />
                 )}
@@ -1869,6 +1908,7 @@ const PdvPageTeste = () => {
                         vendasTotal={turnoVendido}
                         vendasCount={turnoVendasCount}
                         ticketMedio={ticketMedio}
+                        hideSensitive={hideSensitive}
                       />
                       {isApparel ? (
                         <ApparelCatalogGrid
@@ -1882,7 +1922,7 @@ const PdvPageTeste = () => {
                           search={search} setSearch={setSearch}
                           sections={sections} activeSection={activeSection} setActiveSection={setActiveSection}
                           grouped={grouped} prodLoading={prodLoading}
-                          getQty={getQty} addItem={addItem} decItem={decItem}
+                          getQty={getQty} addItem={addItem} decItem={decItemGated}
                           searchInputRef={searchInputRef}
                           hideSectionTabs
                           allProducts={products}
@@ -1951,7 +1991,7 @@ const PdvPageTeste = () => {
                       search={search} setSearch={setSearch}
                       sections={sections} activeSection={activeSection} setActiveSection={setActiveSection}
                       grouped={grouped} prodLoading={prodLoading}
-                      getQty={getQty} addItem={addItem} decItem={decItem}
+                      getQty={getQty} addItem={addItem} decItem={decItemGated}
                       searchInputRef={searchInputRef}
                       allProducts={products}
                     stockMap={stockMap}
@@ -1964,6 +2004,7 @@ const PdvPageTeste = () => {
                             vendasTotal={turnoVendido}
                             vendasCount={turnoVendasCount}
                             ticketMedio={ticketMedio}
+                            hideSensitive={hideSensitive}
                           />
                           {isSnackBar && (
                             <SnackBarCombosBar storeId={store?.id} addItem={addItem} />
@@ -2086,6 +2127,7 @@ const PdvPageTeste = () => {
       {/* ── MODAL VENDA POR PESO ── */}
       <PdvWeightDialog
         product={weightProduct}
+        stock={weightProduct ? stockMap?.get(weightProduct.id) : null}
         open={!!weightProduct}
         onClose={() => setWeightProduct(null)}
         onAdd={handleModalAdd}
@@ -2170,7 +2212,7 @@ const PdvPageTeste = () => {
         />
       )}
 
-      {/* Fase 2 item 8 — autorização de gerente para sangria acima do limite. */}
+      {/* Item 1 — autorização de gerente para sangria/suprimento (sempre). */}
       {managerGateOpen && store?.id && (
         <PdvOperatorLoginDialog
           open
@@ -2182,7 +2224,7 @@ const PdvPageTeste = () => {
             setManagerGateOpen(false);
             const fn = pendingSangria.current;
             pendingSangria.current = null;
-            if (fn) fn(mgr.id, pin);
+            if (fn) fn(mgr.id, pin, mgr.name);
           }}
         />
       )}
@@ -2195,8 +2237,21 @@ const PdvPageTeste = () => {
           requiredRole="gerente"
           title="Autorização de gerente"
           onClose={() => setClearGateOpen(false)}
-          onLogin={async () => {
+          onLogin={async (mgr) => {
             setClearGateOpen(false);
+            if (store?.id) {
+              void logPdvAuditEvent({
+                storeId: store.id,
+                eventType: "limpar_venda",
+                operatorId: pdvOperator?.id ?? null,
+                operatorName: pdvOperator?.name ?? null,
+                authorizedById: mgr.id,
+                authorizedByName: mgr.name,
+                amount: subtotal,
+                detail: `Venda com ${cart.length} item(ns) limpa (ESC)`,
+                sessionId: currentSession?.id ?? null,
+              });
+            }
             // F1 (2c): gesto ESC unificado com o botão — mesmo
             // auto-cancelamento da comanda vazia (N2) + snapshot + toast
             // "Venda limpa" com Desfazer. Vive SÓ neste gesto: o fechamento
@@ -2215,6 +2270,32 @@ const PdvPageTeste = () => {
         />
       )}
 
+      {/* Item 1 — "-" do catálogo/busca: mesma regra de remover item. */}
+      {pendingDec && store?.id && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={store.id}
+          requiredRole="gerente"
+          title="Autorização do gerente"
+          onClose={() => setPendingDec(null)}
+          onLogin={(mgr) => {
+            void logPdvAuditEvent({
+              storeId: store.id,
+              eventType: "remover_item",
+              operatorId: pdvOperator?.id ?? null,
+              operatorName: pdvOperator?.name ?? null,
+              authorizedById: mgr.id,
+              authorizedByName: mgr.name,
+              amount: pendingDec.price,
+              detail: `Quantidade diminuída pelo botão "-": ${pendingDec.name}`,
+              sessionId: currentSession?.id ?? null,
+            });
+            decItem(pendingDec.id);
+            setPendingDec(null);
+          }}
+        />
+      )}
+
       {showBarcodeScanner && (
         <BarcodeScanner
           onScan={(code) => {
@@ -2228,6 +2309,9 @@ const PdvPageTeste = () => {
         <PdvLinkBarcodeDialog
           code={pendingBarcode}
           products={products}
+          storeId={store?.id}
+          operatorId={pdvOperator?.id ?? null}
+          operatorName={pdvOperator?.name ?? null}
           onClose={() => setPendingBarcode(null)}
           onLinked={(product) => {
             setPendingBarcode(null);

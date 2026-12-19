@@ -13,6 +13,12 @@ interface Props {
   saldoEsperado: number;
   /** Fase 3 — mostra botão "Abrir gaveta" quando o lojista tem gaveta ESC/POS. */
   drawerEnabled?: boolean;
+  /**
+   * Item 1: operador comum não vê saldo esperado nem a fórmula da
+   * gaveta (anularia o fechamento cego). Mostra só que o caixa está
+   * aberto e quantas vendas houve.
+   */
+  hideSensitive?: boolean;
 }
 
 /**
@@ -22,7 +28,7 @@ interface Props {
  */
 export const PdvSessionCard = ({
   openingAmount, vendasTotal, vendasCount, dinheiro,
-  sangrias, suprimentos, saldoEsperado, drawerEnabled,
+  sangrias, suprimentos, saldoEsperado, drawerEnabled, hideSensitive,
 }: Props) => {
   const [open, setOpen] = useState(false);
   const [drawerBusy, setDrawerBusy] = useState(false);
@@ -42,10 +48,15 @@ export const PdvSessionCard = ({
       >
         <Wallet className="h-3.5 w-3.5 text-primary shrink-0" />
         <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Caixa</span>
-        <span className="ml-auto text-sm font-bold text-foreground pdv-mono">{formatBRL(saldoEsperado)}</span>
+        {!hideSensitive && <span className="ml-auto text-sm font-bold text-foreground pdv-mono">{formatBRL(saldoEsperado)}</span>}
         {open ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
       </button>
-      {open && (
+      {open && hideSensitive && (
+        <div className="px-3 pb-2 text-xs text-muted-foreground">
+          {vendasCount} venda(s) neste turno. Valores do caixa são área do gerente.
+        </div>
+      )}
+      {open && !hideSensitive && (
         <div className="px-3 pb-2 space-y-1 text-xs">
           <Row label="Troco inicial" value={openingAmount} />
           <Row label={`Vendas (${vendasCount})`} value={vendasTotal} positive />

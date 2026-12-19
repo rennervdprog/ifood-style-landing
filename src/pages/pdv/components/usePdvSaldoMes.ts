@@ -39,7 +39,11 @@ export function usePdvSaldoMes(storeId: string) {
         const v = Number(m.amount ?? 0);
         if (m.type === "sale") {
           const order = m.orders as { status?: string; order_source?: string } | null;
-          if (order?.status !== "finalizado" || order?.order_source !== "pdv") return;
+          // Item 5 (19/12): só venda cancelada fica fora. Sem pedido
+          // vinculado ou status diferente de "finalizado" não some do
+          // resultado (senão diverge do Recebido no mês/Relatórios).
+          if (order?.status === "cancelado") return;
+          if (order && order.order_source && order.order_source !== "pdv") return;
           vendas += v;
         } else if (m.type === "sangria") sangrias += v;
         else if (m.type === "suprimento") suprimentos += v;
