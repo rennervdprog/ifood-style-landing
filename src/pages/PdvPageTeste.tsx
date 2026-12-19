@@ -127,6 +127,7 @@ import PdvFinanceiro from "@/pages/pdv/components/PdvFinanceiro";
 import PdvMigratePlanCard from "@/pages/pdv/components/PdvMigratePlanCard";
 import PdvBillingAlert from "@/pages/pdv/components/PdvBillingAlert";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { setPdvSaleState } from "@/lib/pdvUpdateGate";
 
 // Detecta se está em tela mobile (< 768px)
 const useIsMobile = () => {
@@ -493,6 +494,19 @@ const PdvPageTeste = () => {
       store?.id ? `${store.id}:${currentSession?.id ?? "sem-turno"}` : null,
     );
   }, [store?.id, currentSession?.id, setCartScope]);
+
+  // Toast de atualização: publica caixa/carrinho para o versionWatcher.
+  // Com venda em andamento (caixa aberto + itens) o aviso espera; caixa
+  // fechado ou carrinho vazio, aparece no PDV (regra de 19/12/2026).
+  // Enquanto a sessão carrega, trata como caixa aberto para não avisar
+  // no meio de uma venda restaurada.
+  useEffect(() => {
+    setPdvSaleState({
+      cashOpen: !!currentSession || sessionLoading,
+      cartItemCount: cart.length,
+    });
+  }, [currentSession, sessionLoading, cart.length]);
+  useEffect(() => () => setPdvSaleState(null), []);
 
   // Item 12 (reaberto): cupom adiado de uma vida anterior da página
   // (ex.: reload entre concluir e sair da tela de sucesso) é impresso
