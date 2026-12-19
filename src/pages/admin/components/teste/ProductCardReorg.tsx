@@ -221,6 +221,16 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
       : undefined;
   const handleSave = () => {
     setAttempted(true);
+    // Foco no primeiro erro, na ordem do formulário.
+    const firstErrorId = !form.name.trim()
+      ? "product-name-teste"
+      : (!form.price || Number(form.price) <= 0) &&
+          !((form.metadata as any)?.sold_by_weight && Number((form.metadata as any)?.price_per_kg ?? 0) > 0)
+        ? "product-price-teste"
+        : null;
+    if (firstErrorId) {
+      requestAnimationFrame(() => document.getElementById(firstErrorId)?.focus());
+    }
     onSave(form);
   };
 
@@ -300,11 +310,12 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
   // Loja Somente PDV, produto novo: nasce "Somente PDV" ligado e com
   // controle de estoque ligado — aparece no caixa sem caçar switch.
   useEffect(() => {
-    if (initial || !isPdvOnlyStore) return;
+    if (!isPdvOnlyStore) return;
     setForm((p) => {
       const meta = (p.metadata || {}) as Record<string, any>;
-      if (meta.pdv_only !== undefined && meta.track_stock !== undefined) return p;
-      return { ...p, metadata: { ...meta, pdv_only: meta.pdv_only ?? true, track_stock: meta.track_stock ?? true } };
+      // Loja Somente PDV: canal travado no PDV, abrir e salvar não muda.
+      if (meta.pdv_only === true && (initial || meta.track_stock !== undefined)) return p;
+      return { ...p, metadata: { ...meta, pdv_only: true, track_stock: meta.track_stock ?? true } };
     });
   }, [initial, isPdvOnlyStore]);
 
@@ -385,7 +396,8 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
         />
         <p className="text-xs text-muted-foreground">Diferente do código de barras: é o código que a sua loja inventa. Também encontra o produto no caixa.</p>
       </div>
-      <div className="space-y-1.5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="space-y-1.5 min-w-0">
         <label htmlFor="product-price-teste" className="text-sm font-bold text-foreground">Preço</label>
         <div className={`flex items-center gap-1.5 bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border focus-within:border-primary ${priceError ? "border-destructive" : "border-border"}`}>
           <span className="text-muted-foreground font-bold">R$</span>
@@ -426,6 +438,7 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
         ) : (
           <p className="text-xs text-muted-foreground">Quanto você paga no produto. Com custo, os relatórios mostram o lucro. Não aparece pro cliente.</p>
         )}
+      </div>
       </div>
       {/* Unidade de venda */}
       <div className="space-y-1.5">
@@ -545,7 +558,13 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
         </div>
       </div>
       {categorySlot}
-      {/* Somente PDV (F1): aparece so no caixa, some da loja online e dos apps */}
+      {/* Onde aparece: loja Somente PDV não tem delivery — travado. */}
+      {isPdvOnlyStore ? (
+        <div className="bg-muted/50 rounded-lg p-3 space-y-1">
+          <p className="text-sm font-bold">Onde aparece: somente no PDV</p>
+          <p className="text-xs text-muted-foreground">Delivery não faz parte deste plano. O produto aparece só no caixa.</p>
+        </div>
+      ) : (
       <div className="bg-muted/50 rounded-lg p-3 space-y-2">
         <div className="flex items-center justify-between">
           <div>
@@ -566,6 +585,8 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
           </button>
         </div>
       </div>
+
+            )}
 
       {/* Tela 3, item 4: foto em DESTAQUE — primeiro bloco do formulário. */}
       <div className="rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-3 space-y-2">

@@ -17,6 +17,8 @@ interface SectionNavProps {
   onNewSection: () => void;
   totalProducts: number;
   unsectionedCount: number;
+  /** Somente PDV fala "Categoria"; delivery mantém "Seção". */
+  isPdvOnlyStore?: boolean;
 }
 
 export const SectionNav = ({
@@ -27,18 +29,21 @@ export const SectionNav = ({
   onNewSection,
   totalProducts,
   unsectionedCount,
+  isPdvOnlyStore = false,
 }: SectionNavProps) => {
+  const groupLabel = isPdvOnlyStore ? "Categorias" : "Seções";
+  const ungroupedLabel = isPdvOnlyStore ? "Sem categoria" : "Sem seção";
   const allItems: SectionNavItem[] = [
     { id: "all", name: "Todos os produtos", count: totalProducts },
     ...items,
-    ...(unsectionedCount > 0 ? [{ id: "none" as const, name: "Sem seção", count: unsectionedCount }] : []),
+    ...(unsectionedCount > 0 ? [{ id: "none" as const, name: ungroupedLabel, count: unsectionedCount }] : []),
   ];
 
   const getIcon = (id: SectionScope) => (id === "all" ? Grid3x3 : id === "none" ? Package : Layers);
 
   return (
     <>
-      <nav className="-mx-2 overflow-x-auto border-b border-border px-2 pb-3 lg:hidden" aria-label="Seções">
+      <nav className="-mx-2 overflow-x-auto border-b border-border px-2 pb-3 lg:hidden" aria-label={groupLabel}>
         <div className="flex min-w-max items-center gap-1.5">
           {allItems.map((item) => {
             const Icon = getIcon(item.id);
@@ -63,10 +68,10 @@ export const SectionNav = ({
         </div>
       </nav>
 
-      <aside className="sticky top-4 hidden w-56 shrink-0 self-start border-r border-border pr-4 lg:block" aria-label="Seções">
+      <aside className="sticky top-4 hidden w-56 shrink-0 self-start border-r border-border pr-4 lg:block" aria-label={groupLabel}>
         <div className="mb-2 flex items-center justify-between px-2 py-2">
-          <h3 className="text-sm font-black text-foreground">Seções</h3>
-          <button onClick={onManage} className="inline-flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground" title="Gerenciar seções">
+          <h3 className="text-sm font-black text-foreground">{groupLabel}</h3>
+          <button onClick={onManage} className="inline-flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground" title={isPdvOnlyStore ? "Gerenciar categorias" : "Gerenciar seções"}>
             <Settings2 className="h-4 w-4" />
           </button>
         </div>
@@ -91,7 +96,7 @@ export const SectionNav = ({
           })}
         </div>
         <button onClick={onNewSection} className="mt-4 inline-flex items-center gap-2 px-2 py-2 text-sm font-black text-primary hover:bg-primary/5">
-          <Plus className="h-4 w-4" /> Nova seção
+          <Plus className="h-4 w-4" /> {isPdvOnlyStore ? "Nova categoria" : "Nova seção"}
         </button>
       </aside>
     </>

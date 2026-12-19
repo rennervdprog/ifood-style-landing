@@ -218,7 +218,7 @@ export const ProductSheetTeste = ({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-lg overflow-y-auto p-0"
+        className="w-full sm:max-w-2xl overflow-y-auto p-0"
       >
         <SheetHeader className="sticky top-0 z-20 bg-background border-b border-border px-3 py-3 flex-row items-center gap-2 space-y-0">
           <SheetClose className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg hover:bg-muted text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
@@ -290,7 +290,7 @@ export const ProductSheetTeste = ({
         </div>
 
         {/* Rodapé fixo: Salvar sempre visível, sem precisar rolar o form. */}
-        <div className="sticky bottom-0 z-20 bg-background border-t border-border px-5 py-3 flex gap-2">
+        <div className="sticky bottom-0 z-20 bg-background border-t border-border px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex gap-2">
           <button
             type="button"
             onClick={() => onOpenChange(false)}
