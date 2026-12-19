@@ -11,6 +11,7 @@ import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./
 import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { formatKg, stockAvailableKg, stockQtyNeeded } from "@/lib/pdvPesoEstoque";
 
 /** Timeout de rede para a RPC (Fase 3). */
 const RPC_TIMEOUT_MS = 1500;
@@ -189,35 +190,40 @@ export function usePdvCheckout() {
           .in("product_id", productIds);
         const stockMap = new Map<string, any>((stocks || []).map((s: any) => [s.product_id, s]));
         const recipeSet = new Set<string>((recipes || []).map((r: any) => r.product_id));
-        const requiredByProduct = new Map<string, { qty: number; name: string }>();
+        const requiredByProduct = new Map<string, { qty: number; name: string; weightGrams: number }>();
         for (const item of stockCheckItems) {
           const s = stockMap.get(item.id);
           const grams = Number((item.metadata as any)?.weight_grams) || 0;
-          let needed = Math.abs(item.quantity);
-          if (grams > 0) {
-            // Espelho exato de stock_effective_sale_qty (Bloco 3 A5: a
-            // pesagem é por unidade — gramas x quantidade): ficha → kg;
-            // estoque em kg → gramas/1000; qualquer outra unidade (ou
-            // ausente) → gramas sem conversão.
-            const totalGrams = grams * Math.abs(item.quantity);
-            if (recipeSet.has(item.id)) {
-              needed = totalGrams / 1000;
-            } else if (s?.unit === "kg") {
-              needed = totalGrams / 1000;
-            } else {
-              needed = totalGrams;
-            }
-          }
+          // Espelho de stock_effective_sale_qty (item 3, 19/12): item
+          // pesado baixa em kg salvo estoque explicitamente em gramas.
+          // Antes, unit "un"/ausente comparava 750 g contra 12,5 kg e
+          // recusava a venda como estoque insuficiente.
+          const needed = stockQtyNeeded({
+            quantity: item.quantity,
+            weightGrams: grams,
+            stockUnit: s?.unit,
+            hasRecipe: recipeSet.has(item.id),
+          });
           const prev = requiredByProduct.get(item.id);
           requiredByProduct.set(item.id, {
             qty: (prev?.qty ?? 0) + needed,
             name: item.name,
+            weightGrams: (prev?.weightGrams ?? 0) + grams * Math.abs(item.quantity),
           });
         }
         for (const [productId, req] of requiredByProduct) {
           const s = stockMap.get(productId);
           if (s && s.track_stock && Number(s.quantity) < req.qty) {
-            toast.error(`Estoque insuficiente: ${req.name} (tem ${s.quantity})`);
+            const isWeight = req.weightGrams > 0;
+            const tem = isWeight
+              ? formatKg(stockAvailableKg(s) ?? Number(s.quantity))
+              : `${s.quantity} un`;
+            const quer = isWeight
+              ? formatKg((s?.unit || "").toLowerCase() === "g" ? req.qty / 1000 : req.qty)
+              : `${req.qty} un`;
+            toast.error(
+              `Estoque insuficiente: ${req.name} — tem ${tem}, a venda pede ${quer}.`,
+            );
             return;
           }
         }

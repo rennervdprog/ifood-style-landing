@@ -3,6 +3,8 @@ import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/pages/pdv/types";
+import { findProductByScan, matchesProductSearch, productInternalCode } from "@/lib/barcode";
+import { formatStockLabel, isLowStock as isLowStockPeso } from "@/lib/pdvPesoEstoque";
 
 interface Props {
   /** Lista bruta de produtos (a mesma do catálogo e do leitor de código). */
@@ -30,13 +32,11 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        (p.pdv_short_code || "").toLowerCase().includes(q),
-    );
+    if (!query.trim()) return [];
+    // Item 4 (19/12): igual Produtos/Estoque — nome, EAN, código
+    // interno (com/sem hífen, exato e parcial) e cód. curto. Antes a
+    // busca rápida só olhava nome e código curto.
+    return products.filter((p) => matchesProductSearch(p, query));
   }, [products, query]);
 
   // Fecha a lista ao clicar fora do componente.
@@ -71,13 +71,11 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
     addItem(p);
   };
 
-  /** Idêntico ao campo "# Cód" do catálogo: match exato do código curto. */
+  /** Idêntico ao campo "# Cód" do catálogo: EAN, código interno ou curto. */
   const submitCode = () => {
     const c = code.trim();
     if (!c) return;
-    const found = products.find(
-      (p) => (p.pdv_short_code || "").toLowerCase() === c.toLowerCase(),
-    );
+    const found = findProductByScan(products, c);
     if (found) {
       const stock = stockMap?.get(found.id);
       if (stock?.track_stock === true && Number(stock.quantity) <= 0) {
@@ -111,12 +109,12 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
           <div className="relative shrink-0">
             <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
-              type="text" inputMode="numeric" placeholder="Cód"
+              type="text" placeholder="Cód"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") submitCode(); }}
               className="w-20 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-              title="Código curto do produto (Enter pra adicionar)"
+              title="Código de barras, código interno ou cód. curto (Enter pra adicionar)"
             />
           </div>
           <div className="relative flex-1">
@@ -166,8 +164,8 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                 const hasStockControl = stock?.track_stock === true;
                 const stockQty = hasStockControl ? Number(stock.quantity) : null;
                 const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
-                const isLowStock = hasStockControl && stockQty !== null && stockQty > 0 && stockQty <= 5;
-                const priceStr = formatBRL(Number(p.price));
+                const isLowStock = isLowStockPeso(p, stock);
+                const priceStr = p.sold_by_weight ? `${formatBRL(Number(p.price_per_kg ?? p.price))}/kg` : formatBRL(Number(p.price));
                 return (
                   <div
                     key={p.id}
@@ -183,14 +181,14 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                         {priceStr}
                         {hasStockControl && (
                           <span className="font-medium text-muted-foreground">
-                            {" "}· {isOutOfStock ? "esgotado" : `${stockQty} un`}
+                            {" "}· {formatStockLabel(p, stock)}
                           </span>
                         )}
                         {isLowStock && <span className="font-bold text-primary"> · baixo!</span>}
                       </p>
-                      {p.pdv_short_code && (
+                      {(productInternalCode(p) || p.pdv_short_code) && (
                         <p className="text-xs text-muted-foreground font-semibold tracking-[0.04em] uppercase pdv-mono">
-                          CÓD · {p.pdv_short_code}
+                          CÓD · {productInternalCode(p) || p.pdv_short_code}
                         </p>
                       )}
                     </div>

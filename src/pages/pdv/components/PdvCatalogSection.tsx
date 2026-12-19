@@ -3,6 +3,7 @@ import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
 import { useState, type RefObject, type ReactNode } from "react";
 import { findProductByScan } from "@/lib/barcode";
+import { formatStockLabel, isLowStock as isLowStockPeso } from "@/lib/pdvPesoEstoque";
 import type { Product, MenuSection } from "@/pages/pdv/types";
 import { ProductViewToggle } from "@/components/ProductViewToggle";
 import { useProductViewMode } from "@/lib/productViewMode";
@@ -51,7 +52,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
   const hasStockControl = stock?.track_stock === true;
   const stockQty = hasStockControl ? Number(stock.quantity) : null;
   const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
-  const isLowStock = hasStockControl && stockQty !== null && stockQty > 0 && stockQty <= 5;
+  const isLowStock = isLowStockPeso(product, stock);
 
   const handleAdd = () => {
     if (isOutOfStock) {
@@ -75,10 +76,10 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
     setTimeout(() => setJustAdded(false), JUST_ADDED_HIGHLIGHT_MS);
   };
 
-  const priceStr = formatBRL(Number(product.price));
-  const stockStr = hasStockControl
-    ? isOutOfStock ? "esgotado" : `${stockQty} un`
-    : "";
+  const priceStr = product.sold_by_weight
+    ? `${formatBRL(Number(product.price_per_kg ?? product.price))}/kg`
+    : formatBRL(Number(product.price));
+  const stockStr = hasStockControl ? formatStockLabel(product, stock) : "";
 
   return (
     <div
@@ -148,7 +149,7 @@ export const PdvProductRow = ({ product, qty, stock, addItem, decItem }: Product
   const hasStockControl = stock?.track_stock === true;
   const stockQty = hasStockControl ? Number(stock.quantity) : null;
   const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
-  const isLowStock = hasStockControl && stockQty !== null && stockQty > 0 && stockQty <= 5;
+  const isLowStock = isLowStockPeso(product, stock);
   const handleAdd = () => {
     if (isOutOfStock) { toast.error(`${product.name} está esgotado`); return; }
     if (hasStockControl && stockQty !== null && !product.sold_by_weight && qty >= stockQty) {
@@ -167,11 +168,11 @@ export const PdvProductRow = ({ product, qty, stock, addItem, decItem }: Product
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold text-foreground">{product.name}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {hasStockControl ? (isOutOfStock ? "Esgotado" : `Estoque: ${stockQty}${isLowStock ? " · baixo!" : ""}`) : ""}
+            {hasStockControl ? (isOutOfStock ? "Esgotado" : `Estoque: ${formatStockLabel(product, stock)}${isLowStock ? " · baixo!" : ""}`) : ""}
             {product.pdv_short_code ? `${hasStockControl ? " · " : ""}CÓD ${product.pdv_short_code}` : ""}
           </span>
         </span>
-        <span className={`shrink-0 text-sm font-extrabold ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>{formatBRL(Number(product.price))}</span>
+        <span className={`shrink-0 text-sm font-extrabold ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>{product.sold_by_weight ? `${formatBRL(Number(product.price_per_kg ?? product.price))}/kg` : formatBRL(Number(product.price))}</span>
       </button>
       {qty > 0 && (
         <span className="flex shrink-0 items-center gap-1.5">
@@ -230,7 +231,7 @@ export const PdvCatalogSection = ({
         <div className="relative shrink-0 min-w-0">
           <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
-            type="text" inputMode="numeric" placeholder="Código"
+            type="text" placeholder="Código"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submitCode(); }}

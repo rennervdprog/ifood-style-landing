@@ -9,11 +9,17 @@ import {
   normalizeBarcode,
 } from "@/lib/barcode";
 import type { Product } from "@/pages/pdv/types";
+import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 
 interface Props {
   /** Código bipado/lido que não casou com nenhum produto. */
   code: string;
   products: Product[];
+  /** Loja atual — sem ela não há como pedir PIN de gerente e o vínculo é barrado. */
+  storeId?: string | null;
+  /** Operador comum logado (auditoria: quem pediu o vínculo). */
+  operatorId?: string | null;
+  operatorName?: string | null;
   onClose: () => void;
   /** Chamado após vincular: o pai adiciona o produto à venda. */
   onLinked: (product: Product) => void;
@@ -21,12 +27,20 @@ interface Props {
 
 /**
  * Código bipado sem dono: oferece vincular a um produto existente em vez
- * de só avisar "não encontrado". Grava products.barcode; se a migration
- * ainda não foi aplicada no banco vivo, avisa sem quebrar a venda.
+ * de só avisar "não encontrado".
+ *
+ * Item 4 (19/12/2026): vincular/trocar código é ação sensível — pede
+ * PIN do gerente ANTES de gravar (operador comum não troca EAN em
+ * silêncio) e registra auditoria. A gravação vai pela RPC
+ * `pdv_link_product_barcode` (reverifica o PIN no servidor e grava o
+ * evento); enquanto a migration não for aplicada, o fallback é o
+ * update direto DEPOIS do gate de PIN já validado no servidor, com
+ * tentativa de registro em `pdv_audit_events`.
  */
-export const PdvLinkBarcodeDialog = ({ code, products, onClose, onLinked }: Props) => {
+export const PdvLinkBarcodeDialog = ({ code, products, storeId, operatorId, operatorName, onClose, onLinked }: Props) => {
   const [query, setQuery] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [pendingProduct, setPendingProduct] = useState<Product | null>(null);
   const normalized = normalizeBarcode(code);
 
   const results = useMemo(() => {
@@ -37,30 +51,100 @@ export const PdvLinkBarcodeDialog = ({ code, products, onClose, onLinked }: Prop
     return list.slice(0, 30);
   }, [products, query]);
 
-  const link = async (product: Product) => {
+  /** Clique em "Vincular": valida o EAN e pede PIN do gerente antes de gravar. */
+  const requestLink = (product: Product) => {
     if (!isValidBarcode(normalized) || !normalized) {
       toast.error("Esse código não é um EAN válido (só números, 8 a 14 dígitos).");
       return;
     }
-    setSavingId(product.id);
-    const { error } = await (supabase.from("products") as any)
-      .update({ barcode: normalized })
-      .eq("id", product.id);
-    setSavingId(null);
-    if (error) {
-      if (isMissingBarcodeColumnError(error)) {
-        toast.error(
-          "Código de barras ainda não liberado no banco. Cadastre o código no painel quando liberar.",
-        );
-      } else if (isDuplicateBarcodeError(error)) {
-        toast.error("Esse código já está vinculado a outro produto desta loja.");
-      } else {
-        toast.error("Não deu para vincular o código. Tente de novo.");
-      }
+    if (!storeId) {
+      toast.error("Vincular código pede PIN do gerente — abra o caixa da loja para continuar.");
       return;
     }
-    toast.success(`Código vinculado a ${product.name}`);
-    onLinked({ ...product, barcode: normalized });
+    setPendingProduct(product);
+  };
+
+  const link = async (product: Product, manager: { id: string; name: string }, managerPin?: string) => {
+    setSavingId(product.id);
+    const previousBarcode = product.barcode || null;
+    try {
+      // Rota principal: RPC reverifica o PIN no servidor, troca o
+      // barcode e grava o evento de auditoria na mesma transação.
+      const { data, error } = await (supabase as any).rpc("pdv_link_product_barcode", {
+        _store_id: storeId,
+        _product_id: product.id,
+        _barcode: normalized,
+        _manager_pin: managerPin ?? null,
+        _operator_id: operatorId ?? null,
+      });
+      if (!error) {
+        const r = data as any;
+        if (r && r.ok === false) {
+          toast.error(
+            r.error === "barcode_duplicate"
+              ? "Esse código já está vinculado a outro produto desta loja."
+              : r.error === "not_manager" || r.error === "pin_mismatch"
+                ? "PIN não pertence a um gerente — código não vinculado."
+                : "Não deu para vincular o código. Tente de novo.",
+          );
+          return;
+        }
+        toast.success(`Código vinculado a ${product.name}`);
+        onLinked({ ...product, barcode: normalized });
+        return;
+      }
+      const missingRpc =
+        error.code === "PGRST202" ||
+        /pdv_link_product_barcode/i.test(error.message || "");
+      if (!missingRpc) throw error;
+
+      // Fallback (migration ainda não aplicada): o PIN do gerente já
+      // foi validado no servidor pelo gate; grava direto e tenta
+      // registrar a auditoria se a tabela já existir.
+      const { error: updError } = await (supabase.from("products") as any)
+        .update({ barcode: normalized })
+        .eq("id", product.id)
+        .eq("store_id", storeId);
+      if (updError) {
+        if (isMissingBarcodeColumnError(updError)) {
+          toast.error(
+            "Código de barras ainda não liberado no banco. Cadastre o código no painel quando liberar.",
+          );
+        } else if (isDuplicateBarcodeError(updError)) {
+          toast.error("Esse código já está vinculado a outro produto desta loja.");
+        } else {
+          toast.error("Não deu para vincular o código. Tente de novo.");
+        }
+        return;
+      }
+      await (supabase.from("pdv_audit_events" as any) as any)
+        .insert({
+          store_id: storeId,
+          event_type: previousBarcode ? "barcode_change" : "barcode_link",
+          operator_id: operatorId ?? null,
+          operator_name: operatorName ?? null,
+          authorized_by_operator_id: manager.id,
+          authorized_by_name: manager.name,
+          detail: previousBarcode
+            ? `Código de ${product.name} trocado de ${previousBarcode} para ${normalized}`
+            : `Código ${normalized} vinculado a ${product.name}`,
+          reference_id: product.id,
+          metadata: {
+            product_id: product.id,
+            product_name: product.name,
+            previous_barcode: previousBarcode,
+            barcode: normalized,
+          },
+        })
+        .then(() => undefined, () => undefined);
+      toast.success(`Código vinculado a ${product.name}`);
+      onLinked({ ...product, barcode: normalized });
+    } catch {
+      toast.error("Não deu para vincular o código. Tente de novo.");
+    } finally {
+      setSavingId(null);
+      setPendingProduct(null);
+    }
   };
 
   return (
@@ -107,14 +191,14 @@ export const PdvLinkBarcodeDialog = ({ code, products, onClose, onLinked }: Prop
               key={p.id}
               type="button"
               disabled={savingId !== null}
-              onClick={() => link(p)}
+              onClick={() => requestLink(p)}
               className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-muted disabled:opacity-50"
             >
               <span className="min-w-0">
                 <span className="block truncate text-sm font-bold">{p.name}</span>
                 {p.barcode && (
                   <span className="block text-xs text-muted-foreground">
-                    Já tem o código {p.barcode} — vincular troca
+                    Já tem o código {p.barcode} — vincular troca (pede PIN do gerente)
                   </span>
                 )}
               </span>
@@ -139,6 +223,16 @@ export const PdvLinkBarcodeDialog = ({ code, products, onClose, onLinked }: Prop
           Agora não
         </button>
       </div>
+      {pendingProduct && storeId && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={storeId}
+          requiredRole="gerente"
+          title="Autorização de gerente"
+          onClose={() => setPendingProduct(null)}
+          onLogin={(mgr, pin) => void link(pendingProduct, mgr, pin)}
+        />
+      )}
     </div>
   );
 };
