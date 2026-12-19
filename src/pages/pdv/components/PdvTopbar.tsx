@@ -76,8 +76,19 @@ export const PdvTopbar = ({
               <Menu className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel>{storeName || "Menu"}</DropdownMenuLabel>
+          <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+            {/* Telas menores (pedido do Renner 19/12 17:44): nome da loja
+                e operador moram no menu, legiveis e sem truncar letra a
+                letra; a topbar mobile fica so com as acoes essenciais. */}
+            <DropdownMenuLabel className="whitespace-normal">
+              <span className="block text-sm font-bold text-foreground">{storeName || "Menu"}</span>
+              {operatorName && (
+                <span className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  Operador: {operatorName}
+                </span>
+              )}
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
@@ -120,11 +131,13 @@ export const PdvTopbar = ({
       )}
       <div className="w-px h-5 bg-border hidden sm:block" />
       <Monitor className="h-4 w-4 text-primary shrink-0 hidden sm:block" />
-      <div className="flex-1 min-w-[7.5rem]">
+      {/* Mobile Somente PDV: loja/operador no menu (acima); bloco so no
+          sm+. Loja delivery nao tem menu hamburguer, entao mantem o
+          bloco truncado tambem no mobile. */}
+      <div className={`${isPdvOnly ? "hidden sm:block" : ""} flex-1 min-w-[7.5rem]`}>
         <span className="block text-xs font-bold text-foreground truncate">{storeName}</span>
-        {/* Item 6: quem esta operando aparece durante a venda tambem no
-            mobile. Nome longo trunca com reticencias (nunca quebra letra
-            a letra nem vaza da topbar); nome inteiro no title. */}
+        {/* Item 6 (loja delivery, sem menu): operador no mobile truncado
+            com reticencias, nome inteiro no title. */}
         {operatorName && (
           <span
             title={`Operador: ${operatorName}`}

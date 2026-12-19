@@ -57,7 +57,13 @@ describe("Item 6 — offline/UI", () => {
     expect(cart).not.toContain("break-words");
     expect(cart).toContain("truncate min-w-0");
     // Sugestao do Renner: mobile com Fechar caixa e Sair no menu, topbar
-    // livre para Online/Suprimento/Sangria/operador; PC mantem os botoes.
+    // livre para Online/Suprimento/Sangria/Trial; PC mantem os botoes.
+    // Pedido 19/12 17:44: nome da loja e operador tambem no menu nas
+    // telas menores (bloco hidden sm:block no Somente PDV), legiveis no
+    // cabecalho do menu; delivery sem menu mantem o bloco truncado.
+    expect(topbar).toContain('isPdvOnly ? "hidden sm:block" : ""');
+    expect(topbar).toContain("whitespace-normal");
+    expect(topbar).toContain("max-w-[calc(100vw-2rem)]");
     expect(topbar).toContain('className="sm:hidden"');
     expect(topbar).toContain("Fechar caixa");
     expect(topbar).toContain('isPdvOnly ? "hidden sm:flex" : "flex"');
