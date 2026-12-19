@@ -17,7 +17,10 @@
  * O aviso é persistente (não some sozinho) em todo o site. Em rotas
  * críticas (checkout, carrinho, PDV público, motoboy em rota) ele fica
  * guardado e só aparece ao sair da rota, para não atrapalhar
- * venda/atendimento.
+ * venda/atendimento. No PDV de balcão (/admin/pdv) a regra é por estado,
+ * não por rota (19/12/2026): só guarda com venda em andamento — caixa
+ * aberto e carrinho com itens. Caixa fechado ou carrinho vazio, aparece
+ * na hora (ver pdvUpdateGate).
  *
  * Não roda em: dev, preview Lovable, iframe.
  */
@@ -25,21 +28,12 @@ import { BUILD_ID } from "@/lib/buildInfo";
 import { applyServiceWorkerUpdate, ensureUpdateReady } from "@/lib/registerPWA";
 import { Capacitor } from "@capacitor/core";
 import { toast } from "sonner";
+import {
+  PDV_SALE_STATE_EVENT,
+  shouldHoldUpdateToast,
+} from "@/lib/pdvUpdateGate";
 
 const POLL_MS = 60_000;
-// Rotas em que o aviso fica GUARDADO até sair da rota (não interromper
-// venda/atendimento em andamento). O painel do lojista NÃO está aqui:
-// o toast não interrompe nada — o reload só acontece no toque em
-// "Atualizar".
-const CRITICAL_ROUTES = [
-  /^\/checkout/,
-  /^\/cart/,
-  // PDV de verdade: nunca mostrar no meio da venda; aparece ao sair.
-  /^\/(admin|admin-teste)\/pdv/,
-  /^\/pdv/,
-  /^\/motoboy/,
-  /^\/driver/,
-];
 
 function isBlockedContext(): boolean {
   if (!import.meta.env.PROD) return true;
@@ -56,9 +50,10 @@ function isBlockedContext(): boolean {
   return false;
 }
 
-function isOnCriticalRoute(): boolean {
-  const p = window.location.pathname;
-  return CRITICAL_ROUTES.some((re) => re.test(p));
+// Guardado = não mostrar agora. Nas rotas críticas, até sair da rota;
+// no PDV, só enquanto houver venda em andamento (pdvUpdateGate).
+function shouldHoldToast(): boolean {
+  return shouldHoldUpdateToast(window.location.pathname);
 }
 
 let started = false;
@@ -172,8 +167,8 @@ async function tick() {
   const remote = await fetchRemoteBuildId();
   if (!remote || remote === BUILD_ID) return;
 
-  // Nas rotas críticas: guarda pra avisar quando sair da rota.
-  if (isOnCriticalRoute()) {
+  // Rota crítica ou venda em andamento no PDV: guarda pra avisar depois.
+  if (shouldHoldToast()) {
     pendingBuildId = remote;
     return;
   }
@@ -197,14 +192,17 @@ export function initVersionWatcher() {
   });
   window.addEventListener("online", tick);
 
-  // Se saiu de rota crítica e há update pendente, prepara e avisa
-  window.addEventListener("popstate", () => {
-    if (pendingBuildId && !isOnCriticalRoute()) {
+  // Se saiu de rota crítica (ou a venda do PDV terminou: carrinho
+  // esvaziou/caixa fechou) e há update pendente, prepara e avisa.
+  const flushPending = () => {
+    if (pendingBuildId && !shouldHoldToast()) {
       const id = pendingBuildId;
       pendingBuildId = null;
       void prepareAndPrompt(id);
     }
-  });
+  };
+  window.addEventListener("popstate", flushPending);
+  window.addEventListener(PDV_SALE_STATE_EVENT, flushPending);
 
   console.info(`[VersionWatcher] ✅ Started (buildId=${BUILD_ID})`);
 }
