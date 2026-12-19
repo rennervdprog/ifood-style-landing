@@ -120,7 +120,7 @@ export const PdvLinkBarcodeDialog = ({ code, products, storeId, operatorId, oper
       await (supabase.from("pdv_audit_events" as any) as any)
         .insert({
           store_id: storeId,
-          kind: previousBarcode ? "barcode_change" : "barcode_link",
+          event_type: previousBarcode ? "barcode_change" : "barcode_link",
           operator_id: operatorId ?? null,
           operator_name: operatorName ?? null,
           authorized_by_operator_id: manager.id,
@@ -128,6 +128,7 @@ export const PdvLinkBarcodeDialog = ({ code, products, storeId, operatorId, oper
           detail: previousBarcode
             ? `Código de ${product.name} trocado de ${previousBarcode} para ${normalized}`
             : `Código ${normalized} vinculado a ${product.name}`,
+          reference_id: product.id,
           metadata: {
             product_id: product.id,
             product_name: product.name,
