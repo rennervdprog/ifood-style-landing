@@ -118,8 +118,8 @@ export const PdvNowCard = ({ sessionId, vendasTotal, vendasCount, ticketMedio }:
 };
 
 const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div className="bg-card border border-border rounded-md px-2 py-1.5">
-    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
-    <div className="text-sm font-black pdv-mono text-foreground truncate">{value}</div>
+  <div className="min-w-0 overflow-hidden bg-card border border-border rounded-md px-2 py-1.5">
+    <div className="text-[10px] leading-tight font-bold uppercase tracking-normal text-muted-foreground break-words sm:text-xs sm:tracking-wider">{label}</div>
+    <div className="text-[13px] leading-tight font-black pdv-mono text-foreground truncate sm:text-sm">{value}</div>
   </div>
 );

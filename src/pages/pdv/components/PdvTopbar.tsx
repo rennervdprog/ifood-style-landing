@@ -33,13 +33,16 @@ interface Props {
   /** Quando fornecido (PDV Only), o item "Configurações" do menu abre a aba interna
    *  de configurações da loja em vez de navegar para /perfil (página do cliente). */
   onOpenConfiguracoes?: () => void;
+  /** Selo discreto do trial (19/12): dias restantes da mesma regra do Meu Plano. */
+  trialDaysLeft?: number | null;
+  trialIsLastDay?: boolean;
 }
 
 export const PdvTopbar = ({
   storeName, operatorName, turnoVendasCount, turnoVendido, ticketMedio,
   loading, onShowShortcuts, onSuprimento, onSangria, onFechar,
   outboxCount = 0, outboxFlushing = false, onSyncOutbox, isPdvOnly = false,
-  onOpenMeuPlano, onOpenConfiguracoes,
+  onOpenMeuPlano, onOpenConfiguracoes, trialDaysLeft, trialIsLastDay = false,
 }: Props) => {
   const navigate = useNavigate();
   const initial = (operatorName || "").trim().charAt(0).toUpperCase() || "?";
@@ -110,6 +113,23 @@ export const PdvTopbar = ({
         </span>
       </div>
 
+      {trialDaysLeft != null && trialDaysLeft > 0 && (
+        <button
+          type="button"
+          onClick={onOpenMeuPlano}
+          title="Ver meu plano"
+          aria-label={`Trial, faltam ${trialDaysLeft} dias. Abrir Meu Plano`}
+          className={`shrink-0 rounded-full border px-2 py-1 text-[11px] font-bold leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            trialIsLastDay
+              ? "border-red-600 bg-red-600 text-white"
+              : trialDaysLeft <= 2
+                ? "border-yellow-500 bg-yellow-100 text-yellow-900"
+                : "border-border bg-muted text-muted-foreground"
+          }`}
+        >
+          Trial · {trialDaysLeft} {trialDaysLeft === 1 ? "dia" : "dias"}
+        </button>
+      )}
       <div className="flex items-center gap-1 shrink-0">
         <div
           title={online ? "Online — sincronizado" : "Offline — sem conexão"}

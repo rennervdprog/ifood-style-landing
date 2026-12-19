@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { useState, type RefObject, type ReactNode } from "react";
 import { findProductByScan } from "@/lib/barcode";
 import type { Product, MenuSection } from "@/pages/pdv/types";
+import { ProductViewToggle } from "@/components/ProductViewToggle";
+import { useProductViewMode } from "@/lib/productViewMode";
 
 /** Tempo que o destaque "adicionado" fica visível no card — Fase 4 item 4.8. */
 const JUST_ADDED_HIGHLIGHT_MS = 350;
@@ -32,6 +34,7 @@ interface Props {
   stockMap?: Map<string, any>;
   /** Código digitado/bipado sem produto: abre vincular/cadastrar. */
   onUnknownCode?: (code: string) => void;
+  storeId?: string | null;
 }
 
 interface ProductCardProps {
@@ -80,15 +83,19 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
   return (
     <div
       onClick={handleAdd}
-      className={`relative flex flex-col gap-2 p-3 rounded-2xl border-2 min-h-36 bg-card cursor-pointer select-none transition-all duration-150 ${
+      className={`relative flex min-w-0 flex-col gap-2 p-3 rounded-2xl border-2 min-h-36 bg-card cursor-pointer select-none transition-all duration-150 ${
         justAdded
           ? "border-primary ring-2 ring-primary/25 scale-[0.97]"
           : "border-border"
       } ${isOutOfStock ? "opacity-50" : "active:scale-[0.97]"}`}>
       {/* Bloco neutro com a inicial (Y-01: sem gradiente, sem âmbar) */}
-      <div className="h-16 rounded-xl flex items-center justify-center bg-zinc-200 text-zinc-700 text-2xl font-extrabold shrink-0">
-        {product.name[0]?.toUpperCase()}
-      </div>
+      {(product as any).image_url ? (
+        <img src={(product as any).image_url} alt="" loading="lazy" className="h-16 w-full rounded-xl object-cover shrink-0" />
+      ) : (
+        <div className="h-16 rounded-xl flex items-center justify-center bg-zinc-200 text-zinc-700 text-2xl font-extrabold shrink-0" aria-hidden>
+          {product.name[0]?.toUpperCase()}
+        </div>
+      )}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold text-foreground leading-[1.3] line-clamp-2">{product.name}</p>
         <p className={`text-base font-extrabold mt-0.5 ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>
@@ -127,11 +134,53 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
   );
 };
 
+/** Linha compacta da venda (modo Lista): toque adiciona, igual ao card. */
+export const PdvProductRow = ({ product, qty, stock, addItem, decItem }: ProductCardProps) => {
+  const hasStockControl = stock?.track_stock === true;
+  const stockQty = hasStockControl ? Number(stock.quantity) : null;
+  const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
+  const isLowStock = hasStockControl && stockQty !== null && stockQty > 0 && stockQty <= 5;
+  const handleAdd = () => {
+    if (isOutOfStock) { toast.error(`${product.name} está esgotado`); return; }
+    if (hasStockControl && stockQty !== null && !product.sold_by_weight && qty >= stockQty) {
+      toast.warning(`Estoque máximo de ${product.name} já está no carrinho`); return;
+    }
+    addItem(product);
+  };
+  return (
+    <div className={`flex min-h-14 min-w-0 items-center gap-3 border-b border-border bg-card px-3 py-2 ${isOutOfStock ? "opacity-60" : ""}`}>
+      <button type="button" onClick={handleAdd} className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
+        {(product as any).image_url ? (
+          <img src={(product as any).image_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+        ) : (
+          <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200 text-sm font-extrabold text-zinc-700">{product.name[0]?.toUpperCase()}</span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold text-foreground">{product.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {hasStockControl ? (isOutOfStock ? "Esgotado" : `Estoque: ${stockQty}${isLowStock ? " · baixo!" : ""}`) : ""}
+            {product.pdv_short_code ? `${hasStockControl ? " · " : ""}CÓD ${product.pdv_short_code}` : ""}
+          </span>
+        </span>
+        <span className={`shrink-0 text-sm font-extrabold ${isOutOfStock ? "text-muted-foreground" : "text-primary"}`}>{formatBRL(Number(product.price))}</span>
+      </button>
+      {qty > 0 && (
+        <span className="flex shrink-0 items-center gap-1.5">
+          <button type="button" onClick={() => decItem(product.id)} aria-label="Remover um" className="flex h-9 w-9 items-center justify-center rounded-full bg-muted active:scale-90"><Minus className="h-4 w-4" /></button>
+          <span className="w-7 text-center text-sm font-extrabold tabular-nums">{qty}</span>
+          <button type="button" onClick={handleAdd} disabled={isOutOfStock} aria-label="Adicionar um" className="flex h-9 w-9 items-center justify-center rounded-full bg-primary active:scale-90 disabled:opacity-40"><Plus className="h-4 w-4 text-primary-foreground" strokeWidth={2.5} /></button>
+        </span>
+      )}
+    </div>
+  );
+};
+
 export const PdvCatalogSection = ({
   search, setSearch, sections, activeSection, setActiveSection,
   grouped, prodLoading, getQty, addItem, decItem, searchInputRef, topSlot,
-  scrollTopSlot, hideSectionTabs, allProducts, stockMap, onUnknownCode,
+  scrollTopSlot, hideSectionTabs, allProducts, stockMap, onUnknownCode, storeId,
 }: Props) => {
+  const [productView, setProductView] = useProductViewMode("venda", storeId);
   const [code, setCode] = useState("");
   const submitCode = () => {
     const c = code.trim();
@@ -202,6 +251,11 @@ export const PdvCatalogSection = ({
       </div>
     </div>
 
+    <div className="flex items-center justify-between gap-2 px-4 pb-2 shrink-0">
+      <span className="text-xs font-bold text-muted-foreground">Produtos</span>
+      <ProductViewToggle mode={productView} onChange={setProductView} />
+    </div>
+
     {/* Abas de seção */}
     {!hideSectionTabs && sections.length > 0 && !search && (
       <div className="flex gap-1.5 px-4 pb-2 overflow-x-auto no-scrollbar shrink-0">
@@ -240,7 +294,14 @@ export const PdvCatalogSection = ({
                 <div className="flex-1 h-px bg-border/50" />
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
+            {productView === "lista" ? (
+              <div className="overflow-hidden rounded-2xl border border-border">
+                {items.map((product) => (
+                  <PdvProductRow key={product.id} product={product} qty={getQty(product.id)} stock={stockMap?.get(product.id)} addItem={addItem} decItem={decItem} />
+                ))}
+              </div>
+            ) : (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {items.map((product) => (
                 <PdvProductCard
                   key={product.id}
@@ -252,6 +313,7 @@ export const PdvCatalogSection = ({
                 />
               ))}
             </div>
+            )}
           </div>
         ))
       )}

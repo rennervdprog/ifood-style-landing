@@ -799,8 +799,12 @@ const AuthPage = () => {
   };
 
   // Sem "signup": no cadastro o subtítulo muda a cada passo (SIGNUP_STEPS[].subtitle).
+  // Entrada de gestão (lojista/PDV) nunca fala de comida: contexto pela
+  // URL (?context=lojista, redirect/next/from de painel/PDV/parceiro).
+  const authContext = `${searchParams.get("context") || ""} ${searchParams.get("redirect") || ""} ${searchParams.get("next") || ""} ${searchParams.get("from") || ""}`.toLowerCase();
+  const isManagementEntry = /lojista|parceiro|pdv|admin|painel|portal/.test(authContext);
   const subtitles: Record<Exclude<AuthMode, "signup">, string> = {
-    login: "Entre para pedir seus pratos favoritos",
+    login: isManagementEntry ? "Entre para gerenciar sua loja" : "Entre para pedir seus pratos favoritos",
     forgot: "Enviaremos um link de recuperação",
     reset: "Escolha uma nova senha segura",
   };

@@ -49,6 +49,9 @@ import { ProductSheetTeste } from "../components/teste/ProductSheetTeste";
 import { SectionManageSheet } from "@/components/menu/SectionManageSheet";
 import { BulkActionBar } from "@/components/menu/BulkActionBar";
 import { SortableProductGrid } from "@/components/menu/SortableProductGrid";
+import { ProductViewToggle } from "@/components/ProductViewToggle";
+import { useProductViewMode } from "@/lib/productViewMode";
+import { formatBRL } from "@/lib/utils";
 
 interface MenuBuilderProps {
   storeId: string;
@@ -74,6 +77,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
 
   // ---------- UI state ----------
   const [activeSection, setActiveSection] = useState<SectionScope>("all");
+  const [productView, setProductView] = useProductViewMode("produtos", storeId);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ProductFilter>("all");
   const [selectionMode, setSelectionMode] = useState(false);
@@ -369,10 +373,10 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       sort_order: (sections?.length || 0) + 1,
     } as any);
     if (error) {
-      toast.error("Erro ao criar seção");
+      toast.error(isPdvOnlyStore ? "Erro ao criar categoria" : "Erro ao criar seção");
       return;
     }
-    toast.success("Seção criada!");
+    toast.success(isPdvOnlyStore ? "Categoria criada!" : "Seção criada!");
     invalidateSections();
   };
 
@@ -386,7 +390,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       toast.error("Erro ao renomear");
       return;
     }
-    toast.success("Seção atualizada!");
+    toast.success(isPdvOnlyStore ? "Categoria atualizada!" : "Seção atualizada!");
     invalidateSections();
   };
 
@@ -415,13 +419,15 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
 
   const deleteSectionConfirm = (id: string, name: string, count: number) => {
     setConfirmState({
-      title: `Excluir seção "${name}"?`,
+      title: isPdvOnlyStore ? `Excluir categoria "${name}"?` : `Excluir seção "${name}"?`,
       description:
         count > 0
-          ? `Os ${count} produto${count === 1 ? "" : "s"} desta seção ${count === 1 ? "será movido" : "serão movidos"} para "Sem seção".`
-          : "Esta seção está vazia.",
+          ? isPdvOnlyStore
+            ? `Os ${count} produto${count === 1 ? "" : "s"} desta categoria ${count === 1 ? "será movido" : "serão movidos"} para "Sem categoria".`
+            : `Os ${count} produto${count === 1 ? "" : "s"} desta seção ${count === 1 ? "será movido" : "serão movidos"} para "Sem seção".`
+          : isPdvOnlyStore ? "Esta categoria está vazia." : "Esta seção está vazia.",
       destructive: true,
-      confirmText: "Excluir seção",
+      confirmText: isPdvOnlyStore ? "Excluir categoria" : "Excluir seção",
       onConfirm: async () => {
         const list = productsBySection.get(id) || [];
         if (list.length > 0) {
@@ -432,10 +438,10 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
         }
         const { error } = await supabase.from("menu_sections").delete().eq("id", id);
         if (error) {
-          toast.error("Erro ao excluir seção");
+          toast.error(isPdvOnlyStore ? "Erro ao excluir categoria" : "Erro ao excluir seção");
           return;
         }
-        toast.success("Seção excluída!");
+        toast.success(isPdvOnlyStore ? "Categoria excluída!" : "Seção excluída!");
         setConfirmState(null);
         if (activeSection === id) setActiveSection("all");
         invalidateSections();
@@ -1298,6 +1304,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
             onNewSection={() => setSectionSheetOpen(true)}
             totalProducts={totalProducts}
             unsectionedCount={unsectionedProducts.length}
+            isPdvOnlyStore={isPdvOnlyStore}
           />
 
           {/* Main column */}
@@ -1322,8 +1329,8 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
             />
 
             {/* Section header */}
-            <div className="flex items-center justify-between px-1">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-bold text-foreground truncate">
                   {activeSectionName}
                 </h3>
@@ -1332,6 +1339,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
                   {search && ` para "${search}"`}
                 </p>
               </div>
+              <ProductViewToggle mode={productView} onChange={setProductView} />
             </div>
 
             {/* Grid de produtos */}
@@ -1343,6 +1351,44 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
                 onResetFilter={() => setFilter("all")}
                 isPdvOnlyStore={isPdvOnlyStore}
               />
+            ) : productView === "lista" ? (
+              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                {visibleProducts.map((product: any) => {
+                  const stock = stockByProduct.get(product.id);
+                  const categoryName = (sections || []).find((s: any) => s.id === product.section_id)?.name
+                    || (isPdvOnlyStore ? "Sem categoria" : "Sem seção");
+                  return (
+                    <li key={product.id}>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(product)}
+                        className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                      >
+                        {product.image_url ? (
+                          <img src={product.image_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                        ) : (
+                          <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200 text-sm font-extrabold text-zinc-700">
+                            {String(product.name || "?").charAt(0).toUpperCase()}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="min-w-0 truncate text-sm font-bold text-foreground">{product.name}</span>
+                            {(product.metadata as any)?.pdv_only && (
+                              <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">Somente PDV</span>
+                            )}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {categoryName}
+                            {stock?.track_stock ? ` · Estoque: ${Number(stock.quantity)}` : ""}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-sm font-black text-primary">{formatBRL(Number(product.price))}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
               <SortableProductGrid
                 items={visibleProducts}
@@ -1456,6 +1502,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
         onRename={renameSection}
         onMove={moveSection}
         onDelete={deleteSectionConfirm}
+        isPdvOnlyStore={isPdvOnlyStore}
       />
 
       {/* Import CSV sheet */}
