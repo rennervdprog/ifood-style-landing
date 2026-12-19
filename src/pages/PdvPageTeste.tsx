@@ -128,7 +128,6 @@ import {
   cashPortionOfSale,
   cashSaleBlocked,
   isManagerReleaseValid,
-  sangriaNeedsManagerPin,
   recordDrawerEvent,
 } from "@/pages/pdv/state/pdvDrawerLimit";
 import { PdvWeightDialog } from "@/pages/pdv/components/PdvWeightDialog";
