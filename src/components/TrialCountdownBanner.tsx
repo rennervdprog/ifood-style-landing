@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/utils";
 import type { StorePlanFeatures } from "@/hooks/useStorePlan";
-import { getPlanBillingDisplay, formatDayMonth } from "@/lib/planBillingDisplay";
+import { getPlanBillingDisplay } from "@/lib/planBillingDisplay";
 
 /**
  * Contagem do teste grátis de 7 dias do Somente PDV no painel.
@@ -89,7 +89,8 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
   }, [pixData, storeId, queryClient]);
 
   const state = trialBannerState(storePlan);
-  if (!state) return null;
+  // 19/12: aviso grande só nos últimos 2 dias; antes, selo discreto na topbar.
+  if (!state || state === "calm") return null;
 
   const isLastDay = state === "last_day";
   // "Teste grátis até DD/MM, faltam X dias" — mesma leitura do Financeiro
@@ -156,8 +157,8 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
           {isPendingSubscription ? "Assinatura pendente" : "Teste grátis"}
         </span>
         <p className={`text-sm font-semibold ${isLastDay ? "text-white" : "text-foreground"}`}>
-          {isLastDay && storePlan.trialEndsAt
-            ? `Seu teste termina hoje (${formatDayMonth(storePlan.trialEndsAt)})`
+          {isLastDay
+            ? "Hoje você decide: assina por Pix para continuar ou para sem dever nada."
             : billing.headline}
           {!isPendingSubscription && (
             <span className={`font-normal ${isLastDay ? "text-neutral-300" : "text-muted-foreground"}`}>

@@ -108,7 +108,7 @@ export const MenuToolbarReorg = ({
             <DropdownMenuItem onClick={onToggleSelectionMode} className="sm:hidden"><CheckSquare className="mr-2 h-4 w-4" />Selecionar vários</DropdownMenuItem>
             <DropdownMenuCheckboxItem checked={filter === "no_image"} onCheckedChange={() => onFilterChange(filter === "no_image" ? "all" : "no_image")}>Sem imagem {filterCounts?.no_image ? `(${filterCounts.no_image})` : ""}</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onOpenSectionManage}>Gerenciar seções</DropdownMenuItem>
+            <DropdownMenuItem onClick={onOpenSectionManage}>{isPdvOnlyStore ? "Gerenciar categorias" : "Gerenciar seções"}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <button onClick={onNewProduct} className="inline-flex h-10 items-center gap-2 bg-primary px-3 text-sm font-black text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" /><span className="hidden sm:inline">Novo produto</span><span className="sm:hidden">Novo</span></button>

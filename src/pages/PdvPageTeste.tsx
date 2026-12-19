@@ -18,7 +18,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStorePlan } from "@/hooks/useStorePlan";
-import TrialCountdownBanner from "@/components/TrialCountdownBanner";
+import TrialCountdownBanner, { trialBannerState } from "@/components/TrialCountdownBanner";
+import { getPlanBillingDisplay } from "@/lib/planBillingDisplay";
 import TrialExpiredGuard from "@/components/TrialExpiredGuard";
 import { useStorePdvAccess, useAddonsFlag } from "@/hooks/useStorePdvAccess";
 import PdvUpsellScreen from "@/components/pdv/PdvUpsellScreen";
@@ -1590,6 +1591,17 @@ const PdvPageTeste = () => {
         onOpenConfiguracoes={
           pdvAccess.source === "pdv_only" ? () => setTab("configuracoes") : undefined
         }
+        trialDaysLeft={(() => {
+          const billing = getPlanBillingDisplay({
+            trialEndsAt: storePlan.trialEndsAt,
+            nextBillingDate: storePlan.nextBillingDate,
+            monthlyFee: storePlan.monthlyFee,
+            planType: storePlan.planType,
+            lastBilledAt: storePlan.lastBilledAt,
+          });
+          return billing.state === "trial" ? billing.trialDaysLeft : null;
+        })()}
+        trialIsLastDay={trialBannerState(storePlan) === "last_day"}
       />
 
       <PdvTabs
@@ -1837,6 +1849,7 @@ const PdvPageTeste = () => {
                           allProducts={products}
                           stockMap={stockMap}
                           onUnknownCode={(code) => setPendingBarcode(code)}
+                          storeId={store?.id}
                           scrollTopSlot={
                             <>
                               {isSnackBar && (
@@ -1904,6 +1917,7 @@ const PdvPageTeste = () => {
                       allProducts={products}
                     stockMap={stockMap}
                       onUnknownCode={(code) => setPendingBarcode(code)}
+                          storeId={store?.id}
                       scrollTopSlot={
                         <>
                           <PdvNowCard

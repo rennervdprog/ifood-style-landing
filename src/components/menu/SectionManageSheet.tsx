@@ -17,6 +17,7 @@ interface SectionManageSheetProps {
   onRename: (id: string, name: string) => Promise<void> | void;
   onMove: (id: string, delta: -1 | 1) => Promise<void> | void;
   onDelete: (id: string, name: string, productCount: number) => void;
+  isPdvOnlyStore?: boolean;
 }
 
 export const SectionManageSheet = ({
@@ -28,6 +29,7 @@ export const SectionManageSheet = ({
   onRename,
   onMove,
   onDelete,
+  isPdvOnlyStore = false,
 }: SectionManageSheetProps) => {
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export const SectionManageSheet = ({
             Voltar
           </SheetClose>
           <div className="min-w-0 flex-1">
-            <SheetTitle className="text-base leading-tight truncate">Gerenciar seções</SheetTitle>
+            <SheetTitle className="text-base leading-tight truncate">{isPdvOnlyStore ? "Gerenciar categorias" : "Gerenciar seções"}</SheetTitle>
             <SheetDescription className="text-xs truncate">
               Reordene, renomeie ou exclua.
             </SheetDescription>
@@ -68,7 +70,7 @@ export const SectionManageSheet = ({
           <div className="flex gap-2">
             <input
               type="text"
-              placeholder="Nova seção (ex: Bebidas)"
+              placeholder={isPdvOnlyStore ? "Nova categoria (ex: Bebidas)" : "Nova seção (ex: Bebidas)"}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleCreate()}
@@ -86,7 +88,7 @@ export const SectionManageSheet = ({
           <div className="space-y-2">
             {sections.length === 0 && (
               <p className="text-xs text-muted-foreground text-center py-6">
-                Nenhuma seção criada ainda.
+                {isPdvOnlyStore ? "Nenhuma categoria criada ainda." : "Nenhuma seção criada ainda."}
               </p>
             )}
             {sections.map((s, i) => {

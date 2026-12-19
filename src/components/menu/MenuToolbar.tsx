@@ -94,7 +94,7 @@ export const MenuToolbar = ({
             <DropdownMenuItem onClick={onToggleSelectionMode} className="sm:hidden"><CheckSquare className="mr-2 h-4 w-4" />Selecionar vários</DropdownMenuItem>
             <DropdownMenuCheckboxItem checked={filter === "no_image"} onCheckedChange={() => onFilterChange(filter === "no_image" ? "all" : "no_image")}>Sem imagem {filterCounts?.no_image ? `(${filterCounts.no_image})` : ""}</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onOpenSectionManage}>Gerenciar seções</DropdownMenuItem>
+            <DropdownMenuItem onClick={onOpenSectionManage}>{isPdvOnlyStore ? "Gerenciar categorias" : "Gerenciar seções"}</DropdownMenuItem>
             <DropdownMenuItem onClick={onOpenImport}>{isPdvOnlyStore ? "Importar produtos (CSV)" : "Importar cardápio (CSV)"}</DropdownMenuItem>
             {!disableDailyMenu && <DropdownMenuItem onClick={onOpenDailyMenu}>Cardápio do dia</DropdownMenuItem>}
           </DropdownMenuContent>

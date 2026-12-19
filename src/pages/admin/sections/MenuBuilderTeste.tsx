@@ -354,10 +354,10 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       sort_order: (sections?.length || 0) + 1,
     } as any);
     if (error) {
-      toast.error("Erro ao criar seção");
+      toast.error(isPdvOnlyStore ? "Erro ao criar categoria" : "Erro ao criar seção");
       return;
     }
-    toast.success("Seção criada!");
+    toast.success(isPdvOnlyStore ? "Categoria criada!" : "Seção criada!");
     invalidateSections();
   };
 
@@ -371,7 +371,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
       toast.error("Erro ao renomear");
       return;
     }
-    toast.success("Seção atualizada!");
+    toast.success(isPdvOnlyStore ? "Categoria atualizada!" : "Seção atualizada!");
     invalidateSections();
   };
 
@@ -400,13 +400,15 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
 
   const deleteSectionConfirm = (id: string, name: string, count: number) => {
     setConfirmState({
-      title: `Excluir seção "${name}"?`,
+      title: isPdvOnlyStore ? `Excluir categoria "${name}"?` : `Excluir seção "${name}"?`,
       description:
         count > 0
-          ? `Os ${count} produto${count === 1 ? "" : "s"} desta seção ${count === 1 ? "será movido" : "serão movidos"} para "Sem seção".`
-          : "Esta seção está vazia.",
+          ? isPdvOnlyStore
+            ? `Os ${count} produto${count === 1 ? "" : "s"} desta categoria ${count === 1 ? "será movido" : "serão movidos"} para "Sem categoria".`
+            : `Os ${count} produto${count === 1 ? "" : "s"} desta seção ${count === 1 ? "será movido" : "serão movidos"} para "Sem seção".`
+          : isPdvOnlyStore ? "Esta categoria está vazia." : "Esta seção está vazia.",
       destructive: true,
-      confirmText: "Excluir seção",
+      confirmText: isPdvOnlyStore ? "Excluir categoria" : "Excluir seção",
       onConfirm: async () => {
         const list = productsBySection.get(id) || [];
         if (list.length > 0) {
@@ -417,10 +419,10 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
         }
         const { error } = await supabase.from("menu_sections").delete().eq("id", id);
         if (error) {
-          toast.error("Erro ao excluir seção");
+          toast.error(isPdvOnlyStore ? "Erro ao excluir categoria" : "Erro ao excluir seção");
           return;
         }
-        toast.success("Seção excluída!");
+        toast.success(isPdvOnlyStore ? "Categoria excluída!" : "Seção excluída!");
         setConfirmState(null);
         if (activeSection === id) setActiveSection("all");
         invalidateSections();
@@ -1269,6 +1271,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
             onNewSection={() => setSectionSheetOpen(true)}
             totalProducts={totalProducts}
             unsectionedCount={unsectionedProducts.length}
+            isPdvOnlyStore={isPdvOnlyStore}
           />
 
           {/* Main column */}
@@ -1427,6 +1430,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
         onRename={renameSection}
         onMove={moveSection}
         onDelete={deleteSectionConfirm}
+        isPdvOnlyStore={isPdvOnlyStore}
       />
 
       {/* Import CSV sheet */}
