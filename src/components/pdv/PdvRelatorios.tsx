@@ -22,6 +22,7 @@ import {
 // type (apagados na compilação, custo zero).
 import type { PdvReportStats, PdvReportOperator } from "@/lib/pdvReportPdf";
 import PdvTurnoConferenciaCard from "@/components/pdv/PdvTurnoConferenciaCard";
+import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 import {
   usePdvSession,
   usePdvSessionMovements,
@@ -100,7 +101,7 @@ export function VariationBadge({ current, previous, formatDelta }: {
   // Período anterior zerado: aviso claro, nunca divisão por zero nem % inventado.
   if (!previous || previous <= 0) {
     return (
-      <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+      <span className="inline-flex max-w-full flex-wrap items-center justify-center text-center leading-tight text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
         sem dados no período anterior
       </span>
     );
@@ -114,7 +115,7 @@ export function VariationBadge({ current, previous, formatDelta }: {
     : Math.abs(delta).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
   return (
     <span
-      className={`inline-flex items-center gap-0.5 text-xs font-black px-1.5 py-0.5 rounded-full tabular-nums ${
+      className={`inline-flex max-w-full flex-wrap items-center justify-center text-center leading-tight gap-x-1 gap-y-0.5 text-xs font-black px-1.5 py-0.5 rounded-full tabular-nums ${
         up
           ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
           : "bg-red-500/10 text-red-500"
@@ -168,6 +169,7 @@ function PdvChartTooltip({ active, payload, label, formatter }: {
 // ─── componente principal ──────────────────────────────────────────────────────
 
 export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
   const [period, setPeriod] = useState<Period>("week");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
@@ -546,7 +548,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     lines.push(`Valor médio por venda;${stats.avgTicket.toFixed(2)}`);
     lines.push(`Descontos;${stats.totalDiscount.toFixed(2)}`);
     lines.push(`Taxa de desconto;${stats.discountRate.toFixed(1)}%`);
-    lines.push(`Comissão da plataforma;${stats.totalCommission.toFixed(2)}`);
+    if (!isPdvOnlyStore) lines.push(`Comissão da plataforma;${stats.totalCommission.toFixed(2)}`);
     lines.push("");
     // 4.7: comparativo vs período anterior (só no modo período, onde prevData existe)
     if (!isDrillDown && prevData) {
@@ -643,6 +645,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         totalSales: stats.totalSales,
         totalDiscount: stats.totalDiscount,
         totalCommission: stats.totalCommission,
+        hideCommission: isPdvOnlyStore,
         avgTicket: stats.avgTicket,
         count: stats.count,
         byPayment: stats.byPayment,
@@ -772,7 +775,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
             {/* ── Resumo geral (com comparativo) ── */}
             <div className="grid grid-cols-2 gap-2">
               <div className="bg-card border border-border rounded-2xl p-3.5">
-                <div className="flex items-center gap-1.5 mb-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                   <TrendingUp className="h-3.5 w-3.5 text-primary" />
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Faturamento</p>
                   {!sessionId && (
@@ -782,7 +785,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                   )}
                 </div>
                 <p className="text-xl font-black tabular-nums text-primary">{formatBRL(stats.totalSales)}</p>
-                <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                   {plural(stats.count, "venda")}
                   {!sessionId && (
                     <VariationBadge current={stats.count} previous={prevData?.count ?? 0} />
@@ -791,7 +794,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
-                <div className="flex items-center gap-1.5 mb-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                   <Receipt className="h-3.5 w-3.5 text-primary" />
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Valor médio por venda</p>
                   {!sessionId && (
@@ -805,7 +808,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-3.5">
-                <div className="flex items-center gap-1.5 mb-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                   <Percent className="h-3.5 w-3.5 text-muted-foreground" />
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Descontos</p>
                 </div>
@@ -813,13 +816,15 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 <p className="text-xs text-muted-foreground mt-0.5">{stats.discountRate.toFixed(1)}% do total</p>
               </div>
 
+              {!isPdvOnlyStore && (
               <div className="bg-card border border-border rounded-2xl p-3.5">
-                <div className="flex items-center gap-1.5 mb-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                   <ArrowUpRight className="h-3.5 w-3.5 text-primary" />
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Comissão da plataforma</p>
                 </div>
                 <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalCommission)}</p>
               </div>
+              )}
 
               <div className="bg-card border border-border rounded-2xl p-3.5 col-span-2">
                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider mb-1">Lucro bruto</p>

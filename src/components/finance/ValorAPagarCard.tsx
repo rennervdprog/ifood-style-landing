@@ -9,6 +9,7 @@ import { REPASSE_RULES } from "@/lib/repasseRules";
 import { FINANCE_COPY } from "@/lib/financeCommunication";
 import QueryErrorState from "@/components/QueryErrorState";
 import { usePendingRepasse } from "@/hooks/usePendingRepasse";
+import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 
 interface Props {
   storeId: string;
@@ -16,6 +17,8 @@ interface Props {
 }
 
 export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
+  const cardTitle = isPdvOnlyStore ? "Mensalidade do plano" : FINANCE_COPY.outstandingShortTitle;
   // Operacional (repasse/comissão/PDV) via hook canônico — filtra por tipo de plano.
   const { total: operationalTotal, breakdown, isLoading: repasseLoading } = usePendingRepasse(storeId);
   const { data: mensalidadeData, isLoading: mensalidadeLoading, isSuccess, refetch } = useQuery({
@@ -66,7 +69,7 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
     return (
       <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
         <CardContent className="space-y-3 px-4 pb-4 pt-4">
-          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">{cardTitle}</div>
           <QueryErrorState
             title="Não foi possível carregar os valores a pagar"
             message="Os dados não foram carregados — não assumimos que está tudo em dia. Tente novamente."
@@ -87,7 +90,7 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
     <Card className={blocked ? "rounded-none border-0 border-l-4 border-l-destructive bg-card shadow-none" : isZero ? "rounded-none border-0 border-l-4 border-l-emerald-500 bg-card shadow-none" : "rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none"}>
       <CardContent className="space-y-3 px-4 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">{FINANCE_COPY.outstandingShortTitle}</div>
+          <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">{cardTitle}</div>
           {blocked ? <AlertTriangle className="h-4 w-4 text-destructive" /> : isZero ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : null}
         </div>
         <div className={`text-3xl font-black ${blocked ? "text-destructive" : isZero ? "text-emerald-500" : "text-foreground"}`}>{formatBRL(total)}</div>
@@ -95,10 +98,10 @@ export default function ValorAPagarCard({ storeId, onPayClick }: Props) {
         {!isZero && data && (
           <div className="space-y-1 text-xs border-t pt-2">
             {data.mensalidade > 0 && <Line label="Mensalidade pendente" value={data.mensalidade} />}
-            {data.repasse > 0 && <Line label="Taxa de plataforma nas entregas" value={data.repasse} />}
-            {data.comissao > 0 && <Line label="Comissão da plataforma" value={data.comissao} />}
-            {data.pdv > 0 && <Line label="Taxa PDV por venda" value={data.pdv} />}
-            {data.repasse > 0 && (
+            {!isPdvOnlyStore && data.repasse > 0 && <Line label="Taxa de plataforma nas entregas" value={data.repasse} />}
+            {!isPdvOnlyStore && data.comissao > 0 && <Line label="Comissão da plataforma" value={data.comissao} />}
+            {!isPdvOnlyStore && data.pdv > 0 && <Line label="Taxa PDV por venda" value={data.pdv} />}
+            {!isPdvOnlyStore && data.repasse > 0 && (
               <p className="text-[11px] leading-relaxed text-muted-foreground pt-1">
                 Por padrão, a taxa da plataforma nas entregas é paga pelo cliente e não sai do seu caixa (dá pra dividir ou absorver). Ex.: você cobra R$ 5 de entrega, o cliente paga R$ 5,99.
               </p>

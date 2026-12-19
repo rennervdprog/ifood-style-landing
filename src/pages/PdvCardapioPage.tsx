@@ -164,14 +164,17 @@ const PdvCardapioPage = () => {
               ]
             : ([
                 { key: "cardapio", label: isPdvOnlyStore ? "Produtos" : "Cardápio", icon: BookOpen },
-                { key: "adicionais", label: "Adicionais", icon: Layers },
-                ...(isSnackBar
+                // Somente PDV (varejo): sem abas de restaurante/delivery.
+                ...(isPdvOnlyStore
+                  ? []
+                  : [{ key: "adicionais" as SubTab, label: "Adicionais", icon: Layers }]),
+                ...(isSnackBar && !isPdvOnlyStore
                   ? [{ key: "combos" as SubTab, label: "Combos", icon: Package2 }]
                   : []),
-                ...(isRestaurant
+                ...(isRestaurant && !isPdvOnlyStore
                   ? [{ key: "daily_menu" as SubTab, label: "Prato do Dia", icon: UtensilsCrossed }]
                   : []),
-                ...(showPizzaPastel
+                ...(showPizzaPastel && !isPdvOnlyStore
                   ? [{ key: "pizza_pastel" as SubTab, label: cats.includes("pizzas") ? "Pizza / Pastel" : "Pastel", icon: Pizza }]
                   : []),
               ] as { key: SubTab; label: string; icon: typeof BookOpen }[])
@@ -204,22 +207,22 @@ const PdvCardapioPage = () => {
             <MenuBuilder storeId={store.id} storeCategory={store.category} storeCategories={cats} />
           </>
         )}
-        {sub === "adicionais" && (
+        {sub === "adicionais" && !isPdvOnlyStore && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <AddonManager storeId={store.id} />
           </Suspense>
         )}
-        {sub === "combos" && isSnackBar && (
+        {sub === "combos" && isSnackBar && !isPdvOnlyStore && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <SnackBarCombosManager storeId={store.id} />
           </Suspense>
         )}
-        {sub === "daily_menu" && isRestaurant && (
+        {sub === "daily_menu" && isRestaurant && !isPdvOnlyStore && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <RestaurantDailyMenuManager storeId={store.id} />
           </Suspense>
         )}
-        {sub === "pizza_pastel" && showPizzaPastel && (
+        {sub === "pizza_pastel" && showPizzaPastel && !isPdvOnlyStore && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <BordasTab storeId={store.id} category={store.category} categories={(store as any).categories} />
           </Suspense>
