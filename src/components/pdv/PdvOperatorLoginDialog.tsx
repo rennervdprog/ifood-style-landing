@@ -97,7 +97,11 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
     try {
       const { data, error } = await supabase.rpc("pdv_list_operators" as any, { _store_id: storeId } as any);
       if (error) throw error;
-      let list = ((data as any[]) || []).filter((o: any) => o.active) as Op[];
+      const all = ((data as any[]) || []).filter((o: any) => o.active) as Op[];
+      // Bootstrap: sem gerente na loja, o primeiro cadastro e gerente
+      // (a tela explica). Com gerente existente, nasce Operador comum.
+      if (!all.some((o) => o.role === "gerente")) setNewRole("gerente");
+      let list = all;
       if (requiredRole) list = list.filter((o) => o.role === requiredRole);
       setOps(list);
       if (list.length === 0) setStep(requiredRole ? "pick" : "create");
@@ -108,7 +112,9 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
   };
 
   useEffect(() => {
-    if (open) { setPin(""); setSelected(null); setNewName(""); setNewPin(""); setNewRole("gerente"); setManagerPin(""); load(); }
+    // Item 6: novo operador nasce Operador comum. Gerente pre-selecionado
+    // so no bootstrap (loja sem nenhum gerente), decidido no load().
+    if (open) { setPin(""); setSelected(null); setNewName(""); setNewPin(""); setNewRole("operador"); setManagerPin(""); load(); }
   }, [open, storeId]);
 
   if (!open) return null;

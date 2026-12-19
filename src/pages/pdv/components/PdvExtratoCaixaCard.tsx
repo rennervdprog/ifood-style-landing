@@ -18,6 +18,28 @@ const TYPE_LABELS: Record<string, string> = {
   cancellation: "Cancelamento",
 };
 
+/** Motivos de sangria/suprimento (slug gravado -> rotulo). Item 6:
+ * lancamento de troco aparecia sem rotulo no extrato. */
+const REASON_LABELS: Record<string, string> = {
+  cofre: "Cofre",
+  despesa: "Despesa",
+  fornecedor: "Pagamento a fornecedor",
+  retirada_dono: "Retirada do dono",
+  troco_inicial: "Troco inicial",
+  reforco_troco: "Troco",
+  deposito: "Depósito",
+  outro: "Outro",
+};
+
+function movementLabel(m: any): string {
+  const base = TYPE_LABELS[m.type as string] ?? m.type;
+  const reason = m.reason_category ? REASON_LABELS[m.reason_category] : null;
+  if (reason && m.type !== "sale") return `${base} · ${reason}`;
+  const desc = typeof m.description === "string" ? m.description.trim() : "";
+  if (desc && REASON_LABELS[desc] && m.type !== "sale") return `${base} · ${REASON_LABELS[desc]}`;
+  return base;
+}
+
 /** Tipos que representam entrada de caixa (verde). */
 const INFLOW_TYPES = new Set(["sale", "suprimento", "troco_inicial"]);
 
@@ -47,7 +69,7 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
       const [{ data, error }, { data: sessions }] = await Promise.all([
         supabase
           .from("pdv_movements")
-          .select("id, type, amount, payment_method, description, created_at, operator_id")
+          .select("id, type, amount, payment_method, description, reason_category, created_at, operator_id")
           .eq("store_id", storeId)
           .in("type", ["sale", "sangria", "suprimento", "refund", "cancellation"])
           .gte("created_at", start)
@@ -131,8 +153,8 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                         }`}
                       />
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold truncate">
-                          {TYPE_LABELS[m.type as string] ?? m.type}
+                        <div className="text-xs font-semibold break-words">
+                          {movementLabel(m)}
                           {m.payment_method && (
                             <span className="font-normal text-muted-foreground">
                               {" · "}
@@ -140,9 +162,9 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-muted-foreground tabular-nums">
+                        <div className="text-xs text-muted-foreground tabular-nums break-words">
                           {formatDateTime(m.created_at as string)}
-                          {m.operator_name ? ` · ${m.operator_name}` : ""}
+                          {m.operator_name ? ` · Operador: ${m.operator_name}` : ""}
                         </div>
                       </div>
                     </div>

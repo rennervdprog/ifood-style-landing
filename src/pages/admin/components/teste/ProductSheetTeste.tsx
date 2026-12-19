@@ -133,8 +133,11 @@ export const ProductSheetTeste = ({
     setNewSectionName("");
   }, [sectionId, open]);
 
+  // Item 6: categoria recem-criada neste formulario vive em
+  // createdSections — buscar so em `sections` deixava o texto
+  // "salvo em ." / sem nome. Nome vazio tambem nao vira frase.
   const targetSectionName = targetSectionId
-    ? sections.find((section) => section.id === targetSectionId)?.name || null
+    ? (allSections.find((section) => section.id === targetSectionId)?.name || "").trim() || null
     : null;
 
   const categorySlot = (

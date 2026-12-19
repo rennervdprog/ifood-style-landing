@@ -57,6 +57,10 @@ interface Props {
   onGoToPayment: () => void;
   /** PIN do gerente que autorizou desconto >10% — servidor reverifica (Bloco 2). */
   onDiscountManagerPin?: (pin: string | null) => void;
+  /** Item 6: varejo Somente PDV nao tem mesas/comandas (restaurante). */
+  isPdvOnlyStore?: boolean;
+  /** Item 6: operador da venda, visivel no cabecalho do carrinho. */
+  operatorName?: string | null;
 }
 
 export const PdvCartSectionTeste = ({
@@ -70,6 +74,8 @@ export const PdvCartSectionTeste = ({
   mobileScroll = false,
   onGoToPayment,
   onDiscountManagerPin,
+  isPdvOnlyStore = false,
+  operatorName,
 }: Props) => {
   // Proteção de desconto: acima de 10% exige PIN do gerente
   const [showManagerGate, setShowManagerGate] = useState(false);
@@ -116,7 +122,7 @@ export const PdvCartSectionTeste = ({
     toast.info("Desconto acima de 10% precisa de autorização do gerente");
   };
 
-  const inTabMode = !!selectedTabId;
+  const inTabMode = !!selectedTabId && !isPdvOnlyStore;
   const cartEmpty = cart.length === 0;
   const ctaDisabled = cartEmpty || loading || orderDone;
 
@@ -139,16 +145,24 @@ export const PdvCartSectionTeste = ({
   <div className={mobileScroll ? "flex flex-col min-h-0 overflow-visible" : "flex flex-col h-full min-h-0 overflow-hidden"}>
     {/* Cabeçalho */}
     <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-primary/40" : "border-border"}`}>
-      <div className="flex items-center justify-between">
-        <PdvTableSelector
-          storeId={storeId}
-          tableId={tableId}
-          setTableId={setTableId}
-          selectedTable={selectedTable}
-          setSelectedTable={setSelectedTable}
-          selectedTabId={selectedTabId}
-          setSelectedTabId={setSelectedTabId}
-        />
+      <div className="flex items-center justify-between gap-2">
+        {isPdvOnlyStore ? (
+          // Item 6: sem seletor de mesa/comanda no varejo — e sem as
+          // 2 queries + realtime de mesas que ele disparava a cada abertura.
+          <span className="text-xs font-bold text-foreground break-words">
+            Venda no balcão{operatorName ? ` · Operador: ${operatorName}` : ""}
+          </span>
+        ) : (
+          <PdvTableSelector
+            storeId={storeId}
+            tableId={tableId}
+            setTableId={setTableId}
+            selectedTable={selectedTable}
+            setSelectedTable={setSelectedTable}
+            selectedTabId={selectedTabId}
+            setSelectedTabId={setSelectedTabId}
+          />
+        )}
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground">{totalItems} itens</span>
           {/* 2a: o botão aparece também com a venda vazia quando há comanda

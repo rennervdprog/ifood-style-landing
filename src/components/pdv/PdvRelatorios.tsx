@@ -45,7 +45,9 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500 bg-emerald-500/10" },
   maquininha_credito: { label: "Crédito",        icon: CreditCard, color: "text-blue-500 bg-blue-500/10" },
   maquininha_debito:  { label: "Débito",         icon: CreditCard, color: "text-indigo-500 bg-indigo-500/10" },
-  maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary bg-primary/10" },
+  // Item 6: Pix do PDV e manual (sem QR/chave do sistema).
+  maquininha_pix:     { label: "Pix manual",     icon: Smartphone, color: "text-primary bg-primary/10" },
+  pix_manual:         { label: "Pix manual",     icon: Smartphone, color: "text-primary bg-primary/10" },
 };
 
 const PAYMENT_COLORS: Record<string, string> = {

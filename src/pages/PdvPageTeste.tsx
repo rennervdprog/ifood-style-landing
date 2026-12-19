@@ -47,7 +47,20 @@ import { hasPizzaCatalog } from "@/types/pizza";
 // Builders compartilhados com o app cliente — lazy para não pesar no PDV.
 const PizzaHalfHalfModal = lazy(() => import("@/components/PizzaHalfHalfModal"));
 const PastelBuilderModal = lazy(() => import("@/components/PastelBuilderModal"));
-import { PdvRelatorios } from "@/components/pdv/PdvRelatorios";
+// Item 6 (carregamento): abas pesadas fora do chunk inicial da venda —
+// Relatorios/Mesas/Estoque/Financeiro/Auditoria/Operadores/Plano so
+// baixam quando a aba abre. A tela de vender nao paga esse peso.
+const lazyTab = (loader: () => Promise<{ default: any }>) => {
+  const C = lazy(loader);
+  return (props: any) => (
+    <Suspense fallback={<div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}>
+      <C {...props} />
+    </Suspense>
+  );
+};
+const PdvRelatorios = lazyTab(() =>
+  import("@/components/pdv/PdvRelatorios").then((m) => ({ default: m.PdvRelatorios })),
+);
 import { usePdvShortcuts } from "@/components/pdv/usePdvShortcuts";
 import { usePdvBarcodeScanner } from "@/components/pdv/usePdvBarcodeScanner";
 import BarcodeScanner from "@/components/BarcodeScanner";
@@ -105,7 +118,7 @@ import { PdvNowCard } from "@/pages/pdv/components/PdvNowCard";
 import { PdvFavoritesBar } from "@/pages/pdv/components/PdvFavoritesBar";
 import { PdvAberturaScreen } from "@/pages/pdv/components/PdvAberturaScreen";
 import { PdvFechamentoScreen } from "@/pages/pdv/components/PdvFechamentoScreen";
-import { usePdvOperator } from "@/hooks/usePdvOperator";
+import { usePdvOperator, pdvOperatorExpiresAt } from "@/hooks/usePdvOperator";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { PdvMovementDialog } from "@/pages/pdv/components/PdvMovementDialog";
 import { PdvWeightDialog } from "@/pages/pdv/components/PdvWeightDialog";
@@ -115,16 +128,24 @@ import { PdvShortcutsDialog } from "@/pages/pdv/components/PdvShortcutsDialog";
 import { PdvTopbar } from "@/pages/pdv/components/PdvTopbar";
 import { PdvTabs } from "@/pages/pdv/components/PdvTabs";
 import { PdvMobileBottomNav } from "@/pages/pdv/components/PdvMobileBottomNav";
-import StockTab from "@/pages/admin/tabs/StockTab";
-import { PdvOperatorsManager } from "@/pages/pdv/components/PdvOperatorsManager";
-import { PdvAuditReport } from "@/pages/pdv/components/PdvAuditReport";
+const StockTab = lazyTab(() => import("@/pages/admin/tabs/StockTab"));
+const PdvOperatorsManager = lazyTab(() =>
+  import("@/pages/pdv/components/PdvOperatorsManager").then((m) => ({ default: m.PdvOperatorsManager })),
+);
+const PdvAuditReport = lazyTab(() =>
+  import("@/pages/pdv/components/PdvAuditReport").then((m) => ({ default: m.PdvAuditReport })),
+);
 import { PdvStatusBar } from "@/pages/pdv/components/PdvStatusBar";
 import { PdvSessionCard } from "@/pages/pdv/components/PdvSessionCard";
-import { PdvMesasView } from "@/pages/pdv/components/PdvMesasView";
-import StoreSubscription from "@/components/StoreSubscription";
-import { PdvStoreSettingsPanel } from "@/pages/pdv/components/PdvStoreSettingsPanel";
-import PdvFinanceiro from "@/pages/pdv/components/PdvFinanceiro";
-import PdvMigratePlanCard from "@/pages/pdv/components/PdvMigratePlanCard";
+const PdvMesasView = lazyTab(() =>
+  import("@/pages/pdv/components/PdvMesasView").then((m) => ({ default: m.PdvMesasView })),
+);
+const StoreSubscription = lazyTab(() => import("@/components/StoreSubscription"));
+const PdvStoreSettingsPanel = lazyTab(() =>
+  import("@/pages/pdv/components/PdvStoreSettingsPanel").then((m) => ({ default: m.PdvStoreSettingsPanel })),
+);
+const PdvFinanceiro = lazyTab(() => import("@/pages/pdv/components/PdvFinanceiro"));
+const PdvMigratePlanCard = lazyTab(() => import("@/pages/pdv/components/PdvMigratePlanCard"));
 import PdvBillingAlert from "@/pages/pdv/components/PdvBillingAlert";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { setPdvSaleState } from "@/lib/pdvUpdateGate";
@@ -930,7 +951,7 @@ const PdvPageTeste = () => {
     const amount = parseBRL(movValue);
     if (amount <= 0) { toast.error("Valor inválido."); return; }
     if (!movReason) {
-      toast.error(`Selecione o motivo do ${type === "sangria" ? "sangria" : "suprimento"}.`); return;
+      toast.error(type === "sangria" ? "Selecione o motivo da sangria." : "Selecione o motivo do suprimento."); return;
     }
 
     // A2: chave de idempotência estável por gesto — duplo clique/retry do
@@ -1551,6 +1572,8 @@ const PdvPageTeste = () => {
       loading={loading || checkoutLoading} orderDone={orderDone}
       onGoToPayment={handleGoToPayment}
       onDiscountManagerPin={(pin) => { discountManagerPinRef.current = pin; }}
+      isPdvOnlyStore={pdvAccess.source === "pdv_only"}
+      operatorName={pdvOperator?.name || null}
       mobileScroll={mobile}
     />
   );
@@ -1616,6 +1639,7 @@ const PdvPageTeste = () => {
           return billing.state === "trial" ? billing.trialDaysLeft : null;
         })()}
         trialIsLastDay={trialBannerState(storePlan) === "last_day"}
+        operatorExpiresAt={pdvOperatorExpiresAt(pdvOperator)}
       />
 
       <PdvTabs
@@ -1634,6 +1658,7 @@ const PdvPageTeste = () => {
       {tab === "historico" && (
         <div className="flex-1 min-h-0 overflow-hidden">
           <PdvHistorico
+            storeId={store?.id}
             sessionId={currentSession?.id}
             session={currentSession as any}
             operatorName={pdvOperator?.name || operatorName}
@@ -1644,7 +1669,7 @@ const PdvPageTeste = () => {
       )}
 
       {/* ── MESAS / COMANDAS (Fase B) ── */}
-      {tab === "mesas" && store?.id && (
+      {tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only" && (
         <PdvMesasView
           storeId={store.id}
           session={currentSession ?? null}

@@ -36,6 +36,8 @@ interface Props {
   /** Selo discreto do trial (19/12): dias restantes da mesma regra do Meu Plano. */
   trialDaysLeft?: number | null;
   trialIsLastDay?: boolean;
+  /** Fim da sessao do operador (ms) — mostrado no titulo do chip. */
+  operatorExpiresAt?: number | null;
 }
 
 export const PdvTopbar = ({
@@ -43,6 +45,7 @@ export const PdvTopbar = ({
   loading, onShowShortcuts, onSuprimento, onSangria, onFechar,
   outboxCount = 0, outboxFlushing = false, onSyncOutbox, isPdvOnly = false,
   onOpenMeuPlano, onOpenConfiguracoes, trialDaysLeft, trialIsLastDay = false,
+  operatorExpiresAt,
 }: Props) => {
   const navigate = useNavigate();
   const initial = (operatorName || "").trim().charAt(0).toUpperCase() || "?";
@@ -107,6 +110,13 @@ export const PdvTopbar = ({
       <Monitor className="h-4 w-4 text-primary shrink-0 hidden sm:block" />
       <div className="flex-1 min-w-0">
         <span className="block text-xs font-bold text-foreground truncate">{storeName}</span>
+        {/* Item 6: quem esta operando aparece durante a venda tambem no
+            mobile, com o nome inteiro (sem truncar). */}
+        {operatorName && (
+          <span className="block text-xs font-semibold text-foreground break-words sm:hidden">
+            Operador: {operatorName}
+          </span>
+        )}
         <span className="text-xs text-emerald-500 font-semibold ml-2 hidden sm:inline">
           ● {plural(turnoVendasCount, "venda")} · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
           {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Valor médio por venda <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}
@@ -132,38 +142,55 @@ export const PdvTopbar = ({
       )}
       <div className="flex items-center gap-1 shrink-0">
         <div
-          title={online ? "Online — sincronizado" : "Offline — sem conexão"}
-          className={`${online ? "hidden sm:flex" : "flex"} items-center gap-1 px-1.5 py-1 rounded-lg border ${
+          title={
+            !online
+              ? "Offline — sem conexão. As vendas vão para a fila e sincronizam quando voltar."
+              : outboxCount > 0
+                ? `Online — ${outboxCount} venda(s) na fila aguardando sincronização.`
+                : "Online — tudo sincronizado."
+          }
+          className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[11px] font-bold ${
             online
               ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600"
               : "bg-red-500/10 border-red-500/30 text-red-600 animate-pulse"
           }`}
         >
           {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+          <span>{online ? "Online" : "Offline"}</span>
         </div>
         {outboxCount > 0 && (
           <button
             type="button"
             onClick={onSyncOutbox}
-            disabled={outboxFlushing}
-            title={`${outboxCount} venda(s) offline aguardando sincronização`}
+            disabled={outboxFlushing || !online}
+            title={
+              outboxFlushing
+                ? "Sincronizando a fila — aguarde, ela termina sozinha."
+                : !online
+                  ? "Sem conexão — sincroniza sozinho quando a internet voltar."
+                  : `${outboxCount} venda(s) na fila — toque para sincronizar agora.`
+            }
             className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
           >
             {outboxFlushing
               ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
               : <RefreshCw className="h-3.5 w-3.5" />}
-            <span>Sincronizar ({outboxCount})</span>
+            <span>{outboxFlushing ? `Sincronizando (${outboxCount})` : `Sincronizar (${outboxCount})`}</span>
           </button>
         )}
         {operatorName && (
           <div
-            title={`Operador: ${operatorName}`}
+            title={
+              operatorExpiresAt
+                ? `Operador: ${operatorName} · sessão até ${new Date(operatorExpiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ou até fechar o caixa`
+                : `Operador: ${operatorName}`
+            }
             className="hidden sm:flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-lg bg-muted/40 border border-border"
           >
-            <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center justify-center">
+            <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center justify-center shrink-0">
               {initial}
             </span>
-            <span className="text-xs font-bold text-foreground max-w-32 truncate">{operatorName}</span>
+            <span className="text-xs font-bold text-foreground break-words">{operatorName}</span>
           </div>
         )}
         <button
