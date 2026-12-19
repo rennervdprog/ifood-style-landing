@@ -36,6 +36,8 @@ interface Props {
   /** Selo discreto do trial (19/12): dias restantes da mesma regra do Meu Plano. */
   trialDaysLeft?: number | null;
   trialIsLastDay?: boolean;
+  /** Item 1: operador comum vê só a contagem de vendas, sem faturamento. */
+  hideSensitive?: boolean;
 }
 
 export const PdvTopbar = ({
@@ -43,6 +45,7 @@ export const PdvTopbar = ({
   loading, onShowShortcuts, onSuprimento, onSangria, onFechar,
   outboxCount = 0, outboxFlushing = false, onSyncOutbox, isPdvOnly = false,
   onOpenMeuPlano, onOpenConfiguracoes, trialDaysLeft, trialIsLastDay = false,
+  hideSensitive = false,
 }: Props) => {
   const navigate = useNavigate();
   const initial = (operatorName || "").trim().charAt(0).toUpperCase() || "?";
@@ -108,8 +111,9 @@ export const PdvTopbar = ({
       <div className="flex-1 min-w-0">
         <span className="block text-xs font-bold text-foreground truncate">{storeName}</span>
         <span className="text-xs text-emerald-500 font-semibold ml-2 hidden sm:inline">
-          ● {plural(turnoVendasCount, "venda")} · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
-          {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Valor médio por venda <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}
+          ● {plural(turnoVendasCount, "venda")}
+          {!hideSensitive && <> · <span className="pdv-mono">{formatBRL(turnoVendido)}</span>
+          {ticketMedio > 0 && <span className="text-muted-foreground ml-1.5">· Valor médio por venda <span className="pdv-mono">{formatBRL(ticketMedio)}</span></span>}</>}
         </span>
       </div>
 
