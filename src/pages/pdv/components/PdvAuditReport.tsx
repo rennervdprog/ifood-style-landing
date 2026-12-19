@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
   FileText, ShieldCheck, XCircle, ArrowUpFromLine, Loader2, Inbox,
+  AlertTriangle,
 } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { pdvErrorMessage } from "@/lib/pdvError";
@@ -11,7 +12,7 @@ interface Props {
   storeId: string;
 }
 
-type AuditKind = "cancelamento" | "sangria";
+type AuditKind = "cancelamento" | "sangria" | "gaveta";
 
 interface AuditItem {
   id: string;
@@ -83,6 +84,21 @@ export function PdvAuditReport({ storeId }: Props) {
         .limit(AUDIT_LIMIT);
       if (e2) throw e2;
 
+      // 3) Item 7: alertas/bloqueios/liberações do teto de gaveta.
+      // Tolerante: sem a migration 20261219150000 a tabela não existe
+      // e a seção simplesmente não aparece (não derruba a auditoria).
+      const { data: drawerEvents } = await (supabase
+        .from("pdv_drawer_events" as any) as any)
+        .select("id, kind, drawer_balance, drawer_limit, operator_id, authorized_by_operator_id, created_at")
+        .eq("store_id", storeId)
+        .order("created_at", { ascending: false })
+        .limit(AUDIT_LIMIT);
+      const drawerKindLabel: Record<string, string> = {
+        alerta_teto: "Gaveta acima do limite (alerta de sangria)",
+        bloqueio_dinheiro: "Venda em dinheiro bloqueada (gaveta acima do dobro do teto)",
+        liberacao_gerente: "Gerente liberou venda em dinheiro acima do teto",
+      };
+
       const list: AuditItem[] = [
         ...((canc as any[]) || []).map((c: any) => ({
           id: String(c.id),
@@ -100,6 +116,17 @@ export function PdvAuditReport({ storeId }: Props) {
           authorizedByName: nameById.get(m.authorized_by_operator_id) || undefined,
           detail: m.description || "Sangria de caixa",
           amount: Number(m.amount) || 0,
+        })),
+        ...(((drawerEvents as any[]) || []) as any[]).map((d: any) => ({
+          id: String(d.id),
+          kind: "gaveta" as AuditKind,
+          at: d.created_at,
+          operatorName: nameById.get(d.operator_id) || "—",
+          authorizedByName: d.authorized_by_operator_id
+            ? nameById.get(d.authorized_by_operator_id) || undefined
+            : undefined,
+          detail: `${drawerKindLabel[d.kind] || d.kind} · gaveta ${brl(Number(d.drawer_balance) || 0)} · teto ${brl(Number(d.drawer_limit) || 0)}`,
+          amount: Number(d.drawer_balance) || 0,
         })),
       ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
@@ -152,6 +179,7 @@ export function PdvAuditReport({ storeId }: Props) {
   const visible = filter === "todos" ? items : items.filter((i) => i.kind === filter);
   const nCanc = items.filter((i) => i.kind === "cancelamento").length;
   const nSang = items.filter((i) => i.kind === "sangria").length;
+  const nGaveta = items.filter((i) => i.kind === "gaveta").length;
 
   return (
     <div className="p-4 space-y-4 max-w-2xl mx-auto">
@@ -167,12 +195,13 @@ export function PdvAuditReport({ storeId }: Props) {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(
           [
             { id: "todos", label: "Todos", count: items.length },
             { id: "cancelamento", label: "Cancelamentos", count: nCanc },
             { id: "sangria", label: "Sangrias", count: nSang },
+            { id: "gaveta", label: "Gaveta", count: nGaveta },
           ] as const
         ).map((f) => (
           <button
@@ -200,7 +229,7 @@ export function PdvAuditReport({ storeId }: Props) {
             Nenhum registro encontrado
           </p>
           <p className="text-xs text-muted-foreground">
-            Cancelamentos e sangrias autorizadas aparecem aqui.
+            Cancelamentos, sangrias autorizadas e alertas de gaveta aparecem aqui.
           </p>
         </div>
       ) : (
@@ -215,12 +244,18 @@ export function PdvAuditReport({ storeId }: Props) {
               }`}>
                 {it.kind === "cancelamento"
                   ? <XCircle className="h-5 w-5 text-destructive" />
-                  : <ArrowUpFromLine className="h-5 w-5 text-primary" />}
+                  : it.kind === "gaveta"
+                    ? <AlertTriangle className="h-5 w-5 text-primary" />
+                    : <ArrowUpFromLine className="h-5 w-5 text-primary" />}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-xs font-black">
-                    {it.kind === "cancelamento" ? "Venda cancelada" : "Sangria autorizada"}
+                    {it.kind === "cancelamento"
+                      ? "Venda cancelada"
+                      : it.kind === "gaveta"
+                        ? "Teto de gaveta"
+                        : "Sangria autorizada"}
                   </p>
                   <p className="text-xs font-black text-foreground shrink-0">
                     {brl(it.amount)}
