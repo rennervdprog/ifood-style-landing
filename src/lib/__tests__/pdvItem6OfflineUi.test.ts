@@ -56,6 +56,12 @@ describe("Item 6 — offline/UI", () => {
     const cart = read("src/pages/pdv/components/PdvCartSectionTeste.tsx");
     expect(cart).not.toContain("break-words");
     expect(cart).toContain("truncate min-w-0");
+    // Sugestao do Renner: mobile com Fechar caixa e Sair no menu, topbar
+    // livre para Online/Suprimento/Sangria/operador; PC mantem os botoes.
+    expect(topbar).toContain('className="sm:hidden"');
+    expect(topbar).toContain("Fechar caixa");
+    expect(topbar).toContain('isPdvOnly ? "hidden sm:flex" : "flex"');
+    expect(topbar).toContain('className="hidden sm:flex flex-col');
     const historico = read("src/components/pdv/PdvHistorico.tsx");
     expect(historico).toContain("useOperatorNames");
     expect(historico).toContain("opened_by_operator_id");
