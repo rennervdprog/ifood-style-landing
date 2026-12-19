@@ -8,6 +8,7 @@ import {
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 
 interface Operator {
   id: string;
@@ -42,6 +43,8 @@ export function PdvOperatorsManager({ storeId }: Props) {
   // PIN do gerente do gate, só em memória (nunca em state persistido):
   // a RPC pdv_set_sangria_limit reverifica no servidor (Bloco 1).
   const managerPinRef = useRef<string | null>(null);
+  // Gerente que liberou a área — autorizador dos eventos de auditoria.
+  const authorizedByRef = useRef<{ id: string; name: string } | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -102,8 +105,9 @@ export function PdvOperatorsManager({ storeId }: Props) {
     }
   };
 
-  const handleAuthorized = (_mgr?: unknown, pin?: string) => {
+  const handleAuthorized = (mgr?: { id: string; name: string }, pin?: string) => {
     managerPinRef.current = pin ?? null;
+    authorizedByRef.current = mgr ? { id: mgr.id, name: mgr.name } : null;
     setAuthorized(true);
     setShowGate(false);
   };
@@ -157,6 +161,14 @@ export function PdvOperatorsManager({ storeId }: Props) {
         }
         return;
       }
+      void logPdvAuditEvent({
+        storeId,
+        eventType: editing ? "operador_editado" : "operador_criado",
+        authorizedById: authorizedByRef.current?.id ?? null,
+        authorizedByName: authorizedByRef.current?.name ?? null,
+        detail: `${formName.trim()} (${formRole})${formPin ? " · PIN definido" : ""}`,
+        referenceId: editing?.id ?? null,
+      });
       toast.success(editing ? "Operador atualizado" : "Operador criado");
       setShowForm(false);
       load();
@@ -185,6 +197,14 @@ export function PdvOperatorsManager({ storeId }: Props) {
         _active: !op.active,
       } as any);
       if (error) throw error;
+      void logPdvAuditEvent({
+        storeId,
+        eventType: op.active ? "operador_desativado" : "operador_ativado",
+        authorizedById: authorizedByRef.current?.id ?? null,
+        authorizedByName: authorizedByRef.current?.name ?? null,
+        detail: `${op.name} (${op.role})`,
+        referenceId: op.id,
+      });
       toast.success(op.active ? "Operador desativado" : "Operador ativado");
       load();
     } catch (e: any) {
@@ -208,6 +228,14 @@ export function PdvOperatorsManager({ storeId }: Props) {
         _role: changingPinFor.role,
       } as any);
       if (error) throw error;
+      void logPdvAuditEvent({
+        storeId,
+        eventType: "operador_editado",
+        authorizedById: authorizedByRef.current?.id ?? null,
+        authorizedByName: authorizedByRef.current?.name ?? null,
+        detail: `PIN trocado: ${changingPinFor.name}`,
+        referenceId: changingPinFor.id,
+      });
       toast.success("PIN atualizado");
       setChangingPinFor(null);
       setNewPin("");
