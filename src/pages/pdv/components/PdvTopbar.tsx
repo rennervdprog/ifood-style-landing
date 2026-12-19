@@ -96,6 +96,15 @@ export const PdvTopbar = ({
               <CreditCard className="h-4 w-4 mr-2" /> Meu Plano
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            {/* Mobile: fechar caixa mora no menu (1 toque, mesmo fluxo de
+                fechamento cego); no PC o botao da topbar segue visivel. */}
+            <DropdownMenuItem
+              className="sm:hidden"
+              disabled={loading}
+              onClick={onFechar}
+            >
+              <Lock className="h-4 w-4 mr-2" /> Fechar caixa
+            </DropdownMenuItem>
             <DropdownMenuItem
               className="text-red-600 focus:text-red-600"
               onSelect={(e) => { e.preventDefault(); setSignOutOpen(true); }}
@@ -233,7 +242,7 @@ export const PdvTopbar = ({
           onClick={onFechar} disabled={loading}
           title="Fechar caixa"
           aria-label="Fechar caixa"
-          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-muted-foreground bg-muted hover:bg-muted/80 transition-colors border border-border"
+          className={`${isPdvOnly ? "hidden sm:flex" : "flex"} flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-muted-foreground bg-muted hover:bg-muted/80 transition-colors border border-border`}
         >
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
           <span>Fechar caixa</span>
@@ -243,7 +252,7 @@ export const PdvTopbar = ({
             <button
               title="Sair da conta"
               aria-label="Sair"
-              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-red-600 bg-red-500/8 hover:bg-red-500/15 transition-colors border border-red-500/20"
+              className="hidden sm:flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-red-600 bg-red-500/8 hover:bg-red-500/15 transition-colors border border-red-500/20"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sair</span>
