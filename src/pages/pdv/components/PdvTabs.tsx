@@ -1,4 +1,4 @@
-import { ShoppingCart, History, Receipt, BarChart3, LayoutGrid, CreditCard, Settings, Wallet, Package, Users, FileText, ChefHat } from "lucide-react";
+import { ShoppingCart, History, Receipt, BarChart3, LayoutGrid, CreditCard, Settings, Wallet, Package, Users, FileText, ChefHat, UtensilsCrossed } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { PdvTab } from "@/pages/pdv/types";
 
@@ -59,6 +59,18 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano, isPdvOnlyStore }: Props) 
     {/* KDS não é uma aba do PDV (PdvTab) — é a rota /admin/pdv/kds.
         Item 2.15: antes só chegava lá digitando a URL; o botão navega
         em vez de trocar de aba, mesmo padrão do "Cardápio" no mobile. */}
+    {/* Produtos/Cardápio é rota (/admin/cardapio), não aba: botão de
+        navegação visível no PC, mesmo padrão do KDS abaixo. */}
+    <span className="w-px self-stretch my-2 bg-border shrink-0" aria-hidden="true" />
+    <button
+      type="button"
+      aria-label={isPdvOnlyStore ? "Produtos" : "Cardápio"}
+      title={isPdvOnlyStore ? "Produtos" : "Cardápio"}
+      onClick={() => navigate("/admin/cardapio")}
+      className="flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+    >
+      <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{isPdvOnlyStore ? "Produtos" : "Cardápio"}</span>
+    </button>
     {!isPdvOnlyStore && (<>
     <span className="w-px self-stretch my-2 bg-border shrink-0" aria-hidden="true" />
     <button

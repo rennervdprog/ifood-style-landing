@@ -378,13 +378,17 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
         />
         {nameError && <p role="alert" className="text-sm font-medium text-destructive">{nameError}</p>}
       </div>
+      {/* EAN + código interno lado a lado no PC, empilhados no mobile */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="min-w-0">
       <BarcodeField
         value={form.barcode || ""}
         onChange={(barcode) => setForm((p) => ({ ...p, barcode }))}
       />
+      </div>
 
       {/* Código interno/SKU: produto sem código de fábrica */}
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 min-w-0">
         <label htmlFor="product-internal-code" className="text-sm font-bold text-foreground">Código interno (opcional)</label>
         <input
           id="product-internal-code"
@@ -395,6 +399,7 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
           className="w-full bg-background text-foreground px-3 py-2.5 rounded-lg text-sm border border-border focus:border-primary focus:outline-none font-medium"
         />
         <p className="text-xs text-muted-foreground">Diferente do código de barras: é o código que a sua loja inventa. Também encontra o produto no caixa.</p>
+      </div>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="space-y-1.5 min-w-0">
@@ -875,29 +880,29 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
 
   return (
     <div className={`bg-background rounded-xl p-3 border transition-all ${selected ? "border-primary ring-1 ring-primary" : isOOS ? "border-destructive/40" : "border-border"} ${!product.is_available ? "bg-muted/40" : ""} ${isMoving ? "ring-2 ring-primary" : ""}`}>
-      <div className="flex items-start gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <input
           type="checkbox"
           checked={selected}
           onChange={onToggleSelect}
-          className="mt-1 h-4 w-4 accent-primary cursor-pointer flex-shrink-0"
+          className="mt-1 h-4 w-4 accent-primary cursor-pointer flex-shrink-0 self-start"
           aria-label="Selecionar produto"
         />
         {product.image_url ? (
-          <img loading="lazy" decoding="async" src={product.image_url} alt={product.name} className={`w-[72px] h-[72px] rounded-lg object-cover flex-shrink-0${!product.is_available ? " opacity-60 grayscale" : ""}`} />
+          <img loading="lazy" decoding="async" src={product.image_url} alt={product.name} className={`w-full h-28 sm:w-[72px] sm:h-[72px] rounded-lg object-cover flex-shrink-0${!product.is_available ? " opacity-60 grayscale" : ""}`} />
         ) : (
           <button
             type="button"
             onClick={onEdit}
             aria-label="Adicionar foto"
             title="Adicionar foto"
-            className={`w-[72px] h-[72px] rounded-lg bg-muted flex items-center justify-center flex-shrink-0 border border-dashed border-border hover:bg-muted/70 transition-colors${!product.is_available ? " opacity-60" : ""}`}
+            className={`w-full h-28 sm:w-[72px] sm:h-[72px] rounded-lg bg-muted flex items-center justify-center flex-shrink-0 border border-dashed border-border hover:bg-muted/70 transition-colors${!product.is_available ? " opacity-60" : ""}`}
           >
             <Package className="h-6 w-6 text-muted-foreground/50" />
           </button>
         )}
         <div className={`flex-1 min-w-0${!product.is_available ? " opacity-60" : ""}`}>
-          <h4 className="text-sm font-bold text-foreground line-clamp-2">{product.name}</h4>
+          <h4 className="text-sm font-bold text-foreground line-clamp-2 break-words">{product.name}</h4>
           <div className="flex items-center gap-1.5 flex-wrap mt-1">
             {(() => {
               const status = getProductStatusReorg(product);
@@ -919,7 +924,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
             </span>
           </p>
           {(product.barcode || product.internal_code || product.metadata?.internal_code) && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground break-all">
               {product.barcode ? <>Cód. barras: <span className="font-bold text-foreground">{product.barcode}</span></> : null}
               {product.barcode && (product.internal_code || product.metadata?.internal_code) ? " · " : null}
               {(product.internal_code || product.metadata?.internal_code) ? <>Cód. interno: <span className="font-bold text-foreground">{product.internal_code || product.metadata?.internal_code}</span></> : null}
@@ -940,7 +945,7 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
       </div>
       {/* Preço + ações em linha própria, na largura toda do card: a linha
           antiga dividia espaço com a foto e o botão ⋮ ficava cortado. */}
-      <div className="flex items-center justify-between mt-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 mt-2">
             <span className={!product.is_available ? "opacity-60" : undefined}>
             {product.promo_active && Number(product.promo_price) > 0 ? (
               <span className="flex items-baseline gap-1.5 min-w-0">
