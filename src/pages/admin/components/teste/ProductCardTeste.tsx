@@ -561,7 +561,6 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
           <p className="text-xs text-muted-foreground">Delivery não faz parte deste plano. O produto aparece só no caixa.</p>
         </div>
       ) : (
-{/* Somente PDV (F1): aparece so no caixa, some da loja online e dos apps */}
       <div className="bg-muted/50 rounded-lg p-3 space-y-2">
         <div className="flex items-center justify-between">
           <div>
