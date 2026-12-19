@@ -43,10 +43,31 @@ describe("Item 6 — offline/UI", () => {
     expect(page).toContain('tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only"');
   });
 
-  it("operador visivel sem truncar na venda, historico e turnos", () => {
+  it("operador visivel na venda, historico e turnos, sem quebrar a topbar", () => {
     const topbar = read("src/pages/pdv/components/PdvTopbar.tsx");
     expect(topbar).toContain("Operador: {operatorName}");
-    expect(topbar).not.toContain("max-w-32 truncate");
+    // Regressao 19/12 (print 17:01): break-words num bloco espremido pelos
+    // botoes shrink-0 rendeu o nome na vertical, letra a letra, vazando da
+    // altura fixa. Nome trunca com reticencias e a topbar quebra de linha.
+    expect(topbar).not.toContain("break-words");
+    expect(topbar).toContain("flex-wrap sm:flex-nowrap");
+    expect(topbar).toContain("min-w-[7.5rem]");
+    expect(topbar).toContain("truncate sm:hidden");
+    const cart = read("src/pages/pdv/components/PdvCartSectionTeste.tsx");
+    expect(cart).not.toContain("break-words");
+    expect(cart).toContain("truncate min-w-0");
+    // Sugestao do Renner: mobile com Fechar caixa e Sair no menu, topbar
+    // livre para Online/Suprimento/Sangria/Trial; PC mantem os botoes.
+    // Pedido 19/12 17:44: nome da loja e operador tambem no menu nas
+    // telas menores (bloco hidden sm:block no Somente PDV), legiveis no
+    // cabecalho do menu; delivery sem menu mantem o bloco truncado.
+    expect(topbar).toContain('isPdvOnly ? "hidden sm:block" : ""');
+    expect(topbar).toContain("whitespace-normal");
+    expect(topbar).toContain("max-w-[calc(100vw-2rem)]");
+    expect(topbar).toContain('className="sm:hidden"');
+    expect(topbar).toContain("Fechar caixa");
+    expect(topbar).toContain('isPdvOnly ? "hidden sm:flex" : "flex"');
+    expect(topbar).toContain('className="hidden sm:flex flex-col');
     const historico = read("src/components/pdv/PdvHistorico.tsx");
     expect(historico).toContain("useOperatorNames");
     expect(historico).toContain("opened_by_operator_id");
