@@ -5,6 +5,7 @@ import {
   cashPortionOfSale,
   cashSaleBlocked,
   isManagerReleaseValid,
+  resolveDrawerReleasedAt,
   sangriaNeedsManagerPin,
   recordDrawerEvent,
 } from "../pdvDrawerLimit";
@@ -188,5 +189,55 @@ describe("recordDrawerEvent (front tolerante sem a migration)", () => {
       recorded: false,
       eventId: null,
     });
+  });
+});
+
+describe("resolveDrawerReleasedAt (hotfix 19/12: tela de erro ao abrir o PDV)", () => {
+  it("local null + sessão null (primeiro render) não estoura: null", () => {
+    expect(
+      resolveDrawerReleasedAt({ local: null, sessionId: null, persisted: null }),
+    ).toBeNull();
+    expect(
+      resolveDrawerReleasedAt({ local: null, sessionId: undefined, persisted: undefined }),
+    ).toBeNull();
+  });
+  it("local null com sessão aberta e sem persistida: null", () => {
+    expect(
+      resolveDrawerReleasedAt({ local: null, sessionId: "s1", persisted: null }),
+    ).toBeNull();
+  });
+  it("liberação local de outro turno não vale", () => {
+    expect(
+      resolveDrawerReleasedAt({
+        local: { sessionId: "s-antiga", at: "2026-12-19T15:00:00Z" },
+        sessionId: "s1",
+        persisted: null,
+      }),
+    ).toBeNull();
+  });
+  it("liberação local do turno atual vale", () => {
+    expect(
+      resolveDrawerReleasedAt({
+        local: { sessionId: "s1", at: "2026-12-19T15:00:00Z" },
+        sessionId: "s1",
+        persisted: null,
+      }),
+    ).toBe("2026-12-19T15:00:00Z");
+  });
+  it("persistida vale sem local; entre as duas, a mais recente", () => {
+    expect(
+      resolveDrawerReleasedAt({
+        local: null,
+        sessionId: "s1",
+        persisted: "2026-12-19T14:00:00Z",
+      }),
+    ).toBe("2026-12-19T14:00:00Z");
+    expect(
+      resolveDrawerReleasedAt({
+        local: { sessionId: "s1", at: "2026-12-19T16:00:00Z" },
+        sessionId: "s1",
+        persisted: "2026-12-19T14:00:00Z",
+      }),
+    ).toBe("2026-12-19T16:00:00Z");
   });
 });

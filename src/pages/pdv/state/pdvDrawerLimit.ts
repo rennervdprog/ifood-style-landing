@@ -98,6 +98,32 @@ export function cashSaleBlocked(input: {
 }
 
 /**
+ * Liberação mais recente do turno: a local (nesta página) só vale se
+ * for do turno atual; a persistida (pdv_drawer_events) já vem filtrada
+ * por sessão na query. Devolve a mais recente das duas, ou null.
+ *
+ * HOTFIX 19/12/2026: a versão inline na página comparava
+ * `local?.sessionId === session?.id` — com os dois null (primeiro
+ * render, sessão ainda carregando) a comparação dava
+ * `undefined === undefined` → true e `local.at` estourava
+ * "Cannot read properties of null (reading 'at')", derrubando o PDV
+ * inteiro na abertura. Aqui null nunca casa com null.
+ */
+export function resolveDrawerReleasedAt(input: {
+  local: { sessionId: string; at: string } | null;
+  sessionId: string | null | undefined;
+  persisted: string | null | undefined;
+}): string | null {
+  const localAt =
+    input.local && input.sessionId && input.local.sessionId === input.sessionId
+      ? input.local.at
+      : null;
+  return (
+    [localAt, input.persisted ?? null].filter(Boolean).sort().pop() ?? null
+  );
+}
+
+/**
  * A liberação do gerente continua vigente?
  * Vale se foi feita depois da última sangria do turno (sangria encerra
  * o episódio: se a gaveta seguir acima de 2×, bloqueia de novo).
