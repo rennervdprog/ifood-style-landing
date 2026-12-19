@@ -128,6 +128,7 @@ import {
   cashPortionOfSale,
   cashSaleBlocked,
   isManagerReleaseValid,
+  resolveDrawerReleasedAt,
   recordDrawerEvent,
 } from "@/pages/pdv/state/pdvDrawerLimit";
 import { PdvWeightDialog } from "@/pages/pdv/components/PdvWeightDialog";
@@ -1225,16 +1226,13 @@ const PdvPageTeste = () => {
       .map((m) => m.created_at as string)
       .sort()
       .pop() ?? null;
-  const drawerReleasedAt =
-    [
-      drawerReleasedAtLocal?.sessionId === currentSession?.id
-        ? drawerReleasedAtLocal.at
-        : null,
-      drawerReleasedAtPersisted,
-    ]
-      .filter(Boolean)
-      .sort()
-      .pop() ?? null;
+  // Hotfix 19/12: nunca comparar sessionId com optional chaining dos
+  // dois lados — null === null casava e `.at` derrubava a tela.
+  const drawerReleasedAt = resolveDrawerReleasedAt({
+    local: drawerReleasedAtLocal,
+    sessionId: currentSession?.id,
+    persisted: drawerReleasedAtPersisted,
+  });
   const drawerManagerReleased = isManagerReleaseValid({
     releasedAt: drawerReleasedAt,
     lastSangriaAt,
