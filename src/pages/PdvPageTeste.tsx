@@ -121,6 +121,15 @@ import { PdvFechamentoScreen } from "@/pages/pdv/components/PdvFechamentoScreen"
 import { usePdvOperator, pdvOperatorExpiresAt } from "@/hooks/usePdvOperator";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { PdvMovementDialog } from "@/pages/pdv/components/PdvMovementDialog";
+import { PdvDrawerLimitBanner } from "@/pages/pdv/components/PdvDrawerLimitBanner";
+import {
+  parseDrawerLimit,
+  drawerLimitState,
+  cashPortionOfSale,
+  cashSaleBlocked,
+  isManagerReleaseValid,
+  recordDrawerEvent,
+} from "@/pages/pdv/state/pdvDrawerLimit";
 import { PdvWeightDialog } from "@/pages/pdv/components/PdvWeightDialog";
 import { PdvCreateWeightProductDialog } from "@/pages/pdv/components/PdvCreateWeightProductDialog";
 import PdvDeliveryManualDialog from "@/components/pdv/PdvDeliveryManualDialog";
@@ -330,6 +339,11 @@ const PdvPageTeste = () => {
   const [movReason, setMovReason] = useState("");
   // Fase 2 item 8 — alçada de gerente para sangria acima do limite.
   const [managerGateOpen, setManagerGateOpen] = useState(false);
+  // Item 7: liberação do gerente p/ vender em dinheiro com a gaveta
+  // acima de 2× o teto. releasedAt local cobre a página atual; a
+  // persistida (pdv_drawer_events, migration pendente) cobre reload.
+  const [drawerReleaseGateOpen, setDrawerReleaseGateOpen] = useState(false);
+  const [drawerReleasedAtLocal, setDrawerReleasedAtLocal] = useState<{ sessionId: string; at: string } | null>(null);
   const [clearGateOpen, setClearGateOpen] = useState(false);
   // Item 1: botão "-" (Ver produtos/busca rápida) segue a mesma regra
   // de remover item do carrinho — PIN de gerente antes de diminuir.
@@ -583,6 +597,26 @@ const PdvPageTeste = () => {
     enabled: !!currentSession?.id,
   });
 
+  // Item 7: última liberação do gerente neste turno (pdv_drawer_events).
+  // Tolerante: sem a migration aplicada a tabela não existe e a query
+  // devolve null — a liberação local continua valendo na página.
+  const { data: drawerReleasedAtPersisted = null } = useQuery({
+    queryKey: ["pdv-drawer-release", currentSession?.id],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("pdv_drawer_events" as any) as any)
+        .select("created_at")
+        .eq("session_id", currentSession!.id)
+        .eq("kind", "liberacao_gerente")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) return null;
+      return (data?.created_at as string) || null;
+    },
+    enabled: !!currentSession?.id,
+    refetchInterval: PDV_MOVEMENTS_REFETCH_MS,
+  });
+
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
   // Mantemos só o wrapper `clearSale` para que ele também resete o passo mobile.
   // No PDV, produtos simples (sem addons/tamanhos/pizza) devem ir direto ao
@@ -758,6 +792,26 @@ const PdvPageTeste = () => {
   // abrindo sem parar (bug de 2026-10-20: 5 vendas iguais em 0,2s).
   const finalizingRef = useRef(false);
   const handleVenda = async () => {
+    // Item 7: gaveta acima de 2× o teto bloqueia nova venda EM
+    // DINHEIRO (parte em dinheiro da venda, inclusive dividida) até
+    // sangria ou liberação do gerente. Pix/cartão passa direto.
+    if (
+      cashSaleBlocked({
+        state: drawerState,
+        cashPortion: cashPortionOfSale({
+          splitMode,
+          splitPayments,
+          paymentMethod,
+          finalTotal,
+        }),
+        managerReleased: drawerManagerReleased,
+      })
+    ) {
+      toast.error(
+        "Gaveta acima do limite: venda em dinheiro bloqueada. Faça sangria ou peça a liberação do gerente. Pix e cartão continuam.",
+      );
+      return;
+    }
     if (finalizingRef.current) return;
     finalizingRef.current = true;
     try {
@@ -1157,6 +1211,71 @@ const PdvPageTeste = () => {
   const turnoSangrias = sumMoney(movements.filter(m => m.type === "sangria").map(m => m.amount));
   const turnoSuprimentos = sumMoney(movements.filter(m => m.type === "suprimento").map(m => m.amount));
   const saldoEsperado = addMoney((currentSession?.opening_amount ?? 0), turnoDinheiro, turnoSuprimentos, -turnoSangrias);
+
+  // ── Item 7: teto de gaveta ──
+  // Teto da loja (settings.pdv_drawer_limit; null = desligado) sobre o
+  // MESMO saldoEsperado do fechamento — sem conta paralela.
+  const drawerLimit = parseDrawerLimit((store as any)?.settings);
+  const drawerState: ReturnType<typeof drawerLimitState> = currentSession
+    ? drawerLimitState(saldoEsperado, drawerLimit)
+    : "off";
+  const lastSangriaAt =
+    movements
+      .filter((m) => m.type === "sangria")
+      .map((m) => m.created_at as string)
+      .sort()
+      .pop() ?? null;
+  const drawerReleasedAt =
+    [
+      drawerReleasedAtLocal?.sessionId === currentSession?.id
+        ? drawerReleasedAtLocal.at
+        : null,
+      drawerReleasedAtPersisted,
+    ]
+      .filter(Boolean)
+      .sort()
+      .pop() ?? null;
+  const drawerManagerReleased = isManagerReleaseValid({
+    releasedAt: drawerReleasedAt,
+    lastSangriaAt,
+  });
+  // Registra alerta/bloqueio na Auditoria ao CRUZAR o limite nesta
+  // página (transição observada). Montar a página já acima do teto não
+  // registra de novo — o cruzamento foi registrado quando aconteceu.
+  // Tolerante sem a migration: recordDrawerEvent não lança.
+  const prevDrawerStateRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevDrawerStateRef.current;
+    prevDrawerStateRef.current = drawerState;
+    if (!prev || prev === drawerState) return;
+    if (!store?.id || !currentSession?.id || drawerLimit === null) return;
+    const kind =
+      drawerState === "bloqueio"
+        ? ("bloqueio_dinheiro" as const)
+        : drawerState === "alerta" && prev === "ok"
+          ? ("alerta_teto" as const)
+          : null;
+    if (!kind) return;
+    void recordDrawerEvent(
+      async (payload) => {
+        const { data, error } = await supabase.rpc(
+          "pdv_record_drawer_event" as any,
+          { _payload: payload } as any,
+        );
+        return { data, error };
+      },
+      {
+        storeId: store.id,
+        sessionId: currentSession.id,
+        kind,
+        drawerBalance: saldoEsperado,
+        drawerLimit,
+        operatorId: pdvOperator?.id ?? null,
+        managerPin: null,
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerState, currentSession?.id]);
 
   // ── Ticket médio do turno ──
   // Conta VENDAS (pedidos distintos), não movimentos: a venda dividida gera
@@ -1682,6 +1801,17 @@ const PdvPageTeste = () => {
         showMeuPlano={pdvAccess.source === "pdv_only"}
         isPdvOnlyStore={pdvAccess.source === "pdv_only"}
       />
+
+      {/* Item 7: alerta de teto de gaveta — faixa no fluxo (empurra o
+          conteúdo, nunca cobre busca/carrinho/finalizar no mobile). */}
+      {tab === "venda" && (
+        <PdvDrawerLimitBanner
+          state={drawerState}
+          managerReleased={drawerManagerReleased}
+          onSangria={() => setMovModal("sangria")}
+          onManagerRelease={() => setDrawerReleaseGateOpen(true)}
+        />
+      )}
 
       {/* ── HISTÓRICO ── */}
       {tab === "historico" && (
@@ -2225,6 +2355,48 @@ const PdvPageTeste = () => {
             const fn = pendingSangria.current;
             pendingSangria.current = null;
             if (fn) fn(mgr.id, pin, mgr.name);
+          }}
+        />
+      )}
+
+      {/* Item 7: gerente libera a venda em dinheiro com a gaveta acima
+          de 2× o teto. O PIN é reapresentado à RPC do evento (servidor
+          reverifica); sem a migration, a liberação vale nesta página. */}
+      {drawerReleaseGateOpen && store?.id && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={store.id}
+          requiredRole="gerente"
+          title="Gerente: liberar venda em dinheiro"
+          onClose={() => setDrawerReleaseGateOpen(false)}
+          onLogin={(_mgr, pin) => {
+            setDrawerReleaseGateOpen(false);
+            if (currentSession?.id) setDrawerReleasedAtLocal({ sessionId: currentSession.id, at: new Date().toISOString() });
+            toast.success("Venda em dinheiro liberada pelo gerente.");
+            if (currentSession?.id && drawerLimit !== null) {
+              void recordDrawerEvent(
+                async (payload) => {
+                  const { data, error } = await supabase.rpc(
+                    "pdv_record_drawer_event" as any,
+                    { _payload: payload } as any,
+                  );
+                  return { data, error };
+                },
+                {
+                  storeId: store.id,
+                  sessionId: currentSession.id,
+                  kind: "liberacao_gerente",
+                  drawerBalance: saldoEsperado,
+                  drawerLimit,
+                  operatorId: pdvOperator?.id ?? null,
+                  managerPin: pin ?? null,
+                },
+              ).then(() => {
+                queryClient.invalidateQueries({
+                  queryKey: ["pdv-drawer-release", currentSession.id],
+                });
+              });
+            }
           }}
         />
       )}

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import StoreSettings from "@/components/StoreSettings";
+import { PdvDrawerLimitCard } from "@/pages/pdv/components/PdvDrawerLimitCard";
 
 /**
  * Wrapper que carrega o registro completo da loja e renderiza o
@@ -37,6 +38,8 @@ export function PdvStoreSettingsPanel({ storeId }: { storeId: string }) {
         <Settings className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-black">Configurações da loja</h2>
       </div>
+      {/* Item 7: teto de gaveta (alerta de sangria) — config da loja. */}
+      <PdvDrawerLimitCard storeId={store.id} storeSettings={store.settings || null} />
       <StoreSettings
         storeId={store.id}
         pdvOnly

@@ -7,6 +7,10 @@ import { formatBRL } from "@/lib/utils";
 import QueryErrorState from "@/components/QueryErrorState";
 import { calcPdvTurnoResumo, getCanceledOrderIds } from "@/components/pdv/usePdvTurnoResumo";
 import { usePdvSaldoMes } from "@/pages/pdv/components/usePdvSaldoMes";
+import {
+  parseDrawerLimit,
+  drawerLimitState,
+} from "@/pages/pdv/state/pdvDrawerLimit";
 
 /**
  * "Em gaveta agora" × "Saldo do mês" × "Troco inicial" — três contas
@@ -39,13 +43,17 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
       if (error) throw error;
       if (!session) return { open: false as const };
 
-      const [{ data: movements }, { data: orders }] = await Promise.all([
+      const [{ data: movements }, { data: orders }, { data: storeRow }] = await Promise.all([
         (supabase.from("pdv_movements" as any) as any)
           .select("*")
           .eq("session_id", session.id),
         (supabase.from("orders" as any) as any)
           .select("id, status")
           .eq("pdv_session_id", session.id),
+        (supabase.from("stores" as any) as any)
+          .select("settings")
+          .eq("id", storeId)
+          .maybeSingle(),
       ]);
       const resumo = calcPdvTurnoResumo(
         session,
@@ -59,6 +67,8 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
         dinheiroTurno: resumo.dinheiro,
         sangrias: resumo.totalSangrias,
         suprimentos: resumo.totalSuprimentos,
+        // Item 7: teto de gaveta configurado (null = desligado).
+        tetoGaveta: parseDrawerLimit((storeRow as any)?.settings),
       };
     },
     enabled: !!storeId,
@@ -109,6 +119,16 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
                     {formatBRL(gaveta.data.sangrias)} de sangrias +{" "}
                     {formatBRL(gaveta.data.suprimentos)} de suprimentos = esperado em gaveta.
                   </p>
+                  {gaveta.data.tetoGaveta !== null && (
+                    <p className="text-xs font-bold leading-snug text-foreground">
+                      Teto de gaveta: {formatBRL(gaveta.data.tetoGaveta)}
+                      {drawerLimitState(gaveta.data.emGaveta, gaveta.data.tetoGaveta) === "bloqueio"
+                        ? " — acima do dobro do teto: venda em dinheiro bloqueada até sangria ou liberação do gerente."
+                        : drawerLimitState(gaveta.data.emGaveta, gaveta.data.tetoGaveta) === "alerta"
+                          ? " — gaveta acima do limite, faça sangria."
+                          : " — dentro do limite."}
+                    </p>
+                  )}
                 </>
               ) : (
                 <>

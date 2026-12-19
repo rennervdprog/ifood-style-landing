@@ -19,7 +19,8 @@ interface Props {
 type AuditFilter = "todos" | "caixa" | "venda" | "cadastro" | "pin";
 
 const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
-  caixa: ["sangria", "suprimento", "abrir_caixa", "fechar_caixa"],
+  caixa: ["sangria", "suprimento", "abrir_caixa", "fechar_caixa",
+    "gaveta_alerta_teto", "gaveta_bloqueio_dinheiro", "gaveta_liberacao_gerente"],
   venda: ["desconto_acima_limite", "remover_item", "limpar_venda", "cancelar_venda"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
@@ -91,7 +92,7 @@ export function PdvAuditReport({ storeId }: Props) {
         }
       };
 
-      const [events, canc, movs, sessions, discounted] = await Promise.all([
+      const [events, canc, movs, sessions, discounted, drawerEvents] = await Promise.all([
         safe(
           supabase
             .from("pdv_audit_events" as any)
@@ -135,6 +136,16 @@ export function PdvAuditReport({ storeId }: Props) {
             .select("id, subtotal, pdv_discount, total_price, created_at, pdv_session_id")
             .eq("store_id", storeId)
             .gt("pdv_discount", 0)
+            .order("created_at", { ascending: false })
+            .limit(AUDIT_LIMIT),
+        ),
+        // Item 7: alertas/bloqueios/liberações do teto de gaveta
+        // (tolerante: sem a migration unificada a tabela não existe).
+        safe(
+          supabase
+            .from("pdv_drawer_events" as any)
+            .select("id, kind, drawer_balance, drawer_limit, operator_id, authorized_by_operator_id, created_at")
+            .eq("store_id", storeId)
             .order("created_at", { ascending: false })
             .limit(AUDIT_LIMIT),
         ),
@@ -223,8 +234,27 @@ export function PdvAuditReport({ storeId }: Props) {
           referenceId: String(o.id),
         }));
 
+
+      const drawerKindLabel: Record<string, string> = {
+        alerta_teto: "Gaveta acima do limite (alerta de sangria)",
+        bloqueio_dinheiro: "Venda em dinheiro bloqueada (gaveta acima do dobro do teto)",
+        liberacao_gerente: "Gerente liberou venda em dinheiro acima do teto",
+      };
+      const fromDrawer: AuditItem[] = drawerEvents.map((d: any) => ({
+        id: String(d.id),
+        kind: `gaveta_${d.kind}`,
+        at: d.created_at,
+        operatorName: nameOf(d.operator_id),
+        authorizedByName: d.authorized_by_operator_id
+          ? nameOf(d.authorized_by_operator_id)
+          : undefined,
+        detail: `${drawerKindLabel[d.kind] || d.kind} · gaveta ${brl(Number(d.drawer_balance) || 0)} · teto ${brl(Number(d.drawer_limit) || 0)}`,
+        amount: Number(d.drawer_balance) || 0,
+        referenceId: `drawer:${d.id}`,
+      }));
+
       setItems(
-        mergeAuditItems([fromEvents, fromCanc, fromMovs, fromSessions, fromDiscounts]),
+        mergeAuditItems([fromEvents, fromCanc, fromMovs, fromSessions, fromDiscounts, fromDrawer]),
       );
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Erro ao carregar auditoria"));

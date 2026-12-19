@@ -56,6 +56,9 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   backoffice_liberado: "Backoffice liberado por PIN",
   barcode_link: "Código de barras vinculado",
   barcode_change: "Código de barras trocado",
+  gaveta_alerta_teto: "Gaveta acima do limite",
+  gaveta_bloqueio_dinheiro: "Dinheiro bloqueado (gaveta acima do dobro do teto)",
+  gaveta_liberacao_gerente: "Gerente liberou dinheiro acima do teto",
   cancelamento: "Venda cancelada",
 };
 
