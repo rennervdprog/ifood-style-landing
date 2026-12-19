@@ -2,7 +2,9 @@
 // Antes: insert direto em `pdv_movements` sem idempotência, sem verificar
 // `error` (mostrava "Sangria de R$ X" mesmo com o banco recusando) e com o
 // limite de R$ 200 + PIN de gerente só no front.
-// Agora: a RPC verifica dono, sessão aberta, limite e PIN no servidor, e a
+// Agora: a RPC verifica dono, sessão aberta e PIN no servidor —
+// sangria e suprimento sempre pedem PIN de gerente, qualquer valor
+// (regra única do item 1 do reteste; não existe mais alçada sem PIN) — e a
 // chave `client_uuid` dedupa duplo clique/retry. Este módulo é a parte
 // "só código" do item — a RPC em si vive na migration
 // `20261205170300_pdv_record_movement_sangria_idempotente.sql` (DRAFT, não
@@ -16,7 +18,7 @@ export interface RecordMovementInput {
   description: string;
   reasonCategory: string | null;
   operatorId: string | null;
-  /** PIN do gerente, só para sangria acima do limite; a RPC verifica no servidor. */
+  /** PIN do gerente — sangria e suprimento sempre exigem; a RPC verifica no servidor. */
   managerPin: string | null;
   /** Chave de idempotência do gesto (client_uuid). */
   clientUuid: string;

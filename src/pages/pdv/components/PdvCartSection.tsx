@@ -9,6 +9,10 @@ import { PdvTableSelector } from "./PdvTableSelector";
 import { cancelEmptyTab } from "@/pages/pdv/state/usePdvTables";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
+import {
+  DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
+  formatDiscountLimitPct,
+} from "@/pages/pdv/state/pdvDiscountLimit";
 
 interface Props {
   cart: CartItem[];
@@ -39,9 +43,11 @@ interface Props {
   mobileScroll?: boolean;
   /** Vai para a tela de pagamento (fluxo: carrinho → pagamento). */
   onGoToPayment: () => void;
-  /** PIN do gerente que autorizou o desconto >10% — o servidor reverifica
-   * no finalize/comanda (Bloco 2). Null quando o desconto é retirado. */
+  /** PIN do gerente que autorizou desconto acima do limite — o servidor
+   * reverifica no finalize/comanda. Null quando o desconto é retirado. */
   onDiscountManagerPin?: (pin: string | null) => void;
+  /** Limite de desconto sem PIN da loja (%) — fonte única (item 2). */
+  discountLimitPct?: number;
 }
 
 export const PdvCartSection = ({
@@ -55,8 +61,9 @@ export const PdvCartSection = ({
   mobileScroll = false,
   onGoToPayment,
   onDiscountManagerPin,
+  discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
 }: Props) => {
-  // Proteção de desconto: acima de 10% exige PIN do gerente
+  // Proteção de desconto: acima do limite da loja exige PIN do gerente
   const [showManagerGate, setShowManagerGate] = useState(false);
   const [pendingDiscount, setPendingDiscount] = useState<string | null>(null);
 
@@ -64,7 +71,6 @@ export const PdvCartSection = ({
   const [gatePurpose, setGatePurpose] = useState<"clear" | "remove" | null>(null);
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(null);
 
-  const DISCOUNT_MANAGER_LIMIT = 10; // %
 
   const handleDiscountChange = (raw: string) => {
     const clean = raw.replace(/[^\d,]/g, "");
@@ -73,7 +79,7 @@ export const PdvCartSection = ({
     const v = parseFloat(clean.replace(",", "."));
     if (!isNaN(v)) {
       const pct = discountType === "%" ? v : subtotal > 0 ? (v / subtotal) * 100 : 0;
-      if (pct > DISCOUNT_MANAGER_LIMIT + 1e-9) {
+      if (pct > discountLimitPct + 1e-9) {
         // Guarda o valor pendente, limpa o campo (não deixa desconto parcial
         // aplicado atrás do modal) e pede autorização do gerente
         setPendingDiscount(clean);
@@ -98,7 +104,7 @@ export const PdvCartSection = ({
   const handleManagerClosed = () => {
     setPendingDiscount(null);
     setShowManagerGate(false);
-    toast.info("Desconto acima de 10% precisa de autorização do gerente");
+    toast.info(`Desconto acima de ${formatDiscountLimitPct(discountLimitPct)} precisa de autorização do gerente`);
   };
 
   const inTabMode = !!selectedTabId;

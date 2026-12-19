@@ -12,6 +12,10 @@ import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { formatKg, stockAvailableKg, stockQtyNeeded } from "@/lib/pdvPesoEstoque";
+import {
+  formatDiscountLimitPct,
+  parseDiscountLimitPct,
+} from "./pdvDiscountLimit";
 
 /**
  * Timeout de rede para a RPC (Fase 3).
@@ -106,7 +110,7 @@ export interface CheckoutContext {
   pdvCommissionRate: number;
   /** Operador PIN logado (Fase 2) — grava em pdv_movements.operator_id. */
   operatorId?: string | null;
-  /** PIN do gerente que autorizou desconto acima de 10% (gate do carrinho).
+  /** PIN do gerente que autorizou desconto acima do limite (gate do carrinho).
    * Vai no payload: o servidor reverifica (pdv_assert_discount_manager_pin). */
   discountManagerPin?: string | null;
   /** Callbacks de UI após sucesso. Recebe o `orderId` gerado (ou placeholder offline).
@@ -169,6 +173,11 @@ export function usePdvCheckout() {
       } = ctx;
 
       if (!store?.id || !session) return;
+      // Limite de desconto da loja (fonte única, item 2) — só para o
+      // texto da recusa casar com a regra que o servidor aplicou.
+      const discountLimitLabel = formatDiscountLimitPct(
+        parseDiscountLimitPct(store.settings),
+      );
       if (cart.length === 0) {
         toast.error("Carrinho vazio.");
         return;
@@ -367,7 +376,7 @@ export function usePdvCheckout() {
                 toast.error("Não foi possível concluir a venda. Tente de novo.");
                 return;
               } else if (/manager_pin/i.test(message)) {
-                toast.error("Desconto acima de 10% precisa de autorização do gerente.");
+                toast.error(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`);
                 return;
               } else if (/client_uuid_conflict/i.test(message)) {
                 // Bloco 3 A8: identificador já usado — nada foi vendido;
@@ -399,7 +408,7 @@ export function usePdvCheckout() {
               toast.error("Não foi possível concluir a venda. Tente de novo.");
               return;
             } else if (/manager_pin/i.test(message)) {
-              toast.error("Desconto acima de 10% precisa de autorização do gerente.");
+              toast.error(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`);
               return;
             } else if (/client_uuid_conflict/i.test(message)) {
               toast.error("Esta venda não foi registrada. Conclua de novo.");

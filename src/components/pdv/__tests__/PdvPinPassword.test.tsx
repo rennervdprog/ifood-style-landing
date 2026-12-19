@@ -152,10 +152,11 @@ describe("F10 — PINs com type=password", () => {
     await user.click(screen.getByTitle("Trocar PIN"));
     const pin = await screen.findByPlaceholderText("••••");
     await typePinAndAssertMasked(user, pin);
-    // O campo de limite de sangria (R$) NÃO é PIN: não vira password.
-    expect(screen.getByPlaceholderText("200")).not.toHaveAttribute(
-      "type",
-      "password",
-    );
+    // Item 1 do reteste: o campo "sangria sem PIN até R$ 200" saiu —
+    // sangria/suprimento sempre pedem PIN do gerente, qualquer valor.
+    expect(screen.queryByPlaceholderText("200")).toBeNull();
+    expect(
+      screen.getByText(/sempre pedem o PIN do gerente, qualquer/),
+    ).toBeInTheDocument();
   });
 });

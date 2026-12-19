@@ -15,6 +15,10 @@ import type { CartItem } from "@/pages/pdv/types";
 import { splitCartItemId } from "@/pages/pdv/splitCartItemId";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import {
+  discountNeedsManagerPin,
+  parseDiscountLimitPct,
+} from "@/pages/pdv/state/pdvDiscountLimit";
 
 /** TTL dos dados da loja (config de entrega) — Fase 4 item 4.8. */
 const MANUAL_STORE_STALE_MS = 60_000;
@@ -91,7 +95,8 @@ export function PdvDeliveryManualDialog({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoteGuidance, setQuoteGuidance] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // Bloco 2: desconto acima de 10% pede PIN de gerente (servidor reverifica).
+  // Desconto acima do limite da loja pede PIN de gerente (servidor
+  // reverifica; fonte única em pdvDiscountLimit.ts, item 2).
   const [showDiscountGate, setShowDiscountGate] = useState(false);
   // Passo visível na apresentação em 3 passos (wizardSteps): 2 = cliente, 3 = entrega/pagamento
   const [wizardStep, setWizardStep] = useState<2 | 3>(2);
@@ -299,7 +304,10 @@ export function PdvDeliveryManualDialog({
 
   const handleConfirm = async () => {
     if (!canSave || saving) return;
-    if (subtotal > 0 && discountAmount > subtotal * 0.1 + 0.01) {
+    const discountLimitPct = parseDiscountLimitPct(
+      ((storeFull as any)?.settings as Record<string, unknown>) ?? storeSettings,
+    );
+    if (discountNeedsManagerPin({ subtotal, discountAmount, limitPct: discountLimitPct })) {
       setShowDiscountGate(true);
       return;
     }
@@ -335,7 +343,7 @@ export function PdvDeliveryManualDialog({
       // Bloco 2 (E2E 18/12): pedido manual só pela RPC
       // pdv_create_manual_order — insert direto em orders/order_items/
       // pdv_movements está fechado no banco. A RPC valida dono, itens,
-      // preço, desconto (PIN acima de 10%), sessão e grava pedido +
+      // preço, desconto (PIN acima do limite da loja), sessão e grava pedido +
       // itens + movimento numa transação só.
       const { data: rpcRes, error: oe } = await supabase.rpc(
         "pdv_create_manual_order" as any,

@@ -48,6 +48,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { matchesProductSearch } from "@/lib/barcode";
+import { formatKg, stockAvailableKg } from "@/lib/pdvPesoEstoque";
 
 interface Props {
   storeId: string;
@@ -66,7 +67,38 @@ interface StockItem {
   barcode?: string | null;
   internal_code?: string | null;
   is_ingredient?: boolean;
+  // Item 3 (reteste): produto por peso mostra preço/kg e estoque em
+  // kg, nunca somado como unidade.
+  sold_by_weight?: boolean;
+  price_per_kg?: number | null;
+  section_id?: string | null;
+  pdv_short_code?: string | null;
 }
+
+/** true quando a quantidade do item é peso (kg), não unidade. */
+const isWeightItem = (item: StockItem) =>
+  !!item.sold_by_weight || item.unit === "kg" || item.unit === "g";
+
+/** Quantidade para exibição/total: peso sempre em kg (g converte). */
+const displayQty = (item: StockItem): number => {
+  if (item.sold_by_weight) {
+    return stockAvailableKg({
+      quantity: item.quantity,
+      unit: item.unit,
+      track_stock: true,
+    }) ?? 0;
+  }
+  if (item.unit === "g") return Number(item.quantity || 0) / 1000;
+  return Number(item.quantity || 0);
+};
+
+const displayUnit = (item: StockItem) =>
+  isWeightItem(item) ? "kg" : item.unit === "un" ? "unidades" : item.unit;
+
+const qtyLabel = (item: StockItem) =>
+  isWeightItem(item)
+    ? formatKg(displayQty(item))
+    : `${displayQty(item)} ${displayUnit(item)}`;
 
 const MOVEMENT_LABELS: Record<string, string> = {
   in: "Entrada",
@@ -105,7 +137,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     queryFn: async () => {
       const { data: products } = await supabase
         .from("products")
-        .select("id, name, price, image_url, barcode, internal_code, metadata")
+        .select("id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code")
         .eq("store_id", storeId)
         .eq("is_available", true)
         .order("name");
@@ -119,14 +151,28 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         return {
           product_id: p.id,
           product_name: p.name,
-          product_price: Number(p.price),
+          // Preço efetivo: peso é R$/kg (nunca o price cru, que
+          // nasceu 0 nos produtos criados pelo diálogo do PDV).
+          product_price:
+            p.sold_by_weight || p.metadata?.sold_by_weight
+              ? Number(p.price_per_kg ?? p.metadata?.price_per_kg ?? p.price)
+              : Number(p.price),
           product_image: p.image_url,
           quantity: s ? Number(s.quantity) : 0,
           min_quantity: s ? Number(s.min_quantity) : 0,
           track_stock: s ? s.track_stock : false,
-          unit: s?.unit || "un",
+          unit: s?.unit || (p.sold_by_weight || p.metadata?.sold_by_weight ? "kg" : "un"),
           barcode: p.barcode ?? null,
           internal_code: p.internal_code ?? p.metadata?.internal_code ?? null,
+          sold_by_weight: !!(p.sold_by_weight ?? p.metadata?.sold_by_weight),
+          price_per_kg:
+            p.price_per_kg != null
+              ? Number(p.price_per_kg)
+              : p.metadata?.price_per_kg != null
+                ? Number(p.metadata.price_per_kg)
+                : null,
+          section_id: p.section_id ?? null,
+          pdv_short_code: p.pdv_short_code ?? null,
         } as StockItem;
       });
     },
@@ -139,7 +185,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     queryFn: async () => {
       const { data: prods } = await supabase
         .from("products")
-        .select("id, name, price, image_url, barcode, internal_code, metadata")
+        .select("id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code")
         .eq("store_id", storeId)
         .order("name");
       const { data: stocks } = await supabase
@@ -154,14 +200,28 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
           return {
             product_id: p.id,
             product_name: p.name,
-            product_price: Number(p.price),
+            // Preço efetivo: peso é R$/kg (nunca o price cru, que
+          // nasceu 0 nos produtos criados pelo diálogo do PDV).
+          product_price:
+            p.sold_by_weight || p.metadata?.sold_by_weight
+              ? Number(p.price_per_kg ?? p.metadata?.price_per_kg ?? p.price)
+              : Number(p.price),
             product_image: p.image_url,
             quantity: s ? Number(s.quantity) : 0,
             min_quantity: s ? Number(s.min_quantity) : 0,
             track_stock: s ? s.track_stock : false,
-            unit: s?.unit || "un",
+            unit: s?.unit || (p.sold_by_weight || p.metadata?.sold_by_weight ? "kg" : "un"),
             barcode: p.barcode ?? null,
             internal_code: p.internal_code ?? p.metadata?.internal_code ?? null,
+          sold_by_weight: !!(p.sold_by_weight ?? p.metadata?.sold_by_weight),
+          price_per_kg:
+            p.price_per_kg != null
+              ? Number(p.price_per_kg)
+              : p.metadata?.price_per_kg != null
+                ? Number(p.metadata.price_per_kg)
+                : null,
+          section_id: p.section_id ?? null,
+          pdv_short_code: p.pdv_short_code ?? null,
             is_ingredient: true,
           } as StockItem;
         });
@@ -192,6 +252,12 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     },
     enabled: !!historyProduct,
   });
+
+  // Abrir "ativar controle": produto por peso já nasce em kg.
+  const openActivate = (item: StockItem) => {
+    setActivateUnit(item.sold_by_weight ? "kg" : "un");
+    setActivateDialog(item);
+  };
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["stock-list"] });
@@ -354,6 +420,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         name: item.product_name,
         barcode: item.barcode,
         internal_code: item.internal_code,
+        pdv_short_code: item.pdv_short_code,
       },
       search,
     );
@@ -374,9 +441,18 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
 
   // KPIs do estoque (produtos controlados + insumos)
   const allTracked = [...trackedItems, ...trackedInsumos];
-  const totalUnits = allTracked.reduce((sum, i) => sum + Number(i.quantity || 0), 0);
+  // Totais separados (item 3): unidade nunca soma com kg.
+  const totalUnits = allTracked
+    .filter((i) => !isWeightItem(i))
+    .reduce((sum, i) => sum + displayQty(i), 0);
+  const totalKg = allTracked
+    .filter((i) => isWeightItem(i))
+    .reduce((sum, i) => sum + displayQty(i), 0);
   const outOfStock = allTracked.filter((i) => Number(i.quantity || 0) === 0).length;
-  const stockValue = allTracked.reduce((sum, i) => sum + Number(i.quantity || 0) * Number(i.product_price || 0), 0);
+  const stockValue = allTracked.reduce(
+    (sum, i) => sum + displayQty(i) * Number(i.product_price || 0),
+    0,
+  );
 
   return (
     <div className="space-y-4 p-4 w-full">
@@ -401,9 +477,16 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                 <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
                   <Boxes className="h-4 w-4 text-green-600" />
                 </div>
-                <span className="text-xs text-muted-foreground font-medium">Unidades em estoque</span>
+                <span className="text-xs text-muted-foreground font-medium">Em estoque (un × kg separados)</span>
               </div>
-              <p className="text-2xl font-bold">{totalUnits}</p>
+              <p className="text-2xl font-bold">
+                {totalUnits} un
+                {totalKg > 0 && (
+                  <span className="text-base font-bold text-muted-foreground">
+                    {" "}+ {formatKg(totalKg)}
+                  </span>
+                )}
+              </p>
             </CardContent>
           </Card>
           <Card className="bg-white">
@@ -456,7 +539,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
-                    <span>Digite <strong>quantas unidades</strong> você tem</span>
+                    <span>Digite <strong>quantas unidades</strong> você tem (ou kg, no produto por peso)</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
@@ -489,7 +572,11 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{p.product_name}</p>
                       <span className={`font-bold text-xs px-2 py-0.5 rounded inline-block mt-1 ${Number(p.quantity) <= 0 ? "bg-red-600 text-white" : "bg-orange-500 text-white"}`}>
-                        {Number(p.quantity) <= 0 ? "ESGOTADO" : `só ${p.quantity} un`}
+                        {Number(p.quantity) <= 0
+                          ? "ESGOTADO"
+                          : item
+                            ? `só ${qtyLabel(item)}`
+                            : `só ${p.quantity} un`}
                       </span>
                     </div>
                     <Button
@@ -581,16 +668,23 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                         <p className="font-medium truncate">{item.product_name}</p>
                         <div className="flex items-center gap-2 mt-2">
                           <span className={`text-3xl font-black px-3 py-1 rounded-lg ${isZero ? "bg-red-600 text-white" : isLow ? "bg-orange-500 text-white" : "bg-green-600 text-white"}`}>
-                            {item.quantity}
+                            {isWeightItem(item)
+                              ? displayQty(item).toLocaleString("pt-BR", { maximumFractionDigits: 3 })
+                              : item.quantity}
                           </span>
-                          <span className="text-sm font-medium">{item.unit === "un" ? "unidades" : item.unit}</span>
+                          <span className="text-sm font-medium">{displayUnit(item)}</span>
+                          {item.sold_by_weight && (
+                            <span className="text-sm font-bold text-primary">
+                              {formatBRL(item.product_price)}/kg
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1">
                           {isZero && (
                             <Badge className="bg-red-600 text-white font-bold">ESGOTADO</Badge>
                           )}
                           {isLow && !isZero && (
-                            <Badge className="bg-orange-500 text-white font-bold">⚠️ REPOR — mín: {item.min_quantity}</Badge>
+                            <Badge className="bg-orange-500 text-white font-bold">⚠️ REPOR — mín: {item.min_quantity} {isWeightItem(item) ? "kg" : "un"}</Badge>
                           )}
                           {!isLow && !isZero && (
                             <Badge className="bg-green-600 text-white">Em estoque</Badge>
@@ -663,6 +757,12 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                       _track: true,
                     });
                     if (e1) throw e1;
+                    if (item.sold_by_weight) {
+                      await (supabase as any).rpc("stock_set_unit", {
+                        _product_id: item.product_id,
+                        _unit: "kg",
+                      });
+                    }
                     const { error: e2 } = await supabase.rpc("stock_set_min", {
                       _product_id: item.product_id,
                       _min_quantity: 5,
@@ -696,10 +796,14 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{item.product_name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {formatBRL(item.product_price)}
+                        {item.sold_by_weight
+                          ? `${formatBRL(item.product_price)}/kg`
+                          : formatBRL(item.product_price)}
+                        {item.pdv_short_code ? ` · Cód. ${item.pdv_short_code}` : ""}
+                        {item.internal_code ? ` · Interno ${item.internal_code}` : ""}
                       </p>
                     </div>
-                    <Button size="sm" onClick={() => setActivateDialog(item)}>
+                    <Button size="sm" onClick={() => openActivate(item)}>
                       Ativar controle
                     </Button>
                   </div>
@@ -732,7 +836,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                           <p className="font-medium truncate">{item.product_name}</p>
                           <p className="text-xs text-muted-foreground">Insumo</p>
                         </div>
-                        <Button size="sm" onClick={() => setActivateDialog(item)}>
+                        <Button size="sm" onClick={() => openActivate(item)}>
                           Ativar controle
                         </Button>
                       </div>
@@ -750,16 +854,23 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                         <p className="font-medium truncate">{item.product_name}</p>
                         <div className="flex items-center gap-2 mt-2">
                           <span className={`text-3xl font-black px-3 py-1 rounded-lg ${isZero ? "bg-red-600 text-white" : isLow ? "bg-orange-500 text-white" : "bg-green-600 text-white"}`}>
-                            {item.quantity}
+                            {isWeightItem(item)
+                              ? displayQty(item).toLocaleString("pt-BR", { maximumFractionDigits: 3 })
+                              : item.quantity}
                           </span>
-                          <span className="text-sm font-medium">{item.unit === "un" ? "unidades" : item.unit}</span>
+                          <span className="text-sm font-medium">{displayUnit(item)}</span>
+                          {item.sold_by_weight && (
+                            <span className="text-sm font-bold text-primary">
+                              {formatBRL(item.product_price)}/kg
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1">
                           {isZero && (
                             <Badge className="bg-red-600 text-white font-bold">ESGOTADO</Badge>
                           )}
                           {isLow && !isZero && (
-                            <Badge className="bg-orange-500 text-white font-bold">⚠️ REPOR — mín: {item.min_quantity}</Badge>
+                            <Badge className="bg-orange-500 text-white font-bold">⚠️ REPOR — mín: {item.min_quantity} {isWeightItem(item) ? "kg" : "un"}</Badge>
                           )}
                           {!isLow && !isZero && (
                             <Badge className="bg-green-600 text-white">Em estoque</Badge>
@@ -897,7 +1008,9 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
             <DialogDescription>
               <strong>{activateDialog?.product_name}</strong>
               <br />
-              Quantas unidades você tem agora em estoque?
+              {activateDialog?.sold_by_weight
+                ? "Quantos kg você tem agora em estoque?"
+                : "Quantas unidades você tem agora em estoque?"}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -962,7 +1075,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
           <DialogHeader>
             <DialogTitle>Ajustar: {adjustDialog?.product_name}</DialogTitle>
             <DialogDescription>
-              Estoque atual: <strong>{adjustDialog?.quantity} unidades</strong>
+              Estoque atual:{" "}
+              <strong>{adjustDialog ? qtyLabel(adjustDialog) : ""}</strong>
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -1022,7 +1136,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
               <div key={m.id} className="flex items-center gap-3 p-2 border rounded-lg text-sm">
                 <div className="flex-1">
                   <p className="font-medium">
-                    {MOVEMENT_LABELS[m.type]}: {m.quantity > 0 ? "+" : ""}{m.type === "in" || m.type === "return" ? m.quantity : m.type === "adjust" ? `→ ${m.balance_after}` : `-${m.quantity}`} un
+                    {MOVEMENT_LABELS[m.type]}: {m.quantity > 0 ? "+" : ""}{m.type === "in" || m.type === "return" ? m.quantity : m.type === "adjust" ? `→ ${m.balance_after}` : `-${m.quantity}`}{" "}
+                    {historyProduct && isWeightItem(historyProduct) ? "kg" : "un"}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {m.reason || "—"} · Saldo: {m.balance_after}

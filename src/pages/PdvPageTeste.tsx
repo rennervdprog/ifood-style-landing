@@ -146,6 +146,7 @@ const PdvAuditReport = lazyTab(() =>
   import("@/pages/pdv/components/PdvAuditReport").then((m) => ({ default: m.PdvAuditReport })),
 );
 import { PdvManagerGate } from "@/pages/pdv/components/PdvManagerGate";
+import { parseDiscountLimitPct } from "@/pages/pdv/state/pdvDiscountLimit";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 import { PdvStatusBar } from "@/pages/pdv/components/PdvStatusBar";
 import { PdvSessionCard } from "@/pages/pdv/components/PdvSessionCard";
@@ -322,6 +323,10 @@ const PdvPageTeste = () => {
 
   // Modal: criar novo produto por peso (exclusivo do PDV)
   const [showCreateWeight, setShowCreateWeight] = useState(false);
+  // Item 4 (reteste): criar produto é cadastro — operador comum só
+  // abre o formulário depois do PIN do gerente; cancelar não abre.
+  const [createWeightGateOpen, setCreateWeightGateOpen] = useState(false);
+  const createWeightAuthorizedBy = useRef<{ id: string; name: string } | null>(null);
 
   // Modal: pedido delivery manual (lojista cria pedido para cliente que pediu por fora)
   const [showManualDelivery, setShowManualDelivery] = useState(false);
@@ -338,7 +343,7 @@ const PdvPageTeste = () => {
   const [movValue, setMovValue] = useState("");
   const [movDesc, setMovDesc] = useState("");
   const [movReason, setMovReason] = useState("");
-  // Fase 2 item 8 — alçada de gerente para sangria acima do limite.
+  // Sangria/suprimento sempre com PIN de gerente (regra única, item 1).
   const [managerGateOpen, setManagerGateOpen] = useState(false);
   // Item 7: liberação do gerente p/ vender em dinheiro com a gaveta
   // acima de 2× o teto. releasedAt local cobre a página atual; a
@@ -352,7 +357,7 @@ const PdvPageTeste = () => {
   // A2: o gate devolve (gerente, PIN) — o PIN é reapresentado à RPC no mesmo
   // gesto e nunca guardado em state (ver PdvOperatorLoginDialog).
   const pendingSangria = useRef<null | ((mgrId: string, managerPin?: string, mgrName?: string) => void)>(null);
-  // Bloco 2: PIN do gerente que autorizou desconto >10% no carrinho — só
+  // PIN do gerente que autorizou desconto acima do limite no carrinho — só
   // em memória, reapresentado à RPC (finalize/comanda) que reverifica.
   const discountManagerPinRef = useRef<string | null>(null);
   // A2: chave de idempotência do movimento em andamento — um retry do mesmo
@@ -1044,7 +1049,7 @@ const PdvPageTeste = () => {
       const fullDesc = [movReason, movDesc].filter(Boolean).join(" — ") ||
         (type === "sangria" ? "Sangria" : "Suprimento");
       // A2/F9: sangria/suprimento pela RPC pdv_record_movement — idempotência
-      // por client_uuid + limite e PIN de gerente verificados no servidor.
+      // por client_uuid + PIN de gerente (sempre) verificado no servidor.
       // recordMovement LANÇA quando o banco recusa: sem aceite, sem
       // confirmação, sem comprovante e sem fechar o modal.
       const movement = await recordMovement(
@@ -1587,6 +1592,18 @@ const PdvPageTeste = () => {
 
   // ── Builders Pizza/Pastel: detecta categoria + settings da loja ──
   const storeSettings = ((store as any)?.settings || {}) as Record<string, any>;
+  // Limite de desconto sem PIN da loja (fonte única, item 2 do reteste).
+  const discountLimitPct = parseDiscountLimitPct(storeSettings);
+  // Item 4: gerente logado abre o cadastro direto; operador comum (ou
+  // ninguém selecionado) passa antes pelo PIN do gerente.
+  const openCreateWeight = () => {
+    if (pdvOperator?.role === "gerente") {
+      createWeightAuthorizedBy.current = { id: pdvOperator.id, name: pdvOperator.name };
+      setShowCreateWeight(true);
+      return;
+    }
+    setCreateWeightGateOpen(true);
+  };
   // Fase 3 — flags de hardware (opt-in por loja).
   const drawerEnabled = storeSettings.pdv_drawer_enabled === true;
   // Set inline (não pode ser useEffect aqui pois este ponto fica após early-returns).
@@ -1669,13 +1686,16 @@ const PdvPageTeste = () => {
       )}
       <button
         type="button"
-        onClick={() => setShowCreateWeight(true)}
+        onClick={openCreateWeight}
         className="w-full bg-muted/40 hover:bg-muted/60 border border-dashed border-border rounded-xl px-3 py-2 flex items-center gap-2 text-left active:scale-[0.98] transition-all"
       >
         <Scale className="h-5 w-5 text-muted-foreground shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-black text-foreground leading-tight">Novo produto por peso</p>
-          <p className="text-xs text-muted-foreground leading-tight">Exclusivo do PDV · não aparece na loja online</p>
+          <p className="text-xs text-muted-foreground leading-tight">
+            Exclusivo do PDV · não aparece na loja online
+            {pdvOperator?.role !== "gerente" ? " · pede PIN do gerente" : ""}
+          </p>
         </div>
         <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
       </button>
@@ -1718,6 +1738,7 @@ const PdvPageTeste = () => {
       isPdvOnlyStore={pdvAccess.source === "pdv_only"}
       operatorName={pdvOperator?.name || null}
       currentOperator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
+      discountLimitPct={discountLimitPct}
       sessionId={currentSession?.id ?? null}
       mobileScroll={mobile}
     />
@@ -1831,6 +1852,7 @@ const PdvPageTeste = () => {
           storeId={store.id}
           session={currentSession ?? null}
           products={products as any}
+          discountLimitPct={discountLimitPct}
         />
       )}
 
@@ -1898,14 +1920,20 @@ const PdvPageTeste = () => {
       {/* ── OPERADORES (gerente) ── */}
       {tab === "operadores" && store?.id && (
         <div className="flex-1 overflow-y-auto">
-          <PdvOperatorsManager storeId={store.id} />
+          <PdvOperatorsManager
+            storeId={store.id}
+            operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
+          />
         </div>
       )}
 
       {/* ── AUDITORIA (gerente) ── */}
       {tab === "auditoria" && store?.id && (
         <div className="flex-1 overflow-y-auto">
-          <PdvAuditReport storeId={store.id} />
+          <PdvAuditReport
+            storeId={store.id}
+            operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
+          />
         </div>
       )}
 
@@ -2261,13 +2289,44 @@ const PdvPageTeste = () => {
         onAdd={handleModalAdd}
       />
 
-      {/* ── MODAL CRIAR PRODUTO POR PESO (PDV-only) ── */}
+      {/* ── MODAL CRIAR PRODUTO POR PESO (PDV-only, com PIN — item 4) ── */}
+      {store?.id && createWeightGateOpen && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={store.id}
+          requiredRole="gerente"
+          title="Gerente: novo produto por peso"
+          onClose={() => setCreateWeightGateOpen(false)}
+          onLogin={(mgr) => {
+            createWeightAuthorizedBy.current = { id: mgr.id, name: mgr.name };
+            setCreateWeightGateOpen(false);
+            setShowCreateWeight(true);
+          }}
+        />
+      )}
       {store?.id && (
         <PdvCreateWeightProductDialog
           open={showCreateWeight}
           onClose={() => setShowCreateWeight(false)}
           storeId={store.id}
-          onCreated={() => queryClient.invalidateQueries({ queryKey: ["pdv-products", store.id] })}
+          sections={sections as any}
+          products={products as any}
+          onCreated={(created) => {
+            // Item 4: criação auditada com operador e autorizador.
+            void logPdvAuditEvent({
+              storeId: store.id,
+              eventType: "produto_criado",
+              operatorId: pdvOperator?.id ?? null,
+              operatorName: pdvOperator?.name ?? null,
+              authorizedById: createWeightAuthorizedBy.current?.id ?? null,
+              authorizedByName: createWeightAuthorizedBy.current?.name ?? null,
+              amount: created.pricePerKg,
+              detail: `Produto por peso criado na venda: ${created.name} · R$ ${created.pricePerKg.toFixed(2).replace(".", ",")}/kg`,
+              referenceId: created.id || null,
+            });
+            queryClient.invalidateQueries({ queryKey: ["pdv-products", store.id] });
+            queryClient.invalidateQueries({ queryKey: ["pdv-stock", store.id] });
+          }}
         />
       )}
 

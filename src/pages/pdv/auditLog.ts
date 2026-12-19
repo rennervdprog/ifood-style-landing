@@ -2,14 +2,15 @@ import { supabase } from "@/integrations/supabase/client";
 
 // Item 2 (auditoria, 19/12/2026) — registro de eventos sensíveis do PDV.
 //
-// Fonte nova: tabela `pdv_audit_events` + RPC `pdv_log_audit_event`
-// (migration unificada 20261219140000_pdv_operador_comum_itens_1_a_7, NÃO aplicada). Enquanto a
-// migration não é aplicada, a RPC não existe e este helper engole o
-// erro em silêncio: a ação do caixa nunca falha por causa da
-// auditoria, e a tela de Auditoria continua mostrando as fontes que
-// já existem (movimentos, cancelamentos, sessões, desconto em pedidos).
-// Depois de aplicar, os eventos abaixo passam a ser gravados com
-// data/hora, loja, operador, autorizador, valor, motivo e referência.
+// Fonte: tabela `pdv_audit_events` + RPC `pdv_log_audit_event`
+// (migration unificada 20261219140000, aplicada em 19/12/2026). Os
+// tipos `limite_desconto_alterado` e `teto_gaveta_alterado` entram no
+// CHECK/whitelist só com a migration 20261219190000 (reteste): até ela
+// ser aplicada, gravar esses dois falha em silêncio aqui — a ação do
+// caixa nunca falha por causa da auditoria. Os eventos são gravados
+// com data/hora, loja, operador, autorizador, valor, motivo e
+// referência; a tela de Auditoria junta também as fontes legadas
+// (movimentos, cancelamentos, sessões, desconto em pedidos).
 
 export type PdvAuditEventType =
   | "sangria"
@@ -32,7 +33,9 @@ export type PdvAuditEventType =
   | "pin_recusado"
   | "backoffice_liberado"
   | "barcode_link"
-  | "barcode_change";
+  | "barcode_change"
+  | "limite_desconto_alterado"
+  | "teto_gaveta_alterado";
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
   sangria: "Sangria",
@@ -56,6 +59,8 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   backoffice_liberado: "Backoffice liberado por PIN",
   barcode_link: "Código de barras vinculado",
   barcode_change: "Código de barras trocado",
+  limite_desconto_alterado: "Limite de desconto alterado",
+  teto_gaveta_alterado: "Teto de gaveta alterado",
   gaveta_alerta_teto: "Gaveta acima do limite",
   gaveta_bloqueio_dinheiro: "Dinheiro bloqueado (gaveta acima do dobro do teto)",
   gaveta_liberacao_gerente: "Gerente liberou dinheiro acima do teto",

@@ -24,6 +24,11 @@ import {
 } from "@/pages/pdv/state/usePdvTables";
 import type { Product, PdvSession } from "@/pages/pdv/types";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import {
+  DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
+  discountNeedsManagerPin,
+  formatDiscountLimitPct,
+} from "@/pages/pdv/state/pdvDiscountLimit";
 
 /** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
 const MESAS_TICK_MS = 60_000;
@@ -32,6 +37,8 @@ interface Props {
   storeId: string;
   session: PdvSession | null;
   products: Product[];
+  /** Limite de desconto sem PIN da loja (%) — fonte única (item 2). */
+  discountLimitPct?: number;
 }
 
 type StatusKey = "free" | "occupied" | "billing";
@@ -80,7 +87,7 @@ function timeAgo(iso: string): string {
   return rm ? `${h}h${rm}m` : `${h}h`;
 }
 
-export const PdvMesasView = ({ storeId, session, products }: Props) => {
+export const PdvMesasView = ({ storeId, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT }: Props) => {
   const { tables, tabs, loading, refresh } = usePdvTables(storeId);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [showNewTable, setShowNewTable] = useState(false);
@@ -336,6 +343,7 @@ export const PdvMesasView = ({ storeId, session, products }: Props) => {
         <TabDrawer
           tabId={selectedTabId}
           storeId={storeId}
+          discountLimitPct={discountLimitPct}
           session={session}
           products={products}
           tables={tables}
@@ -489,10 +497,11 @@ function QuickTabDialog({ storeId, onClose, onCreated }: { storeId: string; onCl
 }
 
 function TabDrawer({
-  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction,
+  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct,
 }: {
   tabId: string;
   storeId: string;
+  discountLimitPct: number;
   session: PdvSession | null;
   products: Product[];
   tables: PdvTableRow[];
@@ -732,6 +741,7 @@ function TabDrawer({
           <CloseTabDialog
             tabId={tabId}
             storeId={storeId}
+            discountLimitPct={discountLimitPct}
             sessionId={session.id}
             total={total}
             onClose={() => setShowClose(false)}
@@ -781,8 +791,9 @@ function TabDrawer({
   );
 }
 
-function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
+function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, discountLimitPct }: {
   tabId: string; storeId: string; sessionId: string; total: number; onClose: () => void; onDone: () => void;
+  discountLimitPct: number;
 }) {
   // Mesmo enum do balcão (PDV_METHODS) — unificado para filtros/relatórios casarem.
   const [method, setMethod] = useState<"dinheiro" | "maquininha_credito" | "maquininha_debito" | "maquininha_pix">("dinheiro");
@@ -802,9 +813,9 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
   const troco = cashVal - finalTotal;
 
   const submit = async () => {
-    // Desconto acima de 10% do total exige autorização do gerente
-    // (mesma regra do balcão; aqui não havia trava nenhuma, em nenhum modo).
-    if (total > 0 && discountAmount / total > 0.1 + 1e-9) {
+    // Desconto acima do limite da loja exige autorização do gerente
+    // (mesma regra do balcão, fonte única em pdvDiscountLimit.ts).
+    if (discountNeedsManagerPin({ subtotal: total, discountAmount, limitPct: discountLimitPct })) {
       setShowDiscountGate(true);
       return;
     }
@@ -870,6 +881,9 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone }: {
           value={discountInput} onChange={(e) => setDiscountInput(e.target.value.replace(/[^0-9.,]/g, ""))}
           className="flex-1 px-2.5 py-1.5 bg-muted/40 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary/30 border border-border/50" />
       </div>
+      <p className="text-xs text-muted-foreground mb-4 -mt-2">
+        Acima de {formatDiscountLimitPct(discountLimitPct)} de desconto, o PIN do gerente será pedido.
+      </p>
       {discountAmount > 0 && (
         <p className="text-xs text-emerald-500 font-bold mb-4 -mt-2">Desconto: −{formatBRL(discountAmount)}</p>
       )}

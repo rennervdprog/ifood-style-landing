@@ -505,7 +505,12 @@ export const ProductFormInlineReorg = ({ initial, onSave, onCancel, storeCategor
               <div className="bg-background rounded-lg p-3 border">
                 <p className="text-xs text-muted-foreground">Estoque atual</p>
                 <p className="text-2xl font-bold">
-                  {(form.metadata as any).current_stock} <span className="text-sm font-normal">unidades</span>
+                  {(form.metadata as any).current_stock}{" "}
+                  <span className="text-sm font-normal">
+                    {(form.metadata as any)?.sold_by_weight || String((form.metadata as any)?.unit || "") === "kg"
+                      ? "kg"
+                      : "unidades"}
+                  </span>
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Para ajustar, use a aba <strong>Estoque</strong>
@@ -937,7 +942,11 @@ const ProductCardReorgImpl = (props: ProductCardProps) => {
             const low = q <= Number(st.min_quantity ?? 0);
             return (
               <p className={`text-xs ${low ? "font-bold text-destructive" : "text-muted-foreground"}`}>
-                Estoque: <span className="font-bold">{q} un</span>{low ? " — acabando" : ""}
+                Estoque:{" "}
+                <span className="font-bold">
+                  {q} {(product as any).sold_by_weight || (product.metadata as any)?.sold_by_weight ? "kg" : "un"}
+                </span>
+                {low ? " — acabando" : ""}
               </p>
             );
           })()}
