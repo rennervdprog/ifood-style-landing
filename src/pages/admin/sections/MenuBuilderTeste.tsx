@@ -1182,7 +1182,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
     return (
       <div className="w-full space-y-3">
         <Skeleton className="h-10 w-full rounded-xl" />
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+        <div className={isPdvOnlyStore ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2 sm:gap-3" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3"}>
           {[...Array(6)].map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-xl" />
           ))}
@@ -1326,6 +1326,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
                   filter === "all" &&
                   activeSection !== "all"
                 }
+                gridClassName={isPdvOnlyStore ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2 sm:gap-3" : undefined}
                 onReorder={reorderProducts}
                 renderItem={(p) =>
                   renderProductCard(
