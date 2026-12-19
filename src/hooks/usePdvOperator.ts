@@ -4,6 +4,14 @@ export interface PdvOperator {
   id: string;
   name: string;
   loggedAt: number;
+  /**
+   * Perfil devolvido pela verificação de PIN no servidor
+   * (`pdv_verify_operator_pin` retorna `role`). Sessões salvas antes
+   * de 19/12/2026 não têm o campo: a matriz de permissão trata a
+   * ausência como "sem operador" (fail-closed no backoffice) até o
+   * operador selecionar de novo com PIN.
+   */
+  role?: "operador" | "gerente";
 }
 
 const key = (storeId?: string | null) => `pdv:operator:${storeId ?? "none"}`;
@@ -44,8 +52,19 @@ function readStoredOperator(storeId?: string | null): PdvOperator | null {
  * evento — antes, a página principal só lia o operador na montagem e o
  * topo continuava mostrando o nome da conta mesmo após o login com PIN.
  */
+/** Quando a sessao do operador expira (para a UI mostrar o horario). */
+export function pdvOperatorExpiresAt(op: PdvOperator | null): number | null {
+  return op?.loggedAt ? op.loggedAt + PDV_OPERATOR_SESSION_TTL_MS : null;
+}
+
 export function usePdvOperator(storeId?: string | null) {
-  const [operator, setOperatorState] = useState<PdvOperator | null>(null);
+  // Item 6: leitura sincrona na montagem — voltar de Produtos para o
+  // PDV nao pode piscar "sem operador" (parecia que a autenticacao se
+  // perdia ao navegar). A sessao vive no localStorage por loja e so
+  // acaba no fechamento do caixa ou apos 8h do login.
+  const [operator, setOperatorState] = useState<PdvOperator | null>(
+    () => readStoredOperator(storeId),
+  );
 
   useEffect(() => {
     if (!storeId) { setOperatorState(null); return; }
@@ -53,9 +72,22 @@ export function usePdvOperator(storeId?: string | null) {
     reread();
     window.addEventListener(OPERATOR_CHANGED_EVENT, reread);
     window.addEventListener("storage", reread);
+    // Expiracao clara: ao voltar para a aba/janela, reler e derrubar a
+    // sessao vencida na hora, em vez de seguir vendendo com ela.
+    window.addEventListener("focus", reread);
+    document.addEventListener("visibilitychange", reread);
+    // E no instante exato do vencimento, mesmo sem navegar.
+    const current = readStoredOperator(storeId);
+    const expiresAt = pdvOperatorExpiresAt(current);
+    const timer = expiresAt
+      ? window.setTimeout(reread, Math.max(0, expiresAt - Date.now()) + 50)
+      : undefined;
     return () => {
       window.removeEventListener(OPERATOR_CHANGED_EVENT, reread);
       window.removeEventListener("storage", reread);
+      window.removeEventListener("focus", reread);
+      document.removeEventListener("visibilitychange", reread);
+      if (timer) window.clearTimeout(timer);
     };
   }, [storeId]);
 

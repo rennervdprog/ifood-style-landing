@@ -11,8 +11,10 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   pix: "PIX",
   pix_direto: "PIX Direto",
   pix_online: "PIX Online",
-  pix_machine: "PIX na maquininha",
-  maquininha_pix: "PIX na maquininha",
+  pix_machine: "Pix na maquininha",
+  // Item 6: no PDV o Pix e manual (sem QR/chave do sistema), embora o
+  // id gravado seja o historico maquininha_pix.
+  maquininha_pix: "Pix manual",
   dinheiro: "Dinheiro",
   cash: "Dinheiro",
   cartao: "Cartão",

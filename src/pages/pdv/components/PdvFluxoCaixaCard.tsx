@@ -7,6 +7,7 @@ import { usePdvSaldoMes } from "@/pages/pdv/components/usePdvSaldoMes";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { startOfMonth, endOfMonth } from "date-fns";
+import { calcPdvLucro } from "@/lib/pdvReconciliacao";
 
 /**
  * Resultado do mês (mês corrente).
@@ -28,24 +29,23 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
       const end = endOfMonth(new Date()).toISOString();
       const [{ data: orders }, { data: costs }] = await Promise.all([
         (supabase.from("orders" as any) as any)
-          .select("id, order_items(product_id, quantity, unit_price)")
+          .select("id, subtotal, pdv_discount, total_price, order_items(product_id, quantity, unit_price, metadata)")
           .eq("store_id", storeId).eq("order_source", "pdv").eq("status", "finalizado")
           .gte("created_at", start).lte("created_at", end),
         (supabase.from("product_costs" as any) as any)
           .select("product_id, cost_price").eq("store_id", storeId),
       ]);
       const costMap = new Map<string, number>((costs || []).map((c: any) => [c.product_id, Number(c.cost_price)]));
-      let custo = 0, receitaComCusto = 0, semCusto = 0;
-      for (const o of orders || []) {
-        for (const item of o.order_items || []) {
-          const qty = Number(item.quantity || 0);
-          const c = item.product_id ? costMap.get(item.product_id) : undefined;
-          if (c === undefined) { semCusto += qty; continue; }
-          custo += c * qty;
-          receitaComCusto += Number(item.unit_price || 0) * qty;
-        }
-      }
-      return { custo, lucroBruto: receitaComCusto - custo, receitaComCusto, semCusto };
+      // Item 5 (19/12): lucro abatendo o desconto (rateado por item),
+      // custo de produto por peso por kg, sem custo fora com aviso —
+      // mesma conta dos Relatórios (calcPdvLucro).
+      const lucro = calcPdvLucro(orders || [], costMap);
+      return {
+        custo: lucro.totalCost,
+        lucroBruto: lucro.grossProfit,
+        receitaComCusto: lucro.revenueWithCost,
+        semCusto: lucro.qtyWithoutCost,
+      };
     },
     enabled: !!storeId,
     refetchInterval: 30_000,
@@ -111,7 +111,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
                   <span className="font-bold tabular-nums">{formatBRL(lucro.custo)}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Lucro bruto</span>
+                  <span className="text-muted-foreground">Lucro bruto (já abatido o desconto)</span>
                   <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                     {formatBRL(lucro.lucroBruto)}
                     {lucro.receitaComCusto > 0 ? ` (${Math.round((lucro.lucroBruto / lucro.receitaComCusto) * 100)}%)` : ""}

@@ -17,7 +17,7 @@
 //   sangrar e a gaveta continuar acima de 2×, bloqueia de novo e o
 //   gerente avalia outra vez. Sangria que baixa de 2× destrava sozinha.
 // - Alertas, bloqueios e liberações são registrados em
-//   `pdv_drawer_events` (migration 20261219150000, NÃO aplicada ainda):
+//   `pdv_drawer_events` (migration unificada 20261219140000_pdv_operador_comum_itens_1_a_7, NÃO aplicada):
 //   o front é tolerante — sem a tabela/RPC, o alerta e o bloqueio
 //   funcionam igual (derivados da gaveta) e a liberação vale na sessão
 //   da página; só o registro na Auditoria e a liberação sobreviver a

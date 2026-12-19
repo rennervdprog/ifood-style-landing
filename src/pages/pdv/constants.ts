@@ -15,7 +15,10 @@ export const PDV_METHODS: PdvMethod[] = [
   { id: "dinheiro",           label: "Dinheiro", icon: Banknote,   color: "emerald", needsChange: true  },
   { id: "maquininha_credito", label: "Crédito",  icon: CreditCard, color: "blue",    needsChange: false },
   { id: "maquininha_debito",  label: "Débito",   icon: CreditCard, color: "indigo",  needsChange: false },
-  { id: "maquininha_pix",     label: "PIX",      icon: Smartphone, color: "orange",  needsChange: false },
+  // Item 6: o PDV nao gera QR nem chave Pix — quem recebe e o Pix da
+  // loja, conferido pelo operador. O id gravado segue maquininha_pix
+  // (lista fechada do servidor); o rotulo diz o que a venda e: manual.
+  { id: "maquininha_pix",     label: "Pix manual", icon: Smartphone, color: "orange", needsChange: false },
 ];
 
 /** Limite padrão de sangria sem PIN de gerente (R$ 200) — Fase 4 item 4.8

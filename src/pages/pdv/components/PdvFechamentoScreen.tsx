@@ -192,7 +192,9 @@ export const PdvFechamentoScreen = ({
                   <PdvDenominationCount
                     onChange={(total, counts) => {
                       setDenominationCounts(counts);
-                      if (total > 0) setClosingAmount(formatBRLDisplay(total));
+                      // Item 6: zerar a contagem zera o valor — antes o
+                      // total antigo ficava e a conferencia mentia.
+                      setClosingAmount(formatBRLDisplay(total));
                     }}
                   />
                   <button

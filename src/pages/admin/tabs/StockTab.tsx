@@ -47,6 +47,7 @@ import { ScanLine } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { matchesProductSearch } from "@/lib/barcode";
 
 interface Props {
   storeId: string;
@@ -344,15 +345,18 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
 
   // Busca por nome (parcial), código de barras (EAN) e código interno —
   // mesmo critério da venda e da lista de produtos.
-  const matchesSearch = (item: StockItem) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    if (item.product_name.toLowerCase().includes(q)) return true;
-    const digits = q.replace(/\D/g, "");
-    const codeMatch = (code?: string | null) =>
-      !!code && (code.toLowerCase().includes(q) || (!!digits && code.replace(/\D/g, "").includes(digits)));
-    return codeMatch(item.barcode) || codeMatch(item.internal_code);
-  };
+  const matchesSearch = (item: StockItem) =>
+    // Mesmo critério da venda e de Produtos (item 4, 19/12): nome, EAN
+    // e código interno com/sem hífen, exato e parcial.
+    matchesProductSearch(
+      {
+        id: item.product_id,
+        name: item.product_name,
+        barcode: item.barcode,
+        internal_code: item.internal_code,
+      },
+      search,
+    );
 
   const filtered = items.filter((item) => {
     if (!matchesSearch(item)) return false;

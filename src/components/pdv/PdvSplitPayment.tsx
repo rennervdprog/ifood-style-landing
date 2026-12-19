@@ -16,7 +16,7 @@ interface Props {
 
 const METHODS = [
   { id: "dinheiro", label: "Dinheiro", icon: Banknote, color: "emerald" },
-  { id: "maquininha_pix", label: "PIX", icon: Smartphone, color: "orange" },
+  { id: "maquininha_pix", label: "Pix manual", icon: Smartphone, color: "orange" },
   { id: "maquininha_credito", label: "Crédito", icon: CreditCard, color: "blue" },
   { id: "maquininha_debito", label: "Débito", icon: CreditCard, color: "indigo" },
 ];

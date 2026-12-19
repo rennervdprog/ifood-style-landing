@@ -17,7 +17,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   dinheiro: "Dinheiro",
   maquininha_credito: "Crédito",
   maquininha_debito: "Débito",
-  maquininha_pix: "PIX maquininha",
+  maquininha_pix: "Pix manual",
 };
 
 /**

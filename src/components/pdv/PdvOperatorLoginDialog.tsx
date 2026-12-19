@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Loader2, User, KeyRound, Plus, ArrowLeft, X, Delete, Shield } from "lucide-react";
 import type { PdvOperator } from "@/hooks/usePdvOperator";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 
 interface Op { id: string; name: string; active: boolean; role?: string }
 
@@ -97,7 +98,11 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
     try {
       const { data, error } = await supabase.rpc("pdv_list_operators" as any, { _store_id: storeId } as any);
       if (error) throw error;
-      let list = ((data as any[]) || []).filter((o: any) => o.active) as Op[];
+      const all = ((data as any[]) || []).filter((o: any) => o.active) as Op[];
+      // Bootstrap: sem gerente na loja, o primeiro cadastro e gerente
+      // (a tela explica). Com gerente existente, nasce Operador comum.
+      if (!all.some((o) => o.role === "gerente")) setNewRole("gerente");
+      let list = all;
       if (requiredRole) list = list.filter((o) => o.role === requiredRole);
       setOps(list);
       if (list.length === 0) setStep(requiredRole ? "pick" : "create");
@@ -108,7 +113,9 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
   };
 
   useEffect(() => {
-    if (open) { setPin(""); setSelected(null); setNewName(""); setNewPin(""); setNewRole("gerente"); setManagerPin(""); load(); }
+    // Item 6: novo operador nasce Operador comum. Gerente pre-selecionado
+    // so no bootstrap (loja sem nenhum gerente), decidido no load().
+    if (open) { setPin(""); setSelected(null); setNewName(""); setNewPin(""); setNewRole("operador"); setManagerPin(""); load(); }
   }, [open, storeId]);
 
   if (!open) return null;
@@ -132,6 +139,12 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       if (error) throw error;
       const r = data as any;
       if (!r?.ok) {
+        // Item 2: tentativa de PIN recusada entra na auditoria.
+        void logPdvAuditEvent({
+          storeId, eventType: "pin_recusado",
+          detail: `PIN de gerente recusado (${title || "cadastro de operador"})`,
+          reason: r?.error || "pin_mismatch",
+        });
         // F7: trava no servidor — nao conta de novo no localStorage.
         if (r?.error === "pin_locked") { toast.error(blockMessage(r?.retry_after_seconds)); setManagerPin(""); return; }
         const st = recordPinFail(mgrFailId);
@@ -161,6 +174,13 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       if (error) throw error;
       const r = data as any;
       if (!r?.ok) {
+        // Item 2: tentativa de PIN recusada entra na auditoria.
+        void logPdvAuditEvent({
+          storeId, eventType: "pin_recusado",
+          operatorId: selected.id, operatorName: selected.name,
+          detail: `PIN recusado (${title || (requiredRole === "gerente" ? "autorização de gerente" : "login de operador")})`,
+          reason: r?.error || "pin_mismatch",
+        });
         // F7: trava no servidor — nao conta de novo no localStorage.
         if (r?.error === "pin_locked") { toast.error(blockMessage(r?.retry_after_seconds)); setPin(""); return; }
         // Fase 3: conta a tentativa errada; a partir da 5ª, bloqueia 15 min.
@@ -177,7 +197,14 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
         setPin(""); return;
       }
       clearPinFails(selected.id);
-      onLogin({ id: r.operator_id, name: r.operator_name, loggedAt: Date.now() }, pin);
+      onLogin({
+        id: r.operator_id,
+        name: r.operator_name,
+        loggedAt: Date.now(),
+        // Item 1: o perfil vem do servidor; gate de gerente só aceita
+        // gerente, então o fallback é seguro nos dois caminhos.
+        role: r.role === "gerente" || requiredRole === "gerente" ? "gerente" : "operador",
+      }, pin);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Erro ao validar PIN"));
     } finally { setBusy(false); }
@@ -200,6 +227,10 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
         _store_id: storeId, _id: null, _name: newName.trim(), _pin: newPin, _role: newRole,
       } as any);
       if (error) throw error;
+      void logPdvAuditEvent({
+        storeId, eventType: "operador_criado",
+        detail: `${newName.trim()} (${newRole})`,
+      });
       toast.success("Operador cadastrado");
       setNewName(""); setNewPin(""); setNewRole("operador");
       await load();
