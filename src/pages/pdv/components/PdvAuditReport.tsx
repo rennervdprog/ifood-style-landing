@@ -23,7 +23,7 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
   venda: ["desconto_acima_limite", "remover_item", "limpar_venda", "cancelar_venda"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
-    "produto_excluido", "operador_criado", "operador_editado",
+    "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
     "operador_desativado", "operador_ativado", "backoffice_liberado",
   ],
   pin: ["pin_recusado"],
@@ -50,7 +50,7 @@ const fmtDate = (iso: string) => {
  * sangria de R$ 30 (abaixo do limite, sem autorizador), o desconto de
  * 15% e a remoção de item não apareciam ("nenhum evento sensível").
  * Agora junta todas as fontes, sem duplicar (mergeAuditItems):
- * - pdv_audit_events (nova; só após a migration 20261219140000) —
+ * - pdv_audit_events (nova; só após a migration unificada 20261219140000_pdv_operador_comum_itens_1_a_7) —
  *   desconto, remover/limpar, PIN recusado, backoffice, produto,
  *   estoque, operador, com operador + autorizador;
  * - pdv_movements: TODA sangria e suprimento, com ou sem autorizador;

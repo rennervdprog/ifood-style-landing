@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 // Item 2 (auditoria, 19/12/2026) — registro de eventos sensíveis do PDV.
 //
 // Fonte nova: tabela `pdv_audit_events` + RPC `pdv_log_audit_event`
-// (migration 20261219140000, NÃO aplicada por este PR). Enquanto a
+// (migration unificada 20261219140000_pdv_operador_comum_itens_1_a_7, NÃO aplicada). Enquanto a
 // migration não é aplicada, a RPC não existe e este helper engole o
 // erro em silêncio: a ação do caixa nunca falha por causa da
 // auditoria, e a tela de Auditoria continua mostrando as fontes que
@@ -30,7 +30,9 @@ export type PdvAuditEventType =
   | "operador_desativado"
   | "operador_ativado"
   | "pin_recusado"
-  | "backoffice_liberado";
+  | "backoffice_liberado"
+  | "barcode_link"
+  | "barcode_change";
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
   sangria: "Sangria",
@@ -52,6 +54,8 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   operador_ativado: "Operador ativado",
   pin_recusado: "PIN recusado",
   backoffice_liberado: "Backoffice liberado por PIN",
+  barcode_link: "Código de barras vinculado",
+  barcode_change: "Código de barras trocado",
   cancelamento: "Venda cancelada",
 };
 
