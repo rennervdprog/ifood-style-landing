@@ -83,7 +83,16 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
   return (
     <div
       onClick={handleAdd}
-      className={`relative flex min-w-0 flex-col gap-2 p-3 rounded-2xl border-2 min-h-36 bg-card cursor-pointer select-none transition-all duration-150 ${
+      role="button"
+      tabIndex={0}
+      aria-label={`Adicionar ${product.name} à venda`}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleAdd();
+        }
+      }}
+      className={`relative flex min-w-0 flex-col gap-2 p-3 rounded-2xl border-2 min-h-36 bg-card cursor-pointer select-none transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
         justAdded
           ? "border-primary ring-2 ring-primary/25 scale-[0.97]"
           : "border-border"
@@ -218,18 +227,18 @@ export const PdvCatalogSection = ({
     {/* Busca fixa + código curto */}
     <div className="px-4 pt-3 pb-2 shrink-0">
       <div className="flex gap-3">
-        <div className="relative shrink-0">
+        <div className="relative shrink-0 min-w-0">
           <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             type="text" inputMode="numeric" placeholder="Código"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submitCode(); }}
-            className="w-32 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-28 sm:w-32 h-full min-h-12 pl-9 pr-2 bg-[#F4F4F5] rounded-2xl text-sm font-black pdv-mono text-center text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             title="Código de barras, código interno ou cód. curto (Enter pra adicionar)"
           />
         </div>
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <input
             ref={searchInputRef}

@@ -24,9 +24,14 @@ interface SortableProductGridProps {
   onReorder: (orderedIds: string[]) => void;
   renderItem: (item: any) => ReactNode;
   enabled: boolean;
+  /** Grade customizada (ex.: Somente PDV em 2 colunas no mobile).
+   *  Sem a prop, mantém a grade histórica do delivery. */
+  gridClassName?: string;
 }
 
-export const SortableProductGrid = ({ items, onReorder, renderItem, enabled }: SortableProductGridProps) => {
+const DEFAULT_GRID = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3";
+
+export const SortableProductGrid = ({ items, onReorder, renderItem, enabled, gridClassName = DEFAULT_GRID }: SortableProductGridProps) => {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -46,9 +51,9 @@ export const SortableProductGrid = ({ items, onReorder, renderItem, enabled }: S
 
   if (!enabled) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+      <div className={gridClassName}>
         {items.map((it) => (
-          <div key={it.id}>{renderItem(it)}</div>
+          <div key={it.id} className="min-w-0">{renderItem(it)}</div>
         ))}
       </div>
     );
@@ -57,7 +62,7 @@ export const SortableProductGrid = ({ items, onReorder, renderItem, enabled }: S
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={ids} strategy={rectSortingStrategy}>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+        <div className={gridClassName}>
           {items.map((it) => (
             <SortableItem key={it.id} id={it.id}>{renderItem(it)}</SortableItem>
           ))}
@@ -76,7 +81,7 @@ const SortableItem = ({ id, children }: { id: string; children: ReactNode }) => 
     opacity: isDragging ? 0.85 : 1,
   };
   return (
-    <div ref={setNodeRef} style={style} className="relative group">
+    <div ref={setNodeRef} style={style} className="relative group min-w-0">
       <button
         type="button"
         {...attributes}
