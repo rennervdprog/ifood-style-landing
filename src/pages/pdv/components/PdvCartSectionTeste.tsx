@@ -9,6 +9,7 @@ import { PdvTableSelector } from "./PdvTableSelector";
 import { cancelEmptyTab } from "@/pages/pdv/state/usePdvTables";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
+import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 
 /**
  * TELA 6 — Carrinho do PDV no /admin-teste (cópia de PdvCartSection).
@@ -57,6 +58,13 @@ interface Props {
   onGoToPayment: () => void;
   /** PIN do gerente que autorizou desconto >10% — servidor reverifica (Bloco 2). */
   onDiscountManagerPin?: (pin: string | null) => void;
+  /** Item 6: varejo Somente PDV nao tem mesas/comandas (restaurante). */
+  isPdvOnlyStore?: boolean;
+  /** Item 6: operador da venda, visivel no cabecalho do carrinho. */
+  operatorName?: string | null;
+  /** Operador ativo — autoria dos eventos de auditoria (item 2). */
+  currentOperator?: { id: string; name: string } | null;
+  sessionId?: string | null;
 }
 
 export const PdvCartSectionTeste = ({
@@ -70,6 +78,10 @@ export const PdvCartSectionTeste = ({
   mobileScroll = false,
   onGoToPayment,
   onDiscountManagerPin,
+  isPdvOnlyStore = false,
+  operatorName,
+  currentOperator,
+  sessionId,
 }: Props) => {
   // Proteção de desconto: acima de 10% exige PIN do gerente
   const [showManagerGate, setShowManagerGate] = useState(false);
@@ -100,10 +112,27 @@ export const PdvCartSectionTeste = ({
     setDiscountInput(clean);
   };
 
-  const handleManagerApproved = (_mgr: unknown, pin?: string) => {
+  const handleManagerApproved = (mgr: { id: string; name: string }, pin?: string) => {
     if (pendingDiscount !== null) {
       setDiscountInput(pendingDiscount);
       onDiscountManagerPin?.(pin ?? null);
+      // Item 2: desconto acima do limite autorizado entra na auditoria
+      // com operador, autorizador e valor (antes não registrava nada).
+      const v = parseFloat(pendingDiscount.replace(",", "."));
+      const amount = discountType === "%" ? (subtotal * v) / 100 : v;
+      if (storeId) {
+        void logPdvAuditEvent({
+          storeId,
+          eventType: "desconto_acima_limite",
+          operatorId: currentOperator?.id ?? null,
+          operatorName: currentOperator?.name ?? null,
+          authorizedById: mgr.id,
+          authorizedByName: mgr.name,
+          amount: Number.isFinite(amount) ? amount : null,
+          detail: `Desconto de ${pendingDiscount}${discountType === "%" ? "%" : " (R$)"} sobre ${formatBRL(subtotal)}`,
+          sessionId: sessionId ?? null,
+        });
+      }
       toast.success("Desconto autorizado pelo gerente");
     }
     setPendingDiscount(null);
@@ -116,7 +145,7 @@ export const PdvCartSectionTeste = ({
     toast.info("Desconto acima de 10% precisa de autorização do gerente");
   };
 
-  const inTabMode = !!selectedTabId;
+  const inTabMode = !!selectedTabId && !isPdvOnlyStore;
   const cartEmpty = cart.length === 0;
   const ctaDisabled = cartEmpty || loading || orderDone;
 
@@ -139,16 +168,24 @@ export const PdvCartSectionTeste = ({
   <div className={mobileScroll ? "flex flex-col min-h-0 overflow-visible" : "flex flex-col h-full min-h-0 overflow-hidden"}>
     {/* Cabeçalho */}
     <div className={`px-3 pt-2.5 pb-2 border-b shrink-0 transition-colors ${inTabMode ? "border-primary/40" : "border-border"}`}>
-      <div className="flex items-center justify-between">
-        <PdvTableSelector
-          storeId={storeId}
-          tableId={tableId}
-          setTableId={setTableId}
-          selectedTable={selectedTable}
-          setSelectedTable={setSelectedTable}
-          selectedTabId={selectedTabId}
-          setSelectedTabId={setSelectedTabId}
-        />
+      <div className="flex items-center justify-between gap-2">
+        {isPdvOnlyStore ? (
+          // Item 6: sem seletor de mesa/comanda no varejo — e sem as
+          // 2 queries + realtime de mesas que ele disparava a cada abertura.
+          <span className="text-xs font-bold text-foreground break-words">
+            Venda no balcão{operatorName ? ` · Operador: ${operatorName}` : ""}
+          </span>
+        ) : (
+          <PdvTableSelector
+            storeId={storeId}
+            tableId={tableId}
+            setTableId={setTableId}
+            selectedTable={selectedTable}
+            setSelectedTable={setSelectedTable}
+            selectedTabId={selectedTabId}
+            setSelectedTabId={setSelectedTabId}
+          />
+        )}
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground">{totalItems} itens</span>
           {/* 2a: o botão aparece também com a venda vazia quando há comanda
@@ -325,7 +362,25 @@ export const PdvCartSectionTeste = ({
         open
         storeId={storeId}
         onClose={() => { setGatePurpose(null); setPendingRemoveIndex(null); }}
-        onLogin={() => {
+        onLogin={(mgr) => {
+          // Item 2: limpar venda / remover item autorizados na auditoria.
+          if (storeId) {
+            const removed = gatePurpose === "remove" && pendingRemoveIndex !== null
+              ? cart[pendingRemoveIndex] : null;
+            void logPdvAuditEvent({
+              storeId,
+              eventType: gatePurpose === "clear" ? "limpar_venda" : "remover_item",
+              operatorId: currentOperator?.id ?? null,
+              operatorName: currentOperator?.name ?? null,
+              authorizedById: mgr.id,
+              authorizedByName: mgr.name,
+              amount: removed ? removed.price * removed.quantity : subtotal,
+              detail: removed
+                ? `${removed.quantity}x ${removed.name}`
+                : `Venda com ${cart.length} item(ns) limpa`,
+              sessionId: sessionId ?? null,
+            });
+          }
           if (gatePurpose === "clear") executeClearSale();
           else if (gatePurpose === "remove" && pendingRemoveIndex !== null) removeItem(pendingRemoveIndex);
           setGatePurpose(null);

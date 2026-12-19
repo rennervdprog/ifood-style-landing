@@ -144,14 +144,14 @@ const paymentLabels: Record<string, string> = {
   dinheiro: "Dinheiro",
   maquininha_credito: "Cartão Crédito (maquininha)",
   maquininha_debito: "Cartão Débito (maquininha)",
-  maquininha_pix: "PIX (maquininha)",
+  maquininha_pix: "Pix manual",
 };
 
 const pdvPaymentLabels: Record<string, string> = {
   dinheiro: "Dinheiro",
   maquininha_credito: "Cartão Crédito",
   maquininha_debito: "Cartão Débito",
-  maquininha_pix: "PIX Maquininha",
+  maquininha_pix: "Pix manual",
   pix: "PIX",
   cartao: "Cartão na Entrega",
 };

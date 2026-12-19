@@ -8,6 +8,8 @@ import { useStorePdvAccess } from "@/hooks/useStorePdvAccess";
 import { toast } from "sonner";
 import MenuBuilder from "@/pages/admin/sections/MenuBuilderReorg";
 import { PdvQuickGridEditor } from "@/pages/pdv/components/PdvQuickGridEditor";
+import { usePdvOperator } from "@/hooks/usePdvOperator";
+import { PdvManagerGate } from "@/pages/pdv/components/PdvManagerGate";
 
 // Sub-tabs pesadas — lazy para não pesar no primeiro paint do PDV.
 const AddonManager = lazy(() => import("@/components/AddonManager"));
@@ -86,6 +88,10 @@ const PdvCardapioPage = () => {
   });
 
   const pdvAccess = useStorePdvAccess(store?.id);
+  // Item 1: Produtos é backoffice (criar/editar/excluir, preço, custo,
+  // promoção, estoque). Operador comum — e terminal sem operador
+  // selecionado — só entra com PIN de gerente, antes de qualquer dado.
+  const { operator: pdvOperator } = usePdvOperator(store?.id);
   const isPdvOnlyStore = pdvAccess.source === "pdv_only";
 
   const cats = useMemo(() => {
@@ -195,6 +201,12 @@ const PdvCardapioPage = () => {
         </div>
       </div>
 
+      <PdvManagerGate
+        storeId={store.id}
+        area="produtos"
+        title={isPdvOnlyStore ? "Produtos" : "Cardápio"}
+        operator={pdvOperator}
+      >
       <div className="p-3">
         {sub === "boutique" && isApparel && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
@@ -228,6 +240,7 @@ const PdvCardapioPage = () => {
           </Suspense>
         )}
       </div>
+      </PdvManagerGate>
     </div>
   );
 };

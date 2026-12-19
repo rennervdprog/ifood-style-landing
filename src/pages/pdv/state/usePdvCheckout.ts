@@ -11,9 +11,16 @@ import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./
 import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { formatKg, stockAvailableKg, stockQtyNeeded } from "@/lib/pdvPesoEstoque";
 
-/** Timeout de rede para a RPC (Fase 3). */
-const RPC_TIMEOUT_MS = 1500;
+/**
+ * Timeout de rede para a RPC (Fase 3).
+ * Item 6 (operador 19/12): 1,5s era curto demais — online, com o banco
+ * lento, a venda caia na fila "offline" sem explicacao e sincronizava
+ * sozinha depois. Offline de verdade (navigator.onLine=false) nem chama
+ * a RPC e enfileira na hora; online, espera a resposta do servidor.
+ */
+const RPC_TIMEOUT_MS = 10_000;
 const AUTH_TIMEOUT_MS = 800;
 /** Atraso p/ limpar o carrinho após a venda (a tela de sucesso fica visível antes). */
 const CLEAR_CART_DELAY_MS = 2000;
@@ -189,35 +196,40 @@ export function usePdvCheckout() {
           .in("product_id", productIds);
         const stockMap = new Map<string, any>((stocks || []).map((s: any) => [s.product_id, s]));
         const recipeSet = new Set<string>((recipes || []).map((r: any) => r.product_id));
-        const requiredByProduct = new Map<string, { qty: number; name: string }>();
+        const requiredByProduct = new Map<string, { qty: number; name: string; weightGrams: number }>();
         for (const item of stockCheckItems) {
           const s = stockMap.get(item.id);
           const grams = Number((item.metadata as any)?.weight_grams) || 0;
-          let needed = Math.abs(item.quantity);
-          if (grams > 0) {
-            // Espelho exato de stock_effective_sale_qty (Bloco 3 A5: a
-            // pesagem é por unidade — gramas x quantidade): ficha → kg;
-            // estoque em kg → gramas/1000; qualquer outra unidade (ou
-            // ausente) → gramas sem conversão.
-            const totalGrams = grams * Math.abs(item.quantity);
-            if (recipeSet.has(item.id)) {
-              needed = totalGrams / 1000;
-            } else if (s?.unit === "kg") {
-              needed = totalGrams / 1000;
-            } else {
-              needed = totalGrams;
-            }
-          }
+          // Espelho de stock_effective_sale_qty (item 3, 19/12): item
+          // pesado baixa em kg salvo estoque explicitamente em gramas.
+          // Antes, unit "un"/ausente comparava 750 g contra 12,5 kg e
+          // recusava a venda como estoque insuficiente.
+          const needed = stockQtyNeeded({
+            quantity: item.quantity,
+            weightGrams: grams,
+            stockUnit: s?.unit,
+            hasRecipe: recipeSet.has(item.id),
+          });
           const prev = requiredByProduct.get(item.id);
           requiredByProduct.set(item.id, {
             qty: (prev?.qty ?? 0) + needed,
             name: item.name,
+            weightGrams: (prev?.weightGrams ?? 0) + grams * Math.abs(item.quantity),
           });
         }
         for (const [productId, req] of requiredByProduct) {
           const s = stockMap.get(productId);
           if (s && s.track_stock && Number(s.quantity) < req.qty) {
-            toast.error(`Estoque insuficiente: ${req.name} (tem ${s.quantity})`);
+            const isWeight = req.weightGrams > 0;
+            const tem = isWeight
+              ? formatKg(stockAvailableKg(s) ?? Number(s.quantity))
+              : `${s.quantity} un`;
+            const quer = isWeight
+              ? formatKg((s?.unit || "").toLowerCase() === "g" ? req.qty / 1000 : req.qty)
+              : `${req.qty} un`;
+            toast.error(
+              `Estoque insuficiente: ${req.name} — tem ${tem}, a venda pede ${quer}.`,
+            );
             return;
           }
         }
@@ -250,9 +262,10 @@ export function usePdvCheckout() {
         // Nunca deixa o PDV travado offline por causa da checagem de auth.
         let createdBy: string | null = null;
         try {
-          const authPromise: Promise<any> = browserOffline
-            ? supabase.auth.getSession()
-            : supabase.auth.getUser();
+          // Item 6 (carregamento): getSession le a sessao local, sem
+          // round-trip de rede antes de cada venda (getUser batia no
+          // servidor de auth a cada checkout so para auditar o autor).
+          const authPromise: Promise<any> = supabase.auth.getSession();
           const { data: authData } = (await withTimeout(
             authPromise,
             AUTH_TIMEOUT_MS,
@@ -423,7 +436,14 @@ export function usePdvCheckout() {
             } catch {}
             orderId = clientUuid; // placeholder para o cupom / fluxos seguintes
             offlineQueued = true;
-            toast.warning("Venda salva offline — sincroniza quando voltar.");
+            // Item 6: dizer POR QUE enfileirou — sem conexao e diferente
+            // de servidor lento estando online. Nos dois casos a fila
+            // sincroniza sozinha; nao vender de novo.
+            toast.warning(
+              browserOffline
+                ? "Sem conexão — venda salva na fila e sincroniza quando a internet voltar."
+                : "Servidor demorou a responder — venda salva na fila e sincroniza sozinha. Não venda de novo.",
+            );
           } else {
             toast.error(`Fila offline cheia (${MAX_ENTRIES}). Verifique a conexão.`);
           }
@@ -441,6 +461,12 @@ export function usePdvCheckout() {
         queryClient.invalidateQueries({
           queryKey: ["pdv-stock"],
         });
+        // Item 6: Produtos/Estoque leem ["product-stock"] e
+        // ["store-products"] — sem invalidar essas chaves, o estoque
+        // abria desatualizado depois da venda (cache de 60s).
+        queryClient.invalidateQueries({ queryKey: ["product-stock", store.id] });
+        queryClient.invalidateQueries({ queryKey: ["store-products", store.id] });
+        queryClient.invalidateQueries({ queryKey: ["pdv-products", store.id] });
         // Item 6: "Mais vendidos" e o Financeiro (gaveta/saldo do mês)
         // recarregam após a venda — sem cache velho escondendo produto
         // vendido pela primeira vez.

@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  byPaymentFromMovements,
+  countSales,
+  roundCents,
+} from "@/lib/pdvReconciliacao";
 
 // ─── Resumo de conferência de um turno ───────────────────────────────────────
 
@@ -36,7 +41,7 @@ export function calcPdvTurnoResumo(
   const isCanceledSale = (m: any) =>
     !!m.order_id && !!canceledOrderIds?.has(m.order_id);
   const sales = movements.filter((m: any) => m.type === "sale" && !isCanceledSale(m));
-  const totalVendido = sales.reduce((s: number, m: any) => s + Number(m.amount), 0);
+  const totalVendido = roundCents(sales.reduce((s: number, m: any) => s + Number(m.amount), 0));
   const totalSangrias = movements
     .filter((m: any) => m.type === "sangria")
     .reduce((s: number, m: any) => s + Number(m.amount), 0);
@@ -49,23 +54,13 @@ export function calcPdvTurnoResumo(
   const saldoEsperado = opening + dinheiro + totalSuprimentos - totalSangrias;
   const diff = closing > 0 ? closing - saldoEsperado : null;
   const isOk = diff !== null && Math.abs(diff) < 0.05;
-  const byPayment: Record<string, number> = {};
-  sales.forEach((m: any) => {
-    const k = m.payment_method || "outros";
-    byPayment[k] = (byPayment[k] || 0) + Number(m.amount);
-  });
+  // Detalhamento soma exatamente totalVendido (todas as formas).
+  const byPayment = byPaymentFromMovements(sales);
   // D1 (Fase 2): conta PEDIDOS, não movimentos — a venda dividida gera um
   // movimento por forma de pagamento, mas é uma venda só. Mesma regra de
   // turnoVendasCount (PdvPageTeste) e de total_orders da RPC
   // get_pdv_session_summary: pedidos distintos + movimentos sem order_id.
-  const orderIds = new Set<string>();
-  let semPedido = 0;
-  sales.forEach((m: any) => {
-    const oid = m.order_id as string | null;
-    if (oid) orderIds.add(oid);
-    else semPedido += 1;
-  });
-  const salesCount = orderIds.size + semPedido;
+  const salesCount = countSales(sales);
   return {
     opening,
     closing,

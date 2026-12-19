@@ -121,6 +121,10 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
 
   const { data: products, isLoading: loadingProducts } = useQuery({
     queryKey: ["store-products", storeId],
+    // Item 6: abrir Produtos mostra o estado atual, nao o cache de 60s
+    // (estoque/preco desatualizado so corrigia depois de buscar).
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       const fetchProducts = (fields: string) =>
         supabase
@@ -163,6 +167,8 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   // precisar abrir o editor — só de produtos com controle ligado.
   const { data: stockRows } = useQuery({
     queryKey: ["product-stock", storeId],
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!storeId) return [];
       const { data } = await supabase
@@ -184,7 +190,9 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   // ---------- Fichas técnicas (aba) ----------
   const [cardapioView, setCardapioView] = useState<"produtos" | "fichas">("produtos");
 
-  const { data: recipes = [] } = useQuery({
+  // Item 6 (carregamento): fichas tecnicas so sao usadas na aba
+  // "Fichas" — nao buscar na abertura de Produtos.
+  const { data: recipesData } = useQuery({
     queryKey: ["store-recipes", storeId],
     queryFn: async () => {
       if (productIds.length === 0) return [];
@@ -195,8 +203,9 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       if (error) throw error;
       return (data || []) as any[];
     },
-    enabled: productIds.length > 0,
+    enabled: productIds.length > 0 && cardapioView === "fichas" && !isPdvOnlyStore,
   });
+  const recipes = recipesData ?? [];
 
   const recipesByProduct = useMemo(() => {
     const map = new Map<string, any[]>();
@@ -209,8 +218,10 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   }, [recipes]);
 
   const semFichaCount = useMemo(
-    () => (products || []).filter((p: any) => !recipesByProduct.has(p.id)).length,
-    [products, recipesByProduct],
+    () => (recipesData === undefined
+      ? null
+      : (products || []).filter((p: any) => !recipesByProduct.has(p.id)).length),
+    [products, recipesByProduct, recipesData],
   );
 
   const { data: addonGroups } = useQuery({
@@ -308,12 +319,13 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
     [products]
   );
 
-  // Fase 3 (Reorg): total de produtos DISTINTOS que precisam de atenção
-  // (sem imagem OU sem seção OU marcados como esgotados).
+  // Item 6: atencao e problema real de venda (esgotado ou sem
+  // categoria/secao). Falta de foto nao e urgencia e nao entra no
+  // banner — segue disponivel no filtro "sem imagem" da toolbar.
   const attentionCount = useMemo(
     () =>
       (products || []).filter(
-        (p: any) => !p.image_url || !p.section_id || (p.is_available && p.metadata?.out_of_stock)
+        (p: any) => !p.section_id || (p.is_available && p.metadata?.out_of_stock)
       ).length,
     [products]
   );
@@ -1245,7 +1257,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
         >
           <ChefHat className="h-4 w-4" />
           Fichas técnicas
-          {semFichaCount > 0 && (
+          {semFichaCount !== null && semFichaCount > 0 && (
             <span className="rounded-full bg-primary px-1.5 py-0.5 text-xs font-extrabold text-primary-foreground">
               {semFichaCount} sem ficha
             </span>
@@ -1263,21 +1275,22 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       ) : (
       <>
 
-      {(noImageCount > 0 || outOfStockCount > 0 || unsectionedProducts.length > 0) && (
-        <section className="mb-4 rounded-2xl border border-border bg-card">
+      {(outOfStockCount > 0 || unsectionedProducts.length > 0) && (
+        <section className="mb-4 scroll-mt-28 rounded-2xl border border-border bg-card">
           <button onClick={() => setAttentionOpen((o) => !o)} className="flex w-full items-center gap-2 px-4 py-3 text-left" aria-expanded={attentionOpen}>
             <Package className="h-4 w-4 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 text-sm font-bold text-foreground">
-              {attentionCount} produto{attentionCount === 1 ? "" : "s"} precisa{attentionCount === 1 ? "" : "m"} de atenção
-            </span>
-            <span className="hidden shrink-0 text-xs text-muted-foreground md:inline">
-              {noImageCount} sem imagem · {outOfStockCount} esgotado{outOfStockCount === 1 ? "" : "s"} · {unsectionedProducts.length} {isPdvOnlyStore ? "sem categoria" : "sem seção"}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-foreground break-words">
+                {attentionCount} produto{attentionCount === 1 ? "" : "s"} precisa{attentionCount === 1 ? "" : "m"} de atenção
+              </span>
+              <span className="block text-xs text-muted-foreground break-words">
+                {outOfStockCount} esgotado{outOfStockCount === 1 ? "" : "s"} · {unsectionedProducts.length} {isPdvOnlyStore ? "sem categoria" : "sem seção"}
+              </span>
             </span>
             <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", attentionOpen && "rotate-180")} />
           </button>
           {attentionOpen && (
-            <div className="grid divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <button onClick={() => { setFilter("no_image"); setActiveSection("all"); setAttentionOpen(false); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{noImageCount}</strong> item{noImageCount === 1 ? "" : "s"} sem imagem</span></button>
+            <div className="grid divide-y divide-border border-t border-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
               <button onClick={() => { setFilter("out_of_stock"); setActiveSection("all"); setAttentionOpen(false); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-destructive" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{outOfStockCount}</strong> produto{outOfStockCount === 1 ? "" : "s"} esgotado{outOfStockCount === 1 ? "" : "s"}</span></button>
               <button onClick={() => { setFilter("all"); setActiveSection("none"); setAttentionOpen(false); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{unsectionedProducts.length}</strong> produto{unsectionedProducts.length === 1 ? "" : "s"} {isPdvOnlyStore ? "sem categoria" : "sem seção"}</span></button>
             </div>
@@ -1362,7 +1375,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
                       <button
                         type="button"
                         onClick={() => openEdit(product)}
-                        className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                        className="flex min-h-14 w-full items-center gap-3 py-2 pl-3 pr-16 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary lg:pr-3"
                       >
                         {product.image_url ? (
                           <img src={product.image_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
@@ -1465,10 +1478,11 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       {cardapioView === "produtos" && !showFullEmpty && productSheet === null && selectedIds.size === 0 && (
         <button
           onClick={openCreate}
-          className="lg:hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg hover:bg-primary/90 transition-all active:scale-95 flex items-center gap-2 px-5 py-3 font-bold text-sm"
+          className="lg:hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-all hover:bg-primary/90 active:scale-95"
           aria-label="Novo produto"
+          title="Novo produto"
         >
-          <Plus className="h-5 w-5" /> Novo
+          <Plus className="h-6 w-6" />
         </button>
       )}
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, toast } from "sonner";
 import { CheckCircle2, XCircle, Info, AlertTriangle } from "lucide-react";
@@ -13,14 +14,30 @@ const iconMap = {
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
+  // Item 6 (operador 19/12): toast no rodape cobria o botao principal
+  // (Criar produto / Nova venda) e o clique caia no botao sob ele.
+  // Agora nasce no topo (centro no mobile, direita no desktop), fecha
+  // sozinho em 3,5s e o clique nele nao atravessa para a tela.
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
+  );
+  useEffect(() => {
+    const mql = window.matchMedia("(max-width: 767px)");
+    const onChange = () => setIsMobile(mql.matches);
+    onChange();
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      position="bottom-center"
+      position={isMobile ? "top-center" : "top-right"}
+      offset={12}
+      visibleToasts={3}
       richColors
       closeButton
-      duration={4000}
+      duration={3500}
       className="toaster group"
       toastOptions={{
         classNames: {
