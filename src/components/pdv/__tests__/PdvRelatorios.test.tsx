@@ -10,7 +10,7 @@ import { PdvRelatorios } from "@/components/pdv/PdvRelatorios";
 // R$ 100 num só método). Este teste reproduz o cenário T7 da Fase 5
 // pelo caminho real (render + agregação do componente), não lê fonte
 // nem replica a lógica à mão: sem a correção, o ranking mostra
-// "15 pedidos" e o "PIX maquininha" some do fallback.
+// "15 pedidos" e o "Pix manual" some do fallback.
 //
 // O recharts (`ResponsiveContainer`) precisa de ResizeObserver, que o
 // jsdom não tem — stub de teste, sem efeito na produção.
@@ -150,10 +150,10 @@ describe("PdvRelatorios — ranking conta pedidos, fallback preserva o split (D8
     renderRelatorios();
 
     await screen.findByText("Formas de Pagamento");
-    // 5 × R$ 60 + 5 × R$ 100 em dinheiro; 5 × R$ 40 em PIX maquininha.
+    // 5 × R$ 60 + 5 × R$ 100 em dinheiro; 5 × R$ 40 em Pix manual (id maquininha_pix).
     // Sem a correção, tudo colapsava em dinheiro (R$ 1.000,00) e o PIX
     // maquininha nem aparecia.
-    expect(screen.getByText("PIX maquininha")).toBeInTheDocument();
+    expect(screen.getByText("Pix manual")).toBeInTheDocument();
     expect(screen.getByText(/800,00/)).toBeInTheDocument();
     expect(screen.getByText(/200,00/)).toBeInTheDocument();
     // Total preservado: R$ 1.000,00 (KPI + centro do gráfico).

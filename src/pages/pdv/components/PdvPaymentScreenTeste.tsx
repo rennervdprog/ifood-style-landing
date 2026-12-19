@@ -73,6 +73,7 @@ export const PdvPaymentScreenTeste = ({
   canConfirm,
 }: PdvPaymentScreenProps) => {
   const isCash = paymentMethod === "dinheiro" && !splitMode;
+  const isPixManual = paymentMethod === "maquininha_pix" && !splitMode;
 
   return (
     <div className="flex h-full flex-col bg-card">
@@ -134,6 +135,16 @@ export const PdvPaymentScreenTeste = ({
             );
           })}
         </div>
+
+        {/* Item 6: Pix manual explicado — o PDV nao gera QR nem chave;
+            o cliente paga no Pix da loja e o operador confere. */}
+        {isPixManual && (
+          <p className="mt-4 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+            <strong className="text-foreground">Pix manual:</strong> o cliente paga
+            no Pix da loja e você confere o recebimento no app do banco antes de
+            concluir. O PDV não gera QR Code nem chave Pix.
+          </p>
+        )}
 
         {/* ===== Dinheiro: quanto entregou + atalhos + troco ===== */}
         {isCash && (

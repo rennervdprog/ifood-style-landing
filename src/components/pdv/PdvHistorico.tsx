@@ -24,8 +24,55 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500" },
   maquininha_credito: { label: "Crédito",        icon: CreditCard, color: "text-blue-500" },
   maquininha_debito:  { label: "Débito",         icon: CreditCard, color: "text-indigo-500" },
-  maquininha_pix:     { label: "PIX maquininha", icon: Smartphone, color: "text-primary" },
+  // Item 6: Pix do PDV e manual (sem QR/chave do sistema).
+  maquininha_pix:     { label: "Pix manual",     icon: Smartphone, color: "text-primary" },
+  pix_manual:         { label: "Pix manual",     icon: Smartphone, color: "text-primary" },
+  pix:                { label: "Pix manual",     icon: Smartphone, color: "text-primary" },
 };
+
+/** Motivos de sangria/suprimento em portugues (slug gravado -> rotulo). */
+const REASON_LABELS: Record<string, string> = {
+  cofre: "Cofre",
+  despesa: "Despesa",
+  fornecedor: "Pagamento a fornecedor",
+  retirada_dono: "Retirada do dono",
+  troco_inicial: "Troco inicial",
+  reforco_troco: "Troco",
+  deposito: "Depósito",
+  outro: "Outro",
+};
+
+/** Descricao legivel: "reforco_troco — obs" vira "Troco — obs". */
+function movementDetail(m: any): string | null {
+  const reason = m?.reason_category ? REASON_LABELS[m.reason_category] : null;
+  const desc = typeof m?.description === "string" ? m.description.trim() : "";
+  if (reason && desc) {
+    const rest = desc.startsWith(m.reason_category)
+      ? desc.slice(m.reason_category.length).replace(/^\s*[—-]\s*/, "")
+      : desc === m.reason_category ? "" : desc;
+    return rest ? `${reason} — ${rest}` : reason;
+  }
+  if (reason) return reason;
+  if (desc && REASON_LABELS[desc]) return REASON_LABELS[desc];
+  return desc || null;
+}
+
+/** Nomes dos operadores da loja (id -> nome), 1 query compartilhada. */
+function useOperatorNames(storeId?: string) {
+  const { data } = useQuery<Record<string, string>>({
+    queryKey: ["pdv-operator-names", storeId],
+    queryFn: async () => {
+      const { data } = await (supabase.from("pdv_operators" as any) as any)
+        .select("id, name").eq("store_id", storeId);
+      const map: Record<string, string> = {};
+      (data || []).forEach((o: any) => { if (o?.id) map[o.id] = o.name || "Operador"; });
+      return map;
+    },
+    enabled: !!storeId,
+    staleTime: 5 * 60_000,
+  });
+  return data || {};
+}
 
 /** Fase 4 item 4.8 (F6-estática): defaults antes hardcoded. */
 const HISTORICO_DEFAULT_LIMIT = 100;
@@ -57,6 +104,7 @@ export const PdvHistorico = ({
   storeId, sessionId, session, operatorName, limit = HISTORICO_DEFAULT_LIMIT, onViewTurnos, isApparel = false,
 }: HistoricoProps) => {
   const queryClient = useQueryClient();
+  const operatorNames = useOperatorNames(storeId);
   const [filter, setFilter] = useState<FilterType>("all");
   const [methodFilter, setMethodFilter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -167,8 +215,8 @@ export const PdvHistorico = ({
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Turno atual</p>
-                <p className="text-sm font-bold text-foreground truncate">
-                  {operatorName || "Operador"} · aberto há {durStr}
+                <p className="text-sm font-bold text-foreground break-words">
+                  Operador: {operatorName || "Operador"} · aberto há {durStr}
                 </p>
               </div>
               {onViewTurnos && (
@@ -239,7 +287,9 @@ export const PdvHistorico = ({
                 }`}>{f.label}</button>
             ))}
             <span className="w-px h-4 bg-border/50 mx-1 shrink-0" />
-            {Object.entries(PAYMENT_LABELS).map(([id, pm]) => {
+            {Object.entries(PAYMENT_LABELS)
+              .filter(([id]) => ["dinheiro", "maquininha_credito", "maquininha_debito", "maquininha_pix"].includes(id))
+              .map(([id, pm]) => {
               const active = methodFilter === id;
               const Icon = pm.icon;
               return (
@@ -292,6 +342,7 @@ export const PdvHistorico = ({
                   <MovementRow
                     key={m.id}
                     m={m}
+                    operatorName={m.operator_id ? operatorNames[m.operator_id] : undefined}
                     order={ordersMap[m.order_id]}
                     expanded={expandedId === m.id}
                     onToggle={() => setExpandedId(expandedId === m.id ? null : m.id)}
@@ -353,11 +404,12 @@ const Kpi = ({
 // ─── Linha de movimentação ──────────────────────────────────────────────────
 
 const MovementRow = ({
-  m, order, expanded, onToggle, onCancel, onReturn,
+  m, order, expanded, onToggle, onCancel, onReturn, operatorName,
 }: {
   m: any; order: any; expanded: boolean; onToggle: () => void;
   onCancel: (id: string, total: number) => void;
   onReturn?: (id: string) => void;
+  operatorName?: string;
 }) => {
   const isSale = m.type === "sale";
   const isSangria = m.type === "sangria";
@@ -433,10 +485,14 @@ const MovementRow = ({
               </span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground truncate mt-0.5 flex items-center gap-1">
-            <Clock className="h-3 w-3 shrink-0" />{formatTime(m.created_at)}
-            {itemsPreview && <><span>·</span><span className="truncate">{itemsPreview}</span></>}
-            {!itemsPreview && m.description && <><span>·</span><span className="truncate">{m.description}</span></>}
+          <p className="text-xs text-muted-foreground mt-0.5 flex items-start gap-1">
+            <Clock className="h-3 w-3 shrink-0 mt-0.5" />
+            <span className="break-words">
+              {formatTime(m.created_at)}
+              {operatorName ? ` · Operador: ${operatorName}` : ""}
+              {itemsPreview ? ` · ${itemsPreview}` : ""}
+              {!itemsPreview && movementDetail(m) ? ` · ${movementDetail(m)}` : ""}
+            </span>
           </p>
         </div>
         <div className="flex flex-col items-end gap-0.5 shrink-0">
@@ -729,6 +785,7 @@ export const PdvSessionsList = ({
   onViewRelatorio?: (sessionId: string) => void;
 }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const operatorNames = useOperatorNames(storeId);
 
   const { data: sessions = [], isLoading } = useQuery({
     queryKey: ["pdv-sessions-list", storeId, limit],
@@ -772,7 +829,12 @@ export const PdvSessionsList = ({
                     {isOpen ? "● Aberto" : "Fechado"}
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5 break-words">
+                  {(() => {
+                    const opId = s.opened_by_operator_id || s.operator_id;
+                    const opName = opId ? operatorNames[opId] : null;
+                    return opName ? `Operador: ${opName} · ` : "";
+                  })()}
                   Abertura: {formatBRL(Number(s.opening_amount || 0))} · {durStr}
                   {closed && ` · Fechado: ${closed}`}
                 </p>
