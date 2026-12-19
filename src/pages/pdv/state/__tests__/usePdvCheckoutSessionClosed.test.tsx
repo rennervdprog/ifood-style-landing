@@ -215,7 +215,7 @@ describe("F4-seg — RPC recusa por sessão fechada: sem venda, sem fallback", (
     );
     expect(screen.getByTestId("status")).toHaveTextContent("sucesso");
     expect(toastMock.warning).toHaveBeenCalledWith(
-      "Venda salva offline — sincroniza quando voltar."
+      "Servidor demorou a responder — venda salva na fila e sincroniza sozinha. Não venda de novo."
     );
     // Enfileirada, não gravada por inserts diretos.
     expect(rpcState.insertCalls).toEqual([]);
