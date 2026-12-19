@@ -10,6 +10,10 @@ import { cancelEmptyTab } from "@/pages/pdv/state/usePdvTables";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
+import {
+  DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
+  formatDiscountLimitPct,
+} from "@/pages/pdv/state/pdvDiscountLimit";
 
 /**
  * TELA 6 — Carrinho do PDV no /admin-teste (cópia de PdvCartSection).
@@ -19,7 +23,8 @@ import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
  *    (nunca âmbar cheio competindo com o primário) — e o primário vem
  *    primeiro na ordem visual. Altura única h-12 (canon Tela 1).
  * 2) O limite de desconto é avisado ANTES do PIN: o campo mostra, sempre
- *    visível, que acima de 10% o sistema pede o PIN do gerente.
+ *    visível, acima de quantos % o sistema pede o PIN do gerente
+ *    (limite da loja, fonte única em pdvDiscountLimit.ts).
  * 3) Tipografia nos papéis da Tela 1 (sem micro-texto 10/11px) e valores
  *    em pdv-mono (mantido). Desconto em text-success (token), não emerald.
  * O carrinho em si já é um só componente; a unificação desktop/mobile
@@ -56,7 +61,9 @@ interface Props {
   mobileScroll?: boolean;
   /** Vai para a tela de pagamento (fluxo: carrinho → pagamento). */
   onGoToPayment: () => void;
-  /** PIN do gerente que autorizou desconto >10% — servidor reverifica (Bloco 2). */
+  /** PIN do gerente que autorizou desconto acima do limite — servidor reverifica. */
+  /** Limite de desconto sem PIN da loja (%) — fonte única (item 2). */
+  discountLimitPct?: number;
   onDiscountManagerPin?: (pin: string | null) => void;
   /** Item 6: varejo Somente PDV nao tem mesas/comandas (restaurante). */
   isPdvOnlyStore?: boolean;
@@ -82,8 +89,10 @@ export const PdvCartSectionTeste = ({
   operatorName,
   currentOperator,
   sessionId,
+  discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
 }: Props) => {
-  // Proteção de desconto: acima de 10% exige PIN do gerente
+  // Proteção de desconto: acima do limite da loja exige PIN do gerente
+  const discountLimitLabel = formatDiscountLimitPct(discountLimitPct);
   const [showManagerGate, setShowManagerGate] = useState(false);
   const [pendingDiscount, setPendingDiscount] = useState<string | null>(null);
 
@@ -91,7 +100,6 @@ export const PdvCartSectionTeste = ({
   const [gatePurpose, setGatePurpose] = useState<"clear" | "remove" | null>(null);
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(null);
 
-  const DISCOUNT_MANAGER_LIMIT = 10; // %
 
   const handleDiscountChange = (raw: string) => {
     const clean = raw.replace(/[^\d,]/g, "");
@@ -100,7 +108,7 @@ export const PdvCartSectionTeste = ({
     const v = parseFloat(clean.replace(",", "."));
     if (!isNaN(v)) {
       const pct = discountType === "%" ? v : subtotal > 0 ? (v / subtotal) * 100 : 0;
-      if (pct > DISCOUNT_MANAGER_LIMIT + 1e-9) {
+      if (pct > discountLimitPct + 1e-9) {
         // Guarda o valor pendente, limpa o campo (não deixa desconto parcial
         // aplicado atrás do modal) e pede autorização do gerente
         setPendingDiscount(clean);
@@ -129,7 +137,7 @@ export const PdvCartSectionTeste = ({
           authorizedById: mgr.id,
           authorizedByName: mgr.name,
           amount: Number.isFinite(amount) ? amount : null,
-          detail: `Desconto de ${pendingDiscount}${discountType === "%" ? "%" : " (R$)"} sobre ${formatBRL(subtotal)}`,
+          detail: `Desconto de ${pendingDiscount}${discountType === "%" ? "%" : " (R$)"} sobre ${formatBRL(subtotal)} (limite sem PIN: ${discountLimitLabel})`,
           sessionId: sessionId ?? null,
         });
       }
@@ -142,7 +150,7 @@ export const PdvCartSectionTeste = ({
   const handleManagerClosed = () => {
     setPendingDiscount(null);
     setShowManagerGate(false);
-    toast.info("Desconto acima de 10% precisa de autorização do gerente");
+    toast.info(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente`);
   };
 
   const inTabMode = !!selectedTabId && !isPdvOnlyStore;
@@ -266,12 +274,12 @@ export const PdvCartSectionTeste = ({
           <ChevronDown className={`h-3 w-3 ml-auto transition-transform ${showDiscount ? "rotate-180" : ""}`} />
         </button>
         <p className="mt-1 text-xs text-foreground">
-          Acima de 10% de desconto, o sistema pede o PIN do gerente antes de aplicar.
+          Acima de {discountLimitLabel} de desconto, o sistema pede o PIN do gerente antes de aplicar.
         </p>
         {showDiscount && (
           <div className="mt-2 rounded-xl border border-border bg-muted px-2.5 py-2">
             <p className="text-xs font-bold text-foreground">
-              Acima de 10%, o PIN do gerente será pedido
+              Acima de {discountLimitLabel}, o PIN do gerente será pedido
             </p>
             <p className="text-xs text-muted-foreground">
               Vale para desconto em % e em R$ — em R$, o valor é convertido para % do subtotal antes de comparar com o limite.

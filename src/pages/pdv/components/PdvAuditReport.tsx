@@ -8,20 +8,28 @@ import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog"
 import { pdvErrorMessage } from "@/lib/pdvError";
 import {
   AUDIT_EVENT_LABELS,
+  logPdvAuditEvent,
   mergeAuditItems,
   type AuditItem,
 } from "@/pages/pdv/auditLog";
+import {
+  formatDiscountLimitPct,
+  parseDiscountLimitPct,
+} from "@/pages/pdv/state/pdvDiscountLimit";
 
 interface Props {
   storeId: string;
+  /** Operador ativo no terminal — autoria do evento de liberação (item 5). */
+  operator?: { id: string; name: string } | null;
 }
 
 type AuditFilter = "todos" | "caixa" | "venda" | "cadastro" | "pin";
 
 const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
   caixa: ["sangria", "suprimento", "abrir_caixa", "fechar_caixa",
-    "gaveta_alerta_teto", "gaveta_bloqueio_dinheiro", "gaveta_liberacao_gerente"],
-  venda: ["desconto_acima_limite", "remover_item", "limpar_venda", "cancelar_venda"],
+    "gaveta_alerta_teto", "gaveta_bloqueio_dinheiro", "gaveta_liberacao_gerente",
+    "teto_gaveta_alterado"],
+  venda: ["desconto_acima_limite", "limite_desconto_alterado", "remover_item", "limpar_venda", "cancelar_venda"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
@@ -48,8 +56,9 @@ const fmtDate = (iso: string) => {
 /**
  * Auditoria do PDV (item 2, 19/12/2026).
  * Antes lia só cancelamentos e sangrias COM autorizador gravado — a
- * sangria de R$ 30 (abaixo do limite, sem autorizador), o desconto de
- * 15% e a remoção de item não apareciam ("nenhum evento sensível").
+ * sangria de R$ 30, o desconto de 15% e a remoção de item não
+ * apareciam ("nenhum evento sensível"). Sangria/suprimento sempre
+ * pedem PIN do gerente (regra única, item 1 do reteste).
  * Agora junta todas as fontes, sem duplicar (mergeAuditItems):
  * - pdv_audit_events (nova; só após a migration unificada 20261219140000_pdv_operador_comum_itens_1_a_7) —
  *   desconto, remover/limpar, PIN recusado, backoffice, produto,
@@ -57,10 +66,11 @@ const fmtDate = (iso: string) => {
  * - pdv_movements: TODA sangria e suprimento, com ou sem autorizador;
  * - pdv_sale_cancellations: venda cancelada;
  * - pdv_sessions: abrir/fechar caixa;
- * - orders com desconto acima de 10%: legado, sem nome do autorizador.
+ * - orders com desconto acima do limite da loja: legado, sem nome do
+ *   autorizador (o limite aplicado vai no detalhe).
  * Acesso restrito a gerentes (gate de PIN na abertura).
  */
-export function PdvAuditReport({ storeId }: Props) {
+export function PdvAuditReport({ storeId, operator }: Props) {
   const [authorized, setAuthorized] = useState(false);
   const [showGate, setShowGate] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -80,6 +90,17 @@ export function PdvAuditReport({ storeId }: Props) {
       });
       const nameOf = (id: any, fallback?: string | null) =>
         (id && nameById.get(id)) || fallback || "—";
+
+      // Limite de desconto vigente da loja (fonte única, item 2): o
+      // legado de pedidos usa o mesmo número das outras telas.
+      const { data: storeRow } = await supabase
+        .from("stores")
+        .select("settings")
+        .eq("id", storeId)
+        .maybeSingle();
+      const discountLimitPct = parseDiscountLimitPct(
+        (storeRow as any)?.settings ?? null,
+      );
 
       // Fontes tolerantes: tabela nova ainda não aplicada (ou fonte
       // legada indisponível) não derruba a tela inteira.
@@ -109,8 +130,7 @@ export function PdvAuditReport({ storeId }: Props) {
             .order("canceled_at", { ascending: false })
             .limit(AUDIT_LIMIT),
         ),
-        // TODA sangria/suprimento — sem o filtro de autorizador que
-        // escondia a sangria abaixo do limite.
+        // TODA sangria/suprimento — sem filtro de autorizador.
         safe(
           supabase
             .from("pdv_movements" as any)
@@ -128,7 +148,7 @@ export function PdvAuditReport({ storeId }: Props) {
             .order("opened_at", { ascending: false })
             .limit(AUDIT_LIMIT),
         ),
-        // Legado: desconto acima de 10% já gravado no pedido. O
+        // Legado: desconto acima do limite já gravado no pedido. O
         // autorizador só passa a ser nomeado nos eventos novos.
         safe(
           supabase
@@ -222,14 +242,14 @@ export function PdvAuditReport({ storeId }: Props) {
         .filter((o: any) => {
           const sub = Number(o.subtotal) || 0;
           const disc = Number(o.pdv_discount) || 0;
-          return sub > 0 && disc > sub * 0.1 + 0.005;
+          return sub > 0 && disc > (sub * discountLimitPct) / 100 + 0.005;
         })
         .map((o: any) => ({
           id: `disc-${o.id}`,
           kind: "desconto_acima_limite",
           at: o.created_at,
           operatorName: "—",
-          detail: `Desconto de ${brl(Number(o.pdv_discount) || 0)} em venda de ${brl(Number(o.subtotal) || 0)} (autorizado por gerente)`,
+          detail: `Desconto de ${brl(Number(o.pdv_discount) || 0)} em venda de ${brl(Number(o.subtotal) || 0)} (limite sem PIN: ${formatDiscountLimitPct(discountLimitPct)}; autorizado por gerente)`,
           amount: Number(o.pdv_discount) || 0,
           referenceId: String(o.id),
         }));
@@ -296,7 +316,22 @@ export function PdvAuditReport({ storeId }: Props) {
           requiredRole="gerente"
           title="Gerente: ver auditoria"
           onClose={() => setShowGate(false)}
-          onLogin={() => { setAuthorized(true); setShowGate(false); }}
+          onLogin={async (mgr) => {
+            // Item 5 (reteste): abrir a própria Auditoria com PIN
+            // também registra — e aguarda gravar antes de liberar,
+            // senão o evento não aparece na abertura que o gerou.
+            await logPdvAuditEvent({
+              storeId,
+              eventType: "backoffice_liberado",
+              operatorId: operator?.id ?? null,
+              operatorName: operator?.name ?? null,
+              authorizedById: mgr.id,
+              authorizedByName: mgr.name,
+              detail: "Área liberada: Auditoria",
+            });
+            setAuthorized(true);
+            setShowGate(false);
+          }}
         />
       </>
     );

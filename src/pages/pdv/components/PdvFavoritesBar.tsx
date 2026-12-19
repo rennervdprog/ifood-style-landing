@@ -117,7 +117,11 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
                 {p.name}
               </p>
               <p className={`text-sm font-black pdv-mono mt-0.5 ${qty > 0 ? "text-primary" : "text-foreground/70"}`}>
-                {formatBRL(Number(p.price))}
+                {/* Peso: preço/kg igual ao da venda (item 3) — nunca o
+                    price cru, que nasceu 0 nos produtos criados no PDV. */}
+                {p.sold_by_weight
+                  ? `${formatBRL(Number(p.price_per_kg ?? p.price))}/kg`
+                  : formatBRL(Number(p.price))}
               </p>
             </button>
           );

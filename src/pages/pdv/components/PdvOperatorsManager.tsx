@@ -6,7 +6,6 @@ import {
   X, Loader2, ShieldCheck, Crown, User,
 } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
-import { DEFAULT_SANGRIA_MANAGER_LIMIT } from "@/pages/pdv/constants";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 
@@ -20,9 +19,11 @@ interface Operator {
 
 interface Props {
   storeId: string;
+  /** Operador ativo no terminal — autoria do evento de liberação (item 5). */
+  operator?: { id: string; name: string } | null;
 }
 
-export function PdvOperatorsManager({ storeId }: Props) {
+export function PdvOperatorsManager({ storeId, operator }: Props) {
   const [operators, setOperators] = useState<Operator[]>([]);
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
@@ -37,12 +38,6 @@ export function PdvOperatorsManager({ storeId }: Props) {
   const [saving, setSaving] = useState(false);
   const [changingPinFor, setChangingPinFor] = useState<Operator | null>(null);
   const [newPin, setNewPin] = useState("");
-  // Fase 2: limite de sangria por loja (PIN do gerente acima do valor).
-  const [sangriaLimit, setSangriaLimit] = useState("");
-  const [sangriaSaving, setSangriaSaving] = useState(false);
-  // PIN do gerente do gate, só em memória (nunca em state persistido):
-  // a RPC pdv_set_sangria_limit reverifica no servidor (Bloco 1).
-  const managerPinRef = useRef<string | null>(null);
   // Gerente que liberou a área — autorizador dos eventos de auditoria.
   const authorizedByRef = useRef<{ id: string; name: string } | null>(null);
 
@@ -64,50 +59,23 @@ export function PdvOperatorsManager({ storeId }: Props) {
   useEffect(() => {
     if (authorized) {
       load();
-      loadSangriaLimit();
     }
   }, [authorized]);
 
-  // Fase 2: lê o limite de sangria da loja (stores.settings).
-  const loadSangriaLimit = async () => {
-    try {
-      const { data } = await supabase
-        .from("stores")
-        .select("settings")
-        .eq("id", storeId)
-        .maybeSingle();
-      const v = (data as any)?.settings?.pdv_sangria_manager_limit;
-      setSangriaLimit(v !== undefined && v !== null ? String(v) : "");
-    } catch { /* mantém vazio = usa o global */ }
-  };
-
-  const saveSangriaLimit = async () => {
-    const v = sangriaLimit.trim() === "" ? null : Number(sangriaLimit.replace(",", "."));
-    if (v !== null && (!Number.isFinite(v) || v < 0)) {
-      toast.error("Valor inválido");
-      return;
-    }
-    setSangriaSaving(true);
-    try {
-      // Bloco 1 (E2E 18/12): settings.pdv_sangria_manager_limit não muda
-      // mais direto na tabela — só pela RPC, com PIN de gerente.
-      const { error } = await supabase.rpc("pdv_set_sangria_limit" as any, {
-        _store_id: storeId,
-        _limit: v,
-        _manager_pin: managerPinRef.current,
-      } as any);
-      if (error) throw error;
-      toast.success("Limite de sangria atualizado");
-    } catch (e: any) {
-      toast.error(pdvErrorMessage(e, "Erro ao salvar"));
-    } finally {
-      setSangriaSaving(false);
-    }
-  };
-
-  const handleAuthorized = (mgr?: { id: string; name: string }, pin?: string) => {
-    managerPinRef.current = pin ?? null;
+  const handleAuthorized = (mgr?: { id: string; name: string }) => {
     authorizedByRef.current = mgr ? { id: mgr.id, name: mgr.name } : null;
+    // Item 5 (reteste): abrir Operadores com PIN também entra na
+    // Auditoria, igual às áreas do PdvManagerGate — antes esta tela
+    // (e a própria Auditoria) liberava sem registrar nada.
+    void logPdvAuditEvent({
+      storeId,
+      eventType: "backoffice_liberado",
+      operatorId: operator?.id ?? null,
+      operatorName: operator?.name ?? null,
+      authorizedById: mgr?.id ?? null,
+      authorizedByName: mgr?.name ?? null,
+      detail: "Área liberada: Operadores",
+    });
     setAuthorized(true);
     setShowGate(false);
   };
@@ -293,34 +261,17 @@ export function PdvOperatorsManager({ storeId }: Props) {
         </button>
       </div>
 
-      {/* Fase 2: limite de sangria por loja */}
-      <div className="bg-card rounded-2xl border border-border p-4 space-y-3">
-        <div>
-          <p className="text-sm font-black">Sangria sem PIN do gerente até</p>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Valores acima exigem autorização do gerente. Vazio = usa o padrão (R$ {DEFAULT_SANGRIA_MANAGER_LIMIT}).
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">R$</span>
-            <input
-              value={sangriaLimit}
-              onChange={(e) => setSangriaLimit(e.target.value.replace(/[^0-9.,]/g, ""))}
-              inputMode="decimal"
-              placeholder={String(DEFAULT_SANGRIA_MANAGER_LIMIT)}
-              className="w-full pl-9 pr-3 py-2.5 bg-muted/40 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/40"
-            />
-          </div>
-          <button
-            onClick={saveSangriaLimit}
-            disabled={sangriaSaving}
-            className="px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-bold text-sm disabled:opacity-60 flex items-center gap-1.5"
-          >
-            {sangriaSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            Salvar
-          </button>
-        </div>
+      {/* Item 1 (reteste): regra única da sangria — sempre PIN do
+          gerente, qualquer valor (diálogo, servidor e Auditoria dizem
+          o mesmo). O antigo campo "sangria sem PIN até R$ X" saiu:
+          ele prometia uma alçada que a regra vigente não tem. */}
+      <div className="bg-card rounded-2xl border border-border p-4">
+        <p className="text-sm font-black">Sangria e suprimento</p>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Sangria e suprimento sempre pedem o PIN do gerente, qualquer
+          valor. Toda movimentação fica registrada na Auditoria com
+          operador, valor, motivo e quem autorizou.
+        </p>
       </div>
 
       {loading ? (
