@@ -154,7 +154,7 @@ export function usePdvCatalog(params: {
     queryFn: async () => {
       const { data } = await supabase
         .from("product_stock")
-        .select("product_id, quantity, min_quantity, track_stock")
+        .select("product_id, quantity, min_quantity, track_stock, unit")
         .eq("store_id", storeId);
       return new Map((data || []).map((s: any) => [s.product_id, s]));
     },

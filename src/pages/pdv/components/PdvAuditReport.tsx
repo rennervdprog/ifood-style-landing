@@ -11,7 +11,7 @@ interface Props {
   storeId: string;
 }
 
-type AuditKind = "cancelamento" | "sangria";
+type AuditKind = "cancelamento" | "sangria" | "codigo";
 
 interface AuditItem {
   id: string;
@@ -83,7 +83,27 @@ export function PdvAuditReport({ storeId }: Props) {
         .limit(AUDIT_LIMIT);
       if (e2) throw e2;
 
+      // 3) Vínculo/troca de código de barras (item 4, 19/12) —
+      // pdv_audit_events pode ainda não existir (migration não
+      // aplicada): erro aqui não derruba a auditoria.
+      const { data: codeEvents } = await supabase
+        .from("pdv_audit_events" as any)
+        .select("id, kind, operator_name, authorized_by_name, detail, created_at")
+        .eq("store_id", storeId)
+        .in("kind", ["barcode_link", "barcode_change"])
+        .order("created_at", { ascending: false })
+        .limit(AUDIT_LIMIT);
+
       const list: AuditItem[] = [
+        ...(((codeEvents as any[]) || []).map((e: any) => ({
+          id: String(e.id),
+          kind: "codigo" as AuditKind,
+          at: e.created_at,
+          operatorName: e.operator_name || "—",
+          authorizedByName: e.authorized_by_name || undefined,
+          detail: e.detail || "Código de barras vinculado",
+          amount: 0,
+        }))),
         ...((canc as any[]) || []).map((c: any) => ({
           id: String(c.id),
           kind: "cancelamento" as AuditKind,
@@ -152,6 +172,7 @@ export function PdvAuditReport({ storeId }: Props) {
   const visible = filter === "todos" ? items : items.filter((i) => i.kind === filter);
   const nCanc = items.filter((i) => i.kind === "cancelamento").length;
   const nSang = items.filter((i) => i.kind === "sangria").length;
+  const nCodigo = items.filter((i) => i.kind === "codigo").length;
 
   return (
     <div className="p-4 space-y-4 max-w-2xl mx-auto">
@@ -167,12 +188,13 @@ export function PdvAuditReport({ storeId }: Props) {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         {(
           [
             { id: "todos", label: "Todos", count: items.length },
             { id: "cancelamento", label: "Cancelamentos", count: nCanc },
             { id: "sangria", label: "Sangrias", count: nSang },
+            { id: "codigo", label: "Códigos", count: nCodigo },
           ] as const
         ).map((f) => (
           <button
@@ -220,11 +242,13 @@ export function PdvAuditReport({ storeId }: Props) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-xs font-black">
-                    {it.kind === "cancelamento" ? "Venda cancelada" : "Sangria autorizada"}
+                    {it.kind === "cancelamento" ? "Venda cancelada" : it.kind === "codigo" ? "Código vinculado/trocado" : "Sangria autorizada"}
                   </p>
-                  <p className="text-xs font-black text-foreground shrink-0">
-                    {brl(it.amount)}
-                  </p>
+                  {it.amount > 0 && (
+                    <p className="text-xs font-black text-foreground shrink-0">
+                      {brl(it.amount)}
+                    </p>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                   {it.detail}

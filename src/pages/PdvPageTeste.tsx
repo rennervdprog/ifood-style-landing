@@ -2061,6 +2061,7 @@ const PdvPageTeste = () => {
       {/* ── MODAL VENDA POR PESO ── */}
       <PdvWeightDialog
         product={weightProduct}
+        stock={weightProduct ? stockMap?.get(weightProduct.id) : null}
         open={!!weightProduct}
         onClose={() => setWeightProduct(null)}
         onAdd={handleModalAdd}
@@ -2203,6 +2204,9 @@ const PdvPageTeste = () => {
         <PdvLinkBarcodeDialog
           code={pendingBarcode}
           products={products}
+          storeId={store?.id}
+          operatorId={pdvOperator?.id ?? null}
+          operatorName={pdvOperator?.name ?? null}
           onClose={() => setPendingBarcode(null)}
           onLinked={(product) => {
             setPendingBarcode(null);

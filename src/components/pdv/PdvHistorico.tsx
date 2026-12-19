@@ -14,6 +14,11 @@ import {
   usePdvSessionMovements,
   calcPdvTurnoResumo,
 } from "./usePdvTurnoResumo";
+import {
+  countSales,
+  mergeSaleMovements,
+} from "@/lib/pdvReconciliacao";
+import { formatKg } from "@/lib/pdvPesoEstoque";
 
 const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }> = {
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500" },
@@ -83,7 +88,7 @@ export const PdvHistorico = ({
     queryFn: async () => {
       if (!orderIds.length) return {};
       const { data } = await (supabase as any).from("orders")
-        .select("id,status,metadata,order_items(quantity,unit_price,products(name))")
+        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,order_items(quantity,unit_price,metadata,products(name))")
         .in("id", orderIds);
       const map: Record<string, any> = {};
       (data || []).forEach((o: any) => { map[o.id] = o; });
@@ -106,10 +111,7 @@ export const PdvHistorico = ({
       .reduce((s: number, m: any) => s + Number(m.amount), 0);
     // Vendas = pedidos distintos, não movimentos (venda dividida gera um
     // movimento por forma de pagamento, mas é uma venda só).
-    const saleOrderIds = new Set<string>();
-    let salesSemPedido = 0;
-    sales.forEach((m: any) => { if (m.order_id) saleOrderIds.add(m.order_id); else salesSemPedido += 1; });
-    const salesCount = saleOrderIds.size + salesSemPedido;
+    const salesCount = countSales(sales);
     return { count: salesCount, total, avg: salesCount ? total / salesCount : 0, cash, sangria, suprimento };
   }, [movements, ordersMap]);
 
@@ -141,14 +143,18 @@ export const PdvHistorico = ({
   }, [movements, filter, methodFilter, search, ordersMap]);
 
   const groups = useMemo(() => {
+    // Item 5 (19/12): a lista mostra a VENDA uma vez (pernas da
+    // dividida juntas, com o total), igual ao cabeçalho. Com filtro
+    // por forma de pagamento, cada perna aparece (é o recorte pedido).
+    const rows = methodFilter ? filtered : mergeSaleMovements(filtered);
     const g = new Map<string, any[]>();
-    filtered.forEach((m: any) => {
+    rows.forEach((m: any) => {
       const h = String(new Date(m.created_at).getHours()).padStart(2, "0") + ":00";
       if (!g.has(h)) g.set(h, []);
       g.get(h)!.push(m);
     });
     return Array.from(g.entries());
-  }, [filtered]);
+  }, [filtered, methodFilter]);
 
   return (
     <div className="flex flex-col h-full">
@@ -270,6 +276,7 @@ export const PdvHistorico = ({
           groups.map(([hour, items]) => {
             const hourSales = items.filter((m: any) => m.type === "sale");
             const hourTotal = hourSales.reduce((s: number, m: any) => s + Number(m.amount), 0);
+            const hourCount = countSales(hourSales);
             return (
               <div key={hour} className="space-y-1.5">
                 <div className="flex items-center gap-2 px-1">
@@ -277,7 +284,7 @@ export const PdvHistorico = ({
                   <span className="h-px flex-1 bg-border/40" />
                   {hourSales.length > 0 && (
                     <span className="text-xs font-bold text-muted-foreground">
-                      {hourSales.length} venda{hourSales.length !== 1 ? "s" : ""} · {formatBRL(hourTotal)}
+                      {hourCount} venda{hourCount !== 1 ? "s" : ""} · {formatBRL(hourTotal)}
                     </span>
                   )}
                 </div>
@@ -355,8 +362,17 @@ const MovementRow = ({
   const isSale = m.type === "sale";
   const isSangria = m.type === "sangria";
   const canceled = isSale && order?.status === "cancelado";
+  const legs: { method: string; amount: number }[] =
+    Array.isArray(m.legs) && m.legs.length > 0
+      ? m.legs
+      : isSale
+        ? [{ method: m.payment_method, amount: Number(m.amount || 0) }]
+        : [];
+  const isSplit = legs.length > 1;
   const pm = isSale
-    ? (PAYMENT_LABELS[m.payment_method] || { label: m.payment_method || "—", icon: Receipt, color: "text-muted-foreground" })
+    ? isSplit
+      ? { label: "Dividido", icon: Receipt, color: "text-muted-foreground" }
+      : (PAYMENT_LABELS[m.payment_method] || { label: m.payment_method || "—", icon: Receipt, color: "text-muted-foreground" })
     : null;
   const MethodIcon = pm?.icon;
   const LeftIcon = isSale ? Receipt : isSangria ? ArrowDownCircle : ArrowUpCircle;
@@ -382,9 +398,13 @@ const MovementRow = ({
     : "text-blue-500";
   const amountPrefix = isSangria ? "−" : isSale ? "" : "+";
 
+  const itemQtyLabel = (it: any) => {
+    const grams = Number(it.metadata?.weight_grams) || 0;
+    return grams > 0 ? formatKg((grams / 1000) * Number(it.quantity || 1)) : `${it.quantity}x`;
+  };
   const itemsPreview = order?.order_items?.length
     ? order.order_items.slice(0, 3)
-        .map((it: any) => `${it.quantity}x ${it.products?.name || "Item"}`).join(", ")
+        .map((it: any) => `${itemQtyLabel(it)} ${it.products?.name || "Item"}`).join(", ")
       + (order.order_items.length > 3 ? "…" : "")
     : null;
 
@@ -435,7 +455,7 @@ const MovementRow = ({
             <ul className="space-y-1">
               {order.order_items.map((it: any, i: number) => (
                 <li key={i} className="flex items-center gap-2 text-xs">
-                  <span className="font-bold text-muted-foreground w-6 tabular-nums">{it.quantity}x</span>
+                  <span className="font-bold text-muted-foreground min-w-6 tabular-nums">{itemQtyLabel(it)}</span>
                   <span className="flex-1 truncate text-foreground">{it.products?.name || "Item"}</span>
                   {it.unit_price != null && (
                     <span className="text-muted-foreground tabular-nums">{formatBRL(Number(it.unit_price) * Number(it.quantity || 1))}</span>
@@ -445,6 +465,30 @@ const MovementRow = ({
             </ul>
           ) : (
             <p className="text-xs text-muted-foreground italic">Sem itens registrados nesta venda.</p>
+          )}
+          {order && (
+            <div className="border-t border-border/30 pt-2 space-y-1 text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span className="tabular-nums">{formatBRL(Number(order.subtotal ?? m.amount ?? 0))}</span>
+              </div>
+              {Number(order.pdv_discount) > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>Desconto</span>
+                  <span className="tabular-nums">−{formatBRL(Number(order.pdv_discount))}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-black">
+                <span>Total</span>
+                <span className="tabular-nums">{formatBRL(Number(order.total_price ?? m.amount ?? 0))}</span>
+              </div>
+              {legs.map((leg, i) => (
+                <div key={i} className="flex justify-between text-muted-foreground">
+                  <span>{PAYMENT_LABELS[leg.method]?.label || leg.method || "Pagamento"}</span>
+                  <span className="tabular-nums">{formatBRL(Number(leg.amount || 0))}</span>
+                </div>
+              ))}
+            </div>
           )}
           {canceled && order?.metadata?.canceled_reason && (
             <p className="text-xs text-red-500">
@@ -488,7 +532,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
     queryKey: ["pdv-session-orders", session.id],
     queryFn: async () => {
        const { data } = await (supabase as any).from("orders")
-        .select("id, total_price, subtotal, pdv_discount, payment_method, created_at, status, metadata, order_items(quantity, unit_price, products(name))")
+        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, order_items(quantity, unit_price, metadata, products(name))")
         .eq("pdv_session_id" as any, session.id).in("status", ["finalizado", "cancelado"])
         .order("created_at", { ascending: false });
       return (data || []) as any[];
@@ -507,6 +551,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
     opening,
     closing,
     totalVendido,
+    salesCount,
     totalSangrias,
     totalSuprimentos,
     saldoEsperado,
@@ -514,19 +559,17 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
     isOk,
     byPayment,
   } = calcPdvTurnoResumo(session, movements, canceledOrderIds);
-  const sales = movements.filter(
-    (m: any) => m.type === "sale" && !canceledOrderIds.has(m.order_id)
-  );
-
   // Produtos (só de pedidos não cancelados)
   const productMap: Record<string, { name: string; qty: number; revenue: number }> = {};
   orders.forEach((o: any) => {
     if (o.status === "cancelado") return;
     (o.order_items || []).forEach((item: any) => {
       const name = item.products?.name || "Item";
-      if (!productMap[name]) productMap[name] = { name, qty: 0, revenue: 0 };
-      productMap[name].qty += Number(item.quantity || 1);
-      productMap[name].revenue += Number(item.unit_price || 0) * Number(item.quantity || 1);
+      const grams = Number(item.metadata?.weight_grams) || 0;
+      const key = grams > 0 ? `${name}|kg` : name;
+      if (!productMap[key]) productMap[key] = { name, qty: 0, revenue: 0, soldByWeight: grams > 0 } as any;
+      productMap[key].qty += grams > 0 ? (grams / 1000) * Number(item.quantity || 1) : Number(item.quantity || 1);
+      productMap[key].revenue += Number(item.unit_price || 0) * Number(item.quantity || 1);
     });
   });
   const topProducts = Object.values(productMap).sort((a, b) => b.revenue - a.revenue);
@@ -538,11 +581,11 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
         <div className="bg-emerald-500/8 border border-emerald-500/15 rounded-xl p-3">
           <p className="text-xs text-muted-foreground uppercase font-bold">Total vendido</p>
           <p className="text-lg font-black text-emerald-500">{formatBRL(totalVendido)}</p>
-          <p className="text-xs text-muted-foreground">{sales.length} venda{sales.length !== 1 ? "s" : ""}</p>
+          <p className="text-xs text-muted-foreground">{salesCount} venda{salesCount !== 1 ? "s" : ""}</p>
         </div>
         <div className="bg-muted/40 rounded-xl p-3">
           <p className="text-xs text-muted-foreground uppercase font-bold">Ticket médio</p>
-          <p className="text-lg font-black text-foreground">{formatBRL(sales.length > 0 ? totalVendido / sales.length : 0)}</p>
+          <p className="text-lg font-black text-foreground">{formatBRL(salesCount > 0 ? totalVendido / salesCount : 0)}</p>
         </div>
         {totalSangrias > 0 && (
           <div className="bg-red-500/8 border border-red-500/15 rounded-xl p-3">
@@ -605,7 +648,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
             <div key={p.name} className="flex items-center gap-2 bg-card border border-border/50 rounded-xl px-3 py-2">
               <span className="text-xs font-black text-muted-foreground w-4">{i + 1}</span>
               <p className="flex-1 text-xs font-semibold text-foreground truncate">{p.name}</p>
-              <span className="text-xs text-muted-foreground">{p.qty}x</span>
+              <span className="text-xs text-muted-foreground">{(p as any).soldByWeight ? formatKg(p.qty) : `${p.qty}x`}</span>
               <span className="text-xs font-black text-foreground">{formatBRL(p.revenue)}</span>
             </div>
           ))}
@@ -637,9 +680,16 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
                     </button>
                   )}
                 </div>
-                {Number(o.pdv_discount) > 0 && (
-                  <p className="text-sm text-emerald-600 mt-0.5 ml-5">Desconto: −{formatBRL(Number(o.pdv_discount))}</p>
-                )}
+                <p className="text-xs text-muted-foreground mt-0.5 ml-5">
+                  Subtotal {formatBRL(Number(o.subtotal ?? o.total_price ?? 0))}
+                  {Number(o.pdv_discount) > 0 && (
+                    <span className="text-emerald-600"> · Desconto −{formatBRL(Number(o.pdv_discount))}</span>
+                  )}
+                  {" "}· Total {formatBRL(Number(o.total_price ?? 0))}
+                  {" "}· {(Array.isArray(o.payments) && o.payments.length > 0
+                    ? o.payments.map((leg: any) => `${PAYMENT_LABELS[leg.method]?.label || leg.method} ${formatBRL(Number(leg.amount || 0))}`).join(" + ")
+                    : pm.label)}
+                </p>
                 {canceled && o.metadata?.canceled_reason && (
                   <p className="text-xs text-red-500 mt-1 ml-5">
                     Motivo: {o.metadata.canceled_reason}{o.metadata.canceled_by_operator ? ` · ${o.metadata.canceled_by_operator}` : ""}
