@@ -51,7 +51,9 @@ export const PdvMovementDialog = ({
           <h3 className="font-black text-base capitalize">{type}</h3>
           <p className="text-xs text-muted-foreground">
             {type === "sangria" ? "Sangria — retirada de dinheiro do caixa" : "Entrada de dinheiro no caixa"}
-            {" · "}O PIN do gerente será pedido para autorizar.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            O PIN do gerente será pedido para autorizar.
           </p>
         </div>
       </div>
