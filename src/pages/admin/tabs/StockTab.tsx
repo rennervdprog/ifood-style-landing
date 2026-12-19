@@ -376,7 +376,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
 
   return (
     <div className="space-y-4 p-4 w-full">
-      <TabHeader title="Estoque" subtitle="Quantidades dos produtos e insumos — a venda baixa daqui automaticamente" />
+      <TabHeader title="Estoque" subtitle={isPdvOnlyStore ? "Quantidades dos produtos — a venda baixa daqui automaticamente" : "Quantidades dos produtos e insumos — a venda baixa daqui automaticamente"} />
       {/* KPIs - resumo do estoque */}
       {allTracked.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
@@ -563,7 +563,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       {trackedItems.length > 0 && (
         <div>
           <h3 className="font-semibold text-sm text-muted-foreground mb-2">
-            ✅ Com controle de estoque ({trackedItems.length})
+            ✅ Com controle de estoque ({filtered.filter((i) => i.track_stock).length})
           </h3>
           <div className="space-y-2">
             {filtered.filter((i) => i.track_stock).map((item) => {
@@ -643,7 +643,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         <div>
           <div className="flex items-center justify-between mb-2">
             <h3 className="font-semibold text-sm text-muted-foreground">
-              ⭕ Sem controle ({notTracked.length})
+              ⭕ Sem controle ({filtered.filter((i) => !i.track_stock).length})
             </h3>
             <Button
               size="sm"
@@ -706,7 +706,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         </div>
       )}
 
-      {/* Insumos — só estoque (não aparecem no cardápio nem pra clientes) */}
+      {/* Insumos — só estoque (restaurante/ficha técnica: some no Somente PDV) */}
+      {!isPdvOnlyStore && (
       <div>
         <h3 className="font-semibold text-sm text-muted-foreground mb-1">
           Insumos — só estoque ({insumosFiltrados.length})
@@ -866,6 +867,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
           </CardContent>
         </Card>
       </div>
+      )}
 
       {filtered.length === 0 && !isLoading && (
         <div className="text-center py-8">

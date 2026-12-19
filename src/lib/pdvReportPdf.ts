@@ -35,6 +35,8 @@ export interface PdvReportStats {
   totalSales: number;
   totalDiscount: number;
   totalCommission: number;
+  /** Somente PDV: sem linha de comissão (não se aplica ao plano). */
+  hideCommission?: boolean;
   avgTicket: number;
   count: number;
   byPayment: Record<string, number>;
@@ -252,7 +254,9 @@ export function buildPdvReportPdf(input: PdvReportPdfInput): Blob {
       ["Nº de vendas", String(stats.count)],
       ["Valor médio por venda", formatBRL(stats.avgTicket)],
       ["Descontos", formatBRL(stats.totalDiscount)],
-      ["Comissão plataforma", formatBRL(stats.totalCommission)],
+      ...(stats.hideCommission
+        ? []
+        : [["Comissão plataforma", formatBRL(stats.totalCommission)] as [string, string]]),
     ],
     sectionTitle(doc, "Resumo", y),
   );

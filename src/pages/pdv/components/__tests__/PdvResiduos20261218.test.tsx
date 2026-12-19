@@ -62,3 +62,65 @@ describe("Resíduos 18/12 — delta vs período anterior", () => {
     expect(screen.queryByText(/%/)).not.toBeInTheDocument();
   });
 });
+
+describe("Resíduos 18/12 noite — varejo sem restaurante no Somente PDV", () => {
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const src = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
+
+  it("Produtos (/admin/cardapio): pdv_only sem Adicionais/Combos/Prato do Dia/Pizza", () => {
+    const s = src("src/pages/PdvCardapioPage.tsx");
+    expect(s).toContain("isSnackBar && !isPdvOnlyStore");
+    expect(s).toContain('sub === "adicionais" && !isPdvOnlyStore');
+    expect(s).toContain('sub === "combos" && isSnackBar && !isPdvOnlyStore');
+  });
+
+  it("Builders: sem Fichas técnicas e com Categoria no pdv_only", () => {
+    for (const f of [
+      "src/pages/admin/sections/MenuBuilderReorg.tsx",
+      "src/pages/admin/sections/MenuBuilderTeste.tsx",
+    ]) {
+      const s = src(f);
+      expect(s).toContain('cardapioView === "fichas" && !isPdvOnlyStore');
+      expect(s).toContain('"Sem categoria"');
+    }
+  });
+
+  it("Card do produto: sem Adicionais e com Categoria no pdv_only", () => {
+    for (const f of [
+      "src/pages/admin/components/teste/ProductCardReorg.tsx",
+      "src/pages/admin/components/teste/ProductCardTeste.tsx",
+    ]) {
+      const s = src(f);
+      expect(s).toContain("!isPdvOnlyStore && hasAnyAddons");
+      expect(s).toContain('isPdvOnlyStore ? "Categoria:" : "Seção:"');
+    }
+  });
+
+  it("Estoque: sem Insumos no pdv_only e contagem segue o filtro", () => {
+    const s = src("src/pages/admin/tabs/StockTab.tsx");
+    expect(s).toContain("{!isPdvOnlyStore && (");
+    expect(s).toContain("filtered.filter((i) => i.track_stock).length");
+    expect(s).toContain("filtered.filter((i) => !i.track_stock).length");
+  });
+
+  it("Relatórios/Financeiro: sem comissão nem 'A pagar à plataforma' no pdv_only", () => {
+    const rel = src("src/components/pdv/PdvRelatorios.tsx");
+    expect(rel).toContain("{!isPdvOnlyStore && (");
+    expect(rel).toContain("hideCommission: isPdvOnlyStore");
+    const pdf = src("src/lib/pdvReportPdf.ts");
+    expect(pdf).toContain("stats.hideCommission");
+    const card = src("src/components/finance/ValorAPagarCard.tsx");
+    expect(card).toContain('"Mensalidade do plano"');
+    expect(card).toContain("!isPdvOnlyStore && data.comissao > 0");
+  });
+
+  it("selo de delta quebra linha sem sobrepor no mobile", () => {
+    const { container } = render(
+      <VariationBadge current={120} previous={100} formatDelta={(d) => formatBRL(d)} />,
+    );
+    const badge = container.querySelector("span");
+    expect(badge?.className).toContain("flex-wrap");
+    expect(badge?.className).toContain("max-w-full");
+  });
+});

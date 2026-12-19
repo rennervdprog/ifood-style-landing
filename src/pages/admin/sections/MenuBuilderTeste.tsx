@@ -1042,7 +1042,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
     activeSection === "all"
       ? "Todos os produtos"
       : activeSection === "none"
-        ? "Sem seção"
+        ? (isPdvOnlyStore ? "Sem categoria" : "Sem seção")
         : (sections || []).find((s: any) => s.id === activeSection)?.name || "";
 
   // ---------- Handlers helpers ----------
@@ -1201,11 +1201,12 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
             <h2 className={adminTextRoles.pageTitle}>{isPdvOnlyStore ? "Produtos" : "Cardápio"}</h2>
             <p className={cn(adminTextRoles.body, "mt-1 text-muted-foreground")}>Mantenha seus produtos organizados e prontos para vender.</p>
           </div>
-          <p className={adminTextRoles.caption}><span className="text-primary">{activeCount} ativos</span>{pausedCount > 0 ? ` · ${pausedCount} pausados` : ""} · {sections?.length || 0} {(sections?.length || 0) === 1 ? "seção" : "seções"}</p>
+          <p className={adminTextRoles.caption}><span className="text-primary">{activeCount} ativos</span>{pausedCount > 0 ? ` · ${pausedCount} pausados` : ""} · {sections?.length || 0} {isPdvOnlyStore ? ((sections?.length || 0) === 1 ? "categoria" : "categorias") : ((sections?.length || 0) === 1 ? "seção" : "seções")}</p>
         </div>
       </header>
 
-      {/* Alternância Produtos × Fichas técnicas */}
+      {/* Alternância Produtos × Fichas técnicas (ficha é de restaurante: some no Somente PDV) */}
+      {!isPdvOnlyStore && (
       <div className="mb-4 flex gap-1 rounded-xl border border-border bg-card p-1">
         <button
           onClick={() => setCardapioView("produtos")}
@@ -1230,8 +1231,9 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
           )}
         </button>
       </div>
+      )}
 
-      {cardapioView === "fichas" ? (
+      {cardapioView === "fichas" && !isPdvOnlyStore ? (
         <RecipeManager
           products={products || []}
           recipesByProduct={recipesByProduct}
@@ -1244,7 +1246,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
         <section className="mb-4 grid divide-y divide-border border border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <button onClick={() => { setFilter("no_image"); setActiveSection("all"); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{noImageCount}</strong> item{noImageCount === 1 ? "" : "s"} sem imagem</span></button>
           <button onClick={() => { setFilter("out_of_stock"); setActiveSection("all"); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-destructive" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{outOfStockCount}</strong> produto{outOfStockCount === 1 ? "" : "s"} esgotado{outOfStockCount === 1 ? "" : "s"}</span></button>
-          <button onClick={() => { setFilter("all"); setActiveSection("none"); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{unsectionedProducts.length}</strong> produto{unsectionedProducts.length === 1 ? "" : "s"} sem seção</span></button>
+          <button onClick={() => { setFilter("all"); setActiveSection("none"); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{unsectionedProducts.length}</strong> produto{unsectionedProducts.length === 1 ? "" : "s"} {isPdvOnlyStore ? "sem categoria" : "sem seção"}</span></button>
         </section>
       )}
 
@@ -1310,6 +1312,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
                 onCreate={openCreate}
                 filter={filter}
                 onResetFilter={() => setFilter("all")}
+                isPdvOnlyStore={isPdvOnlyStore}
               />
             ) : (
               <SortableProductGrid
@@ -1356,7 +1359,7 @@ const MenuBuilderTeste = ({ storeId, storeCategory, storeCategories }: MenuBuild
                     onClick={() => bulkMoveTo(null)}
                     className="text-xs bg-muted text-muted-foreground px-3 py-1.5 rounded-lg hover:bg-muted/80"
                   >
-                    Sem seção
+                    {isPdvOnlyStore ? "Sem categoria" : "Sem seção"}
                   </button>
                   {(sections || []).map((s: any) => (
                     <button
@@ -1513,7 +1516,7 @@ const EmptyState = ({
     <h3 className="text-lg font-bold text-foreground">{isPdvOnlyStore ? "Vamos montar seus produtos?" : "Vamos montar seu cardápio"}</h3>
     <p className="text-sm text-muted-foreground mt-1">
       {isPdvOnlyStore
-        ? "Comece pelo primeiro produto, crie uma seção para organizar melhor ou importe seus produtos de um CSV."
+        ? "Comece pelo primeiro produto, crie uma categoria para organizar melhor ou importe seus produtos de um CSV."
         : "Comece pelo primeiro produto, crie uma seção para organizar melhor ou importe um cardápio de CSV."}
     </p>
     <div className="flex flex-col sm:flex-row gap-2 justify-center mt-5">
@@ -1527,7 +1530,7 @@ const EmptyState = ({
         onClick={onCreateSection}
         className="bg-card border border-border text-foreground px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-muted transition-colors"
       >
-        Criar primeira seção
+        {isPdvOnlyStore ? "Criar primeira categoria" : "Criar primeira seção"}
       </button>
       <button
         onClick={onOpenImport}
@@ -1552,11 +1555,13 @@ const EmptySectionState = ({
   onCreate,
   filter,
   onResetFilter,
+  isPdvOnlyStore,
 }: {
   hasSearch: boolean;
   onCreate: () => void;
   filter: ProductFilter;
   onResetFilter: () => void;
+  isPdvOnlyStore?: boolean;
 }) => (
   <div className="bg-card border border-dashed border-border rounded-2xl p-8 text-center">
     <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-muted flex items-center justify-center">
@@ -1576,7 +1581,7 @@ const EmptySectionState = ({
       </>
     ) : (
       <>
-        <p className="text-sm text-muted-foreground">Nenhum produto nesta seção ainda.</p>
+        <p className="text-sm text-muted-foreground">{isPdvOnlyStore ? "Nenhum produto nesta categoria ainda." : "Nenhum produto nesta seção ainda."}</p>
         <button
           onClick={onCreate}
           className="mt-3 inline-flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors"
