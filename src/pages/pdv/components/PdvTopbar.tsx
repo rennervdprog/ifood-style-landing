@@ -68,7 +68,7 @@ export const PdvTopbar = ({
     };
   }, []);
   return (
-    <header className="h-14 sm:h-12 border-b border-border bg-card flex items-center px-3 gap-2 shrink-0">
+    <header className="min-h-14 sm:h-12 border-b border-border bg-card flex flex-wrap sm:flex-nowrap items-center px-3 py-1.5 sm:py-0 gap-x-2 gap-y-1.5 shrink-0">
       {isPdvOnly ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -76,8 +76,19 @@ export const PdvTopbar = ({
               <Menu className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel>{storeName || "Menu"}</DropdownMenuLabel>
+          <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+            {/* Telas menores (pedido do Renner 19/12 17:44): nome da loja
+                e operador moram no menu, legiveis e sem truncar letra a
+                letra; a topbar mobile fica so com as acoes essenciais. */}
+            <DropdownMenuLabel className="whitespace-normal">
+              <span className="block text-sm font-bold text-foreground">{storeName || "Menu"}</span>
+              {operatorName && (
+                <span className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  Operador: {operatorName}
+                </span>
+              )}
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
@@ -96,6 +107,15 @@ export const PdvTopbar = ({
               <CreditCard className="h-4 w-4 mr-2" /> Meu Plano
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            {/* Mobile: fechar caixa mora no menu (1 toque, mesmo fluxo de
+                fechamento cego); no PC o botao da topbar segue visivel. */}
+            <DropdownMenuItem
+              className="sm:hidden"
+              disabled={loading}
+              onClick={onFechar}
+            >
+              <Lock className="h-4 w-4 mr-2" /> Fechar caixa
+            </DropdownMenuItem>
             <DropdownMenuItem
               className="text-red-600 focus:text-red-600"
               onSelect={(e) => { e.preventDefault(); setSignOutOpen(true); }}
@@ -111,12 +131,18 @@ export const PdvTopbar = ({
       )}
       <div className="w-px h-5 bg-border hidden sm:block" />
       <Monitor className="h-4 w-4 text-primary shrink-0 hidden sm:block" />
-      <div className="flex-1 min-w-0">
+      {/* Mobile Somente PDV: loja/operador no menu (acima); bloco so no
+          sm+. Loja delivery nao tem menu hamburguer, entao mantem o
+          bloco truncado tambem no mobile. */}
+      <div className={`${isPdvOnly ? "hidden sm:block" : ""} flex-1 min-w-[7.5rem]`}>
         <span className="block text-xs font-bold text-foreground truncate">{storeName}</span>
-        {/* Item 6: quem esta operando aparece durante a venda tambem no
-            mobile, com o nome inteiro (sem truncar). */}
+        {/* Item 6 (loja delivery, sem menu): operador no mobile truncado
+            com reticencias, nome inteiro no title. */}
         {operatorName && (
-          <span className="block text-xs font-semibold text-foreground break-words sm:hidden">
+          <span
+            title={`Operador: ${operatorName}`}
+            className="block text-xs font-semibold text-foreground truncate sm:hidden"
+          >
             Operador: {operatorName}
           </span>
         )}
@@ -144,7 +170,7 @@ export const PdvTopbar = ({
           Trial · {trialDaysLeft} {trialDaysLeft === 1 ? "dia" : "dias"}
         </button>
       )}
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex flex-wrap items-center justify-end gap-0.5 sm:gap-1 shrink-0 ml-auto">
         <div
           title={
             !online
@@ -194,7 +220,7 @@ export const PdvTopbar = ({
             <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center justify-center shrink-0">
               {initial}
             </span>
-            <span className="text-xs font-bold text-foreground break-words">{operatorName}</span>
+            <span className="text-xs font-bold text-foreground truncate max-w-40">{operatorName}</span>
           </div>
         )}
         <button
@@ -211,7 +237,7 @@ export const PdvTopbar = ({
           onClick={onSuprimento}
           title="Suprimento"
           aria-label="Suprimento"
-          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
+          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
         >
           <ArrowUpCircle className="h-3.5 w-3.5" />
           <span>Suprimento</span>
@@ -220,7 +246,7 @@ export const PdvTopbar = ({
           onClick={onSangria}
           title="Sangria"
           aria-label="Sangria"
-          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
+          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-primary bg-primary/10 hover:bg-primary/15 transition-colors border border-primary/30"
         >
           <ArrowDownCircle className="h-3.5 w-3.5" />
           <span>Sangria</span>
@@ -229,7 +255,7 @@ export const PdvTopbar = ({
           onClick={onFechar} disabled={loading}
           title="Fechar caixa"
           aria-label="Fechar caixa"
-          className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-muted-foreground bg-muted hover:bg-muted/80 transition-colors border border-border"
+          className={`${isPdvOnly ? "hidden sm:flex" : "flex"} flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-muted-foreground bg-muted hover:bg-muted/80 transition-colors border border-border`}
         >
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
           <span>Fechar caixa</span>
@@ -239,7 +265,7 @@ export const PdvTopbar = ({
             <button
               title="Sair da conta"
               aria-label="Sair"
-              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none text-red-600 bg-red-500/8 hover:bg-red-500/15 transition-colors border border-red-500/20"
+              className="hidden sm:flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold leading-none whitespace-nowrap text-red-600 bg-red-500/8 hover:bg-red-500/15 transition-colors border border-red-500/20"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sair</span>

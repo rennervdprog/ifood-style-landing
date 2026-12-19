@@ -172,7 +172,7 @@ export const PdvCartSectionTeste = ({
         {isPdvOnlyStore ? (
           // Item 6: sem seletor de mesa/comanda no varejo — e sem as
           // 2 queries + realtime de mesas que ele disparava a cada abertura.
-          <span className="text-xs font-bold text-foreground break-words">
+          <span className="text-xs font-bold text-foreground truncate min-w-0" title={operatorName ? `Venda no balcão · Operador: ${operatorName}` : "Venda no balcão"}>
             Venda no balcão{operatorName ? ` · Operador: ${operatorName}` : ""}
           </span>
         ) : (
@@ -186,8 +186,8 @@ export const PdvCartSectionTeste = ({
             setSelectedTabId={setSelectedTabId}
           />
         )}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">{totalItems} itens</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">{totalItems} itens</span>
           {/* 2a: o botão aparece também com a venda vazia quando há comanda
               selecionada — sem ele, a mesa ocupada só pela seleção ficava presa. */}
           {(!cartEmpty || selectedTabId) && (
