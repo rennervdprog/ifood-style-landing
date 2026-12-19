@@ -55,11 +55,17 @@ describe("Bloco 1 — trava de colunas de stores + assert de trial", () => {
     expect(sqlCode).toContain("addon_code = 'pdv'");
   });
 
-  it("limite de sangria só muda pela RPC com PIN de gerente", () => {
+  it("sangria sempre com PIN: Operadores não oferece mais alçada sem PIN", () => {
+    // A RPC antiga continua na migration histórica, mas a regra
+    // vigente (item 1 do reteste 19/12) é PIN do gerente sempre,
+    // qualquer valor — o campo "sangria sem PIN até R$ X" saiu da
+    // tela e nada na UI chama mais pdv_set_sangria_limit.
     expect(sqlCode).toContain("create or replace function public.pdv_set_sangria_limit");
     expect(sqlCode).toContain("pdv_verify_manager_pin");
     const mgr = read("src/pages/pdv/components/PdvOperatorsManager.tsx");
-    expect(mgr).toContain('rpc("pdv_set_sangria_limit"');
+    expect(mgr).not.toContain('rpc("pdv_set_sangria_limit"');
+    expect(mgr).not.toContain("Sangria sem PIN");
+    expect(mgr).toContain("sempre pedem o PIN do gerente, qualquer");
     expect(mgr).not.toContain('.update({ settings })');
   });
 });

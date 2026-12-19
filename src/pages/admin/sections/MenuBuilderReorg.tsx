@@ -589,6 +589,14 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
           _product_id: inserted.id,
           _track: true,
         });
+        // Produto por peso controla estoque em kg (item 3): sem isto
+        // nascia "un" e a venda/estoque falavam línguas diferentes.
+        if (soldByWeight) {
+          await (supabase as any).rpc("stock_set_unit", {
+            _product_id: inserted.id,
+            _unit: "kg",
+          });
+        }
         const initialQty = Number(meta?.initial_stock) || 0;
         if (initialQty > 0) {
           await supabase.rpc("stock_adjust" as any, {
@@ -661,6 +669,12 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
         _product_id: id,
         _track: !!meta?.track_stock,
       });
+      if (soldByWeight) {
+        await (supabase as any).rpc("stock_set_unit", {
+          _product_id: id,
+          _unit: "kg",
+        });
+      }
       if (meta?.track_stock && meta?.min_stock !== undefined) {
         await supabase.rpc("stock_set_min" as any, {
           _product_id: id,
@@ -1393,10 +1407,16 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {categoryName}
-                            {stock?.track_stock ? ` · Estoque: ${Number(stock.quantity)}` : ""}
+                            {stock?.track_stock
+                              ? ` · Estoque: ${Number(stock.quantity)} ${product.sold_by_weight || product.metadata?.sold_by_weight ? "kg" : "un"}`
+                              : ""}
                           </span>
                         </span>
-                        <span className="shrink-0 text-sm font-black text-primary">{formatBRL(Number(product.price))}</span>
+                        <span className="shrink-0 text-sm font-black text-primary">
+                          {product.sold_by_weight || product.metadata?.sold_by_weight
+                            ? `${formatBRL(Number(product.price_per_kg ?? product.metadata?.price_per_kg ?? product.price))}/kg`
+                            : formatBRL(Number(product.price))}
+                        </span>
                       </button>
                     </li>
                   );

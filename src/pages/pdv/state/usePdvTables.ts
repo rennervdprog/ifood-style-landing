@@ -276,7 +276,7 @@ export async function rpcCloseTab(args: {
     _payments: args.payments,
     _pdv_discount: args.pdvDiscount ?? 0,
     _commission_rate: args.commissionRate ?? 0,
-    // Bloco 2: desconto acima de 10% reverificado no servidor.
+    // Desconto acima do limite da loja reverificado no servidor.
     _manager_pin: args.managerPin ?? null,
   });
   if (error) throw error;

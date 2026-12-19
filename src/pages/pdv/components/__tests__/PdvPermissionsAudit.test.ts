@@ -8,6 +8,8 @@ import {
   type PdvArea,
 } from "@/pages/pdv/permissions";
 import { mergeAuditItems, type AuditItem } from "@/pages/pdv/auditLog";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 // Item 1 — matriz Operador/Gerente/Dono (19/12/2026)
 describe("matriz de permissão do operador comum", () => {
@@ -110,5 +112,43 @@ describe("mergeAuditItems", () => {
       "remover_item",
       "pin_recusado",
     ]);
+  });
+});
+
+// Item 5 (reteste 19/12/2026) — toda liberação de backoffice por PIN
+// registra evento, incluindo as próprias telas Auditoria e Operadores
+// (antes liberavam pelo gate interno sem logar nada).
+describe("toda área de gerente libera por gate que audita", () => {
+  const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+  const page = read("src/pages/PdvPageTeste.tsx");
+
+  it("áreas do PdvManagerGate: gate loga backoffice_liberado com a área", () => {
+    const gate = read("src/pages/pdv/components/PdvManagerGate.tsx");
+    expect(gate).toContain('eventType: "backoffice_liberado"');
+    expect(gate).toContain("Área liberada: ${title}");
+    // Cada área de gerente renderizada na página passa pelo gate —
+    // exceto operadores/auditoria, que têm gate interno próprio
+    // (testado abaixo). Produtos mora no PdvCardapioPage, mesmo gate.
+    for (const area of MANAGER_AREAS) {
+      if (area === "operadores" || area === "auditoria") continue;
+      const src = area === "produtos" ? read("src/pages/PdvCardapioPage.tsx") : page;
+      expect(src).toContain(`area="${area}"`);
+    }
+  });
+
+  it("Operadores e Auditoria logam a própria liberação", () => {
+    const operators = read("src/pages/pdv/components/PdvOperatorsManager.tsx");
+    expect(operators).toContain('eventType: "backoffice_liberado"');
+    expect(operators).toContain('detail: "Área liberada: Operadores"');
+    const audit = read("src/pages/pdv/components/PdvAuditReport.tsx");
+    expect(audit).toContain('eventType: "backoffice_liberado"');
+    expect(audit).toContain('detail: "Área liberada: Auditoria"');
+    // Aguarda gravar antes de liberar, senão o evento não aparece na
+    // abertura que o gerou.
+    expect(audit).toContain("await logPdvAuditEvent({");
+    // A página passa o operador ativo aos dois (autoria do evento).
+    expect(page).toContain("<PdvOperatorsManager");
+    expect(page).toContain("<PdvAuditReport");
+    expect(page.match(/operator=\{pdvOperator \?/g)?.length).toBeGreaterThanOrEqual(2);
   });
 });

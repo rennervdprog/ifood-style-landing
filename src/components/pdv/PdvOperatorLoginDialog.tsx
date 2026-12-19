@@ -23,7 +23,7 @@ interface Props {
   /**
    * Se definido como 'gerente', a lista só mostra operadores com role='gerente'
    * e a validação usa `pdv_verify_manager_pin` (nega qualquer operador comum).
-   * Usado para autorizar sangria acima do limite (Fase 2, item 8).
+   * Usado para autorizar sangria/suprimento (sempre com PIN) e demais ações de gerente.
    */
   requiredRole?: "gerente";
   /** Título alternativo (ex: "Autorização do gerente"). */
@@ -273,7 +273,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Antes de qualquer operador, é preciso ter <b>ao menos um gerente</b>.
-                  O gerente autoriza sangrias acima do limite e libera o cadastro de novos operadores.
+                  O gerente autoriza sangrias e suprimentos (sempre com PIN) e libera o cadastro de novos operadores.
                   Depois de criado, você poderá adicionar operadores comuns normalmente.
                 </p>
               </div>
@@ -307,7 +307,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
               </div>
               <p className="text-xs text-muted-foreground">
                 {hasManager
-                  ? "Gerente pode autorizar sangrias acima do limite configurado."
+                  ? "Gerente autoriza sangrias e suprimentos — sempre com PIN, qualquer valor."
                   : "O primeiro cadastro precisa ser um gerente. Você poderá criar operadores em seguida."}
               </p>
             </div>
