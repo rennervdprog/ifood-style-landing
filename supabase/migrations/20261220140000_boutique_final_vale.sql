@@ -745,10 +745,18 @@ AS $function$
 DECLARE
   m text := regexp_replace(lower(btrim(COALESCE(_method, ''))), '[\s\-]+', '_', 'g');
 BEGIN
+  -- CORREÇÃO NA APLICAÇÃO (20/12/2026, ensaio): a versão do arquivo
+  -- apagava pix_manual/pix_loja e mudava 'pix' de pix_manual para
+  -- maquininha_pix, regredindo a definição viva. Ramos do Pix
+  -- restaurados exatamente como estavam; só o vale é novo.
   RETURN CASE
     WHEN m IN ('dinheiro', 'cash', 'especie', 'espécie') THEN 'dinheiro'
-    WHEN m IN ('maquininha_pix', 'pix', 'pix_machine', 'pix_maquininha')
+    WHEN m IN ('pix_manual', 'pix_loja')
+      THEN CASE WHEN _context = 'manual' THEN 'pix_machine' ELSE 'pix_manual' END
+    WHEN m IN ('maquininha_pix', 'pix_machine', 'pix_maquininha')
       THEN CASE WHEN _context = 'manual' THEN 'pix_machine' ELSE 'maquininha_pix' END
+    WHEN m = 'pix'
+      THEN CASE WHEN _context = 'manual' THEN 'pix_machine' ELSE 'pix_manual' END
     WHEN m IN ('maquininha_credito', 'cartao_credito', 'credito', 'cartao', 'card')
       THEN CASE WHEN _context = 'manual' THEN 'cartao_credito' ELSE 'maquininha_credito' END
     WHEN m IN ('maquininha_debito', 'cartao_debito', 'debito')
@@ -983,8 +991,17 @@ GRANT EXECUTE ON FUNCTION public.pdv_close_tab(
 -- Legado apparel_apply_credit: continua existindo (compatibilidade),
 -- mas agora com lock, loja do pedido conferida, validade/status e
 -- ledger idempotente por pedido — repetir não baixa duas vezes.
-CREATE OR REPLACE FUNCTION public.apparel_apply_credit(
-  _credit_id uuid, _order_id uuid, _amount numeric)
+-- CORREÇÃO NA APLICAÇÃO (20/12/2026, ensaio): o caminho legado não
+-- tinha canal de PIN, então vale acima do limite (padrão R$ 100)
+-- caía em manager_pin_required sem saída para front antigo em
+-- cache. _manager_pin opcional (default NULL) mantém a chamada de
+-- 3 argumentos resolvendo nesta função e dá saída com PIN; sem PIN
+-- acima do limite continua bloqueado (não vira bypass do limite).
+-- service_role passa direto no dono, como nas demais RPCs do PDV.
+DROP FUNCTION IF EXISTS public.apparel_apply_credit(uuid, uuid, numeric);
+CREATE FUNCTION public.apparel_apply_credit(
+  _credit_id uuid, _order_id uuid, _amount numeric,
+  _manager_pin text DEFAULT NULL)
 RETURNS numeric
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -996,16 +1013,22 @@ DECLARE
   v_amount_cents bigint := ROUND(COALESCE(_amount, 0) * 100)::bigint;
   v_result jsonb;
 BEGIN
+  IF _amount IS NULL OR _amount <= 0
+     OR ROUND(_amount * 100) <> _amount * 100 THEN
+    RAISE EXCEPTION 'voucher_invalid_amount: valor do vale precisa fechar em centavos';
+  END IF;
   SELECT * INTO v_credit FROM public.customer_credits
    WHERE id = _credit_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'credit_not_found'; END IF;
-  PERFORM public.pdv_assert_store_owner(v_credit.store_id);
+  IF COALESCE(auth.role(), '') <> 'service_role' THEN
+    PERFORM public.pdv_assert_store_owner(v_credit.store_id);
+  END IF;
   SELECT store_id INTO v_order_store FROM public.orders WHERE id = _order_id;
   IF v_order_store IS NULL OR v_order_store <> v_credit.store_id THEN
     RAISE EXCEPTION 'voucher_other_store: pedido não é da loja do vale';
   END IF;
   PERFORM public.pdv_voucher_lock_validate(
-    v_credit.store_id, v_credit.code, v_amount_cents, NULL);
+    v_credit.store_id, v_credit.code, v_amount_cents, _manager_pin);
   v_result := public.pdv_voucher_redeem_internal(
     v_credit.store_id, v_credit.id, v_amount_cents, _order_id,
     NULL, NULL, NULL, NULL,
@@ -1013,9 +1036,9 @@ BEGIN
   RETURN (v_result->>'balance_after_cents')::bigint / 100.0;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.apparel_apply_credit(uuid, uuid, numeric)
+REVOKE ALL ON FUNCTION public.apparel_apply_credit(uuid, uuid, numeric, text)
   FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.apparel_apply_credit(uuid, uuid, numeric)
+GRANT EXECUTE ON FUNCTION public.apparel_apply_credit(uuid, uuid, numeric, text)
   TO authenticated, service_role;
 
 -- Listagem por telefone respeita status (cancelado/expirado fora).
