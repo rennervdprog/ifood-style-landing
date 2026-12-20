@@ -109,6 +109,17 @@ import { PdvPaymentScreenTeste } from "@/pages/pdv/components/PdvPaymentScreenTe
 import { PdvSaleSuccessScreen } from "@/pages/pdv/components/PdvSaleSuccessScreen";
 import ApparelCatalogGrid from "@/pages/pdv/apparel/ApparelCatalogGrid";
 import ApparelCustomerPanel, { type ApparelCustomer, type ApparelCredit } from "@/pages/pdv/apparel/ApparelCustomerPanel";
+import {
+  fromCents as voucherFromCents,
+  normalizeVoucherCode,
+  toCents as voucherToCents,
+  voucherBlockReason,
+  voucherNeedsManagerPin,
+  voucherPinLimitCents,
+  voucherRedeemPlan,
+  type VoucherInfo,
+} from "@/pages/pdv/apparel/voucher";
+import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import SnackBarCombosBar from "@/pages/pdv/snackbar/SnackBarCombosBar";
 import RestaurantDailyMenuBar from "@/pages/pdv/restaurant/RestaurantDailyMenuBar";
 import { PdvCategoriesRail } from "@/pages/pdv/components/PdvCategoriesRail";
@@ -492,22 +503,141 @@ const PdvPageTeste = () => {
   const isRestaurant = pdvSegment.isRestaurant;
   const isPastelaria = pdvSegment.isPastelaria;
 
-  // Fase 4.2 Boutique — cliente + vale-crédito da venda atual
+  // Fase 4.2 Boutique — cliente da venda atual.
   const [apparelCustomer, setApparelCustomer] = useState<ApparelCustomer>({ phone: "", name: "" });
   const [apparelCredit, setApparelCredit] = useState<ApparelCredit | null>(null);
-  // Sincroniza vale-crédito com o desconto do carrinho (usa engine de preço já existente)
-  useEffect(() => {
-    if (!isApparel) return;
-    if (apparelCredit) {
-      setDiscountType("R$");
-      setDiscountInput(formatBRLDisplay(apparelCredit.amount));
-      setShowDiscount(true);
-    } else {
-      // Se o desconto vigente veio do vale, limpa
-      setDiscountInput((prev) => prev);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apparelCredit, isApparel]);
+  // Item 1 (boutique final 20/12): vale-crédito NÃO é mais desconto
+  // com baixa pós-venda best-effort. É forma de pagamento no Receber:
+  // consulta saldo/validade/status, valor parcial/total, restante em
+  // dinheiro/Pix/cartão, e o servidor resgata na mesma transação da
+  // venda (lock + ledger + idempotência). Selecionar o vale no
+  // painel do cliente só pré-preenche o código aqui.
+  const [voucherCode, setVoucherCode] = useState("");
+  const [voucherInfo, setVoucherInfo] = useState<VoucherInfo | null>(null);
+  const [voucherAmountInput, setVoucherAmountInput] = useState("");
+  const [voucherLoading, setVoucherLoading] = useState(false);
+  const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [voucherGateOpen, setVoucherGateOpen] = useState(false);
+  const voucherManagerPinRef = useRef<string | null>(null);
+  const hasManagerRef = useRef(true);
+  const pdvOperatorRef = useRef<{ id: string; name: string } | null>(null);
+  const voucherIdempotencyRef = useRef<string | null>(null);
+  const voucherPlan = voucherInfo
+    ? voucherRedeemPlan({
+        totalCents: voucherToCents(finalTotal),
+        balanceCents: voucherInfo.balanceCents,
+        requestedCents: voucherAmountInput
+          ? voucherToCents(parseBRL(voucherAmountInput))
+          : null,
+      })
+    : null;
+  const voucherAmountCents =
+    voucherInfo && !voucherBlockReason(voucherInfo)
+      ? (voucherPlan?.amountCents ?? 0)
+      : 0;
+  const voucherRemainderTotal =
+    Math.max(0, voucherToCents(finalTotal) - voucherAmountCents) / 100;
+  const clearVoucher = useCallback(() => {
+    setVoucherCode("");
+    setVoucherInfo(null);
+    setVoucherAmountInput("");
+    setVoucherError(null);
+    voucherManagerPinRef.current = null;
+    voucherIdempotencyRef.current = null;
+    setApparelCredit(null);
+  }, []);
+  const lookupVoucher = useCallback(
+    async (rawCode?: string) => {
+      const code = normalizeVoucherCode(rawCode ?? voucherCode);
+      if (!store?.id || !code) return;
+      setVoucherCode(code);
+      setVoucherLoading(true);
+      setVoucherError(null);
+      try {
+        const { data, error } = await (supabase as any).rpc(
+          "pdv_voucher_lookup",
+          { _store_id: store.id, _code: code },
+        );
+        if (error) {
+          if (isMissingRpcError(error)) {
+            setVoucherInfo(null);
+            setVoucherError(
+              "O resgate de vale ainda aguarda a atualização do banco. O vale não foi usado — conclua sem vale ou aguarde a atualização.",
+            );
+            return;
+          }
+          throw error;
+        }
+        if (!data?.found) {
+          setVoucherInfo(null);
+          setVoucherError(
+            "Vale não encontrado nesta loja. Confira o código — vale de outra loja não é aceito aqui.",
+          );
+          return;
+        }
+        const info: VoucherInfo = {
+          code: data.code,
+          initialAmountCents: Number(data.initial_amount_cents) || 0,
+          balanceCents: Number(data.balance_cents) || 0,
+          status: data.status,
+          expiresAt: data.expires_at ?? null,
+          storeName: data.store_name ?? null,
+        };
+        setVoucherInfo(info);
+        voucherIdempotencyRef.current =
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const plan = voucherRedeemPlan({
+          totalCents: voucherToCents(finalTotal),
+          balanceCents: info.balanceCents,
+        });
+        setVoucherAmountInput(formatBRLDisplay(voucherFromCents(plan.amountCents)));
+        const block = voucherBlockReason(info);
+        if (block) setVoucherError(block);
+      } catch (e: any) {
+        setVoucherInfo(null);
+        setVoucherError(pdvErrorMessage(e, "Falha ao consultar o vale."));
+      } finally {
+        setVoucherLoading(false);
+      }
+    },
+    [store?.id, voucherCode, finalTotal],
+  );
+  const cancelVoucher = useCallback(
+    async (pin: string, reason: string) => {
+      if (!store?.id || !voucherInfo) return;
+      if (!pin && hasManagerRef.current) {
+        toast.error("Informe o PIN do gerente para cancelar o vale.");
+        return;
+      }
+      setVoucherLoading(true);
+      try {
+        const { error } = await (supabase as any).rpc("pdv_voucher_cancel", {
+          _store_id: store.id,
+          _code: voucherInfo.code,
+          _manager_pin: pin || null,
+          _reason: reason || null,
+          _operator_id: pdvOperatorRef.current?.id ?? null,
+        });
+        if (error) {
+          if (isMissingRpcError(error)) {
+            toast.error("Cancelar vale ainda aguarda a atualização do banco. Nada foi alterado.");
+            return;
+          }
+          throw error;
+        }
+        toast.success(`Vale ${voucherInfo.code} cancelado e registrado na Auditoria.`);
+        clearVoucher();
+        queryClient.invalidateQueries({ queryKey: ["pdv-voucher-history", store.id] });
+      } catch (e: any) {
+        toast.error(pdvErrorMessage(e, "Falha ao cancelar o vale."));
+      } finally {
+        setVoucherLoading(false);
+      }
+    },
+    [store?.id, voucherInfo, clearVoucher, queryClient],
+  );
 
   // Lista de lojas para o seletor (apenas admin, apenas quando sem loja ativa)
   const { data: adminStores } = useQuery({
@@ -541,6 +671,7 @@ const PdvPageTeste = () => {
   const addonsFlag = useAddonsFlag();
   // Operador logado por PIN (Fase 1) — usado como operator_id nas movimentações.
   const { operator: pdvOperator, setOperator: setPdvOperator } = usePdvOperator(store?.id);
+  pdvOperatorRef.current = pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null;
   // Item 1: sem gerente autenticado por PIN, valores do turno/gaveta
   // não aparecem na tela de venda (fechamento cego de verdade).
   const hideSensitive = pdvOperator?.role !== "gerente";
@@ -603,6 +734,8 @@ const PdvPageTeste = () => {
   const {
     sections,
     products,
+    saleProducts,
+    productTypeOf,
     prodLoading,
     sectionMap,
     filtered,
@@ -613,6 +746,7 @@ const PdvPageTeste = () => {
     storeId: store?.id,
     search,
     activeSection,
+    isApparel,
   });
 
   // ── Movimentações ──
@@ -702,6 +836,7 @@ const PdvPageTeste = () => {
     enabled: !!store?.id,
     staleTime: PDV_STORES_STALE_MS,
   });
+  hasManagerRef.current = hasManager;
 
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
   // Mantemos só o wrapper `clearSale` para que ele também resete o passo mobile.
@@ -747,6 +882,7 @@ const PdvPageTeste = () => {
   const clearSale = () => {
     discountManagerPinRef.current = null;
     cashManagerPinRef.current = null;
+    clearVoucher();
     setCashConfirmed(false);
     clearSaleCart();
     setCheckoutStep("cart");
@@ -846,9 +982,24 @@ const PdvPageTeste = () => {
       const sent = await handleSendToTab();
       if (!sent) return;
     }
-    const payments = splitMode && splitPayments.length > 0
+    const otherPayments = splitMode && splitPayments.length > 0
       ? splitPayments.map((p) => ({ method: p.method, amount: Number(p.amount) }))
-      : (paymentMethod ? [{ method: paymentMethod, amount: finalTotal }] : []);
+      : (voucherRemainderTotal > 0.004 && paymentMethod
+          ? [{ method: paymentMethod, amount: voucherRemainderTotal }]
+          : []);
+    const payments = voucherInfo && voucherAmountCents > 0
+      ? [
+          ...otherPayments,
+          {
+            method: "vale_credito",
+            amount: voucherAmountCents / 100,
+            voucher_code: voucherInfo.code,
+            voucher_idempotency_key: voucherIdempotencyRef.current,
+            voucher_manager_pin: voucherManagerPinRef.current,
+            operator_id: pdvOperator?.id ?? null,
+          },
+        ]
+      : otherPayments;
     if (payments.length === 0) {
       toast.error("Escolha o método de pagamento para fechar a comanda.");
       return;
@@ -871,6 +1022,7 @@ const PdvPageTeste = () => {
             : null,
         cashManagerPin: cashManagerPinRef.current,
       });
+      clearVoucher();
       queryClient.invalidateQueries({ queryKey: ["pdv-tabs-open", store?.id] });
       queryClient.invalidateQueries({ queryKey: ["pdv-tables", store?.id] });
       queryClient.invalidateQueries({ queryKey: ["pdv-now", currentSession?.id] });
@@ -923,7 +1075,8 @@ const PdvPageTeste = () => {
           splitMode,
           splitPayments,
           paymentMethod,
-          finalTotal,
+          // Vale não é dinheiro: a parte em dinheiro é o restante.
+          finalTotal: voucherRemainderTotal,
         }),
         managerReleased: drawerManagerReleased,
       })
@@ -974,6 +1127,26 @@ const PdvPageTeste = () => {
       setCashGateOpen(true);
       return;
     }
+    // Item 1: resgate acima do limite da loja (padrão R$ 100) pede
+    // PIN de gerente; o servidor reverifica na transação da venda.
+    if (
+      voucherInfo &&
+      voucherAmountCents > 0 &&
+      voucherNeedsManagerPin(voucherAmountCents, (store as any)?.settings) &&
+      hasManager &&
+      !voucherManagerPinRef.current
+    ) {
+      setVoucherGateOpen(true);
+      return;
+    }
+    if (voucherCode.trim() && !voucherInfo) {
+      toast.error("Consulte o vale-crédito antes de concluir, ou apague o código para pagar sem vale.");
+      return;
+    }
+    if (voucherInfo && voucherAmountCents <= 0) {
+      toast.error(voucherBlockReason(voucherInfo) || "Informe quanto do vale entra nesta venda.");
+      return;
+    }
     if (finalizingRef.current) return;
     finalizingRef.current = true;
     try {
@@ -1000,6 +1173,17 @@ const PdvPageTeste = () => {
       operatorId: pdvOperator?.id ?? null,
       discountManagerPin: discountManagerPinRef.current,
       cashManagerPin: cashManagerPinRef.current,
+      voucher:
+        voucherInfo && voucherAmountCents > 0
+          ? {
+              code: voucherInfo.code,
+              amountCents: voucherAmountCents,
+              idempotencyKey:
+                voucherIdempotencyRef.current ||
+                (voucherIdempotencyRef.current = `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+              managerPin: voucherManagerPinRef.current,
+            }
+          : null,
     onSuccess: async ({ orderId, stockDecremented, offlineQueued }) => {
       // Item 11 (varredura 2026-10-30): limpa o estado da venda JÁ na
       // conclusão. A tela de sucesso usa só `lastSale` (não lê o carrinho);
@@ -1010,9 +1194,13 @@ const PdvPageTeste = () => {
       // rascunho; "Nova venda" segue funcionando (limpeza idempotente).
       clearSaleCart();
       // UI/UX: vai para a tela de "Venda concluída"
-      const pmLabel = splitMode
-        ? "Dividido"
-        : (PDV_METHODS.find(p => p.id === paymentMethod)?.label || paymentMethod || "—");
+      const pmLabel = voucherInfo && voucherAmountCents > 0
+        ? voucherRemainderTotal > 0.004
+          ? `Vale-crédito + ${splitMode ? "dividido" : PDV_METHODS.find(p => p.id === paymentMethod)?.label || paymentMethod}`
+          : "Vale-crédito"
+        : splitMode
+          ? "Dividido"
+          : (PDV_METHODS.find(p => p.id === paymentMethod)?.label || paymentMethod || "—");
       setLastSale({
         total: finalTotal,
         paymentMethodLabel: pmLabel,
@@ -1143,7 +1331,20 @@ const PdvPageTeste = () => {
       // invalidação do checkout — invalida de novo para o Estoque não
       // ficar com a quantidade de antes da baixa.
       invalidatePdvFreshData(queryClient);
-      // Fase 4.2 Boutique — CRM + vale-crédito
+      queryClient.invalidateQueries({ queryKey: ["pdv-voucher-history", store?.id] });
+      queryClient.invalidateQueries({ queryKey: ["apparel-variants", store?.id] });
+      queryClient.invalidateQueries({ queryKey: ["apparel-products", store?.id] });
+      queryClient.invalidateQueries({ queryKey: ["stock-variants", store?.id] });
+      if (voucherInfo && voucherAmountCents > 0) {
+        const remaining = voucherInfo.balanceCents - voucherAmountCents;
+        toast.success(
+          remaining > 0
+            ? `Vale ${voucherInfo.code} usado — saldo restante ${formatBRL(remaining / 100)}.`
+            : `Vale ${voucherInfo.code} usado por completo.`,
+        );
+      }
+      clearVoucher();
+      // Fase 4.2 Boutique — CRM do cliente
       if (isApparel && store?.id && orderId) {
         (async () => {
           try {
@@ -1165,17 +1366,10 @@ const PdvPageTeste = () => {
                 _amount: Math.max(0, finalTotal),
               });
             }
-            if (apparelCredit) {
-              await (supabase as any).rpc("apparel_apply_credit", {
-                _credit_id: apparelCredit.id,
-                _order_id: orderId,
-                _amount: apparelCredit.amount,
-              });
-            }
-          } catch (e) { console.warn("[Boutique] CRM/credit post-sale skipped:", e); }
-          // Limpa cliente/vale para próxima venda
+            // Vale já foi resgatado na transação da venda (ledger);
+            // nada de baixa pós-venda best-effort aqui.
+          } catch (e) { console.warn("[Boutique] CRM post-sale skipped:", e); }
           setApparelCustomer({ phone: "", name: "" });
-          setApparelCredit(null);
         })();
       }
     },
@@ -1192,8 +1386,9 @@ const PdvPageTeste = () => {
     });
     } finally {
       finalizingRef.current = false;
-      // PIN do recebido alto morre com o gesto: retry pede de novo.
+      // PINs morrem com o gesto: retry pede de novo.
       cashManagerPinRef.current = null;
+      voucherManagerPinRef.current = null;
     }
   };
 
@@ -1456,17 +1651,21 @@ const PdvPageTeste = () => {
   // confirma venda em dinheiro nem dividida com parte em dinheiro —
   // Pix/cartão (parte em dinheiro zero) confirma normal.
   const splitTotalConfirm = (splitPayments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
-  const splitCompleteConfirm = splitMode && Math.abs(splitTotalConfirm - finalTotal) < 0.01;
+  const splitCompleteConfirm = splitMode && Math.abs(splitTotalConfirm - voucherRemainderTotal) < 0.01;
   const currentSaleCashBlocked = cashSaleBlocked({
     state: drawerState,
     cashPortion: cashPortionOfSale({
       splitMode,
       splitPayments,
       paymentMethod,
-      finalTotal,
+      finalTotal: voucherRemainderTotal,
     }),
     managerReleased: drawerManagerReleased,
   });
+  // Troco/falta sobre o RESTANTE depois do vale (vale não é dinheiro).
+  const voucherTroco = cashVal - voucherRemainderTotal;
+  const voucherTrocoNegativo =
+    paymentMethod === "dinheiro" && !splitMode && !!cashReceived && voucherTroco < -0.004;
   // Item 1 (resíduos 23h): faixa do valor recebido (só dinheiro sem
   // divisão tem "recebido"). Limite da loja em
   // settings.pdv_cash_received_limit (padrão R$ 1.000).
@@ -1476,7 +1675,7 @@ const PdvPageTeste = () => {
   const cashGuard =
     paymentMethod === "dinheiro" && !splitMode && cashReceived
       ? cashReceivedGuard({
-          total: finalTotal,
+          total: voucherRemainderTotal,
           cashReceived: cashVal,
           limit: cashReceivedLimit,
         })
@@ -1484,7 +1683,7 @@ const PdvPageTeste = () => {
   const cashWarningText = cashGuard
     ? cashReceivedWarning({
         tier: cashGuard.tier,
-        formattedTotal: formatBRL(finalTotal),
+        formattedTotal: formatBRL(voucherRemainderTotal),
         formattedReceived: formatBRL(cashVal),
         formattedTroco: formatBRL(cashGuard.troco),
         formattedLimit: formatBRL(cashReceivedLimit),
@@ -1498,12 +1697,20 @@ const PdvPageTeste = () => {
         formattedMax: formatBRL(MAX_CASH_RECEIVED),
       })
     : null;
+  const voucherConfirmOk =
+    (!voucherCode.trim() && !voucherInfo) ||
+    (!!voucherInfo && voucherAmountCents > 0 && !voucherBlockReason(voucherInfo));
   const canConfirmPayment =
     !loading && !checkoutLoading && !orderDone && cart.length > 0 &&
     !currentSaleCashBlocked &&
     !cashGuard?.invalid &&
     (!cashGuard?.needsConfirmation || cashConfirmed) &&
-    (splitMode ? splitCompleteConfirm : (!!paymentMethod && !trocoNegativo));
+    voucherConfirmOk &&
+    (splitMode
+      ? splitCompleteConfirm || voucherRemainderTotal <= 0.004
+      : voucherRemainderTotal <= 0.004
+        ? voucherAmountCents > 0
+        : (!!paymentMethod && !voucherTrocoNegativo));
   // Registra alerta/bloqueio na Auditoria ao CRUZAR o limite nesta
   // página (transição observada). Montar a página já acima do teto não
   // registra de novo — o cruzamento foi registrado quando aconteceu.
@@ -1596,6 +1803,12 @@ const PdvPageTeste = () => {
   // o fallback por nome — ver findProductByScan em @/lib/barcode.
   const handleBarcodeScan = useCallback((code: string) => {
     const found = findProductByScan(products, code);
+    // Item 3: modelo boutique não vende como simples pelo bipe no
+    // segmento comum (e vice-versa) — grade é obrigatória.
+    if (found && !isApparel && productTypeOf(found as any) === "variant_model") {
+      toast.error(`${found.name} é modelo com grade (tamanho/cor): venda pela boutique, escolhendo a variante.`);
+      return;
+    }
     if (found) {
       // Mesma trava de esgotado do card (PdvProductCard.handleAdd).
       const stock = stockMap?.get(found.id);
@@ -1611,7 +1824,7 @@ const PdvPageTeste = () => {
       // avisar — o próximo bipe já cai direto na venda.
       setPendingBarcode(code.trim());
     }
-  }, [products, addScannedProduct, stockMap]);
+  }, [products, addScannedProduct, stockMap, isApparel, productTypeOf]);
 
   usePdvBarcodeScanner(handleBarcodeScan, screen === "venda" && tab === "venda");
 
@@ -2025,7 +2238,20 @@ const PdvPageTeste = () => {
       finalTotal={finalTotal}
       paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
       cashReceived={cashReceived} setCashReceived={setCashReceived}
-      troco={troco} trocoNegativo={trocoNegativo} valorFaltante={valorFaltante}
+      troco={Math.max(0, voucherTroco)} trocoNegativo={voucherTrocoNegativo}
+      valorFaltante={Math.max(0, voucherRemainderTotal - cashVal)}
+      voucherCode={voucherCode}
+      setVoucherCode={(v) => { setVoucherCode(v); if (voucherInfo && normalizeVoucherCode(v) !== voucherInfo.code) { setVoucherInfo(null); setVoucherAmountInput(""); } }}
+      voucherInfo={voucherInfo}
+      voucherAmountInput={voucherAmountInput}
+      setVoucherAmountInput={setVoucherAmountInput}
+      voucherAmountCents={voucherAmountCents}
+      voucherLoading={voucherLoading}
+      voucherError={voucherError || (voucherCode.trim() && !voucherInfo ? "Consulte o vale para usar nesta venda, ou apague o código para pagar sem vale." : null)}
+      voucherPinLimitCents={voucherPinLimitCents((store as any)?.settings)}
+      onVoucherLookup={lookupVoucher}
+      onVoucherClear={clearVoucher}
+      onVoucherCancel={cancelVoucher}
       splitMode={splitMode} setSplitMode={setSplitMode}
       splitPayments={splitPayments} setSplitPayments={setSplitPayments}
       onBack={handleBackToCart}
@@ -2301,7 +2527,16 @@ const PdvPageTeste = () => {
                     customer={apparelCustomer}
                     onCustomerChange={setApparelCustomer}
                     credit={apparelCredit}
-                    onCreditChange={setApparelCredit}
+                    onCreditChange={(credit) => {
+                      setApparelCredit(credit);
+                      if (credit?.code) {
+                        setVoucherCode(credit.code);
+                        void lookupVoucher(credit.code);
+                        toast.info("Vale selecionado — confira o saldo no Receber para usar como pagamento.");
+                      } else if (!credit) {
+                        clearVoucher();
+                      }
+                    }}
                     finalTotal={finalTotal}
                   />
                 )}
@@ -2374,7 +2609,7 @@ const PdvPageTeste = () => {
                           getQty={getQty} addItem={addItem} decItem={decItemGated}
                           searchInputRef={searchInputRef}
                           hideSectionTabs
-                          allProducts={products}
+                          allProducts={saleProducts}
                           stockMap={stockMap}
                           onUnknownCode={(code) => setPendingBarcode(code)}
                           storeId={store?.id}
@@ -2388,7 +2623,7 @@ const PdvPageTeste = () => {
                               )}
                               <PdvFavoritesBar
                                 storeId={store?.id}
-                                products={products}
+                                products={saleProducts}
                                 addItem={addItem}
                                 getQty={getQty}
                               />
@@ -2442,7 +2677,7 @@ const PdvPageTeste = () => {
                       grouped={grouped} prodLoading={prodLoading}
                       getQty={getQty} addItem={addItem} decItem={decItemGated}
                       searchInputRef={searchInputRef}
-                      allProducts={products}
+                      allProducts={saleProducts}
                     stockMap={stockMap}
                       onUnknownCode={(code) => setPendingBarcode(code)}
                           storeId={store?.id}
@@ -2463,7 +2698,7 @@ const PdvPageTeste = () => {
                           )}
                           <PdvFavoritesBar
                             storeId={store?.id}
-                            products={products}
+                            products={saleProducts}
                             addItem={addItem}
                             getQty={getQty}
                           />
@@ -2506,7 +2741,16 @@ const PdvPageTeste = () => {
                         customer={apparelCustomer}
                         onCustomerChange={setApparelCustomer}
                         credit={apparelCredit}
-                        onCreditChange={setApparelCredit}
+                        onCreditChange={(credit) => {
+                      setApparelCredit(credit);
+                      if (credit?.code) {
+                        setVoucherCode(credit.code);
+                        void lookupVoucher(credit.code);
+                        toast.info("Vale selecionado — confira o saldo no Receber para usar como pagamento.");
+                      } else if (!credit) {
+                        clearVoucher();
+                      }
+                    }}
                         finalTotal={finalTotal}
                       />
                     )}
@@ -2729,6 +2973,22 @@ const PdvPageTeste = () => {
         />
       )}
 
+      {/* Item 1 (boutique final): gerente autoriza resgate acima do limite. */}
+      {voucherGateOpen && store?.id && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={store.id}
+          requiredRole="gerente"
+          title="Gerente: resgate de vale acima do limite"
+          onClose={() => setVoucherGateOpen(false)}
+          onLogin={(_mgr, pin) => {
+            setVoucherGateOpen(false);
+            voucherManagerPinRef.current = pin ?? null;
+            void handleVenda();
+          }}
+        />
+      )}
+
       {/* Item 1 (reteste 22h): motivo da liberação ANTES do PIN —
           liberação só com sangria ou PIN do gerente com motivo e
           Auditoria. */}
@@ -2874,6 +3134,10 @@ const PdvPageTeste = () => {
           onLinked={(product) => {
             setPendingBarcode(null);
             queryClient.invalidateQueries({ queryKey: ["pdv-products", store?.id] });
+            if (!isApparel && productTypeOf(product as any) === "variant_model") {
+              toast.error("Código vinculado ao modelo com grade — venda pela boutique, escolhendo tamanho/cor.");
+              return;
+            }
             addScannedProduct(product);
           }}
         />

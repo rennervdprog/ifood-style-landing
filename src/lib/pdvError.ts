@@ -109,6 +109,18 @@ const CODE_MESSAGES: Record<string, string> = {
   segment_unchanged: "A loja já está nesse segmento.",
   cash_session_open: "Feche o caixa para trocar o segmento da loja.",
   open_tabs_exist: "Feche ou cancele as comandas abertas para trocar o segmento.",
+  // Vale-crédito (finalização boutique 20/12/2026)
+  voucher_not_found: "Vale não encontrado nesta loja. Confira o código — vale de outra loja não é aceito aqui.",
+  voucher_expired: "Este vale venceu e não pode ser usado.",
+  voucher_cancelled: "Este vale foi cancelado e não pode ser usado.",
+  voucher_redeemed: "Este vale já foi usado por completo.",
+  voucher_insufficient_balance: "O saldo do vale é menor que o valor pedido. Confira o saldo e tente de novo.",
+  voucher_invalid_amount: "Informe quanto do vale entra nesta venda.",
+  voucher_code_required: "Informe o código do vale-crédito.",
+  voucher_multiple: "Use um vale por venda.",
+  voucher_other_store: "Este vale é de outra loja e não pode ser usado aqui.",
+  credit_not_found: "Vale não encontrado nesta loja.",
+  credit_expired: "Este vale venceu e não pode ser usado.",
   category_segment_mismatch:
     "A categoria principal não combina com o segmento da loja. Para mudar de segmento, use Trocar segmento nas Configurações do PDV — pede o PIN do gerente.",
 };

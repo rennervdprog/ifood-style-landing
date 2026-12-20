@@ -7,14 +7,16 @@ import { toast } from "sonner";
 import { Loader2, Undo2, Wallet, Banknote, Repeat, KeyRound, CheckCircle2 } from "lucide-react";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   apparelColorDot,
   apparelExchangeDifference,
-  apparelPaidUnitPrice,
-  apparelReturnTotal,
+  apparelPaidUnitCents,
+  apparelReturnTotalCents,
   apparelVariantFromLine,
   apparelVariantLabel,
 } from "./apparelVariant";
+import { invalidatePdvFreshData } from "@/lib/pdvFreshData";
 
 interface Props {
   open: boolean;
@@ -74,6 +76,8 @@ type Mode = "credit" | "refund" | "exchange";
  *   antiga, que creditaria o valor cheio sem repor estoque.
  */
 export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) => {
+  const queryClient = useQueryClient();
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [items, setItems] = useState<OrderItemRow[]>([]);
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -91,15 +95,23 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
   useEffect(() => {
     if (!open || !orderId) return;
     setResult(null);
+    setLoadError(null);
     setManagerPin("");
     setReplacementId("");
     idempotencyRef.current = null;
     (async () => {
       setLoading(true);
-      const [{ data: orderRow }, { data, error }] = await Promise.all([
+      // Item 4: orders NÃO tem customer_phone/customer_name (vivem
+      // em metadata). Selecionar essas colunas errava a leitura
+      // inteira, orderRow vinha null, subtotal/desconto zeravam e a
+      // prévia mostrava o preço cheio (R$ 50) enquanto o vale real
+      // saía pelo pago (R$ 45). Agora lê só colunas que existem e,
+      // se o pedido não carregar, bloqueia com erro recuperável —
+      // nunca prévia errada.
+      const [{ data: orderRow, error: orderError }, { data, error }] = await Promise.all([
         (supabase as any)
           .from("orders")
-          .select("id, store_id, subtotal, pdv_discount, total_price, customer_phone, customer_name")
+          .select("id, store_id, subtotal, pdv_discount, total_price, metadata")
           .eq("id", orderId)
           .maybeSingle(),
         (supabase as any)
@@ -109,9 +121,12 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
           )
           .eq("order_id", orderId),
       ]);
-      if (error) {
+      if (error || orderError || !orderRow) {
         setLoading(false);
-        toast.error("Erro ao carregar itens.");
+        setLoadError(
+          "Não foi possível carregar esta venda para calcular o valor pago. Feche e tente de novo — nada foi alterado.",
+        );
+        toast.error("Erro ao carregar a venda.");
         return;
       }
       const rows = (data || []) as OrderItemRow[];
@@ -153,16 +168,23 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
 
   const subtotal = Number(order?.subtotal || 0);
   const discount = Number(order?.pdv_discount || 0);
+  const subtotalCents = Math.round(subtotal * 100);
+  const discountCents = Math.round(discount * 100);
   const selected = items.filter((it) => (qtyMap[it.id] || 0) > 0);
-  const returnTotal = useMemo(
+  // Prévia em centavos = vale real do servidor (R$ 45, não R$ 50).
+  const returnTotalCents = useMemo(
     () =>
-      apparelReturnTotal(
-        selected.map((it) => ({ unitPrice: Number(it.unit_price), qty: qtyMap[it.id] || 0 })),
-        subtotal,
-        discount,
+      apparelReturnTotalCents(
+        selected.map((it) => ({
+          unitPriceCents: Math.round(Number(it.unit_price) * 100),
+          qty: qtyMap[it.id] || 0,
+        })),
+        subtotalCents,
+        discountCents,
       ),
-    [selected, qtyMap, subtotal, discount],
+    [selected, qtyMap, subtotalCents, discountCents],
   );
+  const returnTotal = returnTotalCents / 100;
   const returnedQty = selected.reduce((s, it) => s + (qtyMap[it.id] || 0), 0);
   const replacement = replacements.find((v) => v.id === replacementId) || null;
   const replacementUnit = replacement
@@ -216,6 +238,11 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
       }
       const res = (data || {}) as ReturnResult;
       setResult(res);
+      invalidatePdvFreshData(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["apparel-variants"] });
+      queryClient.invalidateQueries({ queryKey: ["apparel-products"] });
+      queryClient.invalidateQueries({ queryKey: ["stock-variants"] });
+      queryClient.invalidateQueries({ queryKey: ["pdv-voucher-history"] });
       setManagerPin("");
       onDone?.();
       toast.success(
@@ -247,6 +274,11 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
 
         {loading ? (
           <div className="py-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+        ) : loadError ? (
+          <div role="alert" className="space-y-3 rounded-xl border border-border border-l-4 border-l-primary px-4 py-3 text-sm font-bold">
+            <p>{loadError}</p>
+            <Button variant="outline" onClick={onClose}>Fechar e tentar de novo</Button>
+          </div>
         ) : result ? (
           <div className="space-y-3">
             <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 px-3 py-3">
@@ -291,11 +323,12 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
                 const qty = qtyMap[it.id] || 0;
                 const already = Number(it.returned_qty || 0);
                 const maxQty = Math.max(0, Number(it.quantity) - already);
-                const paidUnit = apparelPaidUnitPrice({
-                  unitPrice: Number(it.unit_price),
-                  orderSubtotal: subtotal,
-                  orderDiscount: discount,
-                });
+                const paidUnit =
+                  apparelPaidUnitCents({
+                    unitPriceCents: Math.round(Number(it.unit_price) * 100),
+                    orderSubtotalCents: subtotalCents,
+                    orderDiscountCents: discountCents,
+                  }) / 100;
                 return (
                   <div key={it.id} className="flex items-center gap-2 bg-muted/30 rounded-lg p-2 min-w-0">
                     <div className="flex-1 min-w-0">
@@ -427,7 +460,7 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
           </div>
         )}
 
-        {!result && (
+        {!result && !loadError && (
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
             <Button onClick={submit} disabled={saving || returnTotal <= 0}>

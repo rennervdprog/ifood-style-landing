@@ -267,7 +267,17 @@ export async function cancelEmptyTab(
 }
 
 export async function rpcCloseTab(args: {
-  tabId: string; sessionId: string; payments: { method: string; amount: number }[];
+  tabId: string; sessionId: string; payments: {
+    method: string;
+    amount: number;
+    // Item 1 (boutique final): vale-crédito na comanda — código,
+    // chave de idempotência e PIN (acima do limite) viajam no item
+    // do pagamento; o servidor não persiste PIN/código em orders.
+    voucher_code?: string;
+    voucher_idempotency_key?: string | null;
+    voucher_manager_pin?: string | null;
+    operator_id?: string | null;
+  }[];
   pdvDiscount?: number; commissionRate?: number; managerPin?: string | null;
   /** Item 1 (resíduos 23h): valor recebido em dinheiro e PIN do
    * gerente que autorizou o recebido alto — separados do PIN de

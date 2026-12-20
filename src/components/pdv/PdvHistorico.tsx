@@ -6,8 +6,9 @@ import {
   Receipt, Banknote, CreditCard, Smartphone, Loader2,
   Clock, ArrowDownCircle, ArrowUpCircle, ChevronRight,
   ChevronDown, Package, Lock, Unlock, BarChart3,
-  Ban, XCircle, Search, Undo2, CheckCircle2, Info,
+  Ban, XCircle, Search, Undo2, CheckCircle2, Info, Ticket,
 } from "lucide-react";
+import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { PdvCancelSaleDialog } from "./PdvCancelSaleDialog";
 import { ApparelReturnDialog } from "@/pages/pdv/apparel/ApparelReturnDialog";
 import { apparelLineLabel, apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
@@ -36,6 +37,15 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   maquininha_pix:     { label: "Pix manual",     icon: Smartphone, color: "text-primary" },
   pix_manual:         { label: "Pix manual",     icon: Smartphone, color: "text-primary" },
   pix:                { label: "Pix manual",     icon: Smartphone, color: "text-primary" },
+  vale_credito:       { label: "Vale-crédito",   icon: Ticket,     color: "text-primary" },
+};
+
+const VOUCHER_EVENT_LABELS: Record<string, string> = {
+  issue: "Vale emitido",
+  redeem: "Vale resgatado",
+  refund: "Saldo devolvido ao vale",
+  expire: "Vale expirado",
+  cancel: "Vale cancelado",
 };
 
 /** Motivos de sangria/suprimento em portugues (slug gravado -> rotulo). */
@@ -135,6 +145,27 @@ export const PdvHistorico = ({
     refetchInterval: HISTORICO_REFETCH_MS,
   });
   const movements = movementsQuery.data ?? [];
+
+  // Item 4: eventos de vale (emitido/resgatado/estornado/expirado/
+  // cancelado) no histórico. Troca/devolução aparecem na Auditoria
+  // e o vale gerado/resgatado aqui, com saldo antes/depois.
+  const voucherHistoryQuery = useQuery({
+    queryKey: ["pdv-voucher-history", storeId],
+    enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc(
+        "pdv_voucher_history",
+        { _store_id: storeId, _limit: 30 },
+      );
+      if (error) {
+        if (isMissingRpcError(error)) return { pendingMigration: true, rows: [] as any[] };
+        throw error;
+      }
+      return { pendingMigration: false, rows: (data || []) as any[] };
+    },
+  });
+  const voucherEvents = voucherHistoryQuery.data?.rows ?? [];
 
   const orderIds = useMemo(
     () => movements.filter((m: any) => m.order_id).map((m: any) => m.order_id),
@@ -305,7 +336,7 @@ export const PdvHistorico = ({
             ))}
             <span className="w-px h-4 bg-border/50 mx-1 shrink-0" />
             {Object.entries(PAYMENT_LABELS)
-              .filter(([id]) => ["dinheiro", "maquininha_credito", "maquininha_debito", "maquininha_pix"].includes(id))
+              .filter(([id]) => ["dinheiro", "maquininha_credito", "maquininha_debito", "maquininha_pix", "vale_credito"].includes(id))
               .map(([id, pm]) => {
               const active = methodFilter === id;
               const Icon = pm.icon;
@@ -372,6 +403,43 @@ export const PdvHistorico = ({
           })
         )}
       </div>
+
+      {(voucherEvents.length > 0 || voucherHistoryQuery.data?.pendingMigration) && (
+        <div className="border-t border-border/50 p-3 space-y-2">
+          <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">
+            <Ticket className="h-3.5 w-3.5 text-primary" /> Vale-crédito
+          </p>
+          {voucherHistoryQuery.data?.pendingMigration ? (
+            <p className="text-xs text-muted-foreground">
+              Histórico do vale aguarda a atualização do banco.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {voucherEvents.map((e: any) => (
+                <div
+                  key={e.id}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-card px-3 py-2"
+                >
+                  <div className="min-w-0 text-xs">
+                    <p className="font-bold break-words">
+                      {VOUCHER_EVENT_LABELS[e.type] || e.type} · {e.code}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatDateTime(e.created_at)}
+                      {e.balance_before_cents != null && e.balance_after_cents != null
+                        ? ` · saldo ${formatBRL(Number(e.balance_before_cents) / 100)} → ${formatBRL(Number(e.balance_after_cents) / 100)}`
+                        : ""}
+                    </p>
+                  </div>
+                  <span className="text-sm font-black tabular-nums">
+                    {formatBRL(Number(e.amount_cents || 0) / 100)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <PdvCancelSaleDialog
         open={!!cancelTarget}

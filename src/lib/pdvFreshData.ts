@@ -80,6 +80,15 @@ export const PDV_FRESH_QUERY_PREFIXES = [
   "pdv-favorites",
   "product-stock",
   "store-products",
+  // Boutique (itens 2/4): grade, Modelos & Grade, Estoque de
+  // variantes e vale leem a MESMA fonte (product_variants.stock_qty
+  // / customer_credits) — venda/troca/vale/ajuste invalida tudo de
+  // uma vez, sem tela mostrando 12 onde outra mostra 11.
+  "apparel-variants",
+  "apparel-products",
+  "stock-variants",
+  "pdv-voucher-history",
+  "pdv-closing-voucher",
 ] as const;
 
 interface QueryClientLike {

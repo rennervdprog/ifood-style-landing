@@ -8,6 +8,7 @@ import { formatBRL } from "@/lib/utils";
 import { parseBRL, formatBRLDisplay } from "@/hooks/useBRLInput";
 import { PdvDenominationCount } from "@/components/pdv/PdvDenominationCount";
 import { PDV_METHODS } from "@/pages/pdv/constants";
+import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { toast } from "sonner";
 import type { PdvSession } from "@/pages/pdv/types";
@@ -146,6 +147,31 @@ export const PdvFechamentoScreen = ({
       };
     },
     staleTime: FECHAMENTO_STALE_MS,
+  });
+
+  // Item 4 (boutique final): bruto/desconto/devolução/vale emitido/
+  // resgatado/passivo aberto do turno. Só busca/mostra depois da
+  // contagem confirmada (fechamento cego não vaza número antes).
+  // Pré-migration, a RPC não existe: a tela avisa que aguarda o
+  // banco em vez de inventar número. Vale resgatado não é dinheiro
+  // e nunca entra no esperado da gaveta (saldoEsperado já só soma
+  // movimento em dinheiro).
+  const { data: voucherSummary } = useQuery({
+    queryKey: ["pdv-closing-voucher", storeId, currentSession?.id],
+    enabled: !!storeId && !!currentSession?.id && countConfirmed,
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc(
+        "pdv_closing_voucher_summary",
+        { _store_id: storeId, _session_id: currentSession!.id },
+      );
+      if (error) {
+        if (isMissingRpcError(error)) return { pendingMigration: true } as any;
+        throw error;
+      }
+      return data as any;
+    },
   });
 
   const stepState = (n: number): "done" | "now" | "todo" => {
@@ -361,15 +387,48 @@ export const PdvFechamentoScreen = ({
                 <p className="text-xs font-bold text-muted-foreground uppercase">Por pagamento</p>
                 {Object.entries(byPayment).map(([m, v]) => {
                   const pm = PDV_METHODS.find(p => p.id === m);
+                  const label = m === "vale_credito" ? "Vale-crédito (não é dinheiro)" : pm?.label || m;
                   return (
                     <div key={m} className="flex justify-between items-center">
-                      <span className="text-sm text-muted-foreground">{pm?.label || m}</span>
+                      <span className="text-sm text-muted-foreground">{label}</span>
                       <span className="text-sm font-bold tabular-nums">{formatBRL(Number(v))}</span>
                     </div>
                   );
                 })}
               </div>
             )}
+            {voucherSummary?.pendingMigration ? (
+              <p className="border-t border-border/40 pt-3 text-xs text-muted-foreground">
+                Resumo de vale/devolução aguarda a atualização do banco.
+                O dinheiro esperado acima não conta vale como dinheiro.
+              </p>
+            ) : voucherSummary ? (
+              <div className="border-t border-border/40 pt-3 space-y-1.5">
+                <p className="text-xs font-bold text-muted-foreground uppercase">
+                  Bruto, desconto, devolução e vale
+                </p>
+                {[
+                  ["Vendas brutas", voucherSummary.gross_cents],
+                  ["Descontos", -(voucherSummary.discount_cents || 0)],
+                  ["Devoluções/trocas", -(voucherSummary.returns_cents || 0)],
+                  ["Vale emitido no turno", voucherSummary.voucher_issued_cents],
+                  ["Vale resgatado no turno", voucherSummary.voucher_redeemed_cents],
+                  ["Vale em aberto (passivo)", voucherSummary.voucher_open_cents],
+                ].map(([label, cents]: any) => (
+                  <div key={label} className="flex justify-between items-center gap-2">
+                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <span className="text-sm font-bold tabular-nums">
+                      {cents < 0 ? "−" : ""}{formatBRL(Math.abs(Number(cents || 0)) / 100)}
+                    </span>
+                  </div>
+                ))}
+                <p className="text-xs text-muted-foreground">
+                  Vale resgatado separa do dinheiro: não entra no
+                  esperado da gaveta. Vale em aberto é compromisso com
+                  o cliente, não dinheiro em caixa.
+                </p>
+              </div>
+            ) : null}
             {weightSummary && weightSummary.totalGrams > 0 && (
               <div className="border-t border-border/40 pt-3">
                 <p className="text-sm font-bold flex items-center gap-2">
