@@ -105,7 +105,9 @@ export default function PdvHomePage() {
         if (adminRole) { setPanelPath("/admin"); return; }
         const { data: profile } = await supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
         if (cancelled) return;
-        switch (profile?.role) {
+        // role pode trazer valores fora da união tipada (admin/moderador
+        // legados): compara como string para não perder esses destinos.
+        switch ((profile?.role ?? "") as string) {
           case "admin":
           case "lojista":
           case "lojista_matriz":
