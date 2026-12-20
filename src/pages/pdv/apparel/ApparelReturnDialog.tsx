@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL } from "@/lib/utils";
 import { toast } from "sonner";
-import { Loader2, Undo2, Wallet, Banknote, Repeat, KeyRound, CheckCircle2 } from "lucide-react";
+import { Loader2, Undo2, Wallet, Banknote, Repeat, KeyRound, CheckCircle2, Smartphone, CreditCard } from "lucide-react";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,16 @@ import {
   apparelVariantLabel,
 } from "./apparelVariant";
 import { invalidatePdvFreshData } from "@/lib/pdvFreshData";
+import {
+  REFUND_METHOD_DESTINATION,
+  REFUND_METHOD_LABELS,
+  refundCashCents,
+  refundMatchesOriginal,
+  suggestRefundLegs,
+  validateRefundLegs,
+  type RefundLeg,
+  type RefundMethod,
+} from "./refund";
 import { usePdvOperator } from "@/hooks/usePdvOperator";
 import {
   activeManagers,
@@ -66,7 +76,33 @@ interface ReturnResult {
   difference_due?: number | null;
   refund_amount?: number | null;
   return_total?: number | null;
+  refund_id?: string | null;
+  refund_legs?: RefundLeg[] | null;
+  drawer_before?: number | null;
+  drawer_after?: number | null;
 }
+
+interface ActiveRefund {
+  id: string;
+  total_cents: number;
+  legs: RefundLeg[];
+  reason: string;
+  created_at: string;
+}
+
+const REFUND_UI_METHODS: { id: RefundMethod; icon: typeof Banknote }[] = [
+  { id: "dinheiro", icon: Banknote },
+  { id: "pix_manual", icon: Smartphone },
+  { id: "maquininha_credito", icon: CreditCard },
+  { id: "vale_credito", icon: Wallet },
+];
+
+const centsToInput = (cents: number) =>
+  cents > 0 ? (cents / 100).toFixed(2).replace(".", ",") : "";
+const inputToCents = (raw: string) => {
+  const n = Number(String(raw || "").replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
 
 type Mode = "credit" | "refund" | "exchange";
 
@@ -118,6 +154,15 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
   const [replacements, setReplacements] = useState<ReplacementVariant[]>([]);
   const [replacementId, setReplacementId] = useState<string>("");
   const [result, setResult] = useState<ReturnResult | null>(null);
+  // Reembolso por forma (20/12): pernas em centavos, motivo, sessão
+  // aberta e saldo da gaveta para resumir/bloquear antes do servidor.
+  const [refundInputs, setRefundInputs] = useState<Record<string, string>>({});
+  const [refundReason, setRefundReason] = useState("");
+  const [refundReady, setRefundReady] = useState<boolean | null>(null);
+  const [openSession, setOpenSession] = useState<any>(null);
+  const [drawerCents, setDrawerCents] = useState<number | null>(null);
+  const [activeRefunds, setActiveRefunds] = useState<ActiveRefund[]>([]);
+  const [cancelReason, setCancelReason] = useState("");
   // Idempotência: a mesma chave vale para retry do MESMO gesto;
   // mudar seleção/modo gera gesto novo.
   const idempotencyRef = useRef<string | null>(null);
@@ -131,6 +176,13 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
     setManagers(null);
     setManagersError(false);
     setReplacementId("");
+    setRefundInputs({});
+    setRefundReason("");
+    setRefundReady(null);
+    setOpenSession(null);
+    setDrawerCents(null);
+    setActiveRefunds([]);
+    setCancelReason("");
     idempotencyRef.current = null;
     (async () => {
       setLoading(true);
@@ -144,7 +196,7 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
       const [{ data: orderRow, error: orderError }, { data, error }] = await Promise.all([
         (supabase as any)
           .from("orders")
-          .select("id, store_id, subtotal, pdv_discount, total_price, metadata")
+          .select("id, store_id, subtotal, pdv_discount, total_price, metadata, payment_method, payments")
           .eq("id", orderId)
           .maybeSingle(),
         (supabase as any)
@@ -169,12 +221,14 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
       try {
         const { data: returns } = await (supabase as any)
           .from("apparel_returns")
-          .select("order_item_id, quantity")
+          .select("order_item_id, quantity, cancelled_at")
           .in("order_item_id", rows.map((r) => r.id));
         const byItem = new Map<string, number>();
-        (returns || []).forEach((r: any) =>
-          byItem.set(r.order_item_id, (byItem.get(r.order_item_id) || 0) + Number(r.quantity || 0)),
-        );
+        (returns || [])
+          .filter((r: any) => !r.cancelled_at)
+          .forEach((r: any) =>
+            byItem.set(r.order_item_id, (byItem.get(r.order_item_id) || 0) + Number(r.quantity || 0)),
+          );
         rows.forEach((r) => { r.returned_qty = byItem.get(r.id) || 0; });
       } catch { /* pré-migration */ }
       setOrder(orderRow || null);
@@ -189,6 +243,51 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
         setManagers([]);
       } else {
         setManagers(activeManagers((ops as any[]) || []));
+      }
+      // Reembolso: tabela nova existe? Pré-migration o modo
+      // Reembolso bloqueia com aviso (nunca cai no genérico antigo).
+      const { error: refundTableError } = await (supabase as any)
+        .from("apparel_refunds")
+        .select("id")
+        .limit(1);
+      setRefundReady(!refundTableError);
+      if (!refundTableError) {
+        const { data: refunds } = await (supabase as any)
+          .from("apparel_refunds")
+          .select("id, total_cents, legs, reason, created_at")
+          .eq("order_id", orderId)
+          .eq("status", "active")
+          .order("created_at", { ascending: false });
+        setActiveRefunds((refunds || []) as ActiveRefund[]);
+      }
+      // Sessão aberta + gaveta estimada (servidor recalcula e trava).
+      const { data: sessions } = await (supabase as any)
+        .from("pdv_sessions")
+        .select("id, opening_amount, status, opened_at")
+        .eq("store_id", orderRow.store_id)
+        .eq("status", "open")
+        .order("opened_at", { ascending: false })
+        .limit(1);
+      const session = sessions?.[0] || null;
+      setOpenSession(session);
+      if (session) {
+        const { data: movs } = await (supabase as any)
+          .from("pdv_movements")
+          .select("type, amount, payment_method, order_id")
+          .eq("session_id", session.id);
+        const canceled = new Set(
+          (movs || []).filter((m: any) => m.type === "cancellation").map((m: any) => m.order_id),
+        );
+        let drawer = Math.round(Number(session.opening_amount || 0) * 100);
+        for (const m of movs || []) {
+          const cents = Math.round(Number(m.amount || 0) * 100);
+          if (m.type === "sale" && m.payment_method === "dinheiro" && !canceled.has(m.order_id)) drawer += cents;
+          else if (m.type === "suprimento") drawer += cents;
+          else if (m.type === "sangria") drawer -= cents;
+          else if (m.type === "refund" && m.payment_method === "dinheiro") drawer -= cents;
+          else if (m.type === "refund_cancel" && m.payment_method === "dinheiro") drawer += cents;
+        }
+        setDrawerCents(drawer);
       }
       setItems(rows);
       const initial: Record<string, number> = {};
@@ -241,6 +340,48 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
     : 0;
   const replacementTotal = Math.round(replacementUnit * returnedQty * 100) / 100;
   const difference = apparelExchangeDifference(replacementTotal, returnTotal);
+  const suggestedLegs = useMemo(
+    () =>
+      suggestRefundLegs({
+        returnTotalCents,
+        originalLegs: Array.isArray(order?.payments) ? order.payments : null,
+        primaryMethod: order?.payment_method,
+      }),
+    [returnTotalCents, order],
+  );
+  // Pernas digitadas; sem digitação, vale a sugestão da forma original.
+  const refundLegs: RefundLeg[] = REFUND_UI_METHODS.map(({ id }) => {
+    const typed = refundInputs[id];
+    const suggested = suggestedLegs
+      .filter((l) =>
+        id === "maquininha_credito"
+          ? l.method === "maquininha_credito" || l.method === "maquininha_debito"
+          : l.method === id,
+      )
+      .reduce((sum, l) => sum + l.amount_cents, 0);
+    const method =
+      id === "maquininha_credito" &&
+      suggestedLegs.some((l) => l.method === "maquininha_debito") &&
+      !suggestedLegs.some((l) => l.method === "maquininha_credito")
+        ? "maquininha_debito"
+        : id;
+    return {
+      method,
+      amount_cents: typed == null ? suggested : inputToCents(typed),
+    } as RefundLeg;
+  }).filter((l) => l.amount_cents > 0);
+  const refundError =
+    mode === "refund" ? validateRefundLegs(refundLegs, returnTotalCents) : null;
+  const refundCash = refundCashCents(refundLegs);
+  const refundDifferent = mode === "refund" && !refundMatchesOriginal(refundLegs, suggestedLegs);
+  const refundDrawerError =
+    mode === "refund" && refundCash > 0
+      ? !openSession
+        ? "Reembolso em dinheiro exige caixa aberto. Abra o caixa ou escolha outra forma."
+        : drawerCents != null && refundCash > drawerCents
+          ? `Dinheiro maior que a gaveta (${formatBRL(drawerCents / 100)}). Faça um suprimento com o gerente ou reembolse por outra forma.`
+          : null
+      : null;
 
   const touchGesture = () => { idempotencyRef.current = null; };
 
@@ -249,6 +390,18 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
     if (mode === "exchange" && !replacement) {
       toast.error("Escolha a variante que o cliente vai levar na troca.");
       return;
+    }
+    if (mode === "refund") {
+      if (refundReady !== true) {
+        toast.error("O reembolso por forma ainda aguarda a atualização do banco. Nada foi alterado.");
+        return;
+      }
+      if (refundError) { toast.error(refundError); return; }
+      if (refundReason.trim().length < 3) {
+        toast.error("Informe o motivo do reembolso.");
+        return;
+      }
+      if (refundDrawerError) { toast.error(refundDrawerError); return; }
     }
     const managerValidation = validateManagerPinSelection({
       managers: managers ?? [],
@@ -285,6 +438,9 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
             order_item_id: it.id,
             quantity: qtyMap[it.id],
           })),
+          reason: mode === "refund" ? refundReason.trim() : null,
+          refund_legs: mode === "refund" ? refundLegs : null,
+          session_id: openSession?.id ?? null,
           replacement_variant_id: mode === "exchange" ? replacementId : null,
           replacement_quantity: mode === "exchange" ? returnedQty : null,
         },
@@ -317,10 +473,50 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
               : "Troca registrada."
           : mode === "credit"
             ? `Vale-crédito ${res.credit_code || ""} de ${formatBRL(Number(res.credit_balance ?? returnTotal))} gerado.`
-            : `Devolução registrada — reembolsar ${formatBRL(Number(res.refund_amount ?? returnTotal))}.`,
+            : `Reembolso registrado — ${(res.refund_legs || refundLegs)
+                .map((l) => `${REFUND_METHOD_LABELS[l.method]} ${formatBRL(l.amount_cents / 100)}`)
+                .join(" + ")}.`,
       );
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha na devolução."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const cancelRefund = async (refund: ActiveRefund) => {
+    if (cancelReason.trim().length < 3) {
+      toast.error("Informe o motivo do cancelamento do reembolso.");
+      return;
+    }
+    const managerValidation = validateManagerPinSelection({
+      managers: managers ?? [],
+      managerId,
+      pin: managerPin,
+      managersState,
+      action: "o cancelamento do reembolso",
+    });
+    if (managerValidation) { toast.error(managerValidation); return; }
+    setSaving(true);
+    try {
+      const { error } = await (supabase as any).rpc("apparel_cancel_refund", {
+        _payload: {
+          refund_id: refund.id,
+          reason: cancelReason.trim(),
+          manager_id: managerId,
+          manager_pin: managerPin || null,
+          operator_id: actorOperatorId,
+        },
+      });
+      if (error) throw error;
+      setActiveRefunds((list) => list.filter((r) => r.id !== refund.id));
+      setCancelReason("");
+      invalidatePdvFreshData(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["apparel-variants"] });
+      onDone?.();
+      toast.success("Reembolso cancelado — estoque e caixa restaurados.");
+    } catch (e: any) {
+      toast.error(pdvErrorMessage(e, "Falha ao cancelar o reembolso."));
     } finally {
       setSaving(false);
     }
@@ -367,7 +563,21 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
                   </p>
                 )}
                 {mode === "refund" && (
-                  <p>Reembolsar ao cliente: {formatBRL(Number(result.refund_amount ?? returnTotal))}</p>
+                  <div className="space-y-1">
+                    {(result.refund_legs || []).map((leg) => (
+                      <p key={leg.method}>
+                        {REFUND_METHOD_LABELS[leg.method]}:{" "}
+                        <b>{formatBRL(leg.amount_cents / 100)}</b> —{" "}
+                        {REFUND_METHOD_DESTINATION[leg.method]}
+                      </p>
+                    ))}
+                    {result.drawer_after != null && (
+                      <p className="text-muted-foreground">
+                        Gaveta: {formatBRL(Number(result.drawer_before || 0))} →{" "}
+                        {formatBRL(Number(result.drawer_after))}
+                      </p>
+                    )}
+                  </div>
                 )}
                 <p className="text-xs text-muted-foreground">Estoque reposto na variante devolvida e registrado na Auditoria.</p>
               </div>
@@ -478,6 +688,123 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
               </label>
             )}
 
+            {mode === "refund" && (
+              <div className="space-y-2 rounded-xl border border-border p-3">
+                <p className="text-xs font-black">Como o cliente recebe? (obrigatório)</p>
+                {refundReady === false ? (
+                  <p className="text-xs font-bold text-destructive" role="alert">
+                    O reembolso por forma ainda aguarda a atualização do
+                    banco. Troca e vale-crédito continuam disponíveis.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      Sugerido pela forma original da venda. Pode dividir
+                      entre dinheiro, Pix manual, cartão e vale-crédito —
+                      a soma precisa fechar {formatBRL(returnTotal)}.
+                      Pix e cartão são manuais, sem estorno automático.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {REFUND_UI_METHODS.map(({ id, icon: Icon }) => {
+                        const leg = refundLegs.find((l) =>
+                          id === "maquininha_credito"
+                            ? l.method.startsWith("maquininha")
+                            : l.method === id,
+                        );
+                        const active = (leg?.amount_cents || 0) > 0;
+                        return (
+                          <label
+                            key={id}
+                            className={`block min-w-0 rounded-lg border p-2 ${active ? "border-primary bg-primary/10" : "border-border bg-card"}`}
+                          >
+                            <span className="flex items-center gap-1 text-xs font-bold">
+                              <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
+                              <span className="break-words">{REFUND_METHOD_LABELS[id]}</span>
+                            </span>
+                            <input
+                              inputMode="decimal"
+                              aria-label={`Valor em ${REFUND_METHOD_LABELS[id]}`}
+                              value={refundInputs[id] ?? centsToInput(leg?.amount_cents || 0)}
+                              onChange={(e) => {
+                                touchGesture();
+                                setRefundInputs((m) => ({ ...m, [id]: e.target.value }));
+                              }}
+                              placeholder="0,00"
+                              className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            />
+                            <span className="mt-1 block text-[11px] leading-tight text-muted-foreground">
+                              {REFUND_METHOD_DESTINATION[id]}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      className="text-xs font-bold text-primary underline"
+                      onClick={() => { touchGesture(); setRefundInputs({}); }}
+                    >
+                      Usar a forma original da venda
+                    </button>
+                    {refundDifferent && (
+                      <p className="text-xs text-muted-foreground">
+                        Forma diferente da venda original — motivo e PIN
+                        do gerente são obrigatórios.
+                      </p>
+                    )}
+                    {refundError && returnTotalCents > 0 && (
+                      <p className="text-xs font-bold text-destructive" role="alert">{refundError}</p>
+                    )}
+                    {refundDrawerError && (
+                      <p className="text-xs font-bold text-destructive" role="alert">{refundDrawerError}</p>
+                    )}
+                    <label className="block text-xs font-bold" htmlFor="apparel-refund-reason">
+                      Motivo do reembolso
+                      <textarea
+                        id="apparel-refund-reason"
+                        value={refundReason}
+                        onChange={(e) => setRefundReason(e.target.value)}
+                        rows={2}
+                        placeholder="Ex.: peça com defeito, cliente não quis troca"
+                        className="mt-1 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm font-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+            )}
+
+            {activeRefunds.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-border p-3">
+                <p className="text-xs font-black">Reembolso já registrado nesta venda</p>
+                {activeRefunds.map((refund) => (
+                  <div key={refund.id} className="space-y-2 text-xs">
+                    <p className="break-words">
+                      {refund.legs
+                        .map((l) => `${REFUND_METHOD_LABELS[l.method] || l.method} ${formatBRL(l.amount_cents / 100)}`)
+                        .join(" + ")}{" "}
+                      · motivo: {refund.reason}
+                    </p>
+                    <input
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value)}
+                      placeholder="Motivo do cancelamento"
+                      aria-label="Motivo do cancelamento do reembolso"
+                      className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={saving}
+                      onClick={() => cancelRefund(refund)}
+                    >
+                      Cancelar reembolso (PIN do gerente)
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {managersState === "has_managers" && (
               <label className="block text-xs font-bold" htmlFor="apparel-return-manager">
                 Gerente que autoriza
@@ -544,6 +871,26 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
                 <span className="text-xs font-bold text-muted-foreground">Crédito da devolução (valor pago)</span>
                 <span className="font-black tabular-nums">{formatBRL(returnTotal)}</span>
               </div>
+              {mode === "refund" && refundLegs.length > 0 && (
+                <div className="space-y-1 border-t border-border pt-1 text-xs">
+                  <p className="font-black">Confira antes de confirmar</p>
+                  {refundLegs.map((leg) => (
+                    <div key={leg.method} className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 break-words text-muted-foreground">
+                        {REFUND_METHOD_LABELS[leg.method]} — {REFUND_METHOD_DESTINATION[leg.method]}
+                      </span>
+                      <span className="shrink-0 font-black tabular-nums">
+                        {formatBRL(leg.amount_cents / 100)}
+                      </span>
+                    </div>
+                  ))}
+                  <p className="text-muted-foreground">
+                    {refundCash > 0
+                      ? `Sai ${formatBRL(refundCash / 100)} da gaveta${drawerCents != null ? ` (${formatBRL(drawerCents / 100)} → ${formatBRL((drawerCents - refundCash) / 100)})` : ""}. Estoque reposto na variante devolvida.`
+                      : "Não mexe na gaveta. Estoque reposto na variante devolvida."}
+                  </p>
+                </div>
+              )}
               {mode === "exchange" && replacement && (
                 <>
                   <div className="flex items-center justify-between gap-2">
@@ -574,6 +921,11 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId
               disabled={
                 saving ||
                 returnTotal <= 0 ||
+                (mode === "refund" &&
+                  (refundReady !== true ||
+                    !!refundError ||
+                    !!refundDrawerError ||
+                    refundReason.trim().length < 3)) ||
                 managersState === "loading" ||
                 managersState === "error" ||
                 (managersState === "has_managers" &&
