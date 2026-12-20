@@ -278,7 +278,21 @@ export function calcPdvLucro(
     );
 
     lines.forEach((l, i) => {
-      const name = l.item.products?.name || "Item";
+      // Item 4 (boutique 20/12): variante separa a linha do
+      // relatório — M Preto e G Preto não somam como um produto só.
+      // Snapshot do metadata cobre vendas anteriores ao variant_id.
+      const md = l.item.metadata || {};
+      const variantParts = [
+        l.item.product_variants?.size ?? md.apparel_size,
+        l.item.product_variants?.color ?? md.apparel_color,
+      ].filter(Boolean);
+      const variantSku = l.item.product_variants?.sku ?? md.apparel_sku;
+      const variantLabel = variantParts.length
+        ? ` (${variantParts.join(" · ")}${variantSku ? ` · SKU ${variantSku}` : ""})`
+        : variantSku
+          ? ` (SKU ${variantSku})`
+          : "";
+      const name = `${l.item.products?.name || "Item"}${variantLabel}`;
       const key = `${name}|${l.soldByWeight ? "kg" : "un"}`;
       if (!productMap.has(key)) {
         productMap.set(key, {
