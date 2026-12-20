@@ -181,8 +181,8 @@ export const PdvCartSectionTeste = ({
         {isPdvOnlyStore ? (
           // Item 6: sem seletor de mesa/comanda no varejo — e sem as
           // 2 queries + realtime de mesas que ele disparava a cada abertura.
-          <span className="text-xs font-bold text-foreground truncate min-w-0" title={operatorName ? `Venda no balcão · Operador: ${operatorName}` : "Venda no balcão"}>
-            Venda no balcão{operatorName ? ` · Operador: ${operatorName}` : ""}
+          <span className="text-xs font-bold text-foreground truncate min-w-0" title={operatorName ? `Venda no caixa · Operador: ${operatorName}` : "Venda no caixa"}>
+            Venda no caixa{operatorName ? ` · Operador: ${operatorName}` : ""}
           </span>
         ) : (
           <PdvTableSelector

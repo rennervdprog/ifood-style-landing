@@ -43,7 +43,7 @@ describe("Item 6 — offline/UI", () => {
   it("varejo Somente PDV sem mesas/comandas no carrinho", () => {
     const cart = read("src/pages/pdv/components/PdvCartSectionTeste.tsx");
     expect(cart).toContain("isPdvOnlyStore ? (");
-    expect(cart).toContain("Venda no balcão");
+    expect(cart).toContain("Venda no caixa");
     const page = read("src/pages/PdvPageTeste.tsx");
     expect(page).toContain('tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only"');
   });

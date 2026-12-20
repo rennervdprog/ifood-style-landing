@@ -449,3 +449,42 @@ describe("renderItems e endereço — cobertura de categorias", () => {
     expect(html).toContain("½ Frango com Catupiry");
   });
 });
+
+describe("printPdvReceipt — boutique", () => {
+  it("via cliente + etiqueta de troca, sem cozinha/balcão, com tamanho/cor/SKU e vale", () => {
+    printPdvReceipt(
+      {
+        id: "boutique01",
+        created_at: "2026-12-20T15:00:00Z",
+        subtotal: 85,
+        total_price: 85,
+        payment_method: "vale_credito",
+        payments: [{ method: "vale_credito", amount: 85 }],
+        order_items: [
+          {
+            quantity: 1,
+            unit_price: 85,
+            products: { name: "Vestido Floral (M · Preto)" },
+            metadata: {
+              apparel_size: "M",
+              apparel_color: "Preto",
+              apparel_sku: "VES-M-PRE",
+            },
+            printer_target: "kitchen",
+          } as any,
+        ],
+      },
+      "Boutique da Ana",
+      { segment: "boutique", copies: 2, splitByPrinter: true },
+    );
+    const html = getContainerHtml();
+    expect(html).toContain("VIA CLIENTE");
+    expect(html).toContain("ETIQUETA DE TROCA");
+    expect(html).toContain("M · Preto");
+    expect(html).toContain("SKU VES-M-PRE");
+    expect(html).toContain("Vale-crédito");
+    expect(html).not.toContain("COZINHA");
+    expect(html).not.toContain("BALCÃO");
+    expect(html).not.toContain("vale_credito");
+  });
+});

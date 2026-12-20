@@ -13,7 +13,7 @@ import { plural } from "@/lib/plural";
 import { byPaymentFromOrders } from "@/lib/pdvReconciliacao";
 
 /**
- * Recebido no mês (bruto) — soma das vendas do balcão no mês corrente.
+ * Recebido no mês (bruto) — soma das vendas do caixa no mês corrente.
  * Nativo do PDV: usa orders com order_source='pdv' (não inclui delivery),
  * ao contrário do RecebidoNoMesCard do dashboard, que conta só delivery.
  */
@@ -74,7 +74,7 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
               {formatBRL(data?.total ?? 0)}
             </div>
             <div className="text-xs text-muted-foreground">
-              {plural(data?.count ?? 0, "venda no balcão", "vendas no balcão")} · valores brutos
+              {plural(data?.count ?? 0, "venda no caixa", "vendas no caixa")} · valores brutos
             </div>
             {(data?.top?.length ?? 0) > 0 && (
               <div className="pt-1 space-y-1 border-t border-border/50">

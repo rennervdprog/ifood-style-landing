@@ -200,7 +200,7 @@ const PdvCardapioPage = () => {
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="w-px h-5 bg-border" />
-        <span className="text-sm font-bold">{isPdvOnlyStore ? "Produtos" : "Cardápio"} · {store.name}</span>
+        <span className="text-sm font-bold">{isApparel ? "Modelos" : isPdvOnlyStore ? "Produtos" : "Cardápio"} · {store.name}</span>
       </header>
 
       {/* Sub-abas: Cardápio / Adicionais / Pizza-Pastel */}
@@ -209,7 +209,7 @@ const PdvCardapioPage = () => {
           {(isApparel
             ? [
                 { key: "boutique" as SubTab, label: "Modelos & Grade", icon: Shirt },
-                { key: "cardapio" as SubTab, label: isPdvOnlyStore ? "Produtos simples" : "Cardápio simples", icon: BookOpen },
+                { key: "cardapio" as SubTab, label: "Produtos simples guardados", icon: BookOpen },
               ]
             : ([
                 { key: "cardapio", label: isPdvOnlyStore ? "Produtos" : "Cardápio", icon: BookOpen },
@@ -251,7 +251,7 @@ const PdvCardapioPage = () => {
       <PdvManagerGate
         storeId={store.id}
         area="produtos"
-        title={isPdvOnlyStore ? "Produtos" : "Cardápio"}
+        title={isApparel ? "Modelos" : isPdvOnlyStore ? "Produtos" : "Cardápio"}
         operator={pdvOperator}
       >
       <div className="p-3 min-w-0 max-w-full overflow-x-hidden">

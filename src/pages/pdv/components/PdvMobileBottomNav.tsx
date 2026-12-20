@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ShoppingCart, LayoutGrid, History, BarChart3, MoreHorizontal,
   Receipt, CreditCard, Settings, Wallet, Package,
-  Users, FileText, UtensilsCrossed, ChefHat
+  Users, FileText, UtensilsCrossed, ChefHat, Shirt
 } from "lucide-react";
 import type { PdvTab } from "@/pages/pdv/types";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -13,6 +13,7 @@ interface Props {
   onChange: (t: PdvTab) => void;
   showMeuPlano?: boolean;
   isPdvOnlyStore?: boolean;
+  isBoutique?: boolean;
 }
 
 const PRIMARY: { id: PdvTab; label: string; icon: any }[] = [
@@ -28,7 +29,7 @@ const PRIMARY: { id: PdvTab; label: string; icon: any }[] = [
  * com as secundárias (Produtos/Cardápio, Turnos, Estoque, Financeiro,
  * Operadores, Auditoria, Meu Plano, Configurações).
  */
-export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore }: Props) => {
+export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore, isBoutique }: Props) => {
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -36,10 +37,10 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore
   // que existe justamente para lojas pdv_only (sem painel do lojista).
   // Por isso o item carrega `href` e navega em vez de trocar de aba.
   const secondary: { id: PdvTab; label: string; icon: any; href?: string }[] = [
-    { id: "cardapio" as PdvTab, label: isPdvOnlyStore ? "Produtos" : "Cardápio", icon: UtensilsCrossed, href: "/admin/cardapio" },
+    { id: "cardapio" as PdvTab, label: isBoutique ? "Modelos" : isPdvOnlyStore ? "Produtos" : "Cardápio", icon: isBoutique ? Shirt : UtensilsCrossed, href: "/admin/cardapio" },
     // Item 2.15: o KDS era órfão — zero links no app, só por URL digitada.
     // Mesmo padrão do item acima: não é aba do PDV, carrega `href` e navega.
-    ...(isPdvOnlyStore ? [] : [{ id: "kds" as PdvTab, label: "Cozinha (KDS)", icon: ChefHat, href: "/admin/pdv/kds" }]),
+    ...(isPdvOnlyStore || isBoutique ? [] : [{ id: "kds" as PdvTab, label: "Cozinha (KDS)", icon: ChefHat, href: "/admin/pdv/kds" }]),
     { id: "turnos", label: "Turnos", icon: Receipt },
     { id: "estoque" as PdvTab, label: "Estoque", icon: Package },
     { id: "financeiro" as PdvTab, label: "Financeiro", icon: Wallet },
@@ -68,7 +69,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore
         className="md:hidden shrink-0 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5">
-          {(isPdvOnlyStore ? PRIMARY.map((t) => t.id === "mesas" ? { id: "estoque" as PdvTab, label: "Estoque", icon: Package } : t) : PRIMARY).map(({ id, label, icon: Icon }) => {
+          {(isPdvOnlyStore || isBoutique ? PRIMARY.map((t) => t.id === "mesas" ? { id: "estoque" as PdvTab, label: "Estoque", icon: Package } : t) : PRIMARY).map(({ id, label, icon: Icon }) => {
             const active = tab === id;
             return (
               <button

@@ -5,7 +5,7 @@ import PdvFluxoCaixaCard from "@/pages/pdv/components/PdvFluxoCaixaCard";
 import FluxoCaixaPanel from "@/components/finance/FluxoCaixaPanel";
 
 // D11 (Fase 4, item 4.7) — dois "fluxos de caixa" homônimos com fontes
-// disjuntas: PdvFluxoCaixaCard lê pdv_movements (caixa do balcão, mês
+// disjuntas: PdvFluxoCaixaCard lê pdv_movements (caixa do caixa, mês
 // corrente) e FluxoCaixaPanel lê financial_transactions (transações
 // financeiras da plataforma, últimos 7/30/90 dias). Mesmo nome, universos
 // diferentes, sem explicação. Este teste monta as duas telas reais
@@ -18,7 +18,7 @@ import FluxoCaixaPanel from "@/components/finance/FluxoCaixaPanel";
 
 const TABLE_ROWS: Record<string, unknown[]> = {
   pdv_movements: [
-    // D3 (#861): a venda só conta com o pedido finalizado do balcão
+    // D3 (#861): a venda só conta com o pedido finalizado do caixa
     // (join orders) — fixture acompanha o formato que o banco devolve.
     { type: "sale", amount: 100, orders: { status: "finalizado", order_source: "pdv" } },
     { type: "sangria", amount: 20 },
@@ -69,12 +69,12 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe("D11 — os dois fluxos de caixa se distinguem pela fonte", () => {
-  it("PDV: título 'Resultado do mês' + subtítulo das vendas do balcão", async () => {
+  it("PDV: título 'Resultado do mês' + subtítulo das vendas do caixa", async () => {
     renderWithQuery(<PdvFluxoCaixaCard storeId="demo-store" />);
 
     expect(await screen.findByText("Resultado do mês")).toBeInTheDocument();
     expect(
-      screen.getByText("Recebido em vendas no balcão. Troco, sangria e suprimento não entram aqui."),
+      screen.getByText("Recebido em vendas no caixa. Troco, sangria e suprimento não entram aqui."),
     ).toBeInTheDocument();
     // O cartão continua somando os movimentos: 100 + 10 − 20 = 90.
     expect((await screen.findAllByText(/100,00/)).length).toBeGreaterThan(0);

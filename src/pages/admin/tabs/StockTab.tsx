@@ -915,7 +915,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
 
   return (
     <div className="space-y-4 p-4 w-full">
-      <TabHeader title="Estoque" subtitle={isPdvOnlyStore ? "Quantidades dos produtos — a venda baixa daqui automaticamente" : "Quantidades dos produtos e insumos — a venda baixa daqui automaticamente"} />
+      <TabHeader title="Estoque" subtitle={isPdvOnlyStore || isApparel ? "Quantidades dos produtos — a venda baixa daqui automaticamente" : "Quantidades dos produtos e insumos — a venda baixa daqui automaticamente"} />
       <PdvUpdatingBadge show={fresh.showUpdating} />
       <PdvPendingSyncNotice storeId={storeId} />
       {/* Item 3: estoque do segmento atual × guardados (leitura).
@@ -1586,7 +1586,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
             {currentItems.length === 0
               ? guardedCount > 0
                 ? "Há produtos guardados de outro segmento — toque em Ver guardados."
-                : isPdvOnlyStore ? "Cadastre produtos para controlar o estoque" : "Cadastre produtos no cardápio para controlar o estoque"
+                : isPdvOnlyStore || isApparel ? "Cadastre produtos para controlar o estoque" : "Cadastre produtos no cardápio para controlar o estoque"
               : "Tente buscar por outro nome ou código"}
           </p>
         </div>
