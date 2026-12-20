@@ -32,6 +32,8 @@ import {
   roundCents,
 } from "@/lib/pdvReconciliacao";
 import { formatKg } from "@/lib/pdvPesoEstoque";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
+import { PdvFreshSkeleton, PdvPendingSyncNotice, PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 import {
   usePdvSession,
   usePdvSessionMovements,
@@ -212,7 +214,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
   }, [dateRange]);
 
   // ── Produtividade por operador ──
-  const { data: operatorStats = [] } = useQuery({
+  const operatorStatsQuery = useQuery({
     queryKey: ["pdv-relatorio-operators", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
@@ -268,10 +270,11 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
         .sort((a, b) => b.total - a.total);
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
 
   // ── Pedidos PDV do período ──
-  const { data: orders = [], isLoading } = useQuery({
+  const ordersQuery = useQuery({
     queryKey: ["pdv-relatorio-orders", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
        let q = (supabase as any)
@@ -292,10 +295,11 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       return (data || []) as any[];
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
 
   // ── Movimentações PDV do período (fonte confiável para totais) ──
-  const { data: movements = [] } = useQuery({
+  const movementsQuery = useQuery({
     queryKey: ["pdv-relatorio-movements", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
@@ -310,10 +314,11 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       return (data || []) as any[];
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
 
   // ── Período anterior (comparativo dos KPIs) ──
-  const { data: prevData } = useQuery({
+  const prevQuery = useQuery({
     queryKey: ["pdv-relatorio-prev", storeId, prevRange.start, prevRange.end],
     queryFn: async () => {
       const { data } = await (supabase.from("pdv_movements" as any) as any)
@@ -331,10 +336,11 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       return { total, count, avg: count > 0 ? total / count : 0 };
     },
     enabled: !!storeId && !sessionId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
 
   // ── Custos (lucro bruto; sem custo = fora do lucro, com aviso) ──
-  const { data: costMap } = useQuery({
+  const costQuery = useQuery({
     queryKey: ["pdv-relatorio-custos", storeId],
     queryFn: async () => {
       const { data } = await (supabase.from("product_costs" as any) as any)
@@ -342,10 +348,11 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       return new Map<string, number>((data || []).map((c: any) => [c.product_id, Number(c.cost_price)]));
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
 
   // ── Nome da loja (cabeçalho do PDF exportado) ──
-  const { data: storeName } = useQuery({
+  const storeNameQuery = useQuery({
     queryKey: ["pdv-print-store-name", storeId],
     queryFn: async () => {
       const { data } = await supabase
@@ -356,7 +363,15 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       return data?.name ?? "Loja";
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+
+  const operatorStats = operatorStatsQuery.data ?? [];
+  const orders = ordersQuery.data ?? [];
+  const movements = movementsQuery.data ?? [];
+  const prevData = prevQuery.data;
+  const costMap = costQuery.data;
+  const storeName = storeNameQuery.data;
 
   // ── Cálculos principais ──
   const stats = useMemo(() => {
@@ -481,8 +496,10 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
   // ── Drill-down de turno: sessão + todas as movimentações (para conferência/impressão) ──
   // Usa as mesmas queryKeys do card de conferência — um único fetch compartilhado.
-  const { data: drillSession } = usePdvSession(isDrillDown ? sessionId : undefined);
-  const { data: drillMovements = [] } = usePdvSessionMovements(isDrillDown ? sessionId : undefined);
+  const drillSessionQuery = usePdvSession(isDrillDown ? sessionId : undefined);
+  const drillMovementsQuery = usePdvSessionMovements(isDrillDown ? sessionId : undefined);
+  const drillSession = drillSessionQuery.data;
+  const drillMovements = drillMovementsQuery.data ?? [];
   const drillResumo = useMemo(() => {
     if (!isDrillDown || !drillSession) return null;
     // Exclui vendas canceladas dos totais (continuam com type='sale' no movimento).
@@ -589,10 +606,31 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     URL.revokeObjectURL(url);
   };
 
-  if (isLoading) {
+  // Item 1 (19/12): nenhum número do relatório pinta a partir do cache
+  // de antes da última venda — skeleton até pedidos, movimentos,
+  // operadores, comparativo, custos (e o turno, no drill-down)
+  // confirmarem o dado desta abertura. Trocar de período idem.
+  const fresh = pdvFreshGateAll([
+    ordersQuery,
+    movementsQuery,
+    operatorStatsQuery,
+    prevQuery,
+    costQuery,
+    drillSessionQuery,
+    drillMovementsQuery,
+  ]);
+  if (fresh.showSkeleton) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="p-3 space-y-3" aria-busy="true">
+        <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Carregando relatório atualizado…
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <PdvFreshSkeleton lines={2} label="Atualizando valores…" />
+          <PdvFreshSkeleton lines={2} label="Atualizando valores…" />
+        </div>
+        <PdvFreshSkeleton lines={3} label="Atualizando valores…" />
       </div>
     );
   }
@@ -672,6 +710,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
   return (
     <>
       <div className="p-3 space-y-4 pb-6">
+        <PdvPendingSyncNotice storeId={storeId} />
         {/* Seletor de período — oculto no drill-down de turno (a sessão delimita os dados) */}
         <div className="space-y-2">
           <div className="flex gap-1.5 flex-wrap items-center">
@@ -701,11 +740,15 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
             )}
           </div>
           {!isDrillDown && (
-            <p className="text-xs text-muted-foreground">
-              Período: <b className="text-foreground">{dateRangeLabel}</b>
-              {prevData ? " · comparação com o período anterior" : ""}
+            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>
+                Período: <b className="text-foreground">{dateRangeLabel}</b>
+                {prevData ? " · comparação com o período anterior" : ""}
+              </span>
+              <PdvUpdatingBadge show={fresh.showUpdating} />
             </p>
           )}
+          {isDrillDown && <PdvUpdatingBadge show={fresh.showUpdating} />}
           {period === "custom" && !isDrillDown && (
             <div className="space-y-1.5">
               <div className="flex gap-2">

@@ -2,12 +2,18 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, BarChart3, ChevronRight, CreditCard, Loader2, LogOut, Pencil, Shield, Unlock, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { formatBRLDisplay, parseBRLCentsInput } from "@/hooks/useBRLInput";
+import { formatBRLDisplay, parseBRL, parseBRLCentsInput } from "@/hooks/useBRLInput";
 import { usePdvOperator } from "@/hooks/usePdvOperator";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import SignOutConfirm from "@/components/SignOutConfirm";
 import { supabase } from "@/integrations/supabase/client";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { useManagerSession } from "@/pages/pdv/managerSession";
+import {
+  operatorAdminErrorMessage,
+  saveOperatorWithManagerPin,
+  type OperatorAuthorizer,
+} from "@/pages/pdv/operatorAdmin";
 
 interface PdvOperatorListItem {
   id: string;
@@ -75,12 +81,38 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
   }, [storeId, pinOpen]);
 
   // Edição rápida de nome/cargo direto na lista inicial (mesma RPC da aba Operadores).
+  // Padrão seguro: abertura NÃO repete o troco do turno passado (o
+  // valor ficava no estado do pai) e só abre com o valor contado
+  // confirmado explicitamente nesta tela.
+  const [countedConfirmed, setCountedConfirmed] = useState(false);
+  useEffect(() => {
+    setOpeningAmount("");
+    // Só na montagem da tela de abertura: cada turno conta do zero.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    setCountedConfirmed(false);
+  }, [openingAmount]);
+
   const [editingOp, setEditingOp] = useState<PdvOperatorListItem | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<"gerente" | "operador">("operador");
   const [savingEdit, setSavingEdit] = useState(false);
-  // F5 (Fase 3): promover a gerente exige o PIN de um gerente antes de salvar.
-  const [pinGateOpen, setPinGateOpen] = useState(false);
+  // Item 2 (19/12/2026): o lápis NÃO abre a edição sem PIN de gerente
+  // (antes abria direto e só a promoção pedia PIN ao salvar — dava
+  // para renomear qualquer um e rebaixar gerente sem PIN, sem
+  // auditoria). Abrir exige gerente autenticado, sessão de gerente
+  // viva (item 6) ou PIN na hora; SALVAR sempre pede PIN fresco,
+  // qualquer mudança (nome, função — subir ou descer — ou PIN).
+  // Exceção de bootstrap: loja sem nenhum gerente ativo não tem PIN
+  // de gerente para pedir; a edição segue livre para recuperar o
+  // cadastro (o cadastro do primeiro gerente já é livre nesse estado).
+  const [pendingEditOp, setPendingEditOp] = useState<PdvOperatorListItem | null>(null);
+  const [saveGateOpen, setSaveGateOpen] = useState(false);
+  const { valid: managerSessionValid, start: startManagerSession } =
+    useManagerSession(storeId ?? "", operator?.id ?? null);
+  const canOpenEditWithoutPin =
+    operator?.role === "gerente" || managerSessionValid || hasManager === false;
 
   const reloadOperators = async () => {
     if (!storeId) return;
@@ -99,22 +131,56 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
     setLoadingOperators(false);
   };
 
-  const doSaveEdit = async () => {
+  const openEdit = (op: PdvOperatorListItem) => {
+    setEditingOp(op);
+    setEditName(op.name);
+    setEditRole(op.role === "gerente" ? "gerente" : "operador");
+  };
+
+  // Lápis: sem gerente autenticado/sessão viva, o PIN vem ANTES de
+  // abrir o formulário — a edição nem aparece.
+  const requestEdit = (op: PdvOperatorListItem) => {
+    if (canOpenEditWithoutPin) {
+      openEdit(op);
+      return;
+    }
+    setPendingEditOp(op);
+  };
+
+  const doSaveEdit = async (
+    authorizedBy: OperatorAuthorizer | null,
+    managerPin: string | null,
+  ) => {
     if (!editingOp || !storeId) return;
     if (editName.trim().length < 2) { toast.error("Nome muito curto"); return; }
     setSavingEdit(true);
     try {
-      const { error } = await supabase.rpc("pdv_upsert_operator" as any, {
-        _store_id: storeId, _id: editingOp.id, _name: editName.trim(), _pin: null, _role: editRole,
-      } as any);
-      if (error) {
-        const msg = error.message || "";
-        if (msg.includes("last_manager")) toast.error("Não pode remover o último gerente");
-        else toast.error(pdvErrorMessage(error, "Erro ao salvar"));
+      const roleDetail =
+        (editingOp.role === "gerente" ? "gerente" : "operador") !== editRole
+          ? ` · função ${editingOp.role === "gerente" ? "gerente" : "operador"} → ${editRole}`
+          : ` (${editRole})`;
+      const result = await saveOperatorWithManagerPin({
+        storeId,
+        id: editingOp.id,
+        name: editName.trim(),
+        pin: null,
+        role: editRole,
+        currentRole: editingOp.role ?? "operador",
+        operator: operator ? { id: operator.id, name: operator.name } : null,
+        authorizedBy,
+        managerPin,
+        detail: `${editName.trim()}${roleDetail}`,
+      });
+      if (!result.ok) {
+        toast.error(operatorAdminErrorMessage(result, "Erro ao salvar"));
         return;
       }
       toast.success("Operador atualizado");
-      if (operator?.id === editingOp.id) setOperator({ ...operator, name: editName.trim() });
+      // Nome E função do operador ativo acompanham a edição: rebaixar
+      // o gerente logado não pode deixar a sessão dele como gerente.
+      if (operator?.id === editingOp.id) {
+        setOperator({ ...operator, name: editName.trim(), role: editRole });
+      }
       setEditingOp(null);
       await reloadOperators();
     } catch (e: any) {
@@ -122,14 +188,17 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
     } finally { setSavingEdit(false); }
   };
 
-  // F5 (Fase 3): promover a gerente exige o PIN de um gerente ANTES da RPC.
-  // Mesmo padrão da aba Operadores (PdvOperatorsManager). Mudar para
-  // "operador" não precisa de PIN; só a promoção a gerente.
-  const saveEdit = async () => {
+  // Salvar sempre pede PIN fresco de gerente (item 2), mesmo com a
+  // sessão viva ou gerente autenticado — a sessão cobre abrir, não
+  // escrever. Só o bootstrap sem gerente salva sem PIN.
+  const saveEdit = () => {
     if (!editingOp || !storeId) return;
     if (editName.trim().length < 2) { toast.error("Nome muito curto"); return; }
-    if (editRole === "gerente") { setPinGateOpen(true); return; }
-    await doSaveEdit();
+    if (hasManager === false) {
+      void doSaveEdit(null, null);
+      return;
+    }
+    setSaveGateOpen(true);
   };
 
   const storeLabel = storeName || "";
@@ -156,6 +225,10 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           onSubmit={(e) => {
             e.preventDefault();
             if (!operator) { setPinOpen(true); return; }
+            if (!countedConfirmed) {
+              toast.error("Conte o troco da gaveta e confirme o valor para abrir o caixa.");
+              return;
+            }
             if (!loading) onOpen();
           }}
         >
@@ -211,12 +284,8 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                         <button
                           type="button"
                           aria-label={`Editar nome de ${op.name}`}
-                          title="Editar nome"
-                          onClick={() => {
-                            setEditingOp(op);
-                            setEditName(op.name);
-                            setEditRole(op.role === "gerente" ? "gerente" : "operador");
-                          }}
+                          title="Editar operador (pede PIN do gerente)"
+                          onClick={() => requestEdit(op)}
                           className="px-3 flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
                         >
                           <Pencil className="h-4 w-4" />
@@ -259,6 +328,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 <p className="text-xs font-black uppercase tracking-wider text-primary">Primeiro acesso? Comece aqui</p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Cadastre um <b>gerente</b> antes de tudo. Ele autoriza sangrias e libera o cadastro dos operadores do caixa.
+                  Depois, em Configurações, vocês escolhem o <b>teto de gaveta</b> (sugestão: R$ 300) — ele nasce desligado e a gente não liga por vocês.
                 </p>
               </div>
             </button>
@@ -295,20 +365,39 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground text-center">Deixe 0,00 se não tiver troco inicial</p>
+              <p className="text-xs text-muted-foreground text-center">
+                Digite o valor que você contou agora — a gente não repete o
+                troco do turno passado. Deixe 0,00 se não tiver troco inicial.
+              </p>
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-left">
+                <input
+                  type="checkbox"
+                  checked={countedConfirmed}
+                  onChange={(e) => setCountedConfirmed(e.target.checked)}
+                  className="h-5 w-5 shrink-0 accent-primary"
+                />
+                <span className="text-sm font-bold leading-snug text-foreground">
+                  Contei o dinheiro da gaveta agora: são R${" "}
+                  {formatBRLDisplay(parseBRL(openingAmount))} de troco
+                </span>
+              </label>
             </div>
           </div>
 
           <button
             type={operator ? "submit" : "button"}
-            disabled={loading}
+            disabled={loading || (!!operator && !countedConfirmed)}
             onClick={operator ? undefined : (e) => { e.preventDefault(); setPinOpen(true); }}
             className="w-full h-14 bg-primary text-primary-foreground font-extrabold text-base rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 disabled:opacity-60"
           >
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Unlock className="h-5 w-5" />}
             {operator ? "Abrir caixa" : "Selecione o operador"}
           </button>
-          <p className="text-xs text-center text-muted-foreground -mt-2">Abra o caixa para começar a vender.</p>
+          <p className="text-xs text-center text-muted-foreground -mt-2">
+            {operator && !countedConfirmed
+              ? "Confirme o troco contado acima para liberar a abertura."
+              : "Abra o caixa para começar a vender."}
+          </p>
 
           {onViewReports && (
             <>
@@ -416,6 +505,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 </div>
                 <p className="text-xs text-muted-foreground">
                   O PIN não muda aqui — para trocar o PIN, use a aba Operadores.
+                  Salvar pede o PIN de um gerente e fica registrado na Auditoria.
                 </p>
               </div>
               <button
@@ -440,15 +530,38 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
         />
       )}
 
-      {/* F5 (Fase 3): gate de PIN de gerente antes de promover a gerente. */}
-      {storeId && (
+      {/* Item 2: PIN de gerente ANTES de abrir a edição pelo lápis.
+          O PIN abre também a sessão curta de gerente (item 6). */}
+      {storeId && pendingEditOp && (
         <PdvOperatorLoginDialog
-          open={pinGateOpen}
+          open
           storeId={storeId}
-          onClose={() => setPinGateOpen(false)}
-          onLogin={() => { setPinGateOpen(false); void doSaveEdit(); }}
+          onClose={() => setPendingEditOp(null)}
+          onLogin={(mgr) => {
+            startManagerSession({ id: mgr.id, name: mgr.name });
+            const op = pendingEditOp;
+            setPendingEditOp(null);
+            openEdit(op);
+          }}
           requiredRole="gerente"
           title="Autorização do gerente"
+        />
+      )}
+
+      {/* Item 2: PIN fresco de gerente AO SALVAR, com auditoria. */}
+      {storeId && saveGateOpen && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={storeId}
+          onClose={() => setSaveGateOpen(false)}
+          onLogin={(mgr, pin) => {
+            setSaveGateOpen(false);
+            if (!pin) return;
+            startManagerSession({ id: mgr.id, name: mgr.name });
+            void doSaveEdit({ id: mgr.id, name: mgr.name }, pin);
+          }}
+          requiredRole="gerente"
+          title="Gerente: confirmar e salvar"
         />
       )}
     </div>

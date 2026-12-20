@@ -162,6 +162,7 @@ const PdvMigratePlanCard = lazyTab(() => import("@/pages/pdv/components/PdvMigra
 import PdvBillingAlert from "@/pages/pdv/components/PdvBillingAlert";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { setPdvSaleState } from "@/lib/pdvUpdateGate";
+import { invalidatePdvFreshData } from "@/lib/pdvFreshData";
 
 // Detecta se está em tela mobile (< 768px)
 const useIsMobile = () => {
@@ -774,6 +775,9 @@ const PdvPageTeste = () => {
       queryClient.invalidateQueries({ queryKey: ["pdv-tabs-open", store?.id] });
       queryClient.invalidateQueries({ queryKey: ["pdv-tables", store?.id] });
       queryClient.invalidateQueries({ queryKey: ["pdv-now", currentSession?.id] });
+      // Item 1: comanda fechada é venda — Relatórios/Financeiro/Estoque
+      // não podem abrir com o dado de antes dela.
+      invalidatePdvFreshData(queryClient);
       toast.success("Comanda fechada!");
       setOrderDone(true);
       clearSale();
@@ -788,6 +792,9 @@ const PdvPageTeste = () => {
   // Fase 2: registra o operador (PIN) que abriu o caixa.
   const handleAbrirCaixa = async () => {
     await openSession(parseBRL(openingAmount), pdvOperator?.id ?? null);
+    // Item 1: estado do caixa mudou — o Financeiro não pode seguir
+    // dizendo "Caixa fechado" a partir do cache de antes da abertura.
+    invalidatePdvFreshData(queryClient);
   };
 
   // ── Finalizar venda (delegado a usePdvCheckout) ──
@@ -948,6 +955,10 @@ const PdvPageTeste = () => {
           // Não bloqueia a venda se o alerta falhar
         }
       }
+      // Item 1: a baixa de estoque client-side terminou depois da
+      // invalidação do checkout — invalida de novo para o Estoque não
+      // ficar com a quantidade de antes da baixa.
+      invalidatePdvFreshData(queryClient);
       // Fase 4.2 Boutique — CRM + vale-crédito
       if (isApparel && store?.id && orderId) {
         (async () => {
@@ -1084,6 +1095,8 @@ const PdvPageTeste = () => {
         sessionId: currentSession.id,
       });
       queryClient.invalidateQueries({ queryKey: ["pdv-movements", currentSession.id] });
+      // Item 1: sangria/suprimento muda gaveta, extrato e conferência.
+      invalidatePdvFreshData(queryClient);
       toast.success(type === "sangria" ? `Sangria de ${formatBRL(amount)}` : `Suprimento de ${formatBRL(amount)}`);
       // Comprovante impresso — auditoria física ao lado do caixa.
       try {
@@ -1127,7 +1140,11 @@ const PdvPageTeste = () => {
   // ── Fechar caixa (delegado a usePdvSession) ──
   // A3: o PIN do gerente chega da PdvFechamentoScreen e é revalidado no
   // servidor pela RPC pdv_close_session.
-  const handleFecharCaixa = async (managerPin: string) => {
+  const handleFecharCaixa = async (
+    managerPin: string,
+    justification?: string,
+    manager?: { id: string; name: string },
+  ) => {
     if (!currentSession) return;
     // Snapshot dos dados ANTES de fechar (a sessão some do estado após ok).
     // D1: o Relatório Z usa a MESMA fonte da tela de fechamento — a RPC
@@ -1154,6 +1171,13 @@ const PdvPageTeste = () => {
       blindClose,
       denominationCounts,
       managerPin,
+      // Item 3: justificativa da divergência + autorizador/operador
+      // para o servidor e para a Auditoria.
+      justification,
+      manager: manager ?? null,
+      operator: pdvOperator
+        ? { id: pdvOperator.id, name: pdvOperator.name }
+        : null,
     });
     if (ok) {
       // Relatório Z — cupom padrão do mercado. Best-effort (não bloqueia).
@@ -1180,6 +1204,7 @@ const PdvPageTeste = () => {
         expectedCash: snapshot.expectedCash,
         countedCash: snapshot.countedCash,
         difference: snapshot.countedCash - snapshot.expectedCash,
+        justification: justification?.trim() || null,
         blindClose: snapshot.blindClose,
       };
       try {
@@ -1194,6 +1219,9 @@ const PdvPageTeste = () => {
         );
       } catch (e) { console.warn("print Z report", e); }
       // Guarda o resumo para o cartão pós-fechamento (relatório + reimpressão).
+      // Item 1: caixa fechado — Financeiro/Relatórios não podem abrir
+      // mostrando o turno como aberto a partir do cache.
+      invalidatePdvFreshData(queryClient);
       setLastClosedSession({ sessionId: snapshot.sessionId, zInput });
       setSessionSummary(null);
       clearSale();
@@ -1922,7 +1950,7 @@ const PdvPageTeste = () => {
         <div className="flex-1 overflow-y-auto">
           <PdvOperatorsManager
             storeId={store.id}
-            operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
+            operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name, role: pdvOperator.role } : null}
           />
         </div>
       )}
@@ -1932,7 +1960,7 @@ const PdvPageTeste = () => {
         <div className="flex-1 overflow-y-auto">
           <PdvAuditReport
             storeId={store.id}
-            operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
+            operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name, role: pdvOperator.role } : null}
           />
         </div>
       )}

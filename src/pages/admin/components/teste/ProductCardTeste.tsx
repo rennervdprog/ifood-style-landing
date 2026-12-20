@@ -105,6 +105,9 @@ const WeightToggleField = ({
       delete next.weight_unit;
     } else {
       next.weight_unit = "kg";
+      // Produto por peso nasce com controle definido (ligado); desligar
+      // depois é escolha visível no switch de estoque, com aviso.
+      if (next.track_stock === undefined) next.track_stock = true;
     }
     onChange(next);
   };
@@ -455,7 +458,14 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
                 ...(p.metadata || {}),
                 unit,
                 ...(unit === "kg"
-                  ? { sold_by_weight: true, weight_unit: "kg", price_per_kg: Number(p.price || 0) }
+                  ? {
+                      sold_by_weight: true,
+                      weight_unit: "kg",
+                      price_per_kg: Number(p.price || 0),
+                      // Por peso nasce com controle definido; o switch
+                      // abaixo mostra e permite desligar com aviso.
+                      track_stock: true,
+                    }
                   : { sold_by_weight: false }),
               },
             }));
@@ -471,7 +481,7 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
           <option value="pacote">pacote</option>
         </select>
         {String((form.metadata as any)?.unit || "un") === "kg" && (
-          <p className="text-xs text-muted-foreground">Preço acima é o preço do quilo; no caixa o peso entra na venda.</p>
+          <p className="text-xs text-muted-foreground">Preço acima é o preço do quilo; no caixa o peso entra na venda. O controle de estoque nasce ligado em kg — confira a quantidade inicial abaixo.</p>
         )}
       </div>
       {/* Controle de estoque - simples */}
@@ -494,6 +504,13 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
             <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${!!(form.metadata as any)?.track_stock ? "translate-x-6" : "translate-x-1"}`} />
           </button>
         </div>
+        {!!(form.metadata as any)?.sold_by_weight &&
+          !(form.metadata as any)?.track_stock && (
+            <p role="alert" className="rounded-lg border border-border bg-background px-3 py-2 text-xs font-bold leading-relaxed text-foreground">
+              Produto por peso sem controle de estoque: a venda não baixa
+              kg nenhum e o sistema não avisa quando acabar.
+            </p>
+          )}
         {true && (
           <div className="space-y-2 pt-1">
             {(form.metadata as any)?.current_stock !== undefined ? (
@@ -501,7 +518,10 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
               <div className="bg-background rounded-lg p-3 border">
                 <p className="text-xs text-muted-foreground">Estoque atual</p>
                 <p className="text-2xl font-bold">
-                  {(form.metadata as any).current_stock} <span className="text-sm font-normal">unidades</span>
+                  {(form.metadata as any).current_stock}{" "}
+                  <span className="text-sm font-normal">
+                    {(form.metadata as any)?.sold_by_weight ? "kg" : "unidades"}
+                  </span>
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Para ajustar, use a aba <strong>Estoque</strong>
@@ -510,7 +530,11 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
             ) : (
               /* Modo criação: permite definir estoque inicial */
               <div>
-                <label className="text-xs font-medium">Quantas tem agora?</label>
+                <label className="text-xs font-medium">
+                  {(form.metadata as any)?.sold_by_weight
+                    ? "Quantos kg tem agora?"
+                    : "Quantas tem agora?"}
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -519,13 +543,17 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
                     ...p,
                     metadata: { ...(p.metadata || {}), initial_stock: e.target.value }
                   }))}
-                  placeholder="Ex: 50"
+                  placeholder={(form.metadata as any)?.sold_by_weight ? "Ex: 12,5" : "Ex: 50"}
                   className="w-full bg-background px-3 py-2.5 rounded-lg text-base border border-border focus:border-primary focus:outline-none"
                 />
               </div>
             )}
             <div>
-              <label className="text-xs font-medium">Avisar quando chegar em</label>
+              <label className="text-xs font-medium">
+                {(form.metadata as any)?.sold_by_weight
+                  ? "Avisar quando chegar em (kg)"
+                  : "Avisar quando chegar em"}
+              </label>
               <input
                 type="number"
                 min="0"
@@ -534,7 +562,7 @@ export const ProductFormInlineTeste = ({ initial, onSave, onCancel, storeCategor
                   ...p,
                   metadata: { ...(p.metadata || {}), min_stock: e.target.value }
                 }))}
-                placeholder="Ex: 10"
+                placeholder={(form.metadata as any)?.sold_by_weight ? "Ex: 2" : "Ex: 10"}
                 className="w-full bg-background px-3 py-2.5 rounded-lg text-base border border-border focus:border-primary focus:outline-none"
               />
               <p className="text-xs text-muted-foreground mt-1">

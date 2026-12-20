@@ -133,8 +133,8 @@ export default function PdvHomePage() {
     // Mock do PDV: formas de pagamento
     const notes: Record<string, string> = {
       dinheiro: "<strong>Dinheiro no caixa:</strong> o troco é calculado sozinho e o valor entra no fechamento do dia, no nome de quem operou.",
-      cartao: "<strong>Cartão na sua maquininha:</strong> você recebe direto nela, do jeito que já recebe hoje. O PDV registra e fecha a conta.",
-      pix: "<strong>Pix no seu Pix:</strong> o dinheiro cai direto na sua conta. O PDV só registra a venda — sem taxa por venda, sem intermediário.",
+      cartao: "<strong>Cartão manual, na sua maquininha:</strong> você recebe direto nela, do jeito que já recebe hoje, e confere a aprovação nela. O PDV só registra a venda e fecha a conta — sem conciliação automática.",
+      pix: "<strong>Pix manual, no seu Pix:</strong> o dinheiro cai direto na sua conta e você confere no banco. O PDV só registra a venda — sem gerar QR Code, sem taxa por venda e sem conciliação automática.",
     };
     const payNote = root.querySelector<HTMLElement>("#payNote");
     const mock = root.querySelector<HTMLElement>(".mock");
@@ -770,7 +770,7 @@ export default function PdvHomePage() {
               <article className="cost">
                 <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg></span>
                 <h3>Sem taxa por venda</h3>
-                <p>Você recebe na sua maquininha ou no seu Pix, direto. O PDV registra a forma de pagamento e fecha o caixa — não fica com um centavo da venda.</p>
+                <p>Você recebe na sua maquininha ou no seu Pix, direto. O PDV registra a forma de pagamento e fecha o caixa — não fica com um centavo da venda. Pix e cartão são manuais, sem conciliação automática, e o cupom é não fiscal: não emitimos nota fiscal nem NFC-e.</p>
                 <p className="example">Vendeu R$ 100, <span className="green">fica R$ 100</span> na sua conta.</p>
               </article>
               <article className="cost">
@@ -930,6 +930,10 @@ export default function PdvHomePage() {
               <details>
                 <summary>O que é ficha técnica? Preciso montar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
                 <p className="answer">É a receita do produto: marmita leva tanto de arroz, tanto de frango, uma embalagem. Montando uma vez, <strong>cada venda baixa os ingredientes do estoque sozinha</strong>. É opcional — sem ficha, o PDV controla o produto pronto do mesmo jeito.</p>
+              </details>
+              <details>
+                <summary>O Pix e o cartão são automáticos? E a nota fiscal?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+                <p className="answer">Não — e é melhor saber antes de assinar. <strong>Pix manual e cartão manual:</strong> o cliente paga no seu Pix ou na sua maquininha, você confere o recebimento lá e o PDV só registra a venda, <strong>sem conciliação automática</strong> e sem gerar QR Code de Pix. O cupom é <strong>não fiscal</strong>: o ItaSuper <strong>não emite nota fiscal nem NFC-e</strong>. Se a sua loja precisa emitir nota, isso continua por fora do ItaSuper.</p>
               </details>
               <details>
                 <summary>Tem fidelidade ou multa pra cancelar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>

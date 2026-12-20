@@ -74,6 +74,10 @@ export const PdvPaymentScreenTeste = ({
 }: PdvPaymentScreenProps) => {
   const isCash = paymentMethod === "dinheiro" && !splitMode;
   const isPixManual = paymentMethod === "maquininha_pix" && !splitMode;
+  const isCartaoManual =
+    (paymentMethod === "maquininha_credito" ||
+      paymentMethod === "maquininha_debito") &&
+    !splitMode;
 
   return (
     <div className="flex h-full flex-col bg-card">
@@ -142,9 +146,24 @@ export const PdvPaymentScreenTeste = ({
           <p className="mt-4 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
             <strong className="text-foreground">Pix manual:</strong> o cliente paga
             no Pix da loja e você confere o recebimento no app do banco antes de
-            concluir. O PDV não gera QR Code nem chave Pix.
+            concluir. O PDV não gera QR Code nem chave Pix, e não faz
+            conciliação automática.
           </p>
         )}
+
+        {isCartaoManual && (
+          <p className="mt-4 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+            <strong className="text-foreground">Cartão manual:</strong> passe
+            o cartão na maquininha da loja e confira a aprovação nela antes
+            de concluir. O PDV só registra a venda — sem integração com a
+            maquininha e sem conciliação automática.
+          </p>
+        )}
+
+        <p className="mt-3 text-center text-xs text-muted-foreground">
+          O cupom desta venda é não fiscal — o ItaSuper não emite nota
+          fiscal nem NFC-e.
+        </p>
 
         {/* ===== Dinheiro: quanto entregou + atalhos + troco ===== */}
         {isCash && (

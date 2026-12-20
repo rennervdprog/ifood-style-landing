@@ -19,6 +19,13 @@ import {
   mergeSaleMovements,
 } from "@/lib/pdvReconciliacao";
 import { formatKg } from "@/lib/pdvPesoEstoque";
+import {
+  PDV_FRESH_QUERY_OPTIONS,
+  invalidatePdvFreshData,
+  pdvFreshGate,
+  pdvFreshGateAll,
+} from "@/lib/pdvFreshData";
+import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 
 const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }> = {
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500" },
@@ -112,7 +119,7 @@ export const PdvHistorico = ({
   const [cancelTarget, setCancelTarget] = useState<{ id: string; total: number } | null>(null);
   const [returnOrderId, setReturnOrderId] = useState<string | null>(null);
 
-  const { data: movements = [], isLoading } = useQuery({
+  const movementsQuery = useQuery({
     queryKey: ["pdv-historico", storeId, sessionId, limit],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
@@ -123,15 +130,17 @@ export const PdvHistorico = ({
       return (data || []) as any[];
     },
     enabled: !!(storeId || sessionId),
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: HISTORICO_REFETCH_MS,
   });
+  const movements = movementsQuery.data ?? [];
 
   const orderIds = useMemo(
     () => movements.filter((m: any) => m.order_id).map((m: any) => m.order_id),
     [movements]
   );
 
-  const { data: ordersMap = {} } = useQuery<Record<string, any>>({
+  const ordersMapQuery = useQuery<Record<string, any>>({
     queryKey: ["pdv-historico-orders", orderIds.slice().sort().join(",")],
     queryFn: async () => {
       if (!orderIds.length) return {};
@@ -143,7 +152,13 @@ export const PdvHistorico = ({
       return map;
     },
     enabled: orderIds.length > 0,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const ordersMap = ordersMapQuery.data ?? {};
+  // Item 1: KPI e lista só pintam com dado desta abertura (cache de
+  // antes da venda/cancelamento vira skeleton, não número velho).
+  const fresh = pdvFreshGateAll([movementsQuery, ordersMapQuery]);
+  const isLoading = fresh.showSkeleton;
 
   const kpis = useMemo(() => {
     // Exclui vendas canceladas (continuam com type='sale' no movimento).
@@ -253,6 +268,7 @@ export const PdvHistorico = ({
           {/* D7: os KPIs acima são calculados sobre a lista truncada em
               `limit` — quando a lista enche, avisar que pode haver mais
               movimentos fora da conta. */}
+          <PdvUpdatingBadge show={fresh.showUpdating} />
           {!isLoading && movements.length === limit && (
             <p className="flex items-center gap-1.5 text-xs text-foreground bg-card border border-border/50 rounded-lg px-2.5 py-1.5">
               <Info className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -365,6 +381,7 @@ export const PdvHistorico = ({
           queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });
           queryClient.invalidateQueries({ queryKey: ["pdv-historico-orders"] });
           queryClient.invalidateQueries({ queryKey: ["pdv-movements"] });
+          invalidatePdvFreshData(queryClient);
         }}
       />
       <ApparelReturnDialog
@@ -375,6 +392,7 @@ export const PdvHistorico = ({
           queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });
           queryClient.invalidateQueries({ queryKey: ["pdv-historico-orders"] });
           queryClient.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
+          invalidatePdvFreshData(queryClient);
         }}
       />
     </div>
@@ -582,9 +600,10 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
   const queryClient = useQueryClient();
   const [cancelTarget, setCancelTarget] = useState<{ id: string; total: number } | null>(null);
 
-  const { data: movements = [], isLoading: movL } = usePdvSessionMovements(session.id);
+  const movementsQuery = usePdvSessionMovements(session.id);
+  const movements = movementsQuery.data ?? [];
 
-  const { data: orders = [], isLoading: ordL } = useQuery({
+  const ordersQuery = useQuery({
     queryKey: ["pdv-session-orders", session.id],
     queryFn: async () => {
        const { data } = await (supabase as any).from("orders")
@@ -593,7 +612,9 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
         .order("created_at", { ascending: false });
       return (data || []) as any[];
     },
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const orders = ordersQuery.data ?? [];
 
   // Conferência de caixa — mesma lógica do relatório do turno (usePdvTurnoResumo).
   // Vendas canceladas: excluídas dos totais (continuam com type='sale' no movimento).
@@ -602,10 +623,9 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
     [orders]
   );
 
-  if (movL || ordL) return <div className="flex items-center justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-primary" /></div>;
+  if (pdvFreshGateAll([movementsQuery, ordersQuery]).showSkeleton) return <div className="flex items-center justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-primary" /></div>;
   const {
     opening,
-    closing,
     totalVendido,
     salesCount,
     totalSangrias,
@@ -659,11 +679,11 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
           <p className="text-xs text-muted-foreground uppercase font-bold">Saldo esperado</p>
           <p className="text-lg font-black text-primary">{formatBRL(saldoEsperado)}</p>
         </div>
-        {closing > 0 && (
-          <div className={`rounded-xl p-3 border ${isOk ? "bg-emerald-500/8 border-emerald-500/15" : "bg-card border-border"}`}>
+        {diff !== null && (
+          <div className={`rounded-xl p-3 border ${isOk ? "bg-emerald-500/8 border-emerald-500/15" : "bg-red-500/8 border-red-500/15"}`}>
             <p className="text-xs text-muted-foreground uppercase font-bold">Conferência</p>
-            <p className={`text-lg font-black ${isOk ? "text-emerald-500" : "text-foreground"}`}>
-              {isOk ? (<span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-5 w-5" />OK</span>) : diff > 0 ? `Sobra ${formatBRL(diff)}` : `Falta ${formatBRL(Math.abs(diff))}`}
+            <p className={`text-lg font-black ${isOk ? "text-emerald-500" : "text-red-500"}`}>
+              {isOk ? (<span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-5 w-5" />Conferido {formatBRL(0)}</span>) : diff > 0 ? `Divergência — sobra +${formatBRL(diff)}` : `Divergência — falta −${formatBRL(Math.abs(diff))}`}
             </p>
           </div>
         )}
@@ -767,6 +787,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
           queryClient.invalidateQueries({ queryKey: ["pdv-session-mov", session.id] });
           queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });
           queryClient.invalidateQueries({ queryKey: ["pdv-movements"] });
+          invalidatePdvFreshData(queryClient);
         }}
       />
     </div>
@@ -787,7 +808,7 @@ export const PdvSessionsList = ({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const operatorNames = useOperatorNames(storeId);
 
-  const { data: sessions = [], isLoading } = useQuery({
+  const sessionsQuery = useQuery({
     queryKey: ["pdv-sessions-list", storeId, limit],
     queryFn: async () => {
       const { data } = await supabase.from("pdv_sessions" as any).select("*")
@@ -795,9 +816,13 @@ export const PdvSessionsList = ({
       return (data || []) as any[];
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const sessions = sessionsQuery.data ?? [];
 
-  if (isLoading) return <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>;
+  // Item 1: turno aberto/fechado só com dado confirmado desta abertura.
+  const sessionsFresh = pdvFreshGate(sessionsQuery);
+  if (sessionsFresh.showSkeleton) return <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>;
   if (sessions.length === 0) return (
     <div className="text-center py-10 text-muted-foreground">
       <Receipt className="h-10 w-10 mx-auto mb-2 opacity-30" />
@@ -807,6 +832,7 @@ export const PdvSessionsList = ({
 
   return (
     <div className="space-y-2">
+      <PdvUpdatingBadge show={sessionsFresh.showUpdating} />
       {sessions.map((s: any) => {
         const isOpen = s.status === "open";
         const isExpanded = expandedId === s.id;

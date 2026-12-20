@@ -7,6 +7,8 @@ import { formatBRL } from "@/lib/utils";
 import { paymentMethodLabel } from "@/lib/orderLabels";
 import { startOfMonth, endOfMonth } from "date-fns";
 import QueryErrorState from "@/components/QueryErrorState";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGate } from "@/lib/pdvFreshData";
+import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 import { plural } from "@/lib/plural";
 import { byPaymentFromOrders } from "@/lib/pdvReconciliacao";
 
@@ -16,7 +18,7 @@ import { byPaymentFromOrders } from "@/lib/pdvReconciliacao";
  * ao contrário do RecebidoNoMesCard do dashboard, que conta só delivery.
  */
 export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
-  const { data, isLoading, isSuccess, refetch } = useQuery({
+  const query = useQuery({
     queryKey: ["pdv-financeiro-recebido-mes", storeId],
     queryFn: async () => {
       const start = startOfMonth(new Date()).toISOString();
@@ -40,8 +42,13 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
       const top = Object.entries(byPayment).sort((a, b) => b[1] - a[1]);
       return { total, count: orders.length, top };
     },
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: 30_000,
   });
+  const { data, isSuccess, refetch } = query;
+  // Item 1: skeleton até o dado desta abertura; refetch posterior avisa.
+  const fresh = pdvFreshGate(query);
+  const isLoading = fresh.showSkeleton;
 
   return (
     <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
@@ -50,7 +57,11 @@ export default function PdvRecebidoMesCard({ storeId }: { storeId: string }) {
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Recebido no mês (bruto)
           </div>
-          <ShoppingBag className="h-4 w-4 text-primary" />
+          <span className="flex items-center gap-2">
+            <PdvUpdatingBadge show={fresh.showUpdating} />
+
+            <ShoppingBag className="h-4 w-4 text-primary" />
+          </span>
         </div>
         {isLoading ? (
           <div className="space-y-2">

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { startOfMonth, endOfMonth } from "date-fns";
+import { PDV_FRESH_QUERY_OPTIONS } from "@/lib/pdvFreshData";
 
 /**
  * Saldo do mês do balcão — fonte única do Financeiro do PDV.
@@ -51,6 +52,9 @@ export function usePdvSaldoMes(storeId: string) {
       return { vendas, sangrias, suprimentos, entradas: vendas, saidas: 0, saldo: vendas };
     },
     enabled: !!storeId,
+    // Item 1 (19/12): abrir o Financeiro sempre busca de novo e a tela
+    // só pinta depois deste fetch (pdvFreshGate) — nada de saldo velho.
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: 30_000,
   });
 }

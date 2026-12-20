@@ -12,6 +12,8 @@ import {
   calcPdvTurnoResumo,
   formatPdvDateTime,
 } from "./usePdvTurnoResumo";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
+import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 
 const PAYMENT_LABELS: Record<string, string> = {
   dinheiro: "Dinheiro",
@@ -33,10 +35,11 @@ export default function PdvTurnoConferenciaCard({
   operatorName?: string | null;
 }) {
   const queryClient = useQueryClient();
-  const { data: session, isLoading: sessL, isError: sessE, refetch: refetchSess } =
-    usePdvSession(sessionId);
-  const { data: movements = [], isLoading: movL, isError: movE, refetch: refetchMov } =
-    usePdvSessionMovements(sessionId);
+  const sessionQuery = usePdvSession(sessionId);
+  const movementsQuery = usePdvSessionMovements(sessionId);
+  const { data: session, isError: sessE, refetch: refetchSess } = sessionQuery;
+  const { isError: movE, refetch: refetchMov } = movementsQuery;
+  const movements = movementsQuery.data ?? [];
 
   // Ids de pedidos cancelados da sessão — vendas canceladas continuam com
   // type='sale' no movimento e precisam ser excluídas dos totais.
@@ -44,7 +47,7 @@ export default function PdvTurnoConferenciaCard({
     () => movements.filter((m: any) => m.order_id).map((m: any) => m.order_id),
     [movements]
   );
-  const { data: canceledOrderIds } = useQuery({
+  const canceledQuery = useQuery({
     queryKey: ["pdv-conferencia-canceled", sessionId, orderIds.slice().sort().join(",")],
     queryFn: async () => {
       if (!orderIds.length) return new Set<string>();
@@ -56,9 +59,14 @@ export default function PdvTurnoConferenciaCard({
       return new Set<string>((data || []).map((o: any) => o.id));
     },
     enabled: !!sessionId && orderIds.length > 0,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const canceledOrderIds = canceledQuery.data;
 
-  const isLoading = sessL || movL;
+  // Item 1: conferência só pinta com sessão/movimentos desta abertura —
+  // cache de antes da venda/fechamento vira skeleton, não número velho.
+  const fresh = pdvFreshGateAll([sessionQuery, movementsQuery, canceledQuery]);
+  const isLoading = fresh.showSkeleton;
   const isError = sessE || movE;
   const refetch = () => {
     refetchSess();
@@ -76,7 +84,10 @@ export default function PdvTurnoConferenciaCard({
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Relatório do turno
           </div>
-          <Scale className="h-4 w-4 text-primary" />
+          <span className="flex items-center gap-2">
+            <PdvUpdatingBadge show={fresh.showUpdating} />
+            <Scale className="h-4 w-4 text-primary" />
+          </span>
         </div>
 
         {isLoading ? (
@@ -118,16 +129,14 @@ export default function PdvTurnoConferenciaCard({
                   className={`text-3xl font-black tabular-nums ${
                     resumo.isOk
                       ? "text-emerald-600 dark:text-emerald-400"
-                      : resumo.diff > 0
-                        ? "text-foreground"
-                        : "text-red-500"
+                      : "text-red-500"
                   }`}
                 >
                   {resumo.isOk
-                    ? (<span className="inline-flex items-center gap-2"><CheckCircle2 className="h-7 w-7" />Conferido</span>)
+                    ? (<span className="inline-flex items-center gap-2"><CheckCircle2 className="h-7 w-7" />Conferido {formatBRL(0)}</span>)
                     : resumo.diff > 0
-                      ? `Sobra ${formatBRL(resumo.diff)}`
-                      : `Falta ${formatBRL(Math.abs(resumo.diff))}`}
+                      ? `Divergência — sobra +${formatBRL(resumo.diff)}`
+                      : `Divergência — falta −${formatBRL(Math.abs(resumo.diff))}`}
                 </span>
               ) : (
                 <span className="text-3xl font-black tabular-nums text-primary">

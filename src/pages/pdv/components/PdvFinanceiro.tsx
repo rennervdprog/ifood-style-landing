@@ -8,6 +8,8 @@ import PdvFluxoCaixaCard from "@/pages/pdv/components/PdvFluxoCaixaCard";
 import PdvTicketMedioPdvCard from "@/pages/pdv/components/PdvTicketMedioPdvCard";
 import PdvExtratoCaixaCard from "@/pages/pdv/components/PdvExtratoCaixaCard";
 import PdvGavetaCard from "@/pages/pdv/components/PdvGavetaCard";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGate } from "@/lib/pdvFreshData";
+import { PdvFreshSkeleton, PdvPendingSyncNotice } from "@/components/pdv/PdvFreshState";
 
 interface Props {
   storeId: string;
@@ -32,7 +34,7 @@ interface Props {
 export default function PdvFinanceiro({ storeId, storeName, onPayClick }: Props) {
   // O extrato da plataforma lê financial_transactions (cobrança). Se a loja
   // não tem nenhuma transação, a seção ficaria toda zerada — melhor ocultar.
-  const { data: platformTxCount } = useQuery({
+  const platformTxQuery = useQuery({
     queryKey: ["pdv-financeiro-platform-tx-exists", storeId],
     queryFn: async () => {
       const { count, error } = await supabase
@@ -43,10 +45,16 @@ export default function PdvFinanceiro({ storeId, storeName, onPayClick }: Props)
       return count ?? 0;
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const platformTxCount = platformTxQuery.data;
+  // Item 1: o extrato da plataforma só entra/sai com a contagem desta
+  // abertura — cache velho não esconde nem mostra a seção errada.
+  const platformTxFresh = pdvFreshGate(platformTxQuery);
 
   return (
     <div className="p-3 sm:p-4 space-y-3 max-w-3xl mx-auto w-full">
+      <PdvPendingSyncNotice storeId={storeId} />
       {/* Gaveta do turno × saldo do mês × troco inicial, separados (item 4). */}
       <PdvGavetaCard storeId={storeId} />
       <div className="grid gap-3 sm:grid-cols-2">
@@ -57,8 +65,12 @@ export default function PdvFinanceiro({ storeId, storeName, onPayClick }: Props)
       </div>
       <PdvExtratoCaixaCard storeId={storeId} />
       <PlanSummaryCard storeId={storeId} />
-      {(platformTxCount ?? 0) > 0 && (
-        <FinancialStatement storeId={storeId} storeName={storeName} />
+      {platformTxFresh.showSkeleton ? (
+        <PdvFreshSkeleton lines={2} />
+      ) : (
+        (platformTxCount ?? 0) > 0 && (
+          <FinancialStatement storeId={storeId} storeName={storeName} />
+        )
       )}
     </div>
   );

@@ -87,7 +87,7 @@ const faqs = [
   { q: "Preciso de computador para gerenciar?", a: "Não! Tudo funciona perfeitamente pelo celular. O painel é 100% responsivo e otimizado para mobile." },
   { q: "Quanto custa o PDV?", a: "Somente PDV é R$ 120/mês fixos, sem taxa por venda. Você testa grátis por 7 dias, sem cadastrar cartão; só continua se assinar." },
   { q: "E o delivery?", a: "O plano Essencial (delivery) está em breve: R$ 89,90/mês + R$ 0,99 por entrega, grátis enquanto o GMV de 60 dias estiver abaixo de R$ 5.000. Virar pago exige 30 dias de aviso e o aceite da loja. Por enquanto, o cadastro novo é do PDV." },
-  { q: "Como o cliente paga no balcão?", a: "Na sua maquininha ou no Pix da sua loja. O dinheiro cai direto pra você; o PDV só registra a forma de pagamento pra fechar o caixa. O cupom impresso é não fiscal — não emitimos nota fiscal." },
+  { q: "Como o cliente paga no balcão?", a: "Na sua maquininha ou no Pix da sua loja. É Pix manual e cartão manual: o dinheiro cai direto pra você, você confere o recebimento no banco ou na maquininha e o PDV só registra a forma de pagamento pra fechar o caixa — sem conciliação automática. O cupom impresso é não fiscal — não emitimos nota fiscal nem NFC-e." },
 ];
 
 const PartnerOnboarding = () => {

@@ -11,6 +11,7 @@ import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./
 import { splitCartItemId } from "../splitCartItemId";
 import type { PendingReceiptJob } from "./pendingReceipt";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { invalidatePdvFreshData } from "@/lib/pdvFreshData";
 import { formatKg, stockAvailableKg, stockQtyNeeded } from "@/lib/pdvPesoEstoque";
 import {
   formatDiscountLimitPct,
@@ -464,27 +465,13 @@ export function usePdvCheckout() {
           return;
         }
 
-        queryClient.invalidateQueries({
-          queryKey: ["pdv-movements", session.id],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["pdv-stock"],
-        });
-        // Item 6: Produtos/Estoque leem ["product-stock"] e
-        // ["store-products"] — sem invalidar essas chaves, o estoque
-        // abria desatualizado depois da venda (cache de 60s).
-        queryClient.invalidateQueries({ queryKey: ["product-stock", store.id] });
-        queryClient.invalidateQueries({ queryKey: ["store-products", store.id] });
-        queryClient.invalidateQueries({ queryKey: ["pdv-products", store.id] });
-        // Item 6: "Mais vendidos" e o Financeiro (gaveta/saldo do mês)
-        // recarregam após a venda — sem cache velho escondendo produto
-        // vendido pela primeira vez.
-        queryClient.invalidateQueries({ queryKey: ["pdv-favorites", store.id] });
-        queryClient.invalidateQueries({ queryKey: ["pdv-financeiro-gaveta", store.id] });
-        queryClient.invalidateQueries({ queryKey: ["pdv-financeiro-fluxo-mes", store.id] });
-        queryClient.invalidateQueries({ queryKey: ["pdv-financeiro-recebido-mes", store.id] });
-        queryClient.invalidateQueries({ queryKey: ["pdv-relatorio-orders", store.id] });
-        queryClient.invalidateQueries({ queryKey: ["pdv-relatorio-movements", store.id] });
+        // Item 1 (19/12): invalida de uma vez TUDO que Relatórios,
+        // Financeiro e Estoque leem (antes era um subconjunto — valor
+        // médio, extrato, lucro, operadores, insumos e estoque baixo
+        // ficavam com o dado de antes da venda). A pintura dessas telas
+        // ainda espera o dado fresco (pdvFreshGate), então mesmo a
+        // chave esquecida não mostraria valor velho sem aviso.
+        invalidatePdvFreshData(queryClient);
         onSuccess({ orderId, stockDecremented: rpcSucceeded, offlineQueued });
         // SEM toast de sucesso aqui: a tela "Venda concluída!" já é a
         // confirmação visual da venda. O toast antigo ("✅ Venda

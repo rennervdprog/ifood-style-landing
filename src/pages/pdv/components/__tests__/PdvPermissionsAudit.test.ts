@@ -52,7 +52,7 @@ describe("matriz de permissão do operador comum", () => {
     expect(pdvProfileOf(undefined)).toBe("sem_operador");
   });
 
-  it("liberação por PIN expira, é por área e cai ao trocar de operador", () => {
+  it("sessão de gerente expira, cobre o backoffice inteiro e cai ao trocar de operador", () => {
     const grant = {
       area: "financeiro" as PdvArea,
       operatorId: "op-1",
@@ -62,7 +62,13 @@ describe("matriz de permissão do operador comum", () => {
     };
     expect(isGrantValid(grant, "financeiro", "op-1", 999_999)).toBe(true);
     expect(isGrantValid(grant, "financeiro", "op-1", 1_000_001)).toBe(false);
-    expect(isGrantValid(grant, "relatorios", "op-1", 999_999)).toBe(false);
+    // Item 6: autorizar uma área libera navegar nas outras dentro da
+    // janela (antes cada área pedia o PIN de novo segundos depois).
+    expect(isGrantValid(grant, "relatorios", "op-1", 999_999)).toBe(true);
+    expect(isGrantValid(grant, "operadores", "op-1", 999_999)).toBe(true);
+    expect(isGrantValid(grant, "auditoria", "op-1", 999_999)).toBe(true);
+    // Área de venda não usa liberação de gerente.
+    expect(isGrantValid(grant, "venda", "op-1", 999_999)).toBe(false);
     expect(isGrantValid(grant, "financeiro", "op-2", 999_999)).toBe(false);
     expect(isGrantValid(grant, "financeiro", null, 999_999)).toBe(false);
     expect(isGrantValid(null, "financeiro", "op-1", 0)).toBe(false);

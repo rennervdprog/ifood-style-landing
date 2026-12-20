@@ -13,8 +13,10 @@ export interface PdvMethod {
 /** Formas de pagamento aceitas no PDV (ordem importa: F4 cicla nesta ordem). */
 export const PDV_METHODS: PdvMethod[] = [
   { id: "dinheiro",           label: "Dinheiro", icon: Banknote,   color: "emerald", needsChange: true  },
-  { id: "maquininha_credito", label: "Crédito",  icon: CreditCard, color: "blue",    needsChange: false },
-  { id: "maquininha_debito",  label: "Débito",   icon: CreditCard, color: "indigo",  needsChange: false },
+  // Cartão também é manual: passa na maquininha da loja e o operador
+  // confere lá — sem integração nem conciliação automática no PDV.
+  { id: "maquininha_credito", label: "Crédito manual", icon: CreditCard, color: "blue",    needsChange: false },
+  { id: "maquininha_debito",  label: "Débito manual",  icon: CreditCard, color: "indigo",  needsChange: false },
   // Item 6: o PDV nao gera QR nem chave Pix — quem recebe e o Pix da
   // loja, conferido pelo operador. O id gravado segue maquininha_pix
   // (lista fechada do servidor); o rotulo diz o que a venda e: manual.
