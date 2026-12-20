@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { pdvErrorMessage } from "@/lib/pdvError";
 import { Camera, Upload, Save, Store, Phone, Tag, MapPin, Link, Copy, Wallet, Search, Loader2, Bell, CreditCard, QrCode, Banknote, CheckCircle2, XCircle, Truck, Bike, MessageSquare, Eye, EyeOff, ExternalLink, Star } from "lucide-react";
 import { requestPushPermissionAndRegister } from "@/lib/firebase";
 import { isGoNative, registerGoNativePlayer } from "@/lib/gonative";
@@ -38,6 +39,7 @@ const CATEGORY_OPTIONS = [
   { value: "docerias", label: "Docerias" },
   { value: "restaurante", label: "Restaurante" },
   { value: "esfihas", label: "Esfihas" },
+  { value: "roupas", label: "Boutique/Roupas" },
 ];
 
 type PizzaPriceMode = "maior" | "media" | "soma";
@@ -532,7 +534,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
 
     if (storeError) {
       console.error("[DEBUG] Erro ao salvar dados da loja no Supabase:", storeError);
-      toast.error(`Erro ao salvar: ${storeError.message || "Verifique os dados"}`);
+      toast.error(pdvErrorMessage(storeError, "Erro ao salvar. Verifique os dados."));
       setSaving(false);
       return;
     }

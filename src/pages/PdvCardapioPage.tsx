@@ -10,6 +10,7 @@ import MenuBuilder from "@/pages/admin/sections/MenuBuilderReorg";
 import { PdvQuickGridEditor } from "@/pages/pdv/components/PdvQuickGridEditor";
 import { usePdvOperator } from "@/hooks/usePdvOperator";
 import { PdvManagerGate } from "@/pages/pdv/components/PdvManagerGate";
+import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
 
 // Sub-tabs pesadas — lazy para não pesar no primeiro paint do PDV.
 const AddonManager = lazy(() => import("@/components/AddonManager"));
@@ -61,7 +62,7 @@ const PdvCardapioPage = () => {
         try {
           if (adminStoreId) {
             const { data } = await supabase
-              .from("stores").select("id, name, category, categories, store_type")
+              .from("stores").select("id, name, category, categories, store_type, settings")
               .eq("id", adminStoreId).maybeSingle();
             if (data) return data;
           }
@@ -71,7 +72,7 @@ const PdvCardapioPage = () => {
       // 2) Loja do próprio usuário logado — fonte da verdade pra lojistas
       const { data: owned } = await supabase
         .from("stores")
-        .select("id, name, category, categories, store_type")
+        .select("id, name, category, categories, store_type, settings")
         .eq("owner_id", user.id)
         .maybeSingle();
       if (owned) return owned;
@@ -94,14 +95,14 @@ const PdvCardapioPage = () => {
   const { operator: pdvOperator } = usePdvOperator(store?.id);
   const isPdvOnlyStore = pdvAccess.source === "pdv_only";
 
-  const cats = useMemo(() => {
-    if (!store) return [] as string[];
-    return [store.category, ...(((store as any).categories || []) as string[])].filter(Boolean);
-  }, [store]);
-  const showPizzaPastel = cats.includes("pizzas") || cats.includes("pasteis");
-  const isApparel = (store as any)?.store_type === "apparel";
-  const isSnackBar = (store as any)?.store_type === "snack_bar" || cats.includes("lanches");
-  const isRestaurant = (store as any)?.store_type === "restaurant" || cats.includes("restaurante");
+  // Fonte única de segmento (pdvSegment): store_type manda, categoria
+  // só decide no legado food — mesma leitura da tela de venda.
+  const segment = useMemo(() => resolvePdvSegment(store as any), [store]);
+  const cats = segment.storeCats;
+  const showPizzaPastel = segment.isPizzeria || segment.isPastelaria;
+  const isApparel = segment.isApparel;
+  const isSnackBar = segment.isSnackBar;
+  const isRestaurant = segment.isRestaurant;
 
   const [sub, setSub] = useState<SubTab>("cardapio");
 
