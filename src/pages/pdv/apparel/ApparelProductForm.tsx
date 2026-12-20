@@ -6,6 +6,8 @@ import { formatBRL } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { compressImage } from "@/lib/compressImage";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { apparelColorDot, apparelDuplicateSkus, apparelSkuTaken } from "./apparelVariant";
+import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 
 interface Props {
   storeId: string;
@@ -49,6 +51,15 @@ export default function ApparelProductForm({ storeId }: Props) {
   const [manual, setManual] = useState<Variant[]>([]);
   const [imageUrl, setImageUrl] = useState("");
   const [uploading, setUploading] = useState(false);
+  // Item 7: grade do modelo recém-salvo, só para duplicar EXPLÍCITO.
+  const [lastSaved, setLastSaved] = useState<{
+    name: string; sizesRaw: string; colorsRaw: string; initialStock: number;
+  } | null>(null);
+  // Reteste 20/12: produto antigo sem grade convertido de forma
+  // EXPLÍCITA — a grade nasce no MESMO produto (histórico e id
+  // preservados), nunca um modelo novo duplicado nem vendável sem
+  // variante. Sem converter, ele fica guardado fora da venda.
+  const [converting, setConverting] = useState<{ id: string; name: string } | null>(null);
 
   const sizes = useMemo(
     () => sizesRaw.split(",").map((s) => s.trim()).filter(Boolean),
@@ -138,18 +149,84 @@ export default function ApparelProductForm({ storeId }: Props) {
     setManual(next);
   };
 
+  // Item 7 CRÍTICO de usabilidade: resetForm antigo limpava só
+  // nome/preço/manual/foto — tamanhos, cores e estoque inicial
+  // ficavam, a grade regenerava igual e o próximo modelo herdava a
+  // grade anterior (risco de duplicar estoque sem perceber).
+  // Agora limpa TUDO; repetir a grade é gesto explícito (botão
+  // "Usar a grade do modelo anterior", que não traz estoque).
   const resetForm = () => {
     setName("");
     setPrice("");
+    setSizesRaw("");
+    setColorsRaw("");
+    setInitialStock(0);
     setManual([]);
     setImageUrl("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const duplicateLastGrid = () => {
+    if (!lastSaved) return;
+    setSizesRaw(lastSaved.sizesRaw);
+    setColorsRaw(lastSaved.colorsRaw);
+    setInitialStock(0); // estoque nunca é herdado
+    setManual([]);
+    setLastSaved(null);
+    toast.info("Grade anterior carregada com estoque zerado — confira antes de salvar.");
   };
 
   async function save() {
     if (!name.trim() || !price) return toast.error("Preencha nome e preço.");
     if (!grid.length) return toast.error("Defina tamanhos e/ou cores.");
+    // Item 7: SKU único — repetido na grade ou já usado em outro
+    // modelo da loja recusa ANTES de gravar (o servidor também trava).
+    const dupSkus = apparelDuplicateSkus(grid.map((v) => v.sku));
+    if (dupSkus.length) {
+      return toast.error(`SKU repetido na grade: ${dupSkus.join(", ")}. Cada variante precisa de um SKU único.`);
+    }
+    const existingSkus = (products || []).flatMap((p: any) =>
+      (p.variants || []).map((v: any) => v.sku),
+    );
+    const taken = grid.map((v) => v.sku).find((sku) => apparelSkuTaken(sku, existingSkus));
+    if (taken) {
+      return toast.error(`SKU ${taken} já existe em outro modelo desta loja. Use um SKU único.`);
+    }
     setSaving(true);
     try {
+      if (converting) {
+        const { error } = await supabase.rpc("apparel_add_variants_to_product" as any, {
+          _store_id: storeId,
+          _product_id: converting.id,
+          _price: Number(price),
+          _variants: grid.map((v) => ({
+            size: v.size || null,
+            color: v.color || null,
+            stock_qty: v.stock ?? 0,
+            sku: v.sku ?? null,
+            barcode: v.barcode ?? null,
+          })),
+        });
+        if (error) {
+          if (isMissingRpcError(error)) {
+            toast.error(
+              "A conversão ainda aguarda a atualização do banco. O produto continua guardado fora da venda boutique, sem grade — nada foi alterado.",
+            );
+            return;
+          }
+          throw error;
+        }
+        toast.success(
+          `"${converting.name}" convertido com ${grid.length} variantes — agora vende na grade da boutique.`,
+        );
+        setConverting(null);
+        resetForm();
+        qc.invalidateQueries({ queryKey: ["apparel-products", storeId] });
+        qc.invalidateQueries({ queryKey: ["pdv-products", storeId] });
+        qc.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
+        refetchProducts();
+        return;
+      }
       const { error } = await supabase.rpc("apparel_create_product_with_variants" as any, {
         _store_id: storeId,
         _name: name.trim(),
@@ -165,7 +242,8 @@ export default function ApparelProductForm({ storeId }: Props) {
         })),
       });
       if (error) throw error;
-      toast.success(`Modelo "${name}" criado com ${grid.length} variantes.`);
+      toast.success(`Modelo "${name}" criado com ${grid.length} variantes. Formulário limpo para o próximo.`);
+      setLastSaved({ name: name.trim(), sizesRaw, colorsRaw, initialStock });
       resetForm();
       qc.invalidateQueries({ queryKey: ["apparel-products", storeId] });
       qc.invalidateQueries({ queryKey: ["pdv-products", storeId] });
@@ -177,21 +255,56 @@ export default function ApparelProductForm({ storeId }: Props) {
     }
   }
 
+  // Reteste 20/12: modelo vendável na boutique é quem TEM grade.
+  // Produto antigo com 0 variantes fica na seção de guardados,
+  // rotulado fora da venda — nunca misturado como modelo.
+  const modelsWithGrid = (products || []).filter((p: any) => (p.variants || []).length > 0);
+  const guardedWithoutGrid = (products || []).filter((p: any) => !(p.variants || []).length);
+
+  const startConversion = (p: any) => {
+    setConverting({ id: p.id, name: p.name });
+    setName(p.name || "");
+    setPrice(p.price != null ? String(p.price) : "");
+    setSizesRaw("");
+    setColorsRaw("");
+    setInitialStock(0);
+    setManual([]);
+    setLastSaved(null);
+    toast.info(
+      `Convertendo "${p.name}": defina tamanhos, cores e estoque da grade. Só entra na venda boutique depois de salvar a grade.`,
+    );
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-4">
+    <div className="space-y-6 min-w-0 max-w-full overflow-x-hidden">
+      <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-fuchsia-500/10 flex items-center justify-center">
-            <Shirt className="h-5 w-5 text-fuchsia-500" />
+          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+            <Shirt className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h3 className="text-sm font-bold">Novo modelo</h3>
-            <p className="text-xs text-muted-foreground">Cadastre o modelo e gere a grade de tamanhos × cores</p>
+            <h3 className="text-sm font-bold">
+              {converting ? `Converter "${converting.name}" com grade` : "Novo modelo"}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              {converting
+                ? "Produto antigo guardado fora da venda boutique. A grade nasce neste mesmo produto — histórico preservado, sem duplicar."
+                : "Cadastre o modelo e gere a grade de tamanhos × cores"}
+            </p>
+            {converting && (
+              <button
+                type="button"
+                onClick={() => { setConverting(null); resetForm(); }}
+                className="mt-1 text-xs font-bold text-primary underline underline-offset-2"
+              >
+                Cancelar conversão (continua guardado fora da venda)
+              </button>
+            )}
           </div>
         </div>
 
         {/* Foto + Nome + Preço */}
-        <div className="flex gap-3">
+        <div className="flex gap-3 min-w-0">
           <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleFileSelect} className="hidden" />
           <button
             type="button"
@@ -218,7 +331,7 @@ export default function ApparelProductForm({ storeId }: Props) {
               </div>
             )}
           </button>
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-xs font-bold">
               Nome do modelo *
               <input
@@ -245,6 +358,21 @@ export default function ApparelProductForm({ storeId }: Props) {
             </label>
           </div>
         </div>
+
+        {lastSaved && !sizesRaw && !colorsRaw && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
+            <p className="text-xs text-muted-foreground">
+              Modelo “{lastSaved.name}” salvo e formulário limpo.
+            </p>
+            <button
+              type="button"
+              onClick={duplicateLastGrid}
+              className="text-xs font-bold text-primary underline underline-offset-2"
+            >
+              Usar a grade do modelo anterior (estoque zerado)
+            </button>
+          </div>
+        )}
 
         {/* Tamanhos com presets */}
         <div>
@@ -296,13 +424,18 @@ export default function ApparelProductForm({ storeId }: Props) {
                     setColorsRaw(next.join(", "));
                     setManual([]);
                   }}
-                  className={`text-xs font-bold px-2 py-1 rounded-full border transition-colors ${
+                  className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full border transition-colors ${
                     active
-                      ? "bg-fuchsia-500/15 text-fuchsia-600 border-fuchsia-500/40"
-                      : "bg-muted/40 text-muted-foreground border-border hover:border-fuchsia-500/50"
+                      ? "bg-primary/10 text-primary border-primary/50"
+                      : "bg-muted/40 text-muted-foreground border-border hover:border-primary/50"
                   }`}
                 >
-                  {active ? <Check className="h-3 w-3 inline mr-0.5" /> : null}{c}
+                  <span
+                    aria-hidden
+                    className="inline-block h-3 w-3 shrink-0 rounded-full border border-border"
+                    style={{ backgroundColor: apparelColorDot(c) }}
+                  />
+                  {active ? <Check className="h-3 w-3 inline" /> : null}{c}
                 </button>
               );
             })}
@@ -331,9 +464,9 @@ export default function ApparelProductForm({ storeId }: Props) {
                 Estoque total: <b className="text-foreground">{totalStock}</b> peças
               </p>
             </div>
-            <div className="border border-border rounded-xl overflow-hidden">
-              <div className="overflow-x-auto max-h-64 overflow-y-auto">
-                <table className="w-full text-xs">
+            <div className="border border-border rounded-xl overflow-hidden max-w-full">
+              <div className="overflow-x-auto max-h-64 overflow-y-auto max-w-full">
+                <table className="w-full min-w-[340px] text-xs">
                   <thead className="sticky top-0 bg-muted/60 backdrop-blur">
                     <tr className="text-left text-muted-foreground">
                       <th className="py-2 px-2 font-bold">Tamanho</th>
@@ -347,7 +480,18 @@ export default function ApparelProductForm({ storeId }: Props) {
                     {grid.map((v, i) => (
                       <tr key={i} className="border-t border-border/40 hover:bg-muted/20">
                         <td className="py-1.5 px-2 font-bold whitespace-nowrap">{v.size || "—"}</td>
-                        <td className="py-1.5 px-2 whitespace-nowrap">{v.color || "—"}</td>
+                        <td className="py-1.5 px-2 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1">
+                            {v.color && (
+                              <span
+                                aria-hidden
+                                className="inline-block h-3 w-3 shrink-0 rounded-full border border-border"
+                                style={{ backgroundColor: apparelColorDot(v.color) }}
+                              />
+                            )}
+                            {v.color || "—"}
+                          </span>
+                        </td>
                         <td className="py-1.5 px-2">
                           <div className="flex items-center gap-1">
                             <button
@@ -373,8 +517,8 @@ export default function ApparelProductForm({ storeId }: Props) {
                           <input
                             value={v.sku || ""}
                             onChange={(e) => updateVariant(i, { sku: e.target.value })}
-                            placeholder="SKU opcional"
-                            className="w-28 px-2 py-1 rounded-md border border-border bg-muted/40 text-xs"
+                            placeholder="SKU único"
+                            className="w-full min-w-20 px-2 py-1 rounded-md border border-border bg-muted/40 text-xs"
                           />
                         </td>
                         <td className="py-1.5 px-2 text-right">
@@ -405,29 +549,31 @@ export default function ApparelProductForm({ storeId }: Props) {
             className="flex items-center gap-2 bg-primary text-primary-foreground font-bold px-5 py-2.5 rounded-xl text-sm active:scale-95 disabled:opacity-40 shadow-sm"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            Salvar modelo
+            {converting ? "Salvar grade e liberar para venda" : "Salvar modelo"}
           </button>
         </div>
       </div>
 
       {/* Modelos cadastrados */}
-      <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-3">
+      <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold">Modelos cadastrados</h3>
-          <span className="text-xs text-muted-foreground">{products?.length || 0} modelos</span>
+          <span className="text-xs text-muted-foreground">
+            {modelsWithGrid.length} {modelsWithGrid.length === 1 ? "modelo" : "modelos"} com grade
+          </span>
         </div>
-        {!products?.length ? (
+        {!modelsWithGrid.length ? (
           <div className="text-center py-8 text-muted-foreground">
             <Shirt className="h-10 w-10 mx-auto mb-2 opacity-20" />
             <p className="text-xs font-medium">Nenhum modelo cadastrado ainda</p>
             <p className="text-xs mt-1">Use o formulário acima para criar o primeiro</p>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {products.map((p: any) => {
+          <div className="grid gap-3 sm:grid-cols-2 min-w-0">
+            {modelsWithGrid.map((p: any) => {
               const stockTotal = p.variants.reduce((s: number, v: any) => s + (Number(v.stock_qty) || 0), 0);
               return (
-                <div key={p.id} className="border border-border rounded-xl p-3 hover:border-primary/30 transition-colors">
+                <div key={p.id} className="border border-border rounded-xl p-3 hover:border-primary/30 transition-colors min-w-0 overflow-hidden">
                   <div className="flex gap-3">
                     {p.image_url ? (
                       <img src={p.image_url} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />
@@ -472,6 +618,49 @@ export default function ApparelProductForm({ storeId }: Props) {
           </div>
         )}
       </div>
+
+      {/* Reteste 20/12: produtos antigos sem grade — guardados,
+          visíveis e rotulados fora da venda boutique. Converter é
+          gesto explícito; nada some e nada vende sem variante. */}
+      {guardedWithoutGrid.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">Guardados fora da venda boutique</h3>
+            <span className="text-xs text-muted-foreground">
+              {guardedWithoutGrid.length}{" "}
+              {guardedWithoutGrid.length === 1 ? "produto" : "produtos"} sem grade
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            São produtos do segmento anterior, sem tamanhos/cores. Eles não
+            aparecem na grade de venda da boutique e não foram apagados.
+            Para vender aqui, converta com grade; para vender como antes,
+            volte ao segmento anterior.
+          </p>
+          <div className="space-y-2">
+            {guardedWithoutGrid.map((p: any) => (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2 min-w-0"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold break-words">{p.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatBRL(Number(p.price || 0))} · sem grade · fora da venda boutique
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => startConversion(p)}
+                  className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
+                >
+                  Converter com grade
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -88,7 +88,7 @@
     transition:background .15s ease,color .15s ease;
   }
 .pdv-home .nav-links a:hover {background:#fff;color:var(--ink)}
-.pdv-home .nav .btn {margin-left:6px}
+.pdv-home .nav-inner .btn {margin-left:6px}
 .pdv-home .nav-links + .btn {margin-left:6px}
 .pdv-home .menu-btn {
     display:none;margin-left:auto;width:46px;height:46px;border-radius:14px;
@@ -103,6 +103,11 @@
     font-weight:800;text-decoration:none;border-bottom:1px solid var(--soft);
   }
 .pdv-home .mobile-menu .btn {width:100%;margin-top:16px}
+/* home logada: "Acessar painel" + "Sair" empilhados no menu mobile */
+.pdv-home .mobile-menu .btn + .btn {margin-top:10px}
+/* "Acessar painel" enquanto o destino por papel resolve; "Sair" em andamento */
+.pdv-home .btn[aria-disabled="true"] {opacity:.65;cursor:wait}
+.pdv-home .btn:disabled {opacity:.65;cursor:wait}
 /* ---------- Hero ---------- */
 .pdv-home .hero {position:relative;padding:72px 0 48px;overflow:hidden}
 .pdv-home .hero-grid {
@@ -631,7 +636,10 @@
 /* ---------- Responsivo ---------- */
 @media (max-width:980px) {
   .pdv-home .nav-links {display:none}
-  .pdv-home .nav .btn {display:none}
+  /* só os botões do topo somem; os do menu mobile (.mobile-menu,
+     também dentro de .nav) precisam aparecer — antes o seletor
+     .nav .btn escondia o CTA do menu mobile junto */
+  .pdv-home .nav-inner .btn {display:none}
   .pdv-home .menu-btn {display:flex}
   .pdv-home .hero {padding:48px 0 44px}
   .pdv-home .hero-grid {grid-template-columns:1fr;gap:44px}

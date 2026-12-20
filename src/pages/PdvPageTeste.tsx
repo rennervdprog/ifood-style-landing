@@ -236,6 +236,13 @@ const PdvPageTeste = () => {
     paymentMethodLabel: string;
     cashReceived: number | null;
     troco: number | null;
+    // Item 4 (boutique 20/12): número/código da venda na tela de
+    // sucesso — o operador precisa identificar a venda sem abrir o
+    // histórico. saleNumber é orders.order_number;
+    // sem ela, o código curto do pedido já identifica.
+    orderId?: string | null;
+    saleNumber?: number | null;
+    offlineQueued?: boolean;
   } | null>(null);
 
   // Abas da tela de venda
@@ -1011,7 +1018,30 @@ const PdvPageTeste = () => {
         paymentMethodLabel: pmLabel,
         cashReceived: paymentMethod === "dinheiro" && !splitMode ? (parseBRL(cashReceived) || null) : null,
         troco: paymentMethod === "dinheiro" && !splitMode && !trocoNegativo ? troco : null,
+        orderId: orderId ?? null,
+        saleNumber: null,
+        offlineQueued: offlineQueued === true,
       });
+      // Número da venda (orders.order_number já existe; a tela de
+      // sucesso é que nunca mostrava): leitura best-effort — sem
+      // número gravado, mostra o código curto, sem travar a venda.
+      if (orderId && !offlineQueued) {
+        void (async () => {
+          try {
+            const { data } = await (supabase as any)
+              .from("orders")
+              .select("order_number")
+              .eq("id", orderId)
+              .maybeSingle();
+            const n = Number(data?.order_number);
+            if (Number.isFinite(n) && n > 0) {
+              setLastSale((prev) =>
+                prev && prev.orderId === orderId ? { ...prev, saleNumber: n } : prev,
+              );
+            }
+          } catch { /* código curto já está na tela */ }
+        })();
+      }
       setCheckoutStep("success");
       setOrderDone(true);
       // Refresca o dashboard "Agora" após cada venda concluída.
@@ -1043,22 +1073,6 @@ const PdvPageTeste = () => {
         }
         return false;
       };
-      // Boutique: decrementa estoque de cada variante vendida
-      const apparelItems = cart.filter((i) => (i.metadata as any)?.apparel_variant_id);
-      for (const it of apparelItems) {
-        await decrementWithRetry(
-          "apparel_adjust_stock",
-          {
-            _variant_id: (it.metadata as any).apparel_variant_id,
-            _delta: -Math.abs(it.quantity),
-            _reason: "sale",
-          },
-          it.name
-        );
-      }
-      if (apparelItems.length) {
-        queryClient.invalidateQueries({ queryKey: ["apparel-variants", store?.id] });
-      }
       // Controle de estoque: decrementa estoque de produtos normais vendidos
       // (CartItem usa `id` como id do produto.)
       // Fase 2 (L-02a/L-02b): quando a RPC já baixou (stockDecremented) ou a
@@ -1066,6 +1080,33 @@ const PdvPageTeste = () => {
       // pula a baixa client-side: sem o gate, a venda offline falhava por FK
       // (orderId provisório) e a venda normal baixava 2×.
       const skipClientDecrement = stockDecremented === true || offlineQueued === true;
+      // Item 1 CRÍTICO (boutique 20/12): a variante baixava DUAS vezes —
+      // pdv_finalize_sale já baixa dentro da transação
+      // (pdv_decrement_order_items -> apparel_decrement_sale_internal,
+      // com claim por linha) e este onSuccess chamava
+      // apparel_adjust_stock de novo, SEM o gate que o produto comum
+      // já tinha. Vender 1 M Preto: 5 -> 3. Agora a variante segue a
+      // MESMA regra: só baixa no cliente se o servidor não baixou nem
+      // enfileirou (caminho legado), e com ref do pedido para o claim.
+      const apparelItems = cart.filter((i) => (i.metadata as any)?.apparel_variant_id);
+      if (!skipClientDecrement) {
+        for (const it of apparelItems) {
+          await decrementWithRetry(
+            "apparel_adjust_stock",
+            {
+              _variant_id: (it.metadata as any).apparel_variant_id,
+              _delta: -Math.abs(it.quantity),
+              _reason: "sale",
+              _ref_order_id: orderId || null,
+              _note: orderId ? `pdv_sale_client:${orderId}` : null,
+            },
+            it.name
+          );
+        }
+      }
+      if (apparelItems.length) {
+        queryClient.invalidateQueries({ queryKey: ["apparel-variants", store?.id] });
+      }
       const regularItems = cart.filter((i) => !(i.metadata as any)?.apparel_variant_id && i.id);
       if (!skipClientDecrement) {
         for (const it of regularItems) {
@@ -2277,6 +2318,9 @@ const PdvPageTeste = () => {
                   paymentMethodLabel={lastSale.paymentMethodLabel}
                   cashReceived={lastSale.cashReceived}
                   troco={lastSale.troco}
+                  orderId={lastSale.orderId}
+                  saleNumber={lastSale.saleNumber}
+                  offlineQueued={lastSale.offlineQueued}
                   onNewSale={handleNewSale}
                 />
                 )}
@@ -2497,6 +2541,9 @@ const PdvPageTeste = () => {
                     paymentMethodLabel={lastSale.paymentMethodLabel}
                     cashReceived={lastSale.cashReceived}
                     troco={lastSale.troco}
+                    orderId={lastSale.orderId}
+                    saleNumber={lastSale.saleNumber}
+                    offlineQueued={lastSale.offlineQueued}
                     onNewSale={handleNewSale}
                   />
                 </div>

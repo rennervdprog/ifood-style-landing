@@ -112,12 +112,16 @@ describe("nova home do PDV (aprovada em 17/12/2026)", () => {
     expect(home.toLowerCase()).not.toContain("99food");
   });
 
-  it("renderiza sem spinner bloqueante e mantém roteamento por papel", () => {
+  it("renderiza sem spinner bloqueante e home logada sem redirecionar", () => {
+    // Aprovado pelo Renner em 20/12/2026: logado ve a home com
+    // "Acessar painel" + "Sair", sem redirecionamento automatico.
     expect(home).not.toContain("animate-spin");
-    expect(home).toContain('navigate("/admin", { replace: true })');
-    expect(home).toContain('navigate("/entregador", { replace: true })');
-    expect(home).toContain('navigate("/cliente", { replace: true })');
-    expect(home).toContain("PartnerClientView");
+    expect(home).not.toContain('navigate("/admin", { replace: true })');
+    expect(home).not.toContain('navigate("/entregador", { replace: true })');
+    expect(home).not.toContain('navigate("/cliente", { replace: true })');
+    expect(home).not.toContain("PartnerClientView");
+    expect(home).toContain("Acessar painel");
+    expect(home).toContain("Sair");
   });
 });
 

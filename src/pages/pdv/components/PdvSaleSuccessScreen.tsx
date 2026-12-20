@@ -7,6 +7,12 @@ interface PdvSaleSuccessScreenProps {
   cashReceived: number | null; // valor entregue (só quando dinheiro)
   troco: number | null; // troco devolvido (só quando dinheiro)
   onNewSale: () => void;
+  // Item 4 (boutique 20/12): número da venda no sucesso. Sequencial
+  // por loja quando a migration entrou; antes dela, código curto do
+  // pedido. Venda na fila offline ainda não tem número do servidor.
+  orderId?: string | null;
+  saleNumber?: number | null;
+  offlineQueued?: boolean;
 }
 
 export const PdvSaleSuccessScreen = ({
@@ -15,7 +21,17 @@ export const PdvSaleSuccessScreen = ({
   cashReceived,
   troco,
   onNewSale,
+  orderId,
+  saleNumber,
+  offlineQueued,
 }: PdvSaleSuccessScreenProps) => {
+  const saleLabel = offlineQueued
+    ? "Venda na fila — número ao sincronizar"
+    : saleNumber
+      ? `Venda #${saleNumber}`
+      : orderId
+        ? `Venda …${orderId.slice(-6).toUpperCase()}`
+        : null;
   const valorRecebido = cashReceived ?? total;
   const isDinheiro = troco !== null;
 
@@ -45,6 +61,11 @@ export const PdvSaleSuccessScreen = ({
         <p className="text-sm leading-relaxed text-neutral-500">
           Pode chamar o próximo cliente.
         </p>
+        {saleLabel && (
+          <p className="mt-2 inline-block rounded-full bg-neutral-100 px-3 py-1 text-sm font-extrabold text-neutral-800">
+            {saleLabel}
+          </p>
+        )}
 
         {/* Recibo */}
         <div
