@@ -4,6 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { MenuSection, Product } from "../types";
 import { isMissingBarcodeColumnError, matchesProductSearch } from "@/lib/barcode";
+import {
+  pdvProductType,
+  productSellableInSegment,
+} from "@/pages/pdv/apparel/apparelVariant";
 
 /**
  * Cache local (localStorage) de seções + produtos por loja.
@@ -46,8 +50,11 @@ export function usePdvCatalog(params: {
   storeId: string | undefined;
   search: string;
   activeSection: string | null;
+  /** Segmento atual: boutique só vende modelo com grade; segmento
+   * comum nunca vende modelo boutique sem grade (item 3). */
+  isApparel?: boolean;
 }) {
-  const { storeId, search, activeSection } = params;
+  const { storeId, search, activeSection, isApparel = false } = params;
 
   const { data: sections = [] } = useQuery({
     queryKey: ["pdv-sections", storeId],
@@ -66,7 +73,7 @@ export function usePdvCatalog(params: {
     initialDataUpdatedAt: 0, // força refetch em background, mas mostra cache já
   });
 
-  const { data: products = [], isLoading: prodLoading } = useQuery({
+  const { data: products = [], isLoading: prodLoading, isError: prodError, refetch: refetchProducts } = useQuery({
     queryKey: ["pdv-products", storeId],
     queryFn: async () => {
       const baseFields =
@@ -95,15 +102,24 @@ export function usePdvCatalog(params: {
       // aplicada no banco vivo, o select com a coluna erra inteiro —
       // nesse caso repete sem a coluna para a venda não ficar sem
       // catálogo (o bipe segue achando por código curto/id/nome).
-      let { data, error } = await fetchProducts(`${baseFields}, barcode, internal_code`);
+      // pdv_product_type entra na migration boutique final; pré-
+      // migration o select erra e repete sem a coluna — o tipo é
+      // derivado das variantes/metadata, sem quebrar o legado.
+      let { data, error } = await fetchProducts(
+        `${baseFields}, barcode, internal_code, pdv_product_type`,
+      );
       if (error && isMissingBarcodeColumnError(error)) {
-        // internal_code pode não existir ainda: tenta só com barcode,
-        // depois sem nenhum dos dois (metadata.internal_code cobre).
-        ({ data, error } = await fetchProducts(`${baseFields}, barcode`));
+        ({ data, error } = await fetchProducts(`${baseFields}, barcode, internal_code`));
         if (error && isMissingBarcodeColumnError(error)) {
-          ({ data, error } = await fetchProducts(baseFields));
+          // internal_code pode não existir ainda: tenta só com barcode,
+          // depois sem nenhum dos dois (metadata.internal_code cobre).
+          ({ data, error } = await fetchProducts(`${baseFields}, barcode`));
+          if (error && isMissingBarcodeColumnError(error)) {
+            ({ data, error } = await fetchProducts(baseFields));
+          }
         }
       }
+      if (error) throw error;
       // Backwards-compat: alguns produtos só têm sold_by_weight/price_per_kg
       // armazenados em metadata. Normalizamos para os campos top-level.
       const list = ((data || []) as any[]).map((p) => ({
@@ -131,12 +147,54 @@ export function usePdvCatalog(params: {
     [sections],
   );
 
+  // Quais produtos têm grade (fonte: product_variants da loja).
+  // null = ainda não sabe/falhou: o tipo declarado/metadata decide e
+  // o servidor continua recusando modelo sem variante escolhida.
+  const { data: variantProductIds = null } = useQuery({
+    queryKey: ["apparel-variant-product-ids", storeId],
+    enabled: !!storeId,
+    staleTime: 30_000,
+    queryFn: async (): Promise<Set<string> | null> => {
+      const { data, error } = await (supabase as any)
+        .from("product_variants")
+        .select("product_id, products!inner(store_id)")
+        .eq("products.store_id", storeId)
+        .eq("active", true);
+      if (error) return null;
+      return new Set(((data || []) as any[]).map((r) => String(r.product_id)));
+    },
+  });
+
+  const productTypeOf = useMemo(
+    () =>
+      (p: Product) =>
+        pdvProductType({
+          pdv_product_type: (p as any).pdv_product_type,
+          metadata: (p as any).metadata,
+          hasVariants: variantProductIds
+            ? variantProductIds.has(p.id)
+            : null,
+        }),
+    [variantProductIds],
+  );
+
+  // Produtos vendáveis NESTE segmento (item 3): comum só simples,
+  // boutique só modelo com grade. O guardado continua existindo em
+  // `products` (histórico/conversão), fora da venda do outro segmento.
+  const saleProducts = useMemo(
+    () =>
+      products.filter((p) =>
+        productSellableInSegment(productTypeOf(p), isApparel),
+      ),
+    [products, productTypeOf, isApparel],
+  );
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    let list = q ? products.filter((p) => matchesProductSearch(p, search)) : products;
+    let list = q ? saleProducts.filter((p) => matchesProductSearch(p, search)) : saleProducts;
     if (activeSection && !q) list = list.filter((p) => p.section_id === activeSection);
     return list;
-  }, [products, search, activeSection]);
+  }, [saleProducts, search, activeSection]);
 
   const grouped = useMemo(() => {
     const result: Record<string, Product[]> = {};
@@ -207,11 +265,15 @@ export function usePdvCatalog(params: {
   return {
     sections,
     products,
+    saleProducts,
+    productTypeOf,
     prodLoading,
+    prodError,
     sectionMap,
     filtered,
     grouped,
     stockMap,
     addonProductIds,
+    refetchProducts,
   };
 }

@@ -6,7 +6,7 @@ import { formatBRL } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { compressImage } from "@/lib/compressImage";
 import { pdvErrorMessage } from "@/lib/pdvError";
-import { apparelColorDot, apparelDuplicateSkus, apparelSkuTaken } from "./apparelVariant";
+import { apparelColorDot, apparelDuplicateSkus, apparelSkuTaken, sortApparelVariants } from "./apparelVariant";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 
 interface Props {
@@ -82,42 +82,74 @@ export default function ApparelProductForm({ storeId }: Props) {
 
   const totalStock = grid.reduce((sum, v) => sum + (Number(v.stock) || 0), 0);
 
-  const { data: sectionId } = useQuery({
+  // Item 3: categoria padrão do segmento boutique. Antes pegava a
+  // PRIMEIRA seção da loja (ex.: Mercearia) e o modelo caía nela.
+  // Agora só seção de boutique/roupas/modelos; se não existir, o
+  // salvar cria "Boutique/Roupas" (e o servidor faz o mesmo).
+  const { data: boutiqueSection } = useQuery({
     queryKey: ["apparel-default-section", storeId],
     queryFn: async () => {
       const { data } = await supabase
         .from("menu_sections")
-        .select("id")
+        .select("id, name")
         .eq("store_id", storeId)
-        .order("sort_order")
-        .limit(1)
-        .maybeSingle();
-      return (data as any)?.id ?? null;
+        .order("sort_order");
+      const rows = ((data || []) as any[]).filter((r) =>
+        /boutique|roupa|modelo/i.test(String(r.name || "")),
+      );
+      return rows[0] ? { id: rows[0].id, name: rows[0].name } : null;
     },
     enabled: !!storeId,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
+  const ensureBoutiqueSection = async (): Promise<string | null> => {
+    if (boutiqueSection?.id) return boutiqueSection.id;
+    const { data, error } = await (supabase as any)
+      .from("menu_sections")
+      .insert({ store_id: storeId, name: "Boutique/Roupas", sort_order: 0 })
+      .select("id")
+      .single();
+    if (error) return null; // servidor cria a seção padrão na RPC nova
+    return data?.id ?? null;
+  };
 
-  const { data: products, refetch: refetchProducts } = useQuery({
+  const {
+    data: products,
+    refetch: refetchProducts,
+    isError: productsError,
+    isLoading: productsLoading,
+  } = useQuery({
     queryKey: ["apparel-products", storeId],
     enabled: !!storeId,
+    // Item 2: mesma fonte da grade/Estoque, lida fresca ao abrir —
+    // sem isso Modelos & Grade mostrava 12 onde o PDV mostrava 11.
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 1,
     queryFn: async () => {
-      const { data: prods } = await supabase
+      const { data: prods, error: prodsError } = await supabase
         .from("products")
         .select("id, name, price, image_url")
         .eq("store_id", storeId)
         .order("created_at", { ascending: false });
+      if (prodsError) throw prodsError;
       const ids = (prods || []).map((p: any) => p.id);
       if (!ids.length) return [];
-      const { data: vars } = await supabase
+      const { data: vars, error: varsError } = await supabase
         .from("product_variants" as any)
         .select("product_id, size, color, stock_qty, sku")
         .in("product_id", ids);
+      if (varsError) throw varsError;
       const byProd = new Map<string, any[]>();
       (vars || []).forEach((v: any) => {
         if (!byProd.has(v.product_id)) byProd.set(v.product_id, []);
         byProd.get(v.product_id)!.push(v);
       });
-      return (prods || []).map((p: any) => ({ ...p, variants: byProd.get(p.id) || [] }));
+      return (prods || []).map((p: any) => ({
+        ...p,
+        variants: sortApparelVariants(byProd.get(p.id) || []),
+      }));
     },
   });
 
@@ -224,6 +256,7 @@ export default function ApparelProductForm({ storeId }: Props) {
         qc.invalidateQueries({ queryKey: ["apparel-products", storeId] });
         qc.invalidateQueries({ queryKey: ["pdv-products", storeId] });
         qc.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
+        qc.invalidateQueries({ queryKey: ["stock-variants", storeId] });
         refetchProducts();
         return;
       }
@@ -231,7 +264,7 @@ export default function ApparelProductForm({ storeId }: Props) {
         _store_id: storeId,
         _name: name.trim(),
         _price: Number(price),
-        _section_id: sectionId,
+        _section_id: await ensureBoutiqueSection(),
         _image_url: imageUrl || null,
         _variants: grid.map((v) => ({
           size: v.size || null,
@@ -290,6 +323,10 @@ export default function ApparelProductForm({ storeId }: Props) {
               {converting
                 ? "Produto antigo guardado fora da venda boutique. A grade nasce neste mesmo produto — histórico preservado, sem duplicar."
                 : "Cadastre o modelo e gere a grade de tamanhos × cores"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Categoria: <b className="text-foreground">{boutiqueSection?.name || "Boutique/Roupas"}</b>{" "}
+              (padrão do segmento — o modelo não cai em outra categoria)
             </p>
             {converting && (
               <button
@@ -466,10 +503,10 @@ export default function ApparelProductForm({ storeId }: Props) {
             </div>
             <div className="border border-border rounded-xl overflow-hidden max-w-full">
               <div className="overflow-x-auto max-h-64 overflow-y-auto max-w-full">
-                <table className="w-full min-w-[340px] text-xs">
+                <table className="w-full min-w-[300px] text-xs">
                   <thead className="sticky top-0 bg-muted/60 backdrop-blur">
                     <tr className="text-left text-muted-foreground">
-                      <th className="py-2 px-2 font-bold">Tamanho</th>
+                      <th className="sticky left-0 z-10 bg-muted/60 py-2 px-2 font-bold">Tamanho</th>
                       <th className="py-2 px-2 font-bold">Cor</th>
                       <th className="py-2 px-2 font-bold w-24">Estoque</th>
                       <th className="py-2 px-2 font-bold">SKU</th>
@@ -479,7 +516,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                   <tbody>
                     {grid.map((v, i) => (
                       <tr key={i} className="border-t border-border/40 hover:bg-muted/20">
-                        <td className="py-1.5 px-2 font-bold whitespace-nowrap">{v.size || "—"}</td>
+                        <td className="sticky left-0 z-10 bg-card py-1.5 px-2 font-bold whitespace-nowrap">{v.size || "—"}</td>
                         <td className="py-1.5 px-2 whitespace-nowrap">
                           <span className="inline-flex items-center gap-1">
                             {v.color && (
@@ -518,7 +555,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                             value={v.sku || ""}
                             onChange={(e) => updateVariant(i, { sku: e.target.value })}
                             placeholder="SKU único"
-                            className="w-full min-w-20 px-2 py-1 rounded-md border border-border bg-muted/40 text-xs"
+                            className="w-full min-w-16 px-2 py-1 rounded-md border border-border bg-muted/40 text-xs"
                           />
                         </td>
                         <td className="py-1.5 px-2 text-right">
@@ -562,7 +599,27 @@ export default function ApparelProductForm({ storeId }: Props) {
             {modelsWithGrid.length} {modelsWithGrid.length === 1 ? "modelo" : "modelos"} com grade
           </span>
         </div>
-        {!modelsWithGrid.length ? (
+        {productsError ? (
+          <div role="alert" className="space-y-3 py-8 text-center">
+            <p className="text-sm font-bold text-foreground">
+              Não foi possível carregar os modelos agora.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              O estoque não foi alterado. Confira a conexão e tente de novo.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetchProducts()}
+              className="min-h-11 rounded-xl bg-primary px-4 text-sm font-extrabold text-primary-foreground"
+            >
+              Tentar de novo
+            </button>
+          </div>
+        ) : productsLoading && !products ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          </div>
+        ) : !modelsWithGrid.length ? (
           <div className="text-center py-8 text-muted-foreground">
             <Shirt className="h-10 w-10 mx-auto mb-2 opacity-20" />
             <p className="text-xs font-medium">Nenhum modelo cadastrado ainda</p>
@@ -584,7 +641,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-bold truncate">{p.name}</p>
+                        <p className="text-sm font-bold break-words">{p.name}</p>
                         <p className="text-sm font-black text-primary whitespace-nowrap">{formatBRL(Number(p.price))}</p>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
@@ -593,7 +650,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1 mt-2.5">
-                    {p.variants.slice(0, 8).map((v: any, i: number) => (
+                    {p.variants.map((v: any, i: number) => (
                       <span
                         key={i}
                         title={v.sku ? `SKU: ${v.sku}` : undefined}
@@ -606,11 +663,6 @@ export default function ApparelProductForm({ storeId }: Props) {
                         {v.size || "—"}/{v.color || "—"} · {v.stock_qty}
                       </span>
                     ))}
-                    {p.variants.length > 8 && (
-                      <span className="text-xs px-2 py-0.5 text-muted-foreground font-bold">
-                        +{p.variants.length - 8}
-                      </span>
-                    )}
                   </div>
                 </div>
               );

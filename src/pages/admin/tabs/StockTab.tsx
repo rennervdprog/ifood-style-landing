@@ -52,7 +52,7 @@ import { formatKg, stockAvailableKg } from "@/lib/pdvPesoEstoque";
 import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
 import { PdvFreshSkeleton, PdvPendingSyncNotice, PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 import { calcStockValues } from "@/lib/pdvReconciliacao";
-import { apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
+import { apparelColorDot, sortApparelVariants } from "@/pages/pdv/apparel/apparelVariant";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { Shirt } from "lucide-react";
 
@@ -220,6 +220,10 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     if (!variantsByProduct.has(v.product_id)) variantsByProduct.set(v.product_id, []);
     variantsByProduct.get(v.product_id)!.push(v);
   });
+  // Ordem determinística tamanho→cor→SKU, igual à grade (item 5).
+  variantsByProduct.forEach((list, pid) =>
+    variantsByProduct.set(pid, sortApparelVariants(list)),
+  );
   const variantMinQty = (v: any) => Number(v.min_stock_qty ?? 2);
   const lowVariants = variants.filter(
     (v: any) => Number(v.stock_qty || 0) <= variantMinQty(v),
@@ -274,6 +278,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       setVariantMin("");
       refresh();
       queryClient.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
+      queryClient.invalidateQueries({ queryKey: ["apparel-products", storeId] });
+      queryClient.invalidateQueries({ queryKey: ["stock-variants", storeId] });
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao ajustar o estoque da variante."));
     } finally {

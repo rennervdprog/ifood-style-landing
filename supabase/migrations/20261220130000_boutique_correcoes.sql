@@ -582,7 +582,7 @@ BEGIN
       JOIN public.orders o ON o.id = oi.order_id
      WHERE oi.order_id = _order_id
        AND COALESCE(oi.variant_id,
-             NULLIF(oi.metadata->>'apparel_variant_id', '')) IS NOT NULL
+             NULLIF(oi.metadata->>'apparel_variant_id', '')::uuid) IS NOT NULL
   LOOP
     BEGIN
       IF EXISTS (
@@ -841,8 +841,10 @@ BEGIN
       store_id, customer_id, customer_phone, customer_name,
       amount, balance, source_order_id, note, code, expires_at)
     VALUES (
-      v_order.store_id, v_order.client_id, v_order.customer_phone,
-      v_order.customer_name, v_credit_amount, v_credit_amount,
+      v_order.store_id, v_order.client_id,
+      NULLIF(v_order.metadata->>'customer_phone', ''),
+      NULLIF(v_order.metadata->>'customer_name', ''),
+      v_credit_amount, v_credit_amount,
       v_order_id, 'Vale-troca devolução', v_credit_code, v_credit_expires)
     RETURNING id INTO v_credit_id;
     UPDATE public.apparel_returns SET credit_id = v_credit_id

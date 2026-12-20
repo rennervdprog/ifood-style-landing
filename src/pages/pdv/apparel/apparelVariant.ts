@@ -145,3 +145,119 @@ export function apparelSkuTaken(
   if (!target) return false;
   return existingSkus.some((s) => (s || "").trim().toUpperCase() === target);
 }
+
+// ── Finalização boutique 20/12/2026 (itens 2–5) ────────────────────
+
+/**
+ * Valor pago por unidade em CENTAVOS, desconto rateado — mesma conta
+ * do servidor (apparel_return_items) e da prévia da devolução.
+ * Peça de R$ 50 com desconto de R$ 5 na venda devolve 4500 centavos
+ * (R$ 45), nunca 5000. A prévia antiga mostrava R$ 50 porque lia
+ * colunas inexistentes do pedido e caía em subtotal/desconto zero.
+ */
+export function apparelPaidUnitCents(args: {
+  unitPriceCents: number;
+  orderSubtotalCents: number;
+  orderDiscountCents: number;
+}): number {
+  const unit = Math.max(0, Math.round(args.unitPriceCents));
+  const subtotal = Math.max(0, Math.round(args.orderSubtotalCents));
+  const discount = Math.min(
+    Math.max(0, Math.round(args.orderDiscountCents)),
+    subtotal,
+  );
+  if (unit === 0 || subtotal === 0 || discount === 0) return unit;
+  return Math.round((unit * (subtotal - discount)) / subtotal);
+}
+
+export function apparelReturnTotalCents(
+  lines: { unitPriceCents: number; qty: number }[],
+  orderSubtotalCents: number,
+  orderDiscountCents: number,
+): number {
+  return lines.reduce(
+    (sum, l) =>
+      sum +
+      apparelPaidUnitCents({
+        unitPriceCents: l.unitPriceCents,
+        orderSubtotalCents,
+        orderDiscountCents,
+      }) *
+        Math.max(0, Number(l.qty) || 0),
+    0,
+  );
+}
+
+// Ordem determinística de tamanhos/cores (item 5): a grade não pode
+// mudar de ordem entre telas/reloads. Tamanhos de letra na ordem do
+// vestuário, numéricos crescentes, resto alfabético estável.
+const SIZE_ORDER = [
+  "PP", "P", "M", "G", "GG", "GGG", "XG", "XXG", "ÚNICO", "UNICO",
+];
+
+export function apparelSizeRank(size: string | null | undefined): number {
+  const s = (size || "").trim().toUpperCase();
+  const idx = SIZE_ORDER.indexOf(s);
+  if (idx >= 0) return idx;
+  const num = Number(s.replace(",", "."));
+  if (Number.isFinite(num) && s !== "") return 100 + num;
+  return 1000;
+}
+
+export function compareApparelSizes(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): number {
+  const d = apparelSizeRank(a) - apparelSizeRank(b);
+  if (d !== 0) return d;
+  return (a || "").localeCompare(b || "", "pt-BR");
+}
+
+export function compareApparelColors(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): number {
+  return (a || "").localeCompare(b || "", "pt-BR", { sensitivity: "base" });
+}
+
+/** Variantes ordenadas tamanho→cor→SKU, igual em grade/Estoque/lista. */
+export function sortApparelVariants<T extends ApparelVariantLike>(list: T[]): T[] {
+  return [...list].sort(
+    (a, b) =>
+      compareApparelSizes(a.size, b.size) ||
+      compareApparelColors(a.color, b.color) ||
+      (a.sku || "").localeCompare(b.sku || "", "pt-BR"),
+  );
+}
+
+export type PdvProductType = "simple" | "variant_model";
+
+/**
+ * Tipo do produto (item 3): coluna pdv_product_type quando existe,
+ * senão metadata, senão derivado de ter variantes. Legado sem nada
+ * disso é "simple" — produto simples guardado nunca vira modelo, e
+ * modelo com grade nunca vende como simples no segmento comum.
+ */
+export function pdvProductType(args: {
+  pdv_product_type?: string | null;
+  metadata?: Record<string, unknown> | null;
+  hasVariants?: boolean | null;
+}): PdvProductType {
+  const declared =
+    args.pdv_product_type ||
+    (args.metadata?.pdv_product_type as string | undefined) ||
+    (args.metadata?.product_type as string | undefined);
+  if (declared === "variant_model" || declared === "apparel") {
+    return "variant_model";
+  }
+  if (declared === "simple") return "simple";
+  return args.hasVariants ? "variant_model" : "simple";
+}
+
+/** Pode vender neste segmento? Boutique só modelo; comum só simples. */
+export function productSellableInSegment(
+  type: PdvProductType,
+  isApparel: boolean,
+): boolean {
+  return isApparel ? type === "variant_model" : type === "simple";
+}

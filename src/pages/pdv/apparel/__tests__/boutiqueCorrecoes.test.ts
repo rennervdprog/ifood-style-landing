@@ -138,7 +138,7 @@ describe("Item 2 — troca atômica com PIN e vale com código", () => {
     expect(dialog).not.toContain('"apparel_return_item",');
     expect(dialog).toContain("manager_pin");
     expect(dialog).toContain("idempotency_key");
-    expect(dialog).toContain("apparelPaidUnitPrice");
+    expect(dialog).toContain("apparelPaidUnitCents");
   });
 
   it("migration gera vale com código/validade e teto do já devolvido", () => {
@@ -171,10 +171,11 @@ describe("Item 5 — mobile e bolinha de cor", () => {
     expect(apparelColorDot(null)).toBe("#d4d4d8");
   });
 
-  it("etiqueta não fixa 50mm na tela (só na impressão)", () => {
+  it("etiqueta não fixa 50mm na tela (tamanho configurável, item 5 final)", () => {
     const label = read("../LabelPrintDialog.tsx");
-    expect(label).toContain("max-w-[50mm]");
-    expect(label).toContain("print:w-[50mm]");
+    expect(label).toContain("LABEL_SIZES");
+    expect(label).toContain("maxWidth: `${size.widthMm}mm`");
+    expect(label).toContain("Baixar PDF");
     expect(label).not.toContain('style={{ width: "50mm"');
   });
 

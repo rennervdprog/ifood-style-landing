@@ -182,6 +182,17 @@ export function PdvSegmentCard({
     queryClient.invalidateQueries({ queryKey: ["pdv-store-full", storeId] });
     queryClient.invalidateQueries({ queryKey: ["pdv-cardapio-store"] });
     queryClient.invalidateQueries({ queryKey: ["my-store"] });
+    // Itens 2/3: catálogo, grade e estoque relêem da fonte única
+    // depois da troca — sem resetar saldo nenhum (trocar segmento
+    // nunca recria estoque inicial) e sem pintar modelo do
+    // segmento anterior como vendável no novo.
+    queryClient.invalidateQueries({ queryKey: ["pdv-products", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["pdv-sections", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["apparel-products", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["apparel-variant-product-ids", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["stock-variants", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["pdv-stock", storeId] });
     // Cache local da loja: atualiza em vez de deixar o segmento
     // antigo reaparecer no próximo carregamento.
     try {

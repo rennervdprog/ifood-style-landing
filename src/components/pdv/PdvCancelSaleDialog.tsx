@@ -57,6 +57,20 @@ export function PdvCancelSaleDialog({
         return;
       }
       toast.success(`Cancelada por ${r.operator_name}`);
+      // Item 1: venda paga com vale devolve o saldo ao vale
+      // (trigger no servidor + esta RPC idempotente como garantia;
+      // repetir não devolve duas vezes).
+      try {
+        const { data: refund } = await (supabase as any).rpc(
+          "pdv_voucher_refund_sale",
+          { _order_id: orderId },
+        );
+        if (Number(refund?.refunded_cents || 0) > 0) {
+          toast.success(
+            `Saldo de ${formatBRL(Number(refund.refunded_cents) / 100)} devolvido ao vale-crédito.`,
+          );
+        }
+      } catch { /* pré-migration: venda com vale ainda não existe */ }
       // Comprovante físico (auditoria) — 2 vias.
       try {
         printCancelReceipt(
