@@ -1,4 +1,4 @@
-import { ArrowLeft, Calculator, Loader2, Split, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Calculator, Loader2, Split, Wallet } from "lucide-react";
 import { PDV_METHODS } from "@/pages/pdv/constants";
 import { PdvSplitPayment } from "@/components/pdv/PdvSplitPayment";
 import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
@@ -38,6 +38,15 @@ interface PdvPaymentScreenProps {
   onConfirm: () => void;
   loading: boolean;
   canConfirm: boolean;
+  /**
+   * Item 1 (reteste 22h): gaveta acima do dobro do teto — Dinheiro
+   * desabilitado NESTA tela (antes o banner dizia "bloqueada" mas a
+   * opção continuava selecionável e o Confirmar ativo). Pix/cartão
+   * continuam; dividido com parte em dinheiro também não confirma.
+   */
+  cashBlocked?: boolean;
+  /** Motivo visível do bloqueio (mesma frase do banner/Auditoria). */
+  cashBlockedReason?: string;
 }
 
 /** Cores do quadrado arredondado por trás de cada ícone (mesmo padrão do protótipo). */
@@ -71,8 +80,17 @@ export const PdvPaymentScreenTeste = ({
   onConfirm,
   loading,
   canConfirm,
+  cashBlocked = false,
+  cashBlockedReason,
 }: PdvPaymentScreenProps) => {
-  const isCash = paymentMethod === "dinheiro" && !splitMode;
+  const cashReason =
+    cashBlockedReason ||
+    "Dinheiro bloqueado: gaveta acima do dobro do teto. Faça sangria ou peça a liberação do gerente. Pix e cartão continuam.";
+  const splitHasCash =
+    splitMode && splitPayments.some((p) => p.method === "dinheiro" && p.amount > 0);
+  const cashSelectionBlocked =
+    cashBlocked && ((paymentMethod === "dinheiro" && !splitMode) || splitHasCash);
+  const isCash = paymentMethod === "dinheiro" && !splitMode && !cashBlocked;
   const isPixManual = paymentMethod === "maquininha_pix" && !splitMode;
   const isCartaoManual =
     (paymentMethod === "maquininha_credito" ||
@@ -117,16 +135,22 @@ export const PdvPaymentScreenTeste = ({
           {PDV_METHODS.map((m) => {
             const selected = paymentMethod === m.id;
             const Icon = m.icon;
+            const methodBlocked = cashBlocked && m.id === "dinheiro";
             return (
               <button
                 key={m.id}
                 type="button"
+                disabled={methodBlocked}
                 onClick={() => setPaymentMethod(m.id)}
                 aria-pressed={selected}
+                aria-disabled={methodBlocked || undefined}
+                title={methodBlocked ? cashReason : undefined}
                 className={`flex min-h-[118px] flex-col items-center justify-center gap-3 rounded-2xl border-2 px-3 py-4 transition-colors ${
-                  selected
-                    ? "border-primary bg-card"
-                    : "border-border bg-card active:bg-muted"
+                  methodBlocked
+                    ? "cursor-not-allowed border-border bg-muted/50 opacity-50"
+                    : selected
+                      ? "border-primary bg-card"
+                      : "border-border bg-card active:bg-muted"
                 }`}
               >
                 <span
@@ -134,11 +158,33 @@ export const PdvPaymentScreenTeste = ({
                 >
                   <Icon size={28} strokeWidth={2} />
                 </span>
-                <span className={`text-sm font-extrabold ${selected ? "text-primary" : "text-foreground"}`}>{m.label}</span>
+                <span className={`text-sm font-extrabold ${selected && !methodBlocked ? "text-primary" : "text-foreground"}`}>{m.label}</span>
+                {methodBlocked && (
+                  <span className="text-xs font-bold leading-tight text-primary">
+                    Bloqueado: gaveta acima do dobro do teto
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+
+        {/* Item 1: motivo do bloqueio NO recebimento, no fluxo da
+            tela (nunca overlay cobrindo o Confirmar no mobile). */}
+        {cashBlocked && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-border border-l-4 border-l-primary bg-card px-4 py-3"
+          >
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <p className="min-w-0 flex-1 text-sm font-bold leading-snug text-foreground">
+              {cashReason}
+              {splitHasCash
+                ? " Esta venda dividida tem parte em dinheiro: troque essa parte para Pix ou cartão, ou faça a sangria antes."
+                : ""}
+            </p>
+          </div>
+        )}
 
         {/* Item 6: Pix manual explicado — o PDV nao gera QR nem chave;
             o cliente paga no Pix da loja e o operador confere. */}
@@ -308,6 +354,7 @@ export const PdvPaymentScreenTeste = ({
               total={finalTotal}
               payments={splitPayments}
               onChange={setSplitPayments}
+              cashBlocked={cashBlocked}
             />
           </div>
         )}
@@ -315,6 +362,11 @@ export const PdvPaymentScreenTeste = ({
 
       {/* ===== CTA fixo no rodapé ===== */}
       <footer className="border-t border-border bg-card p-4">
+        {cashSelectionBlocked && (
+          <p className="mb-2 text-center text-xs font-bold leading-snug text-primary">
+            {cashReason}
+          </p>
+        )}
         <button
           type="button"
           onClick={onConfirm}

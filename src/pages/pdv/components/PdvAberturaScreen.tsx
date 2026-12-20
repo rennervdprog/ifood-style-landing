@@ -3,6 +3,12 @@ import { ArrowLeft, BarChart3, ChevronRight, CreditCard, Loader2, LogOut, Pencil
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { formatBRLDisplay, parseBRL, parseBRLCentsInput } from "@/hooks/useBRLInput";
+import { formatBRL } from "@/lib/utils";
+import {
+  DEFAULT_OPENING_AMOUNT_LIMIT,
+  openingGuard,
+  openingGuardWarning,
+} from "@/pages/pdv/state/pdvOpeningGuard";
 import { usePdvOperator } from "@/hooks/usePdvOperator";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import SignOutConfirm from "@/components/SignOutConfirm";
@@ -27,7 +33,19 @@ interface Props {
   storeId?: string;
   openingAmount: string;
   setOpeningAmount: (v: string) => void;
-  onOpen: () => void;
+  /**
+   * Abre o caixa. Com troco muito alto / muito acima do último
+   * fechamento, chega a autorização do gerente (PIN digitado no
+   * diálogo, reapresentado ao servidor; nunca guardado).
+   */
+  onOpen: (auth?: {
+    managerPin: string;
+    manager: { id: string; name: string };
+  }) => void;
+  /** Limite configurável de troco inicial (settings da loja). */
+  openingLimit?: number;
+  /** Valor contado no último fechamento (null = sem fechamento). */
+  lastClosingAmount?: number | null;
   loading: boolean;
   /** Se fornecido, exibe botão secundário "Ver relatórios" abaixo do card. */
   onViewReports?: () => void;
@@ -50,7 +68,7 @@ const CHANGE_CHIPS = [
   { label: "R$ 200", value: 200 },
 ];
 
-export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, onViewProducts, onViewStock, onViewFinance, showSignOut, isPdvOnly }: Props) => {
+export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, onViewProducts, onViewStock, onViewFinance, showSignOut, isPdvOnly, openingLimit, lastClosingAmount }: Props) => {
   const navigate = useNavigate();
   const { operator, setOperator } = usePdvOperator(storeId);
   const [pinOpen, setPinOpen] = useState(false);
@@ -93,6 +111,24 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
   useEffect(() => {
     setCountedConfirmed(false);
   }, [openingAmount]);
+
+  // Item 3 (reteste 22h): troco muito alto ou muito acima do último
+  // fechamento pede confirmação extra (contar de novo) + PIN do
+  // gerente. Abertura normal segue rápida: um checkbox e abrir.
+  const [extraConfirmed, setExtraConfirmed] = useState(false);
+  const [openingGateOpen, setOpeningGateOpen] = useState(false);
+  useEffect(() => {
+    setExtraConfirmed(false);
+  }, [openingAmount]);
+  const openingValue = parseBRL(openingAmount);
+  const guard = openingGuard({
+    openingAmount: openingValue,
+    limit: openingLimit ?? DEFAULT_OPENING_AMOUNT_LIMIT,
+    lastClosingAmount: lastClosingAmount ?? null,
+  });
+  // Bootstrap sem nenhum gerente: não há PIN para pedir — vale a
+  // confirmação extra e a Auditoria registra sem autorizador.
+  const needsManagerForOpening = guard.needsManagerPin && hasManager !== false;
 
   const [editingOp, setEditingOp] = useState<PdvOperatorListItem | null>(null);
   const [editName, setEditName] = useState("");
@@ -229,7 +265,16 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
               toast.error("Conte o troco da gaveta e confirme o valor para abrir o caixa.");
               return;
             }
-            if (!loading) onOpen();
+            if (guard.needsManagerPin && !extraConfirmed) {
+              toast.error("Confira o troco de novo e confirme o valor alto para abrir o caixa.");
+              return;
+            }
+            if (loading) return;
+            if (needsManagerForOpening) {
+              setOpeningGateOpen(true);
+              return;
+            }
+            onOpen();
           }}
         >
           <div>
@@ -377,16 +422,43 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                   className="h-5 w-5 shrink-0 accent-primary"
                 />
                 <span className="text-sm font-bold leading-snug text-foreground">
-                  Contei o dinheiro da gaveta agora: são R${" "}
-                  {formatBRLDisplay(parseBRL(openingAmount))} de troco
+                  {/* Item 3: formatBRL sempre traz o valor — zero é
+                      "são R$ 0,00 de troco", nunca "são R$ de troco"
+                      (formatBRLDisplay(0) é "" de propósito, p/ input). */}
+                  Contei o dinheiro da gaveta agora: são {formatBRL(openingValue)} de troco
                 </span>
               </label>
+              {guard.needsManagerPin && (
+                <div
+                  role="alert"
+                  className="space-y-3 rounded-xl border border-border border-l-4 border-l-primary bg-card px-3 py-3"
+                >
+                  <p className="text-sm font-bold leading-snug text-foreground">
+                    {openingGuardWarning(guard.reasons, formatBRL(openingValue))}
+                  </p>
+                  <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-left">
+                    <input
+                      type="checkbox"
+                      checked={extraConfirmed}
+                      onChange={(e) => setExtraConfirmed(e.target.checked)}
+                      className="h-5 w-5 shrink-0 accent-primary"
+                    />
+                    <span className="text-sm font-bold leading-snug text-foreground">
+                      Contei de novo e confirmo: são {formatBRL(openingValue)} de troco
+                    </span>
+                  </label>
+                </div>
+              )}
             </div>
           </div>
 
           <button
             type={operator ? "submit" : "button"}
-            disabled={loading || (!!operator && !countedConfirmed)}
+            disabled={
+              loading ||
+              (!!operator && !countedConfirmed) ||
+              (!!operator && guard.needsManagerPin && !extraConfirmed)
+            }
             onClick={operator ? undefined : (e) => { e.preventDefault(); setPinOpen(true); }}
             className="w-full h-14 bg-primary text-primary-foreground font-extrabold text-base rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 disabled:opacity-60"
           >
@@ -396,7 +468,11 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           <p className="text-xs text-center text-muted-foreground -mt-2">
             {operator && !countedConfirmed
               ? "Confirme o troco contado acima para liberar a abertura."
-              : "Abra o caixa para começar a vender."}
+              : operator && guard.needsManagerPin && !extraConfirmed
+                ? "Confirme o valor alto acima para liberar a abertura."
+                : needsManagerForOpening
+                  ? "Valor alto: abrir pede o PIN de um gerente."
+                  : "Abra o caixa para começar a vender."}
           </p>
 
           {onViewReports && (
@@ -562,6 +638,25 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           }}
           requiredRole="gerente"
           title="Gerente: confirmar e salvar"
+        />
+      )}
+
+      {/* Item 3: PIN do gerente para abrir com troco muito alto /
+          muito acima do último fechamento. O PIN vai ao servidor
+          (pdv_open_session reverifica) e o autorizador entra na
+          Auditoria da abertura. */}
+      {storeId && openingGateOpen && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={storeId}
+          onClose={() => setOpeningGateOpen(false)}
+          onLogin={(mgr, pin) => {
+            setOpeningGateOpen(false);
+            if (!pin) return;
+            onOpen({ managerPin: pin, manager: { id: mgr.id, name: mgr.name } });
+          }}
+          requiredRole="gerente"
+          title="Gerente: autorizar abertura"
         />
       )}
     </div>

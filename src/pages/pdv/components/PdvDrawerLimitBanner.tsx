@@ -1,5 +1,8 @@
 import { AlertTriangle, ArrowDownCircle, KeyRound } from "lucide-react";
-import type { DrawerLimitState } from "@/pages/pdv/state/pdvDrawerLimit";
+import {
+  CASH_BLOCKED_MESSAGE,
+  type DrawerLimitState,
+} from "@/pages/pdv/state/pdvDrawerLimit";
 
 interface Props {
   state: DrawerLimitState;
@@ -34,7 +37,7 @@ export function PdvDrawerLimitBanner({
         <AlertTriangle className="h-5 w-5 shrink-0 text-primary" />
         <p className="min-w-0 flex-1 text-sm font-black leading-snug text-foreground">
           {blocked
-            ? "Gaveta acima do limite: venda em dinheiro bloqueada. Faça sangria ou peça a liberação do gerente. Pix e cartão continuam."
+            ? CASH_BLOCKED_MESSAGE
             : state === "bloqueio"
               ? "Gaveta acima do limite, faça sangria. O gerente liberou a venda em dinheiro por enquanto."
               : "Gaveta acima do limite, faça sangria."}

@@ -52,6 +52,8 @@ const CODE_MESSAGES: Record<string, string> = {
   invalid_reason_category: "Motivo do movimento inválido.",
   invalid_limit: "Limite de sangria inválido.",
   insufficient_drawer_balance: "Sangria maior que o saldo da gaveta.",
+  drawer_cash_blocked: "Dinheiro bloqueado: gaveta acima do dobro do teto. Faça sangria ou peça a liberação do gerente. Pix e cartão continuam.",
+  opening_manager_pin_required: "Troco inicial muito alto: um gerente precisa autorizar a abertura com o PIN.",
   // Comanda / mesa
   empty_tab: "A comanda está vazia.",
   tab_not_found: "Comanda não encontrada.",
@@ -60,7 +62,7 @@ const CODE_MESSAGES: Record<string, string> = {
   item_not_found: "Item não encontrado.",
   invalid_tab_item: "A comanda tem item com quantidade ou preço inválido. Remova o item e tente de novo.",
   // Operadores / PIN (M10)
-  pin_already_in_use: "Este PIN já é de outro operador desta loja. Escolha outro.",
+  pin_already_in_use: "Este PIN já está em uso por outro operador. Escolha outro PIN.",
   pin_mismatch: "PIN incorreto.",
   manager_pin_invalid: "PIN de gerente incorreto.",
   manager_pin_required: "Esta ação exige o PIN de gerente.",

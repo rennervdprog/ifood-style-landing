@@ -230,7 +230,10 @@ export function PdvAuditReport({ storeId, operator }: Props) {
         safe(
           supabase
             .from("pdv_drawer_events" as any)
-            .select("id, kind, drawer_balance, drawer_limit, operator_id, authorized_by_operator_id, created_at")
+            // "*" de propósito: `reason` (motivo da liberação) só
+            // existe depois da migration 20261219235000 — pedir a
+            // coluna antes derrubaria a fonte inteira da Auditoria.
+            .select("*")
             .eq("store_id", storeId)
             .order("created_at", { ascending: false })
             .limit(AUDIT_LIMIT),
@@ -436,7 +439,7 @@ export function PdvAuditReport({ storeId, operator }: Props) {
         authorizedByName: d.authorized_by_operator_id
           ? nameOf(d.authorized_by_operator_id)
           : undefined,
-        detail: `${drawerKindLabel[d.kind] || "Registro da gaveta"} · gaveta ${brl(Number(d.drawer_balance) || 0)} · teto ${brl(Number(d.drawer_limit) || 0)}`,
+        detail: `${drawerKindLabel[d.kind] || "Registro da gaveta"} · gaveta ${brl(Number(d.drawer_balance) || 0)} · teto ${brl(Number(d.drawer_limit) || 0)}${d.reason ? ` · motivo: ${d.reason}` : ""}`,
         amount: Number(d.drawer_balance) || 0,
         referenceId: String(d.id),
         referenceLabel: "gaveta",

@@ -17,6 +17,11 @@ import {
   formatDiscountLimitPct,
   parseDiscountLimitPct,
 } from "./pdvDiscountLimit";
+import {
+  CASH_BLOCKED_MESSAGE,
+  parseDrawerLimit,
+  recordDrawerEvent,
+} from "./pdvDrawerLimit";
 
 /**
  * Timeout de rede para a RPC (Fase 3).
@@ -57,6 +62,10 @@ const RPC_NETWORK_ERROR = /fetch|network|timeout|failed to fetch/i;
 const RPC_FUNCTION_MISSING =
   /could not find the function|function .* does not exist|PGRST202/i;
 const RPC_SESSION_CLOSED = /sessão de pdv não está aberta|session_not_open/i;
+// Item 1 (reteste 22h): gaveta acima do dobro do teto — o servidor
+// recusa o movimento em dinheiro (trigger na migration
+// 20261219235000), inclusive dividido com parte em dinheiro.
+const RPC_DRAWER_CASH_BLOCKED = /drawer_cash_blocked/i;
 
 function isRpcNetworkError(message: string): boolean {
   return RPC_NETWORK_ERROR.test(message);
@@ -68,6 +77,39 @@ function isRpcFunctionMissing(message: string): boolean {
 
 function isRpcSessionClosed(message: string): boolean {
   return RPC_SESSION_CLOSED.test(message);
+}
+
+/**
+ * Tentativa bloqueada pelo servidor entra na Auditoria (evento de
+ * bloqueio do episódio, sem duplicar). O saldo/teto do payload são
+ * só referência: a RPC recalcula os dois no servidor.
+ */
+function auditDrawerCashBlockedAttempt(ctx: {
+  storeId: string;
+  sessionId: string;
+  storeSettings: unknown;
+  operatorId?: string | null;
+}): void {
+  const limit = parseDrawerLimit(ctx.storeSettings);
+  if (limit === null) return;
+  void recordDrawerEvent(
+    async (payload) => {
+      const { data, error } = await supabase.rpc(
+        "pdv_record_drawer_event" as any,
+        { _payload: payload } as any,
+      );
+      return { data, error };
+    },
+    {
+      storeId: ctx.storeId,
+      sessionId: ctx.sessionId,
+      kind: "bloqueio_dinheiro",
+      drawerBalance: 0,
+      drawerLimit: limit,
+      operatorId: ctx.operatorId ?? null,
+      managerPin: null,
+    },
+  );
 }
 
 /**
@@ -354,6 +396,16 @@ export function usePdvCheckout() {
               rpcSucceeded = orderId != null;
             } else if (rpcErr) {
               const message = String(rpcErr.message ?? rpcErr);
+              if (RPC_DRAWER_CASH_BLOCKED.test(message)) {
+                auditDrawerCashBlockedAttempt({
+                  storeId: store.id,
+                  sessionId: session.id,
+                  storeSettings: store.settings,
+                  operatorId,
+                });
+                toast.error(CASH_BLOCKED_MESSAGE);
+                return;
+              }
               // Fase 2 (L-03): sem saldo, a venda NÃO conclui — nem fallback,
               // nem fila offline. O operador ajusta o carrinho e tenta de novo.
               if (/insufficient_stock/i.test(message)) {
@@ -401,7 +453,16 @@ export function usePdvCheckout() {
             // withTimeout ("rpc_timeout") e a falha de rede enfileiram;
             // a recusa de negócio lançada como exceção recusa a venda.
             const message = String((rpcCatch as any)?.message ?? rpcCatch);
-            if (isRpcNetworkError(message)) {
+            if (RPC_DRAWER_CASH_BLOCKED.test(message)) {
+              auditDrawerCashBlockedAttempt({
+                storeId: store.id,
+                sessionId: session.id,
+                storeSettings: store.settings,
+                operatorId,
+              });
+              toast.error(CASH_BLOCKED_MESSAGE);
+              return;
+            } else if (isRpcNetworkError(message)) {
               shouldQueueOffline = true;
               console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcCatch);
             } else if (isRpcFunctionMissing(message)) {

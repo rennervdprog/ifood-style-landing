@@ -11,8 +11,9 @@ describe("pdvErrorMessage", () => {
       .toBe("Forma de pagamento não aceita. Escolha uma das formas do PDV.");
     expect(pdvErrorMessage({ message: "fiado_requires_customer: venda fiado precisa do nome do cliente" }))
       .toBe("Venda fiado precisa do nome do cliente.");
+    // Item 2 (reteste 22h): mensagem exata, sem revelar o dono.
     expect(pdvErrorMessage("pin_already_in_use: este PIN já é de outro operador"))
-      .toContain("já é de outro operador");
+      .toBe("Este PIN já está em uso por outro operador. Escolha outro PIN.");
     expect(pdvErrorMessage("last_manager")).toContain("único gerente");
     expect(pdvErrorMessage("operator_not_found")).toContain("não encontrado");
     expect(pdvErrorMessage("tab_not_open: a comanda já foi fechada"))
