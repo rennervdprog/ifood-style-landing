@@ -867,7 +867,7 @@ const CadastroLojista = () => {
                           {id === "pdv_only" ? (
                             <div className="rounded-xl border border-border bg-card p-3">
                               <p className="text-[12px] text-foreground leading-relaxed">
-                                Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda.
+                                Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda. Pix manual e cartão manual, sem conciliação automática; cupom não fiscal, sem nota fiscal nem NFC-e.
                               </p>
                             </div>
                           ) : (

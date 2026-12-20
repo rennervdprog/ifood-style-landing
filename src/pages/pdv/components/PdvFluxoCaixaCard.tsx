@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { startOfMonth, endOfMonth } from "date-fns";
 import { calcPdvLucro } from "@/lib/pdvReconciliacao";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
+import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 
 /**
  * Resultado do mês (mês corrente).
@@ -18,11 +20,12 @@ import { calcPdvLucro } from "@/lib/pdvReconciliacao";
  * Saldo do mês não é o dinheiro da gaveta (esse é do turno aberto).
  */
 export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
-  const { data, isLoading, isSuccess, refetch } = usePdvSaldoMes(storeId);
+  const saldoQuery = usePdvSaldoMes(storeId);
+  const { data, isSuccess, refetch } = saldoQuery;
   // Custo da mercadoria vendida no mês (product_costs). Sem custo
   // cadastrado, o item fica fora do lucro e entra no aviso — nunca
   // inventa margem.
-  const { data: lucro } = useQuery({
+  const lucroQuery = useQuery({
     queryKey: ["pdv-financeiro-lucro-mes", storeId],
     queryFn: async () => {
       const start = startOfMonth(new Date()).toISOString();
@@ -48,8 +51,14 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
       };
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: 30_000,
   });
+  const lucro = lucroQuery.data;
+  // Item 1: resultado e lucro só pintam com dado desta abertura; o
+  // lucro antigo também não aparece enquanto o novo não chega.
+  const fresh = pdvFreshGateAll([saldoQuery, lucroQuery]);
+  const isLoading = fresh.showSkeleton;
 
   return (
     <Card className="rounded-none border-0 border-l-4 border-l-primary bg-card shadow-none">
@@ -63,7 +72,10 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
               Recebido em vendas no balcão. Troco, sangria e suprimento não entram aqui.
             </p>
           </div>
-          <Wallet className="h-4 w-4 text-primary" />
+          <span className="flex items-center gap-2">
+            <PdvUpdatingBadge show={fresh.showUpdating} />
+            <Wallet className="h-4 w-4 text-primary" />
+          </span>
         </div>
         {isLoading ? (
           <div className="space-y-2">

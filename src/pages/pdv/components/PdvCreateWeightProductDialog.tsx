@@ -334,7 +334,15 @@ export const PdvCreateWeightProductDialog = ({
               <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${trackStock ? "translate-x-6" : "translate-x-1"}`} />
             </button>
           </div>
+          {!trackStock && (
+            <p role="alert" className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold leading-relaxed text-foreground">
+              Sem controle de estoque: a venda por peso não baixa kg nenhum
+              e o sistema não avisa quando acabar. Dá para ligar depois na
+              aba Estoque.
+            </p>
+          )}
           {trackStock && (
+            <>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-muted-foreground">
@@ -363,6 +371,14 @@ export const PdvCreateWeightProductDialog = ({
                 />
               </div>
             </div>
+            {!initialKg.trim() && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Estoque inicial vazio = o produto nasce com 0 kg controlado.
+                Se já tem produto na prateleira, digite quantos kg são
+                (ex.: 12,5) para a venda não travar por falta de estoque.
+              </p>
+            )}
+            </>
           )}
         </div>
 

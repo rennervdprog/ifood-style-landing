@@ -80,13 +80,20 @@ export function requiresManagerPin(profile: PdvProfile, area: PdvArea): boolean 
 }
 
 /**
- * Liberação temporária do backoffice após PIN de gerente válido.
- * Vale só para a área liberada, só para o operador que estava ativo
- * no desbloqueio (trocar de operador invalida) e expira rápido —
- * não é uma segunda sessão de gerente esquecida no terminal.
+ * Liberação temporária do backoffice após PIN de gerente válido
+ * (item 6: sessão curta de gerente — ver managerSession.ts).
+ * Vale para TODAS as áreas do backoffice (não mais só a área
+ * liberada: autorizar Financeiro e abrir Relatórios segundos depois
+ * pedia o PIN de novo), só para o operador que estava ativo no
+ * desbloqueio (trocar de operador invalida) e expira rápido — não é
+ * uma segunda sessão de gerente esquecida no terminal. Ações
+ * críticas (sangria, desconto acima do limite, fechar com diferença,
+ * mexer em operador ao salvar etc.) não consultam esta liberação:
+ * continuam pedindo PIN na hora.
  */
 export interface ManagerGrant {
-  area: PdvArea;
+  /** Área onde a sessão foi aberta (registro; a sessão cobre todas). */
+  area?: PdvArea;
   /** Operador ativo no desbloqueio (null = ninguém selecionado). */
   operatorId: string | null;
   authorizedById: string;
@@ -94,6 +101,7 @@ export interface ManagerGrant {
   until: number;
 }
 
+/** Padrão da sessão de gerente (configurável: 2/5/10/15 min). */
 export const MANAGER_GRANT_TTL_MS = 5 * 60 * 1000;
 
 export function isGrantValid(
@@ -103,7 +111,9 @@ export function isGrantValid(
   now: number = Date.now(),
 ): boolean {
   if (!grant) return false;
-  if (grant.area !== area) return false;
+  // A sessão cobre o backoffice inteiro; área de venda não precisa
+  // (nem usa) liberação de gerente.
+  if (!MANAGER_AREAS.includes(area)) return false;
   if ((grant.operatorId ?? null) !== (operatorId ?? null)) return false;
   return grant.until > now;
 }

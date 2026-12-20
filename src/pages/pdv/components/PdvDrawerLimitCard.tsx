@@ -196,9 +196,9 @@ export function PdvDrawerLimitCard({ storeId, storeSettings }: Props) {
           : `Estado atual: LIGADO em ${formatBRL(savedLimit)} — alerta acima de ${formatBRL(savedLimit)}; dinheiro bloqueia acima de ${formatBRL(savedLimit * 2)} até sangria ou liberação do gerente; Pix e cartão continuam.`}
       </p>
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-        Quando o dinheiro da gaveta passar do teto, o caixa avisa para fazer
-        sangria. Passando do dobro do teto, a venda em dinheiro bloqueia até
-        sangria ou liberação do gerente — Pix e cartão continuam.
+        {savedLimit === null
+          ? `Quer ser avisado quando a gaveta encher? Ele nasce desligado e a gente não liga por você. Sugestão para começar: ${formatBRL(SUGGESTED_LIMIT)} — passou disso, o caixa avisa para fazer sangria; passando do dobro (${formatBRL(SUGGESTED_LIMIT * 2)}), a venda em dinheiro bloqueia até sangria ou liberação do gerente. Pix manual e cartão manual continuam.`
+          : "Quando o dinheiro da gaveta passar do teto, o caixa avisa para fazer sangria. Passando do dobro do teto, a venda em dinheiro bloqueia até sangria ou liberação do gerente — Pix manual e cartão manual continuam."}
       </p>
 
       <div className="mt-3 flex items-center gap-2">

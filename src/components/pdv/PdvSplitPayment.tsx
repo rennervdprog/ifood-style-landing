@@ -17,8 +17,8 @@ interface Props {
 const METHODS = [
   { id: "dinheiro", label: "Dinheiro", icon: Banknote, color: "emerald" },
   { id: "maquininha_pix", label: "Pix manual", icon: Smartphone, color: "orange" },
-  { id: "maquininha_credito", label: "Crédito", icon: CreditCard, color: "blue" },
-  { id: "maquininha_debito", label: "Débito", icon: CreditCard, color: "indigo" },
+  { id: "maquininha_credito", label: "Crédito manual", icon: CreditCard, color: "blue" },
+  { id: "maquininha_debito", label: "Débito manual", icon: CreditCard, color: "indigo" },
 ];
 
 const COLORS: Record<string, string> = {
@@ -131,6 +131,12 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
           {isComplete ? formatBRL(total) : formatBRL(remaining)}
         </span>
       </div>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Pix manual e cartão manual: confira o recebimento no banco ou na
+        maquininha da loja. O PDV só registra cada parte — sem conferência
+        nem conciliação automática.
+      </p>
 
       {/* Fase 2 item 9 — dividir por pessoa */}
       {payments.length === 0 && total > 0 && (

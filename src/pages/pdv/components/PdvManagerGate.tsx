@@ -1,15 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import type { PdvOperator } from "@/hooks/usePdvOperator";
 import {
   canAccessArea,
-  isGrantValid,
   pdvProfileOf,
-  MANAGER_GRANT_TTL_MS,
-  type ManagerGrant,
   type PdvArea,
 } from "@/pages/pdv/permissions";
+import { useManagerSession } from "@/pages/pdv/managerSession";
+import { PdvManagerSessionBanner } from "@/pages/pdv/components/PdvManagerSessionBanner";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 
 interface Props {
@@ -22,44 +21,42 @@ interface Props {
   children: ReactNode;
 }
 
-const grantKey = (storeId: string, area: PdvArea) =>
-  `pdv:manager-grant:${storeId}:${area}`;
-
-function readGrant(storeId: string, area: PdvArea): ManagerGrant | null {
-  try {
-    const raw = sessionStorage.getItem(grantKey(storeId, area));
-    return raw ? (JSON.parse(raw) as ManagerGrant) : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Item 1 — portão do backoffice. Operador comum (e terminal sem
  * operador selecionado) NÃO vê a área: o conteúdo nem é renderizado
  * (nenhuma query sensível dispara) até um gerente digitar o PIN.
- * Gerente autenticado por PIN passa direto. A liberação vale 5 min,
- * só nesta área e só enquanto o mesmo operador estiver ativo.
+ * Gerente autenticado por PIN passa direto.
+ *
+ * Item 6 — o PIN abre uma sessão curta de gerente da loja inteira
+ * (padrão 5 min, configurável no banner): navegar entre Financeiro,
+ * Relatórios, Estoque, Operadores, Auditoria etc. dentro da janela
+ * não pede PIN de novo. Expirar ou "Bloquear agora" volta a pedir.
+ * Ações críticas dentro das áreas continuam pedindo PIN na hora —
+ * a sessão só cobre a navegação (ver managerSession.ts).
  */
 export function PdvManagerGate({ storeId, area, title, operator, children }: Props) {
   const profile = pdvProfileOf(operator);
-  const [grant, setGrant] = useState<ManagerGrant | null>(() =>
-    readGrant(storeId, area),
+  const { session, valid, start, lock, setTtlMinutes } = useManagerSession(
+    storeId,
+    operator?.id ?? null,
   );
   const [showGate, setShowGate] = useState(true);
-  const [, setTick] = useState(0);
-
-  // Revalida a expiração da liberação sem precisar remontar a aba.
-  useEffect(() => {
-    if (!grant) return;
-    const ms = grant.until - Date.now();
-    if (ms <= 0) return;
-    const t = setTimeout(() => setTick((v) => v + 1), ms + 50);
-    return () => clearTimeout(t);
-  }, [grant]);
 
   if (canAccessArea(profile, area)) return <>{children}</>;
-  if (isGrantValid(grant, area, operator?.id ?? null)) return <>{children}</>;
+  if (valid && session) {
+    return (
+      <>
+        <div className="px-4 pt-4 max-w-2xl mx-auto w-full">
+          <PdvManagerSessionBanner
+            session={session}
+            onLock={lock}
+            onTtlChange={setTtlMinutes}
+          />
+        </div>
+        {children}
+      </>
+    );
+  }
 
   return (
     <>
@@ -89,17 +86,7 @@ export function PdvManagerGate({ storeId, area, title, operator, children }: Pro
         title={`Gerente: abrir ${title}`}
         onClose={() => setShowGate(false)}
         onLogin={(mgr) => {
-          const g: ManagerGrant = {
-            area,
-            operatorId: operator?.id ?? null,
-            authorizedById: mgr.id,
-            authorizedByName: mgr.name,
-            until: Date.now() + MANAGER_GRANT_TTL_MS,
-          };
-          try {
-            sessionStorage.setItem(grantKey(storeId, area), JSON.stringify(g));
-          } catch {}
-          setGrant(g);
+          start({ id: mgr.id, name: mgr.name });
           setShowGate(false);
           void logPdvAuditEvent({
             storeId,

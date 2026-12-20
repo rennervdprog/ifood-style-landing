@@ -22,6 +22,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
 
 interface Props {
   storeId: string;
@@ -78,7 +79,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
-  const { data: financialTxs, isLoading: txsLoading } = useQuery({
+  const txsQuery = useQuery({
     queryKey: ["financial-statement", storeId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -91,6 +92,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
       return data || [];
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: 30000,
   });
 
@@ -100,7 +102,7 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
   // e mostrava tudo R$ 0,00 enquanto o Resumo mostrava as vendas reais.
   // Aqui as vendas entram como linhas de receita (só exibição; nenhum dado
   // ou regra de dinheiro muda).
-  const { data: saleOrders, isLoading: ordersLoading } = useQuery({
+  const saleOrdersQuery = useQuery({
     queryKey: ["financial-statement-orders", storeId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -114,10 +116,15 @@ export default function FinancialStatement({ storeId, storeName }: Props) {
       return data || [];
     },
     enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: 30000,
   });
 
-  const isLoading = txsLoading || ordersLoading;
+  const financialTxs = txsQuery.data;
+  const saleOrders = saleOrdersQuery.data;
+  // Item 1: extrato só pinta com dado desta abertura — venda recém
+  // finalizada não fica fora (nem valor antigo entra) sem aviso.
+  const isLoading = pdvFreshGateAll([txsQuery, saleOrdersQuery]).showSkeleton;
 
   const txs = useMemo(() => {
     const sales = (saleOrders || []).map((o: any) => ({

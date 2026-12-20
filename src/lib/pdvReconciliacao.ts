@@ -14,10 +14,66 @@
  *   itens pela participação na receita. Item sem custo fica fora do
  *   lucro e entra no aviso (`qtyWithoutCost`). Produto por peso: custo
  *   cadastrado é por kg e a baixa é `weight_grams/1000` kg.
+ *
+ * REGRA ÚNICA DE CENTAVOS (item 5, teste do operador 19/12/2026):
+ * 1. Valor gravado da venda (total, perna de pagamento, desconto) já é
+ *    centavo exato — soma exato, sem arredondar de novo.
+ * 2. Valor DERIVADO com fração de centavo (custo por kg × peso vendido,
+ *    custo × quantidade, rateio do desconto, quantidade em estoque ×
+ *    preço/custo) NUNCA arredonda por venda, por item nem por produto.
+ *    Acumula o valor bruto e arredonda UMA vez, no total exibido.
+ *    Era o arredondamento por venda de peso (e por produto no estoque)
+ *    que fazia lucro/custo e valor em estoque diferirem R$ 0,01 entre
+ *    telas conforme o caminho da soma.
+ * 3. Linha de detalhe (produto no ranking) recebe o centavo por maior
+ *    resto (`allocateCents`), para a soma das linhas bater com o total
+ *    exibido — detalhe e total nunca divergem R$ 0,01 sem explicação.
+ * 4. Lucro exibido = receita líquida exibida − custo exibido (centavos
+ *    exatos), e a soma do lucro dos produtos é esse mesmo lucro.
+ * 5. Valor em estoque é sempre rotulado: a preço de venda e a custo
+ *    são contas diferentes (`calcStockValues` devolve as duas).
  */
 
-export const roundCents = (v: number): number =>
-  Math.round((Number(v) || 0) * 100) / 100;
+export const roundCents = (v: number): number => {
+  const n = Number(v) || 0;
+  // O epsilon corrige o erro de ponto flutuante de um valor que é
+  // exatamente meio centavo (ex.: custo/kg × peso = R$ 1,005 gravado
+  // como 1.0049999…): meio centavo arredonda para cima, sempre igual
+  // em todas as telas.
+  return (Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-7)) / 100;
+};
+
+/**
+ * Reparte um total já arredondado (em reais, centavo exato) entre
+ * linhas de valores brutos, pelo maior resto: cada linha fica a no
+ * máximo R$ 0,01 do seu valor bruto e a soma das linhas é EXATAMENTE
+ * o total. É o que faz o detalhe por produto bater com o total sem
+ * arredondar cada linha por conta própria (regra 3 dos centavos).
+ */
+export function allocateCents(rawValues: number[], total: number): number[] {
+  if (rawValues.length === 0) return [];
+  const totalCents = Math.round((Number(total) || 0) * 100);
+  const floors = rawValues.map((v) => Math.floor((Number(v) || 0) * 100 + 1e-7));
+  let remaining = totalCents - floors.reduce((s, v) => s + v, 0);
+  const byRemainder = rawValues
+    .map((v, i) => ({ i, rest: (Number(v) || 0) * 100 - floors[i] }))
+    .sort((a, b) => b.rest - a.rest);
+  const cents = [...floors];
+  // remaining fica entre 0 e o nº de linhas quando o total é o
+  // arredondamento da soma bruta; o laço também cobre total forçado.
+  let cursor = 0;
+  while (remaining > 0 && byRemainder.length > 0) {
+    cents[byRemainder[cursor % byRemainder.length].i] += 1;
+    remaining -= 1;
+    cursor += 1;
+  }
+  while (remaining < 0 && byRemainder.length > 0) {
+    cents[byRemainder[byRemainder.length - 1 - (cursor % byRemainder.length)].i] -= 1;
+    remaining += 1;
+    cursor += 1;
+  }
+  return cents.map((c) => c / 100);
+}
 
 /** Movimentos de venda de uma lista (exclui cancelados quando informado). */
 export function saleMovements(
@@ -173,17 +229,27 @@ export interface PdvLucro {
 /**
  * Lucro bruto abatendo desconto. O desconto de cada pedido é rateado
  * entre os itens proporcionalmente à receita bruta de cada um; assim
- * `revenueWithCost - totalCost` já é o lucro depois do desconto, e a
- * soma das receitas líquidas de todos os itens fecha com
- * `subtotal - desconto` (centavo a centavo, resíduo na maior linha).
+ * `revenueWithCost - totalCost` já é o lucro depois do desconto.
+ *
+ * Centavos (regra única no topo do arquivo): custo de peso
+ * (custo/kg × kg), rateio do desconto e receita líquida acumulam
+ * BRUTOS, sem arredondar por venda/item. Só o total exibido
+ * arredonda, e as linhas de produto recebem o centavo por maior
+ * resto — soma do custo/lucro/receita dos produtos = total da tela,
+ * igual em Relatórios e no Financeiro (mesma função).
  */
 export function calcPdvLucro(
   orders: any[],
   costMap: Map<string, number> | undefined | null,
 ): PdvLucro {
-  const productMap = new Map<string, PdvProdutoLucro>();
-  let totalCost = 0;
-  let revenueWithCost = 0;
+  interface RawEntry extends PdvProdutoLucro {
+    rawRevenue: number;
+    rawCost: number;
+    rawProfit: number;
+  }
+  const productMap = new Map<string, RawEntry>();
+  let rawTotalCost = 0;
+  let rawRevenueWithCost = 0;
   let qtyWithoutCost = 0;
 
   (orders || []).forEach((o: any) => {
@@ -194,30 +260,22 @@ export function calcPdvLucro(
       const soldByWeight = grams > 0;
       // Por peso: unit_price já é o total da pesagem; quantidade da
       // linha é o nº de pesagens. Custo cadastrado é por kg.
-      const gross = roundCents(Number(item.unit_price || 0) * qty);
+      const gross = Number(item.unit_price || 0) * qty;
       const costQty = soldByWeight ? (grams / 1000) * qty : qty;
       const displayQty = soldByWeight ? (grams / 1000) * qty : qty;
       return { item, qty, gross, costQty, displayQty, soldByWeight };
     });
-    const subtotalLines = roundCents(lines.reduce((s, l) => s + l.gross, 0));
+    const subtotalLines = lines.reduce((sum, l) => sum + l.gross, 0);
     const discount = Math.min(
       Math.max(Number(o.pdv_discount || 0), 0),
-      subtotalLines,
+      Math.max(subtotalLines, 0),
     );
-    // Rateio do desconto com resíduo de centavo na maior linha, para a
-    // soma líquida fechar exatamente com subtotal - desconto.
+    // Rateio do desconto BRUTO (sem centavo por linha): a soma líquida
+    // fecha com subtotal - desconto no agregado, e o arredondamento
+    // acontece uma vez só, na exibição.
     const shares = lines.map((l) =>
-      subtotalLines > 0 ? roundCents((discount * l.gross) / subtotalLines) : 0,
+      subtotalLines > 0 ? (discount * l.gross) / subtotalLines : 0,
     );
-    const shareSum = roundCents(shares.reduce((s, v) => s + v, 0));
-    const residue = roundCents(discount - shareSum);
-    if (residue !== 0 && lines.length > 0) {
-      let biggest = 0;
-      lines.forEach((l, i) => {
-        if (l.gross > lines[biggest].gross) biggest = i;
-      });
-      shares[biggest] = roundCents(shares[biggest] + residue);
-    }
 
     lines.forEach((l, i) => {
       const name = l.item.products?.name || "Item";
@@ -231,12 +289,15 @@ export function calcPdvLucro(
           cost: 0,
           profit: 0,
           hasCost: false,
+          rawRevenue: 0,
+          rawCost: 0,
+          rawProfit: 0,
         });
       }
       const entry = productMap.get(key)!;
-      const net = roundCents(l.gross - shares[i]);
+      const net = l.gross - shares[i];
       entry.qty = Math.round((entry.qty + l.displayQty) * 1000) / 1000;
-      entry.revenue = roundCents(entry.revenue + net);
+      entry.rawRevenue += net;
 
       const unitCost = l.item.product_id
         ? costMap?.get(l.item.product_id)
@@ -244,21 +305,103 @@ export function calcPdvLucro(
       if (unitCost === undefined) {
         qtyWithoutCost += l.qty;
       } else {
-        const cost = roundCents(unitCost * l.costQty);
+        // Custo BRUTO da linha (peso gera fração de centavo): somar
+        // arredondado por venda era o R$ 0,01 que divergia entre telas.
+        const cost = unitCost * l.costQty;
         entry.hasCost = true;
-        entry.cost = roundCents(entry.cost + cost);
-        entry.profit = roundCents(entry.profit + net - cost);
-        totalCost = roundCents(totalCost + cost);
-        revenueWithCost = roundCents(revenueWithCost + net);
+        entry.rawCost += cost;
+        entry.rawProfit += net - cost;
+        rawTotalCost += cost;
+        rawRevenueWithCost += net;
       }
     });
+  });
+
+  const totalCost = roundCents(rawTotalCost);
+  const revenueWithCost = roundCents(rawRevenueWithCost);
+  const grossProfit = roundCents(revenueWithCost - totalCost);
+
+  const entries = Array.from(productMap.values());
+  // Detalhe por produto fechando com os totais exibidos (maior resto):
+  // receita de todos os produtos, custo e lucro só dos que têm custo.
+  const revenueLines = allocateCents(
+    entries.map((e) => e.rawRevenue),
+    roundCents(entries.reduce((sum, e) => sum + e.rawRevenue, 0)),
+  );
+  const withCost = entries.filter((e) => e.hasCost);
+  const costLines = allocateCents(
+    withCost.map((e) => e.rawCost),
+    totalCost,
+  );
+  const profitLines = allocateCents(
+    withCost.map((e) => e.rawProfit),
+    grossProfit,
+  );
+  entries.forEach((entry, i) => {
+    entry.revenue = revenueLines[i];
+    const costIdx = withCost.indexOf(entry);
+    entry.cost = costIdx >= 0 ? costLines[costIdx] : 0;
+    entry.profit = costIdx >= 0 ? profitLines[costIdx] : 0;
   });
 
   return {
     totalCost,
     revenueWithCost,
-    grossProfit: roundCents(revenueWithCost - totalCost),
+    grossProfit,
     qtyWithoutCost,
-    products: Array.from(productMap.values()).sort((a, b) => b.revenue - a.revenue),
+    products: entries
+      .map(({ rawRevenue, rawCost, rawProfit, ...product }) => product)
+      .sort((a, b) => b.revenue - a.revenue),
+  };
+}
+
+export interface PdvStockValueItem {
+  /** Quantidade em estoque na unidade do preço (unidades ou kg). */
+  quantity: number;
+  /** Preço de venda (por unidade ou por kg). */
+  salePrice: number;
+  /** Custo cadastrado (por unidade ou por kg); ausente = sem custo. */
+  costPrice?: number | null;
+}
+
+export interface PdvStockValues {
+  /** Valor em estoque a PREÇO DE VENDA (todos os itens controlados). */
+  saleValue: number;
+  /**
+   * Valor em estoque a CUSTO, só dos itens com custo cadastrado.
+   * null quando nenhum item tem custo — nunca estima.
+   */
+  costValue: number | null;
+  itemsWithCost: number;
+  itemsWithoutCost: number;
+}
+
+/**
+ * Valor em estoque nas duas bases, rotuladas (item 5): preço de venda
+ * e custo são números diferentes e a tela mostra os dois. Mesma regra
+ * de centavos do lucro: quantidade × preço/custo acumula bruto (peso
+ * gera fração de centavo) e arredonda uma vez no total — somar produto
+ * a produto já arredondado era o R$ 0,01 de diferença no estoque.
+ */
+export function calcStockValues(items: PdvStockValueItem[]): PdvStockValues {
+  let rawSale = 0;
+  let rawCost = 0;
+  let itemsWithCost = 0;
+  let itemsWithoutCost = 0;
+  (items || []).forEach((item) => {
+    const qty = Number(item.quantity) || 0;
+    rawSale += qty * (Number(item.salePrice) || 0);
+    if (item.costPrice === undefined || item.costPrice === null) {
+      itemsWithoutCost += 1;
+    } else {
+      itemsWithCost += 1;
+      rawCost += qty * (Number(item.costPrice) || 0);
+    }
+  });
+  return {
+    saleValue: roundCents(rawSale),
+    costValue: itemsWithCost > 0 ? roundCents(rawCost) : null,
+    itemsWithCost,
+    itemsWithoutCost,
   };
 }

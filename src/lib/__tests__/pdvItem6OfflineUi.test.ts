@@ -18,8 +18,13 @@ describe("Item 6 — offline/UI", () => {
     // Auth do autor sem round-trip por venda.
     expect(checkout).toContain("supabase.auth.getSession()");
     expect(checkout).not.toContain("supabase.auth.getUser()");
-    // Estoque de Produtos invalidado apos a venda.
-    expect(checkout).toContain('queryKey: ["product-stock", store.id]');
+    // Estoque de Produtos invalidado apos a venda (item 1 19/12 21h:
+    // invalidação completa via pdvFreshData, prefixos product-stock e
+    // pdv-stock cobertos na lib).
+    expect(checkout).toContain("invalidatePdvFreshData(queryClient)");
+    const fresh = read("src/lib/pdvFreshData.ts");
+    expect(fresh).toContain('"product-stock"');
+    expect(fresh).toContain('"pdv-stock"');
   });
 
   it("toast nasce no topo, fecha sozinho e nao cobre o rodape", () => {
@@ -31,7 +36,7 @@ describe("Item 6 — offline/UI", () => {
 
   it("novo operador nasce Operador comum; gerente so no bootstrap", () => {
     const dialog = read("src/components/pdv/PdvOperatorLoginDialog.tsx");
-    expect(dialog).toContain('setNewRole("operador"); setManagerPin(""); load();');
+    expect(dialog).toContain('setNewRole("operador"); setManagerPin(""); setManagerGatePurpose("open_create"); load();');
     expect(dialog).toContain('if (!all.some((o) => o.role === "gerente")) setNewRole("gerente");');
   });
 

@@ -8,6 +8,8 @@ import { formatBRL } from "@/lib/utils";
 import { paymentMethodLabel } from "@/lib/orderLabels";
 import { startOfMonth, endOfMonth } from "date-fns";
 import QueryErrorState from "@/components/QueryErrorState";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGate } from "@/lib/pdvFreshData";
+import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 
 const TYPE_LABELS: Record<string, string> = {
   sale: "Venda",
@@ -61,7 +63,7 @@ const formatDateTime = (iso: string) =>
  */
 export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
   const [typeFilter, setTypeFilter] = useState<string>("all");
-  const { data, isLoading, isSuccess, refetch } = useQuery({
+  const query = useQuery({
     queryKey: ["pdv-financeiro-extrato-mes", storeId],
     queryFn: async () => {
       const start = startOfMonth(new Date()).toISOString();
@@ -103,8 +105,13 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
       return [...(data || []).map((m: any) => ({ ...m, operator_name: opNames[m.operator_id] || null })), ...trocoInicial]
         .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)));
     },
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: 30_000,
   });
+  const { data, isSuccess, refetch } = query;
+  // Item 1: skeleton até o dado desta abertura; refetch posterior avisa.
+  const fresh = pdvFreshGate(query);
+  const isLoading = fresh.showSkeleton;
   const visible = (data || []).filter((m: any) => typeFilter === "all" || m.type === typeFilter);
 
   return (
@@ -114,7 +121,10 @@ export default function PdvExtratoCaixaCard({ storeId }: { storeId: string }) {
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Extrato do caixa (PDV)
           </div>
-          <Receipt className="h-4 w-4 text-violet-500" />
+          <span className="flex items-center gap-2">
+            <PdvUpdatingBadge show={fresh.showUpdating} />
+            <Receipt className="h-4 w-4 text-violet-500" />
+          </span>
         </div>
         <div className="flex gap-1.5 flex-wrap">
           {[["all", "Todos"], ["sale", "Vendas"], ["sangria", "Sangrias"], ["suprimento", "Suprimentos"], ["troco_inicial", "Troco inicial"]].map(([value, label]) => (

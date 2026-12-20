@@ -591,6 +591,8 @@ interface PrintZReportInput {
   expectedCash: number;
   countedCash: number;
   difference: number;
+  /** Item 3: justificativa escrita quando a diferença ≠ R$ 0,00. */
+  justification?: string | null;
   blindClose: boolean;
 }
 
@@ -611,9 +613,19 @@ export function printZReport(
     )
     .join("");
 
-  const diff = Number(z.difference) || 0;
-  const diffLabel = Math.abs(diff) < 0.05 ? "Conferido" : diff > 0 ? "Sobra" : "Falta";
-  const diffValue = Math.abs(diff) < 0.05 ? "—" : formatBRL(Math.abs(diff));
+  // Item 3: sem tolerância — conferido só com diferença de R$ 0,00;
+  // qualquer centavo é divergência, com valor exato e sinal no cupom.
+  const diffCents = Math.round((Number(z.difference) || 0) * 100);
+  const diffLabel =
+    diffCents === 0
+      ? "Conferido"
+      : diffCents > 0
+        ? "Divergência — sobra"
+        : "Divergência — falta";
+  const diffValue =
+    diffCents === 0
+      ? formatBRL(0)
+      : `${diffCents > 0 ? "+" : "−"}${formatBRL(Math.abs(diffCents) / 100)}`;
 
   const cashBlock = z.blindClose
     ? `<div style="font-size:12px;text-align:center;margin:6px 0">** Fechamento CEGO — esperado oculto para o operador **</div>`
@@ -641,6 +653,7 @@ ${paymentRows || `<div style="font-size:12px;color:#666">Sem vendas no turno.</d
 ${cashBlock}
 <div style="display:flex;justify-content:space-between;font-size:13px"><span>Dinheiro contado:</span><span>${formatBRL(z.countedCash)}</span></div>
 <div class="tp-total-big" style="display:flex;justify-content:space-between;font-weight:bold;font-size:18px;margin-top:4px"><span>${diffLabel.toUpperCase()}:</span><span>${diffValue}</span></div>
+${diffCents !== 0 && z.justification ? `<div class="tp-info"><b>Justificativa da diferença:</b> ${esc(z.justification)}</div>` : ""}
 <div class="tp-divider"></div>
 <div style="font-size:11px;margin-top:8px">Assinatura do operador:</div>
 <div style="border-bottom:1px solid #000;height:36px;margin:6px 20px 12px"></div>
