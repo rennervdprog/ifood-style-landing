@@ -25,6 +25,8 @@ import { parseBRL } from "@/hooks/useBRLInput";
 import { useStorePlan } from "@/hooks/useStorePlan";
 import { RefreshCw, Download } from "lucide-react";
 import { copyToClipboard } from "@/lib/clipboard";
+import { pdvSegmentLabels } from "@/pages/pdv/state/pdvSegmentLabels";
+import type { PdvSegment } from "@/pages/pdv/state/pdvSegment";
 const CATEGORY_OPTIONS = [
   { value: "lanches", label: "Lanches" },
   { value: "pizzas", label: "Pizzas" },
@@ -72,6 +74,8 @@ type PizzaPriceMode = "maior" | "media" | "soma";
    storeSettings?: Record<string, any> | null;
   /** Quando true, oculta seções específicas de delivery (slug, WhatsApp, taxa de entrega, frete grátis, tempo estimado, auto-print delivery). */
   pdvOnly?: boolean;
+  /** Segmento do PDV: boutique troca a linguagem e esconde delivery. */
+  segment?: PdvSegment | null;
  }
  
  const StoreSettings = ({
@@ -83,9 +87,15 @@ type PizzaPriceMode = "maior" | "media" | "soma";
   , storeMinimumOrderValue
   , storeEstimatedDeliveryTime
   , pdvOnly = false
+ , segment = null
  }: StoreSettingsProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  // Linguagem por segmento (20/12): boutique sem termos de
+  // alimentação e sem seções de delivery/entregadores.
+  const isBoutique = segment === "boutique";
+  const hideDelivery = pdvOnly || isBoutique;
+  const labels = pdvSegmentLabels(segment);
 
   const [name, setName] = useState(storeName);
   const [category, setCategory] = useState(storeCategory);
@@ -399,7 +409,12 @@ type PizzaPriceMode = "maior" | "media" | "soma";
     }
 
     // Ensure primary category is always present in the list, and primary equals first selected
-    const finalCategories = Array.from(new Set([category, ...categories].filter(Boolean)));
+    // Boutique: principal é sempre Boutique/Roupas; categoria de
+    // alimentação guardada não volta pela tela (produto guardado
+    // continua intacto, fora da venda).
+    const finalCategories = isBoutique
+      ? ["roupas"]
+      : Array.from(new Set([category, ...categories].filter(Boolean)));
     const primaryCategory = finalCategories[0] || category;
 
     // 4.4: slug curto não pode ser salvo (a UI só avisa, mas o save permitia).
@@ -593,7 +608,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Ex: Nata Lanches"
+          placeholder={labels.storeNamePlaceholder}
           maxLength={100}
           className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
         />
@@ -606,10 +621,12 @@ type PizzaPriceMode = "maior" | "media" | "soma";
           Categorias da Loja
         </label>
         <p className="text-[11px] text-muted-foreground">
-          Selecione todas as categorias que sua loja atende. A <strong>categoria principal</strong> é usada como destaque.
+          {isBoutique
+            ? <>A <strong>categoria principal</strong> da boutique é Boutique/Roupas, usada como destaque na vitrine.</>
+            : <>Selecione todas as categorias que sua loja atende. A <strong>categoria principal</strong> é usada como destaque.</>}
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {CATEGORY_OPTIONS.map((opt) => {
+          {CATEGORY_OPTIONS.filter((opt) => labels.categoryValues.includes(opt.value)).map((opt) => {
             const checked = categories.includes(opt.value);
             const isPrimary = category === opt.value;
             return (
@@ -650,7 +667,10 @@ type PizzaPriceMode = "maior" | "media" | "soma";
             );
           })}
         </div>
-        {categories.length > 1 && (
+        {labels.categoriesNote && (
+          <p className="text-[11px] text-muted-foreground">{labels.categoriesNote}</p>
+        )}
+        {categories.length > 1 && !isBoutique && (
           <div className="space-y-1.5 pt-2">
             <label className="text-[11px] font-bold text-foreground/70">Categoria principal (destaque):</label>
             <select
@@ -670,7 +690,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
       </div>
 
       {/* WhatsApp */}
-      {!pdvOnly && (
+      {!hideDelivery && (
       <div className="space-y-2">
         <label className="text-sm font-bold text-foreground/80 flex items-center gap-2">
           <Phone className="h-4 w-4 text-primary" />
@@ -689,7 +709,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
       )}
 
       {/* Store Link (Slug) */}
-      {!pdvOnly && (
+      {!hideDelivery && (
       <div className="space-y-2">
         <label className="text-sm font-bold text-foreground/80 flex items-center gap-2">
           <Link className="h-4 w-4 text-primary" />
@@ -762,13 +782,11 @@ type PizzaPriceMode = "maior" | "media" | "soma";
           placeholder="https://g.page/r/..."
           className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
         />
-        <p className="text-[10px] text-muted-foreground/70">
-          Opcional. Com o link preenchido, ao concluir o pedido o cliente recebe no WhatsApp o convite para avaliar sua loja no Google, e o botão "Avaliar no Google" aparece no app após a avaliação. Pegue o link no Perfil da Empresa no Google, em "Solicitar avaliações".
-        </p>
+        <p className="text-[10px] text-muted-foreground/70">{labels.reviewHint}</p>
       </div>
 
       {/* Slugs alias — anti-spam WhatsApp */}
-      {!pdvOnly && (
+      {!hideDelivery && (
       <div className="space-y-2">
         <label className="text-sm font-bold text-muted-foreground flex items-center gap-2">
           <MessageSquare className="h-4 w-4 text-primary" />
@@ -816,9 +834,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
           <MapPin className="h-4 w-4 text-primary" />
           Endereço da Loja
         </label>
-        <p className="text-[10px] text-muted-foreground -mt-1">
-          Endereço físico para entregadores navegarem até sua loja. O CEP é usado para calcular a taxa de entrega.
-        </p>
+        <p className="text-[10px] text-muted-foreground -mt-1">{labels.addressHint}</p>
         {/* CEP field */}
         <div className="flex gap-2">
           <input
@@ -933,7 +949,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
 
 
       {/* Delivery Mode — motoboy da plataforma oculto, forçar "own" */}
-      {!pdvOnly && (<>
+      {!hideDelivery && (<>
       <div id="config-entrega" className="bg-muted/50 border border-border rounded-2xl p-4 space-y-3 scroll-mt-24">
         <label className="text-sm font-bold text-foreground/80 flex items-center gap-2">
           <Truck className="h-4 w-4 text-primary" />
@@ -1212,7 +1228,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
        </>)}
 
       {/* Pizza Half-and-Half Settings */}
-      {category === "pizzas" && (
+      {!isBoutique && category === "pizzas" && (
         <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-4">
           <p className="text-xs text-muted-foreground">
             🍕 As configurações de pizza (sabores, meio a meio e cálculo de preço) ficam na aba <strong>Pizzaria</strong>.
@@ -1221,7 +1237,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
       )}
 
       {/* Pastel Settings hint */}
-      {(category === "pasteis" || (storeCategories || []).includes("pasteis")) && (
+      {!isBoutique && (category === "pasteis" || (storeCategories || []).includes("pasteis")) && (
         <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-4">
           <p className="text-xs text-muted-foreground">
             🥟 As configurações de pastel (sabores, meio a meio, bordas e cálculo de preço) ficam na aba <strong>Pizzaria/Pastel</strong>.
@@ -1231,7 +1247,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
 
 
       {/* ─── Métodos de Pagamento (loja online/delivery) — oculto no PDV Only ─── */}
-      {!pdvOnly && (
+      {!hideDelivery && (
       <div id="config-pagamentos" className="rounded-2xl border border-border bg-card p-5 space-y-4 scroll-mt-24">
         <div>
           <h3 className="text-sm font-black text-foreground flex items-center gap-2">
@@ -1363,7 +1379,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
       )}
 
       {/* Notifications Section — avisos de pedidos online; oculto no PDV Only */}
-      {!pdvOnly && <NotificationSection />}
+      {!hideDelivery && <NotificationSection />}
 
       {/* Impressão térmica */}
       <div className="space-y-3">
@@ -1371,7 +1387,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
           <h3 className="text-base font-bold text-foreground">Impressão Térmica</h3>
         </div>
         <p className="text-xs text-muted-foreground">
-          Defina quantas vias do cupom serão impressas a cada pedido (delivery e PDV).
+          {labels.printHint}
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -1396,7 +1412,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
             }`}
           >
             <p className="text-sm font-bold text-foreground">2 vias</p>
-            <p className="text-[11px] text-muted-foreground">Cozinha + cliente</p>
+            <p className="text-[11px] text-muted-foreground">{labels.secondCopyLabel}</p>
           </button>
         </div>
 
@@ -1448,12 +1464,12 @@ type PizzaPriceMode = "maior" | "media" | "soma";
             <div>
               <p className="text-sm font-bold text-foreground">PDV — imprimir ao finalizar venda</p>
               <p className="text-[11px] text-muted-foreground">
-                O cupom sai automaticamente assim que você fecha a venda no balcão.
+                {labels.autoPrintHint}
               </p>
             </div>
           </label>
 
-          {!pdvOnly && (
+          {!hideDelivery && (
           <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-3">
             <div>
               <p className="text-sm font-bold text-foreground">Delivery — quando a notinha imprime</p>
@@ -1489,7 +1505,7 @@ type PizzaPriceMode = "maior" | "media" | "soma";
           </div>
           )}
 
-          {!pdvOnly && (
+          {!hideDelivery && (
           <>
           <label className="flex items-start gap-3 rounded-xl border border-border bg-muted/20 p-3 cursor-pointer">
             <input

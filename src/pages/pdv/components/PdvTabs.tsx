@@ -1,4 +1,4 @@
-import { ShoppingCart, History, Receipt, BarChart3, LayoutGrid, CreditCard, Settings, Wallet, Package, Users, FileText, ChefHat, UtensilsCrossed } from "lucide-react";
+import { ShoppingCart, History, Receipt, BarChart3, LayoutGrid, CreditCard, Settings, Wallet, Package, Users, FileText, ChefHat, UtensilsCrossed, Shirt } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { PdvTab } from "@/pages/pdv/types";
 
@@ -10,6 +10,8 @@ interface Props {
   showMeuPlano?: boolean;
   /** Somente PDV: sem Mesas nem Cozinha (KDS) — linguagem de restaurante. */
   isPdvOnlyStore?: boolean;
+  /** Boutique: Modelos com camiseta, sem Mesas/Cozinha/talheres. */
+  isBoutique?: boolean;
 }
 
 const BASE_TABS: { id: PdvTab; label: string; icon: any }[] = [
@@ -24,9 +26,9 @@ const BASE_TABS: { id: PdvTab; label: string; icon: any }[] = [
   { id: "auditoria" as PdvTab, label: "Auditoria", icon: FileText },
 ];
 
-export const PdvTabs = ({ tab, onChange, showMeuPlano, isPdvOnlyStore }: Props) => {
+export const PdvTabs = ({ tab, onChange, showMeuPlano, isPdvOnlyStore, isBoutique }: Props) => {
   const navigate = useNavigate();
-  const baseTabs = isPdvOnlyStore ? BASE_TABS.filter((t) => t.id !== "mesas") : BASE_TABS;
+  const baseTabs = isPdvOnlyStore || isBoutique ? BASE_TABS.filter((t) => t.id !== "mesas") : BASE_TABS;
   const tabs = showMeuPlano
     ? [
         ...baseTabs,
@@ -64,14 +66,14 @@ export const PdvTabs = ({ tab, onChange, showMeuPlano, isPdvOnlyStore }: Props) 
     <span className="w-px self-stretch my-2 bg-border shrink-0" aria-hidden="true" />
     <button
       type="button"
-      aria-label={isPdvOnlyStore ? "Produtos" : "Cardápio"}
-      title={isPdvOnlyStore ? "Produtos" : "Cardápio"}
+      aria-label={isBoutique ? "Modelos" : isPdvOnlyStore ? "Produtos" : "Cardápio"}
+      title={isBoutique ? "Modelos" : isPdvOnlyStore ? "Produtos" : "Cardápio"}
       onClick={() => navigate("/admin/cardapio")}
       className="flex-1 sm:flex-initial min-w-0 px-2 sm:px-4 py-2 text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
-      <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{isPdvOnlyStore ? "Produtos" : "Cardápio"}</span>
+      {isBoutique ? <Shirt className="h-3.5 w-3.5 shrink-0" /> : <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" />} <span className="truncate">{isBoutique ? "Modelos" : isPdvOnlyStore ? "Produtos" : "Cardápio"}</span>
     </button>
-    {!isPdvOnlyStore && (<>
+    {!isPdvOnlyStore && !isBoutique && (<>
     <span className="w-px self-stretch my-2 bg-border shrink-0" aria-hidden="true" />
     <button
       type="button"

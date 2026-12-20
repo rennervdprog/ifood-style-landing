@@ -163,7 +163,7 @@ export function PdvDiscountLimitCard({ storeId, storeSettings }: Props) {
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
         Até esse percentual o desconto entra direto no caixa. Acima dele, o
-        sistema pede o PIN do gerente — no balcão, na comanda e no pedido
+        sistema pede o PIN do gerente — no caixa e nas outras telas de venda
         manual. Vale o mesmo número em todas as telas e na Auditoria.
       </p>
       <p className="mt-2 rounded-xl bg-muted/50 px-3 py-2 text-xs font-bold text-foreground">

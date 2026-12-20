@@ -6,7 +6,7 @@ import PdvRecebidoMesCard from "../PdvRecebidoMesCard";
 // D10 (item 22, 06/12/2026): o "Recebido no mês" tem 3 definições sem
 // rótulo — PDV = bruto, dashboard = líquido, DRE = base própria. O mesmo
 // lojista via 3 números diferentes para "o que eu recebi". Este teste
-// trava o rótulo do PDV: o cartão do balcão mostra o valor BRUTO
+// trava o rótulo do PDV: o cartão do caixa mostra o valor BRUTO
 // (soma de total_price das vendas finalizadas, sem desconto nenhum).
 
 const ORDERS = [{ total_price: 1000, payment_method: "dinheiro" }];
@@ -46,14 +46,14 @@ function renderCard() {
 }
 
 describe("PdvRecebidoMesCard — rótulo D10 (bruto)", () => {
-  it("mostra 'Recebido no mês (bruto)' com o total bruto do balcão", async () => {
+  it("mostra 'Recebido no mês (bruto)' com o total bruto do caixa", async () => {
     renderCard();
 
     expect(await screen.findByText("Recebido no mês (bruto)")).toBeInTheDocument();
     // Total (R$ 1.000,00) + repartição por forma (Dinheiro, mesmo valor).
     expect(await screen.findAllByText("R$ 1.000,00")).toHaveLength(2);
     // Plural correto (item 6): 1 venda, não "1 vendas".
-    expect(screen.getByText(/1 venda no balcão/)).toBeInTheDocument();
+    expect(screen.getByText(/1 venda no caixa/)).toBeInTheDocument();
     expect(screen.getByText(/valores brutos/)).toBeInTheDocument();
 
     expect(screen.queryByText("Recebido no mês (PDV)")).not.toBeInTheDocument();

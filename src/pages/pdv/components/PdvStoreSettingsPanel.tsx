@@ -7,6 +7,7 @@ import { PdvDiscountLimitCard } from "@/pages/pdv/components/PdvDiscountLimitCar
 import { PdvOpeningLimitCard } from "@/pages/pdv/components/PdvOpeningLimitCard";
 import { PdvCashReceivedLimitCard } from "@/pages/pdv/components/PdvCashReceivedLimitCard";
 import { PdvSegmentCard } from "@/pages/pdv/components/PdvSegmentCard";
+import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
 
 /**
  * Wrapper que carrega o registro completo da loja e renderiza o
@@ -76,6 +77,7 @@ export function PdvStoreSettingsPanel({
       <StoreSettings
         storeId={store.id}
         pdvOnly
+        segment={resolvePdvSegment(store).segment}
         storeName={store.name}
         storeCategory={store.category}
         storeCategories={store.categories || null}

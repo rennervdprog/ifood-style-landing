@@ -43,7 +43,7 @@ interface Props {
    commission_only: "Sem mensalidade, paga só quando vende",
    supporter: "Plano exclusivo de lançamento",
    autonomy: "Sem comissão e sem taxa da plataforma",
-   pdv_only: "Só balcão — sem delivery, sem vitrine",
+   pdv_only: "Somente PDV — caixa da loja",
  };
 
  const planIcons: Record<StorePlanType, React.ElementType> = {

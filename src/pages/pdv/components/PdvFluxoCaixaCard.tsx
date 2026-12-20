@@ -13,7 +13,7 @@ import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 
 /**
  * Resultado do mês (mês corrente).
- * Entradas = vendas do balcão + suprimentos · Saídas = sangrias.
+ * Entradas = vendas do caixa + suprimentos · Saídas = sangrias.
  * A conta e a fonte (pdv_movements cruzado com orders.status, venda
  * cancelada fora — D3) vivem em usePdvSaldoMes, compartilhadas com o
  * card "Em gaveta agora" para o saldo do mês ser um número só.
@@ -69,7 +69,7 @@ export default function PdvFluxoCaixaCard({ storeId }: { storeId: string }) {
               Resultado do mês
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Recebido em vendas no balcão. Troco, sangria e suprimento não entram aqui.
+              Recebido em vendas no caixa. Troco, sangria e suprimento não entram aqui.
             </p>
           </div>
           <span className="flex items-center gap-2">

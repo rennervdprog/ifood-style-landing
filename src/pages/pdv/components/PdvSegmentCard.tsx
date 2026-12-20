@@ -380,11 +380,9 @@ export function PdvSegmentCard({
         </p>
       )}
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-        O segmento define a cara da tela de venda (grade de modelos da
-        boutique, combos, prato do dia, Monte a Pizza/Pastel ou a grade
-        comum do varejo) e a categoria principal da vitrine. Trocar não
-        apaga produto, não muda histórico, trial nem mensalidade — e
-        pede o caixa fechado e o PIN do gerente.
+        {current === "boutique"
+          ? "O segmento define a cara da tela de venda — grade de modelos com tamanho e cor, troca, vale-crédito e etiqueta — e a categoria principal da vitrine. Trocar não apaga produto, não muda histórico, trial nem mensalidade — e pede o caixa fechado e o PIN do gerente."
+          : "O segmento define a cara da tela de venda (grade de modelos da boutique, combos, prato do dia, Monte a Pizza/Pastel ou a grade comum do varejo) e a categoria principal da vitrine. Trocar não apaga produto, não muda histórico, trial nem mensalidade — e pede o caixa fechado e o PIN do gerente."}
       </p>
 
       {blocked && (
@@ -450,9 +448,11 @@ export function PdvSegmentCard({
                         <span className="text-sm font-black">{s.label}</span>
                         <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
                       </span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                        {s.description}
-                      </span>
+                      {current !== "boutique" && (
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                          {s.description}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </>
@@ -613,8 +613,8 @@ export function PdvSegmentCard({
                   </div>
                   <p className="flex items-center gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
-                    Sem gerente cadastrado, quem está na conta da loja
-                    confirma direto.
+                    Se a loja ainda não tiver gerente cadastrado, quem está na
+                    conta da loja confirma direto.
                   </p>
                 </>
               )}

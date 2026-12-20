@@ -2249,7 +2249,7 @@ const PdvPageTeste = () => {
       loading={loading || checkoutLoading} orderDone={orderDone}
       onGoToPayment={handleGoToPayment}
       onDiscountManagerPin={(pin) => { discountManagerPinRef.current = pin; }}
-      isPdvOnlyStore={pdvAccess.source === "pdv_only"}
+      isPdvOnlyStore={pdvAccess.source === "pdv_only" || isApparel}
       operatorName={pdvOperator?.name || null}
       currentOperator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
       discountLimitPct={discountLimitPct}
@@ -2296,7 +2296,7 @@ const PdvPageTeste = () => {
     <div className="pdv-shell fixed inset-0 bg-background flex flex-col overflow-hidden">
 
       {/* Alerta de pedidos de delivery não faz sentido em loja Somente PDV. */}
-      {store?.id && !pdvAccess.isLoading && pdvAccess.source !== "pdv_only" && (
+      {store?.id && !pdvAccess.isLoading && pdvAccess.source !== "pdv_only" && !isApparel && (
         <PdvDeliveryAlerts storeId={store.id} />
       )}
 
@@ -2353,6 +2353,7 @@ const PdvPageTeste = () => {
         }}
         showMeuPlano={pdvAccess.source === "pdv_only"}
         isPdvOnlyStore={pdvAccess.source === "pdv_only"}
+        isBoutique={isApparel}
       />
 
       {/* Item 7: alerta de teto de gaveta — faixa no fluxo (empurra o
@@ -2382,7 +2383,7 @@ const PdvPageTeste = () => {
       )}
 
       {/* ── MESAS / COMANDAS (Fase B) ── */}
-      {tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only" && (
+      {tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only" && !isApparel && (
         <PdvMesasView
           storeId={store.id}
           session={currentSession ?? null}
@@ -2477,7 +2478,7 @@ const PdvPageTeste = () => {
       {tab === "meu_plano" && store?.id && (
         <div className="flex-1 overflow-y-auto">
           <PdvManagerGate storeId={store.id} area="meu_plano" title="Meu Plano" operator={pdvOperator}>
-            <PdvMigratePlanCard storeId={store.id} />
+            {!isApparel && <PdvMigratePlanCard storeId={store.id} />}
             <StoreSubscription storeId={store.id} storeName={store.name || ""} />
           </PdvManagerGate>
         </div>
@@ -2594,11 +2595,13 @@ const PdvPageTeste = () => {
                   />
                   <div className="absolute top-0 right-0 bottom-0 z-20 flex bg-card shadow-2xl animate-in slide-in-from-right duration-200" style={{ width: "min(620px, 92%)" }}>
                     {/* Sidebar de categorias */}
-                    <PdvCategoriesRail
-                      sections={sections}
-                      activeSection={activeSection}
-                      setActiveSection={setActiveSection}
-                    />
+                    {!isApparel && (
+                      <PdvCategoriesRail
+                        sections={sections}
+                        activeSection={activeSection}
+                        setActiveSection={setActiveSection}
+                      />
+                    )}
                     {/* Catálogo */}
                     <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
                       <div className="flex items-center justify-between px-3 py-2.5 border-b border-border shrink-0">
@@ -2833,6 +2836,7 @@ const PdvPageTeste = () => {
         }}
         showMeuPlano={pdvAccess.source === "pdv_only"}
         isPdvOnlyStore={pdvAccess.source === "pdv_only"}
+        isBoutique={isApparel}
       />
 
       {/* ── MODAL DE PRODUTO (adicionais, bordas, observações) ── */}
