@@ -49,6 +49,9 @@ import { ptBR } from "date-fns/locale";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { matchesProductSearch } from "@/lib/barcode";
 import { formatKg, stockAvailableKg } from "@/lib/pdvPesoEstoque";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
+import { PdvFreshSkeleton, PdvPendingSyncNotice, PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
+import { calcStockValues } from "@/lib/pdvReconciliacao";
 
 interface Props {
   storeId: string;
@@ -132,7 +135,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   const [historyProduct, setHistoryProduct] = useState<StockItem | null>(null);
   const [showScanner, setShowScanner] = useState(false);
 
-  const { data: items = [], isLoading } = useQuery({
+  const itemsQuery = useQuery({
     queryKey: ["stock-list", storeId],
     queryFn: async () => {
       const { data: products } = await supabase
@@ -176,11 +179,13 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         } as StockItem;
       });
     },
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const items = itemsQuery.data ?? [];
 
   // Insumos: itens só de estoque (metadata.is_ingredient) — não são
   // produtos do cardápio; são os ingredientes das fichas técnicas.
-  const { data: insumos = [] } = useQuery({
+  const insumosQuery = useQuery({
     queryKey: ["stock-insumos", storeId],
     queryFn: async () => {
       const { data: prods } = await supabase
@@ -226,9 +231,28 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
           } as StockItem;
         });
     },
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const insumos = insumosQuery.data ?? [];
 
-  const { data: lowStock = [] } = useQuery({
+  // Custos cadastrados (mesma fonte do lucro): valor em estoque a custo
+  // sai daqui, rotulado separado do valor a preço de venda (item 5).
+  const costsQuery = useQuery({
+    queryKey: ["stock-costs", storeId],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("product_costs" as any) as any)
+        .select("product_id, cost_price")
+        .eq("store_id", storeId);
+      if (error) throw error;
+      return new Map<string, number>(
+        (data || []).map((c: any) => [c.product_id, Number(c.cost_price)]),
+      );
+    },
+    ...PDV_FRESH_QUERY_OPTIONS,
+  });
+  const costMap = costsQuery.data;
+
+  const lowStockQuery = useQuery({
     queryKey: ["low-stock", storeId],
     queryFn: async () => {
       const { data } = await supabase.rpc("get_low_stock_products", {
@@ -236,9 +260,11 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       });
       return data || [];
     },
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const lowStock = lowStockQuery.data ?? [];
 
-  const { data: history = [] } = useQuery({
+  const historyQuery = useQuery({
     queryKey: ["stock-history", historyProduct?.product_id],
     queryFn: async () => {
       if (!historyProduct) return [];
@@ -251,7 +277,9 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       return data || [];
     },
     enabled: !!historyProduct,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
+  const history = historyQuery.data ?? [];
 
   // Abrir "ativar controle": produto por peso já nasce em kg.
   const openActivate = (item: StockItem) => {
@@ -263,6 +291,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     queryClient.invalidateQueries({ queryKey: ["stock-list"] });
     queryClient.invalidateQueries({ queryKey: ["stock-insumos"] });
     queryClient.invalidateQueries({ queryKey: ["low-stock"] });
+    queryClient.invalidateQueries({ queryKey: ["stock-costs"] });
   };
 
   // Ativar controle com estoque inicial
@@ -449,14 +478,39 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     .filter((i) => isWeightItem(i))
     .reduce((sum, i) => sum + displayQty(i), 0);
   const outOfStock = allTracked.filter((i) => Number(i.quantity || 0) === 0).length;
-  const stockValue = allTracked.reduce(
-    (sum, i) => sum + displayQty(i) * Number(i.product_price || 0),
-    0,
+  // Item 5: valor em estoque nas duas bases rotuladas — a preço de
+  // venda e a custo — somando bruto e arredondando só no total
+  // (calcStockValues), sem R$ 0,01 de arredondamento por produto.
+  const stockValues = calcStockValues(
+    allTracked.map((i) => ({
+      quantity: displayQty(i),
+      salePrice: Number(i.product_price || 0),
+      costPrice: costMap?.get(i.product_id) ?? null,
+    })),
   );
+  // Item 1 (19/12): estoque só pinta com dado desta abertura — abrir
+  // logo depois de vender mostra skeleton, nunca a quantidade/valor de
+  // antes da venda como se fosse atual.
+  const fresh = pdvFreshGateAll([itemsQuery, insumosQuery, lowStockQuery, costsQuery]);
+  const isLoading = fresh.showSkeleton;
+  if (isLoading) {
+    return (
+      <div className="space-y-4 p-4 w-full" aria-busy="true">
+        <TabHeader title="Estoque" subtitle="Carregando quantidades atualizadas…" />
+        <div className="grid grid-cols-2 gap-3">
+          <PdvFreshSkeleton lines={2} label="Atualizando estoque…" />
+          <PdvFreshSkeleton lines={2} label="Atualizando estoque…" />
+        </div>
+        <PdvFreshSkeleton lines={4} label="Atualizando estoque…" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 p-4 w-full">
       <TabHeader title="Estoque" subtitle={isPdvOnlyStore ? "Quantidades dos produtos — a venda baixa daqui automaticamente" : "Quantidades dos produtos e insumos — a venda baixa daqui automaticamente"} />
+      <PdvUpdatingBadge show={fresh.showUpdating} />
+      <PdvPendingSyncNotice storeId={storeId} />
       {/* KPIs - resumo do estoque */}
       {allTracked.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
@@ -506,9 +560,20 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                 <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center">
                   <CircleDollarSign className="h-4 w-4 text-emerald-600" />
                 </div>
-                <span className="text-xs text-muted-foreground font-medium">Valor em estoque</span>
+                <span className="text-xs text-muted-foreground font-medium">Valor em estoque (a preço de venda)</span>
               </div>
-              <p className="text-2xl font-bold">{formatBRL(stockValue)}</p>
+              <p className="text-2xl font-bold">{formatBRL(stockValues.saleValue)}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {stockValues.costValue !== null
+                  ? `A custo${stockValues.itemsWithoutCost > 0 ? " (parcial)" : ""}: ${formatBRL(stockValues.costValue)}${
+                      stockValues.itemsWithoutCost > 0
+                        ? ` · ${stockValues.itemsWithoutCost} produto(s) sem custo cadastrado`
+                        : ""
+                    }`
+                  : costsQuery.isError
+                    ? "A custo: não deu para ler os custos agora — o valor acima é a preço de venda, não é o que você pagou."
+                    : "A custo: sem custo cadastrado nos produtos controlados"}
+              </p>
             </CardContent>
           </Card>
         </div>

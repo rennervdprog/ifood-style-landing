@@ -370,6 +370,21 @@ export default function StoreSubscription({ storeId, storeName }: Props) {
             )}
           </div>
 
+          {plan.planType === "pdv_only" && (
+            <div className="rounded-xl border border-border/60 bg-card p-3">
+              <p className="text-xs font-semibold text-foreground">
+                O que é manual no seu PDV
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                Pix manual e cartão manual: o cliente paga no seu Pix ou na
+                sua maquininha, você confere o recebimento lá e o PDV só
+                registra a venda — sem gerar QR Code de Pix e sem
+                conciliação automática. O cupom é não fiscal: o ItaSuper
+                não emite nota fiscal nem NFC-e.
+              </p>
+            </div>
+          )}
+
           {/* Delivery fee disclosure (paid by client) — reflete override VIP */}
           {plan.isFixedPlan && plan.platformDeliverySplit > 0 && (
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">

@@ -182,10 +182,12 @@ const pdv_only: PlanInfo = {
     "PDV completo (vendas, sangria, fechamento)",
     "Cadastro de produtos ilimitado",
     "Relatórios financeiros do caixa",
+    "Pix manual e cartão manual — sem conciliação automática",
+    "Cupom não fiscal (sem nota fiscal nem NFC-e)",
     "Sem vitrine pública, sem delivery",
   ],
   example: (_: number) =>
-    "Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda.",
+    "Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Sem taxa por venda. Pix e cartão são manuais, sem conciliação automática, e o cupom é não fiscal.",
 };
 
 export const PLANS: Record<StorePlanType, PlanInfo> = {

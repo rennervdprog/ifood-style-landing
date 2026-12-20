@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -8,6 +8,14 @@ import {
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
+import { useManagerSession } from "@/pages/pdv/managerSession";
+import { PdvManagerSessionBanner } from "@/pages/pdv/components/PdvManagerSessionBanner";
+import {
+  operatorAdminErrorMessage,
+  saveOperatorWithManagerPin,
+  setOperatorActiveWithManagerPin,
+  type OperatorAuthorizer,
+} from "@/pages/pdv/operatorAdmin";
 
 interface Operator {
   id: string;
@@ -20,14 +28,25 @@ interface Operator {
 interface Props {
   storeId: string;
   /** Operador ativo no terminal — autoria do evento de liberação (item 5). */
-  operator?: { id: string; name: string } | null;
+  operator?: { id: string; name: string; role?: string } | null;
 }
 
 export function PdvOperatorsManager({ storeId, operator }: Props) {
   const [operators, setOperators] = useState<Operator[]>([]);
   const [loading, setLoading] = useState(true);
-  const [authorized, setAuthorized] = useState(false);
   const [showGate, setShowGate] = useState(true);
+  // Item 6: a liberação é a sessão curta de gerente da loja (vale
+  // para o backoffice inteiro), não um estado desta aba. Gerente
+  // autenticado como operador passa direto, sem sessão.
+  const isManagerOperator = operator?.role === "gerente";
+  const {
+    session: managerSession,
+    valid: sessionValid,
+    start: startManagerSession,
+    lock: lockManagerSession,
+    setTtlMinutes,
+  } = useManagerSession(storeId, operator?.id ?? null);
+  const authorized = isManagerOperator || sessionValid;
 
   // Form states
   const [editing, setEditing] = useState<Operator | null>(null);
@@ -38,8 +57,16 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
   const [saving, setSaving] = useState(false);
   const [changingPinFor, setChangingPinFor] = useState<Operator | null>(null);
   const [newPin, setNewPin] = useState("");
-  // Gerente que liberou a área — autorizador dos eventos de auditoria.
-  const authorizedByRef = useRef<{ id: string; name: string } | null>(null);
+  // Item 2: salvar (criar/editar/desativar/trocar função/trocar PIN)
+  // pede PIN de gerente NA HORA, mesmo com a sessão viva — a sessão
+  // cobre abrir a tela e o formulário, não a escrita. A ação fica
+  // pendente até o PIN; o autorizador dela é quem digitou esse PIN.
+  const [pendingSave, setPendingSave] = useState<
+    | { kind: "form" }
+    | { kind: "changePin" }
+    | { kind: "toggleActive"; op: Operator }
+    | null
+  >(null);
 
   const load = async () => {
     setLoading(true);
@@ -63,7 +90,7 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
   }, [authorized]);
 
   const handleAuthorized = (mgr?: { id: string; name: string }) => {
-    authorizedByRef.current = mgr ? { id: mgr.id, name: mgr.name } : null;
+    if (mgr) startManagerSession({ id: mgr.id, name: mgr.name });
     // Item 5 (reteste): abrir Operadores com PIN também entra na
     // Auditoria, igual às áreas do PdvManagerGate — antes esta tela
     // (e a própria Auditoria) liberava sem registrar nada.
@@ -76,7 +103,6 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
       authorizedByName: mgr?.name ?? null,
       detail: "Área liberada: Operadores",
     });
-    setAuthorized(true);
     setShowGate(false);
   };
 
@@ -96,7 +122,9 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
     setShowForm(true);
   };
 
-  const handleSave = async () => {
+  // Item 2 — validação do formulário acontece ANTES do PIN; a
+  // escrita só acontece depois do PIN de gerente ao salvar.
+  const handleSave = () => {
     if (formName.trim().length < 2) {
       toast.error("Digite o nome");
       return;
@@ -109,34 +137,33 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
       toast.error("PIN de 4 a 8 dígitos");
       return;
     }
+    setPendingSave({ kind: "form" });
+  };
+
+  const executeSave = async (authorizedBy: OperatorAuthorizer, managerPin: string) => {
     setSaving(true);
     try {
-      const { error } = await supabase.rpc("pdv_upsert_operator" as any, {
-        _store_id: storeId,
-        _id: editing?.id || null,
-        _name: formName.trim(),
-        _pin: formPin || null,
-        _role: formRole,
-      } as any);
-      if (error) {
-        const msg = error.message || "";
-        if (msg.includes("last_manager")) {
-          toast.error("Não pode remover o último gerente");
-        } else if (msg.includes("invalid_pin")) {
-          toast.error("PIN inválido (4 a 8 dígitos)");
-        } else {
-          toast.error(pdvErrorMessage(error, "Erro ao salvar"));
-        }
+      const roleDetail = editing
+        ? editing.role !== formRole
+          ? ` · função ${editing.role} → ${formRole}`
+          : ` (${formRole})`
+        : ` (${formRole})`;
+      const result = await saveOperatorWithManagerPin({
+        storeId,
+        id: editing?.id || null,
+        name: formName.trim(),
+        pin: formPin || null,
+        role: formRole,
+        currentRole: editing?.role ?? null,
+        operator: operator ? { id: operator.id, name: operator.name } : null,
+        authorizedBy,
+        managerPin,
+        detail: `${formName.trim()}${roleDetail}${formPin ? " · PIN definido" : ""}`,
+      });
+      if (!result.ok) {
+        toast.error(operatorAdminErrorMessage(result, "Erro ao salvar"));
         return;
       }
-      void logPdvAuditEvent({
-        storeId,
-        eventType: editing ? "operador_editado" : "operador_criado",
-        authorizedById: authorizedByRef.current?.id ?? null,
-        authorizedByName: authorizedByRef.current?.name ?? null,
-        detail: `${formName.trim()} (${formRole})${formPin ? " · PIN definido" : ""}`,
-        referenceId: editing?.id ?? null,
-      });
       toast.success(editing ? "Operador atualizado" : "Operador criado");
       setShowForm(false);
       load();
@@ -147,7 +174,7 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
     }
   };
 
-  const handleToggleActive = async (op: Operator) => {
+  const handleToggleActive = (op: Operator) => {
     // Não permite desativar o último gerente
     if (op.role === "gerente" && op.active) {
       const otherManagers = operators.filter(
@@ -158,21 +185,30 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
         return;
       }
     }
+    // Item 2: desativar/ativar também é escrita em operador — PIN ao salvar.
+    setPendingSave({ kind: "toggleActive", op });
+  };
+
+  const executeToggleActive = async (
+    op: Operator,
+    authorizedBy: OperatorAuthorizer,
+    managerPin: string,
+  ) => {
     try {
-      const { error } = await supabase.rpc("pdv_set_operator_active" as any, {
-        _store_id: storeId,
-        _id: op.id,
-        _active: !op.active,
-      } as any);
-      if (error) throw error;
-      void logPdvAuditEvent({
+      const result = await setOperatorActiveWithManagerPin({
         storeId,
-        eventType: op.active ? "operador_desativado" : "operador_ativado",
-        authorizedById: authorizedByRef.current?.id ?? null,
-        authorizedByName: authorizedByRef.current?.name ?? null,
-        detail: `${op.name} (${op.role})`,
-        referenceId: op.id,
+        id: op.id,
+        name: op.name,
+        role: op.role,
+        active: !op.active,
+        operator: operator ? { id: operator.id, name: operator.name } : null,
+        authorizedBy,
+        managerPin,
       });
+      if (!result.ok) {
+        toast.error(operatorAdminErrorMessage(result, "Erro"));
+        return;
+      }
       toast.success(op.active ? "Operador desativado" : "Operador ativado");
       load();
     } catch (e: any) {
@@ -180,30 +216,38 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
     }
   };
 
-  const handleChangePin = async () => {
+  const handleChangePin = () => {
     if (!changingPinFor) return;
     if (!/^[0-9]{4,8}$/.test(newPin)) {
       toast.error("PIN de 4 a 8 dígitos");
       return;
     }
+    setPendingSave({ kind: "changePin" });
+  };
+
+  const executeChangePin = async (
+    authorizedBy: OperatorAuthorizer,
+    managerPin: string,
+  ) => {
+    if (!changingPinFor) return;
     setSaving(true);
     try {
-      const { error } = await supabase.rpc("pdv_upsert_operator" as any, {
-        _store_id: storeId,
-        _id: changingPinFor.id,
-        _name: changingPinFor.name,
-        _pin: newPin,
-        _role: changingPinFor.role,
-      } as any);
-      if (error) throw error;
-      void logPdvAuditEvent({
+      const result = await saveOperatorWithManagerPin({
         storeId,
-        eventType: "operador_editado",
-        authorizedById: authorizedByRef.current?.id ?? null,
-        authorizedByName: authorizedByRef.current?.name ?? null,
+        id: changingPinFor.id,
+        name: changingPinFor.name,
+        pin: newPin,
+        role: changingPinFor.role as "gerente" | "operador",
+        currentRole: changingPinFor.role,
+        operator: operator ? { id: operator.id, name: operator.name } : null,
+        authorizedBy,
+        managerPin,
         detail: `PIN trocado: ${changingPinFor.name}`,
-        referenceId: changingPinFor.id,
       });
+      if (!result.ok) {
+        toast.error(operatorAdminErrorMessage(result, "Erro ao trocar PIN"));
+        return;
+      }
       toast.success("PIN atualizado");
       setChangingPinFor(null);
       setNewPin("");
@@ -213,6 +257,19 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
     } finally {
       setSaving(false);
     }
+  };
+
+  // PIN fresco ao salvar: o autorizador é quem digitou agora, e a
+  // sessão de gerente renova a partir dele (item 6).
+  const handleSaveAuthorized = (mgr: { id: string; name: string }, pin?: string) => {
+    const pending = pendingSave;
+    setPendingSave(null);
+    if (!pending || !pin) return;
+    const authorizedBy = { id: mgr.id, name: mgr.name };
+    if (!isManagerOperator) startManagerSession(authorizedBy);
+    if (pending.kind === "form") void executeSave(authorizedBy, pin);
+    else if (pending.kind === "changePin") void executeChangePin(authorizedBy, pin);
+    else void executeToggleActive(pending.op, authorizedBy, pin);
   };
 
   // Gate de autorização
@@ -260,6 +317,14 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
           <Plus className="h-4 w-4" /> Novo
         </button>
       </div>
+
+      {managerSession && !isManagerOperator && (
+        <PdvManagerSessionBanner
+          session={managerSession}
+          onLock={lockManagerSession}
+          onTtlChange={setTtlMinutes}
+        />
+      )}
 
       {/* Item 1 (reteste): regra única da sangria — sempre PIN do
           gerente, qualquer valor (diálogo, servidor e Auditoria dizem
@@ -467,6 +532,18 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Item 2: PIN de gerente ao salvar qualquer escrita em operador. */}
+      {pendingSave && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={storeId}
+          requiredRole="gerente"
+          title="Gerente: confirmar e salvar"
+          onClose={() => setPendingSave(null)}
+          onLogin={handleSaveAuthorized}
+        />
       )}
     </div>
   );

@@ -41,9 +41,15 @@ describe('Correções de estoque', () => {
         join(__dirname, '../usePdvCheckout.ts'),
         'utf-8'
       );
-      // Verifica que há invalidação de pdv-stock
-      expect(content).toContain('pdv-stock');
-      expect(content).toContain('invalidateQueries');
+      // Item 1 (19/12 21h): invalidação completa pós-venda via
+      // invalidatePdvFreshData; pdv-stock é um dos prefixos da lib.
+      expect(content).toContain('invalidatePdvFreshData(queryClient)');
+      const fresh = readFileSync(
+        join(__dirname, '../../../../lib/pdvFreshData.ts'),
+        'utf-8'
+      );
+      expect(fresh).toContain('"pdv-stock"');
+      expect(fresh).toContain('invalidateQueries');
     });
   });
 

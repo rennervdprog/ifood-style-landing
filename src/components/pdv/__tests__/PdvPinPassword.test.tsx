@@ -50,6 +50,9 @@ vi.mock("@/lib/thermalPrint", () => ({ printCancelReceipt: vi.fn() }));
 beforeEach(() => {
   mockListOperatorsResult = [];
   window.localStorage.clear();
+  // Item 6: a sessão de gerente vive no sessionStorage — sem limpar,
+  // o teste seguinte já abriria Operadores liberado.
+  window.sessionStorage.clear();
 });
 
 /** Digita o PIN e prova que o valor entrou mas o campo continua mascarado. */

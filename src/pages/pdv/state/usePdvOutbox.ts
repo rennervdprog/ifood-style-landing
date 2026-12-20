@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { count as outboxCount, flush as outboxFlush } from "./pdvOutbox";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidatePdvFreshData } from "@/lib/pdvFreshData";
 
 /** Backoff do polling de sincronização: começa em 15s e dobra até 2min. */
 const OUTBOX_BACKOFF_INITIAL_MS = 15_000;
@@ -17,6 +19,7 @@ const OUTBOX_BACKOFF_MAX_MS = 120_000;
 export function usePdvOutbox(storeId: string | undefined | null) {
   const [count, setCount] = useState(0);
   const [flushing, setFlushing] = useState(false);
+  const queryClient = useQueryClient();
   const { connected } = useNetworkStatus();
 
   const refresh = useCallback(() => {
@@ -50,6 +53,9 @@ export function usePdvOutbox(storeId: string | undefined | null) {
           return orderId ? { ok: true } : { ok: false, error: "no order_id" };
         });
         refresh();
+        // Item 1: venda sincronizada muda Relatórios/Financeiro/Estoque
+        // igual a venda online — invalida tudo na hora.
+        if (res.sent > 0) invalidatePdvFreshData(queryClient);
         if (!silent && res.sent > 0) {
           toast.success(`Sincronizadas ${res.sent} venda(s) da fila offline.`);
         }
@@ -67,7 +73,7 @@ export function usePdvOutbox(storeId: string | undefined | null) {
         setFlushing(false);
       }
     },
-    [storeId, flushing, refresh],
+    [storeId, flushing, refresh, queryClient],
   );
 
   // Atualiza contagem inicial e escuta storage (quando checkout enfileira).

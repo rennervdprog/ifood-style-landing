@@ -74,6 +74,9 @@ export const PdvSaleSuccessScreen = ({
             </b>
           </div>
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-neutral-500">
+          Cupom não fiscal — o ItaSuper não emite nota fiscal nem NFC-e.
+        </p>
       </div>
 
       {/* CTA fixo no rodapé — shrink-0: o botão nunca encolhe nem é cortado.

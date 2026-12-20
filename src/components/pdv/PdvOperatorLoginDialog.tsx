@@ -5,6 +5,11 @@ import { Loader2, User, KeyRound, Plus, ArrowLeft, X, Delete, Shield } from "luc
 import type { PdvOperator } from "@/hooks/usePdvOperator";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
+import {
+  operatorAdminErrorMessage,
+  saveOperatorWithManagerPin,
+  type OperatorAuthorizer,
+} from "@/pages/pdv/operatorAdmin";
 
 interface Op { id: string; name: string; active: boolean; role?: string }
 
@@ -91,6 +96,11 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
   const [newPin, setNewPin] = useState("");
   const [newRole, setNewRole] = useState<"operador" | "gerente">("operador");
   const [managerPin, setManagerPin] = useState("");
+  // Item 2: se o gate de gerente está abrindo o formulário de
+  // cadastro ou confirmando o salvamento (PIN fresco ao salvar; o
+  // autorizador vai direto para a RPC/auditoria, sem ficar em estado).
+  const [managerGatePurpose, setManagerGatePurpose] =
+    useState<"open_create" | "save_create">("open_create");
   const hasManager = ops.some((o) => o.role === "gerente");
 
   const load = async () => {
@@ -115,7 +125,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
   useEffect(() => {
     // Item 6: novo operador nasce Operador comum. Gerente pre-selecionado
     // so no bootstrap (loja sem nenhum gerente), decidido no load().
-    if (open) { setPin(""); setSelected(null); setNewName(""); setNewPin(""); setNewRole("operador"); setManagerPin(""); load(); }
+    if (open) { setPin(""); setSelected(null); setNewName(""); setNewPin(""); setNewRole("operador"); setManagerPin(""); setManagerGatePurpose("open_create"); load(); }
   }, [open, storeId]);
 
   if (!open) return null;
@@ -124,7 +134,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
     // Se já existe pelo menos um gerente, exigir PIN de gerente para autorizar
     // o cadastro de novos operadores. Se não há gerente ainda (bootstrap),
     // permite criar o primeiro livremente.
-    if (hasManager) { setManagerPin(""); setStep("manager_gate"); }
+    if (hasManager) { setManagerPin(""); setManagerGatePurpose("open_create"); setStep("manager_gate"); }
     else { setStep("create"); }
   };
 
@@ -156,7 +166,19 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
         setManagerPin(""); return;
       }
       clearPinFails(mgrFailId);
-      setManagerPin(""); setStep("create");
+      const authorizer = {
+        id: r.operator_id as string,
+        name: (r.operator_name as string) || "Gerente",
+      };
+      const pinDigitado = managerPin;
+      setManagerPin("");
+      if (managerGatePurpose === "save_create") {
+        // Item 2: PIN fresco ao salvar — cria agora, com esse PIN
+        // reverificado no servidor e auditoria com o autorizador.
+        await createOp(authorizer, pinDigitado);
+      } else {
+        setStep("create");
+      }
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Erro ao validar PIN"));
     } finally { setBusy(false); }
@@ -210,7 +232,32 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
     } finally { setBusy(false); }
   };
 
-  const createOp = async () => {
+  // Item 2: cadastrar operador pede PIN de gerente antes de abrir o
+  // formulário (manager_gate) e de novo ao salvar. O botão Cadastrar
+  // só valida e volta ao gate; quem cria é createOp, chamado de lá
+  // com o PIN fresco. Bootstrap sem gerente cria direto (não há PIN
+  // de gerente para pedir) e a auditoria registra sem autorizador.
+  const requestSaveCreate = () => {
+    if (newName.trim().length < 2) { toast.error("Nome muito curto"); return; }
+    if (!/^[0-9]{4,8}$/.test(newPin)) { toast.error("PIN deve ter 4 a 8 dígitos"); return; }
+    if (!hasManager && newRole !== "gerente") {
+      toast.error("Cadastre primeiro um gerente antes de criar operadores.");
+      setNewRole("gerente");
+      return;
+    }
+    if (hasManager) {
+      setManagerPin("");
+      setManagerGatePurpose("save_create");
+      setStep("manager_gate");
+      return;
+    }
+    void createOp(null, null);
+  };
+
+  const createOp = async (
+    authorizedBy: OperatorAuthorizer | null,
+    managerPinDigitado: string | null,
+  ) => {
     if (newName.trim().length < 2) { toast.error("Nome muito curto"); return; }
     if (!/^[0-9]{4,8}$/.test(newPin)) { toast.error("PIN deve ter 4 a 8 dígitos"); return; }
     // Regra: se ainda não existe nenhum gerente, o primeiro operador cadastrado
@@ -223,19 +270,29 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
     }
     setBusy(true);
     try {
-      const { error } = await supabase.rpc("pdv_upsert_operator" as any, {
-        _store_id: storeId, _id: null, _name: newName.trim(), _pin: newPin, _role: newRole,
-      } as any);
-      if (error) throw error;
-      void logPdvAuditEvent({
-        storeId, eventType: "operador_criado",
+      const result = await saveOperatorWithManagerPin({
+        storeId,
+        id: null,
+        name: newName.trim(),
+        pin: newPin,
+        role: newRole,
+        currentRole: null,
+        operator: null,
+        authorizedBy,
+        managerPin: managerPinDigitado,
         detail: `${newName.trim()} (${newRole})`,
       });
+      if (!result.ok) {
+        toast.error(operatorAdminErrorMessage(result, "Erro ao cadastrar"));
+        setStep("create");
+        return;
+      }
       toast.success("Operador cadastrado");
       setNewName(""); setNewPin(""); setNewRole("operador");
       await load();
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Erro ao cadastrar"));
+      setStep("create");
     } finally { setBusy(false); }
   };
 
@@ -311,7 +368,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
                   : "O primeiro cadastro precisa ser um gerente. Você poderá criar operadores em seguida."}
               </p>
             </div>
-            <button onClick={createOp} disabled={busy}
+            <button onClick={requestSaveCreate} disabled={busy}
               className="w-full h-12 bg-primary text-primary-foreground rounded-xl font-black flex items-center justify-center gap-2 disabled:opacity-60">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Cadastrar
             </button>
@@ -369,7 +426,9 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
           <div className="p-5 space-y-4">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Shield className="h-4 w-4 text-primary" />
-              Autorização do gerente para cadastrar novo operador.
+              {managerGatePurpose === "save_create"
+                ? "PIN do gerente para confirmar o cadastro."
+                : "Autorização do gerente para cadastrar novo operador."}
             </div>
             <input
               autoFocus
@@ -384,16 +443,26 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
               className="w-full h-12 bg-primary text-primary-foreground rounded-xl font-black flex items-center justify-center gap-2 disabled:opacity-60">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Autorizar
             </button>
-            <button onClick={() => setStep("pick")} className="w-full text-xs text-muted-foreground hover:text-foreground">
+            <button onClick={() => setStep(managerGatePurpose === "save_create" ? "create" : "pick")} className="w-full text-xs text-muted-foreground hover:text-foreground">
               ← Cancelar
             </button>
           </div>
         ) : (
           <div className="p-5 space-y-4">
-            <div className="h-16 flex items-center justify-center gap-2">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className={`w-3 h-3 rounded-full ${i < pin.length ? "bg-primary" : "bg-muted"}`} />
-              ))}
+            {/* Item 6: só os dígitos já digitados viram pontinho —
+                nada de 8 espaços prometendo um PIN de 8 (o PIN tem
+                de 4 a 8 dígitos; quem tem 6 via 2 pontinhos vazios
+                como se faltasse digitar). */}
+            <div className="h-16 flex items-center justify-center gap-2" aria-label={`${pin.length} dígito(s) digitado(s)`}>
+              {pin.length === 0 ? (
+                <p className="text-sm font-semibold text-muted-foreground">
+                  Digite seu PIN (4 a 8 dígitos)
+                </p>
+              ) : (
+                Array.from({ length: pin.length }).map((_, i) => (
+                  <div key={i} data-testid="pin-dot" className="w-3 h-3 rounded-full bg-primary" />
+                ))
+              )}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {["1","2","3","4","5","6","7","8","9"].map(d => (

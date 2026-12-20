@@ -7,6 +7,8 @@ import { formatBRL } from "@/lib/utils";
 import QueryErrorState from "@/components/QueryErrorState";
 import { calcPdvTurnoResumo, getCanceledOrderIds } from "@/components/pdv/usePdvTurnoResumo";
 import { usePdvSaldoMes } from "@/pages/pdv/components/usePdvSaldoMes";
+import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
+import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 import {
   parseDrawerLimit,
   drawerLimitState,
@@ -72,10 +74,16 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
       };
     },
     enabled: !!storeId,
+    // Item 1 (19/12): estado do caixa sempre fresco ao abrir — era este
+    // cache que dizia "Caixa fechado" com o caixa aberto.
+    ...PDV_FRESH_QUERY_OPTIONS,
     refetchInterval: 30_000,
   });
 
-  const isLoading = gaveta.isLoading || saldoMes.isLoading;
+  // Item 1: skeleton até o dado DESTA abertura chegar (o cache pode ser
+  // de antes da abertura/venda); depois, refetch só avisa "Atualizando…".
+  const fresh = pdvFreshGateAll([gaveta, saldoMes]);
+  const isLoading = fresh.showSkeleton;
   const isError = gaveta.isError || saldoMes.isError;
 
   return (
@@ -85,11 +93,14 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
           <div className="text-xs uppercase tracking-widest font-semibold text-muted-foreground">
             Dinheiro da gaveta × Resultado do mês
           </div>
-          <Archive className="h-4 w-4 text-primary" />
+          <span className="flex items-center gap-2">
+            <PdvUpdatingBadge show={fresh.showUpdating} />
+            <Archive className="h-4 w-4 text-primary" />
+          </span>
         </div>
 
         {isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-3" role="status" aria-label="Carregando caixa atualizado">
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />

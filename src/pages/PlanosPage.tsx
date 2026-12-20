@@ -103,6 +103,7 @@ const faqs = [
   { q: "Como funciona o teste grátis do PDV?", a: "Você cria a conta e usa o PDV completo por 7 dias, sem cadastrar cartão. A gente avisa no painel quando estiver acabando. No fim dos 7 dias, você escolhe: assina por Pix por R$ 120/mês e continua de onde parou, ou para por aí — sem dever nada e sem multa. Seus dados ficam guardados." },
   { q: "Preciso baixar algum aplicativo?", a: "Não. O PDV abre no navegador do celular ou computador, sem instalar nada." },
   { q: "Como funciona o Pix?", a: "O cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja, sem taxa e sem divisão automática, com envio de comprovante conforme a configuração. Não há divisão automática do Pix: o acerto dos R$ 0,99 por entrega do Essencial é separado, pelo fluxo de repasse." },
+  { q: "No PDV, o Pix e o cartão são automáticos? Emite nota fiscal?", a: "Não. No balcão é Pix manual e cartão manual: o cliente paga no Pix ou na maquininha da loja, você confere o recebimento lá e o PDV só registra a venda — sem gerar QR Code de Pix e sem conciliação automática. O cupom é não fiscal: o ItaSuper não emite nota fiscal nem NFC-e." },
   { q: "Posso trocar de plano depois?", a: "Hoje, o plano disponível para novas lojas é o Somente PDV. O Essencial (delivery) está em breve, com lista de espera; quando ele liberar, as condições de migração serão apresentadas antes de qualquer mudança. Quem já usa o Essencial não é afetado." },
   { q: "O plano Essencial cobra alguma comissão?", a: "Quando liberar, o Essencial terá preço de referência de R$ 89,90/mês, sem comissão sobre pedidos, mais R$ 0,99 por entrega. Ele ficará grátis enquanto o GMV de 60 dias estiver abaixo de R$ 5.000; para virar pago, haverá aviso de 30 dias e aceite da loja. Hoje ele está em breve, só com lista de espera." },
   { q: "Como funciona a taxa de R$ 0,99 por entrega?", a: "Ela vale para o Essencial. Por padrão, o cliente paga os R$ 0,99 somados à taxa de entrega da loja: se a loja cobra R$ 5, o cliente paga R$ 5,99 e os R$ 5 continuam da loja. A loja pode configurar meio a meio ou absorver. Os R$ 0,99 acumulam no repasse e são cobrados por Pix na segunda de manhã quando o saldo passa de R$ 150. Saldo de R$ 500 ou mais, ou mais de 30 dias sem pagar, bloqueia novos pedidos. Exemplo: 20 entregas por dia durante 30 dias são 600 entregas; com o cliente pagando, são R$ 594 acumulados no mês, cobrados em parcelas semanais conforme o saldo." },
@@ -365,7 +366,7 @@ const faqs = [
                             <span className="font-bold text-foreground">R$ 120 fixos após os 7 dias grátis</span>
                           </div>
                           <p className="text-[10px] text-muted-foreground italic leading-snug pt-1">
-                            Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa.
+                            Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Pix manual e cartão manual, sem conciliação automática; cupom não fiscal, sem nota fiscal nem NFC-e.
                           </p>
                         </>
                       ) : (

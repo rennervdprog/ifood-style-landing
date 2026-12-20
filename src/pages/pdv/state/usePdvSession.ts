@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { formatBRL } from "@/lib/utils";
 import type { PdvScreen, PdvSession } from "../types";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 
 // Cache local da sessão aberta, para que o PDV suba offline após reload.
 const SESSION_CACHE_KEY = (storeId: string) => `pdv_open_session_v1:${storeId}`;
@@ -157,16 +158,26 @@ export function usePdvSession(params: {
       blindClose: boolean;
       denominationCounts: Record<string, number>;
       managerPin: string;
+      /** Item 3: justificativa escrita da divergência (diferença ≠ 0). */
+      justification?: string;
+      /** Gerente que autorizou (auditoria do fechamento divergente). */
+      manager?: { id: string; name: string } | null;
+      /** Operador do turno (auditoria do fechamento divergente). */
+      operator?: { id: string; name: string } | null;
     }) => {
       if (!currentSession || !storeId) return false;
-      const { countedAmount, blindClose, denominationCounts, managerPin } = args;
+      const {
+        countedAmount, blindClose, denominationCounts, managerPin,
+        justification, manager, operator,
+      } = args;
+      const closingJustification = justification?.trim() || null;
       if (!managerPin) {
         toast.error("PIN de gerente é obrigatório para fechar o caixa.");
         return false;
       }
       setLoading(true);
       try {
-        const { data, error } = await supabase.rpc("pdv_close_session" as any, {
+        const baseArgs = {
           _session_id: currentSession.id,
           _store_id: storeId,
           _pin: managerPin,
@@ -177,7 +188,32 @@ export function usePdvSession(params: {
           _closing_method: blindClose ? "blind" : "open",
           _denomination_count:
             Object.keys(denominationCounts).length > 0 ? denominationCounts : null,
+        };
+        // Item 3: a justificativa vai para o servidor, que recusa
+        // fechar com diferença ≠ R$ 0,00 sem ela e grava na Auditoria
+        // (migration 20261219220000). Enquanto ela não é aplicada, a
+        // RPC antiga não conhece _justification: nesse caso (função
+        // não encontrada, nada foi executado) repete sem o parâmetro e
+        // a justificativa é registrada aqui via pdv_log_audit_event.
+        let usedLegacyClose = false;
+        let { data, error } = await supabase.rpc("pdv_close_session" as any, {
+          ...baseArgs,
+          ...(closingJustification
+            ? { _justification: closingJustification }
+            : {}),
         } as any);
+        if (
+          error &&
+          closingJustification &&
+          (error.code === "PGRST202" ||
+            /could not find the function/i.test(error.message || ""))
+        ) {
+          usedLegacyClose = true;
+          ({ data, error } = await supabase.rpc(
+            "pdv_close_session" as any,
+            baseArgs as any,
+          ));
+        }
         if (error) throw error;
         const r = data as any;
         if (!r?.ok) {
@@ -189,12 +225,36 @@ export function usePdvSession(params: {
             toast.error(`PIN bloqueado por ${Math.max(1, Math.ceil((r?.retry_after_seconds ?? 900) / 60))} minuto(s) após tentativas erradas. Tente novamente depois.`);
           } else if (r?.error === "pin_mismatch" || r?.error === "not_manager") {
             toast.error("PIN de gerente incorreto.");
+          } else if (r?.error === "justification_required") {
+            toast.error(
+              "Diferença no caixa: escreva a justificativa para o gerente autorizar o fechamento.",
+            );
           } else if (r?.error === "session_not_found") {
             toast.error("Sessão de caixa não encontrada.");
           } else {
             toast.error("Erro ao fechar caixa.");
           }
           return false;
+        }
+        // Fechamento divergente pelo caminho antigo (sem a migration
+        // da justificativa): registra justificativa + autorizador na
+        // Auditoria. Com a migration aplicada, quem grava é o servidor
+        // na mesma transação — aqui não duplica.
+        if (usedLegacyClose && closingJustification) {
+          const diff = Number(r?.closing_difference) || 0;
+          void logPdvAuditEvent({
+            storeId,
+            eventType: "fechar_caixa",
+            operatorId: operator?.id ?? null,
+            operatorName: operator?.name ?? null,
+            authorizedById: manager?.id ?? null,
+            authorizedByName: manager?.name ?? null,
+            amount: Math.abs(diff),
+            reason: closingJustification,
+            detail: `Fechamento com divergência de ${diff < 0 ? "−" : "+"}${formatBRL(Math.abs(diff))} · contado ${formatBRL(countedAmount)} · justificativa: ${closingJustification}`,
+            referenceId: currentSession.id,
+            sessionId: currentSession.id,
+          });
         }
         toast.success("Caixa fechado.");
         if (storeId) writeCachedSession(storeId, null);

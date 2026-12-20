@@ -5,6 +5,8 @@ import {
   countSales,
   roundCents,
 } from "@/lib/pdvReconciliacao";
+import { PDV_FRESH_QUERY_OPTIONS } from "@/lib/pdvFreshData";
+import { classifyClosing } from "@/pages/pdv/fechamentoCego";
 
 // ─── Resumo de conferência de um turno ───────────────────────────────────────
 
@@ -52,8 +54,18 @@ export function calcPdvTurnoResumo(
     .filter((m: any) => m.payment_method === "dinheiro")
     .reduce((s: number, m: any) => s + Number(m.amount), 0);
   const saldoEsperado = opening + dinheiro + totalSuprimentos - totalSangrias;
-  const diff = closing > 0 ? closing - saldoEsperado : null;
-  const isOk = diff !== null && Math.abs(diff) < 0.05;
+  // Item 3: sem tolerância — conferido só com diferença de R$ 0,00
+  // (antes |diff| < R$ 0,05 escondia falta/sobra de até 4 centavos).
+  // Turno fechado contando R$ 0,00 também tem diferença (não é "sem
+  // contagem"); turno aberto segue sem diff.
+  const isClosed =
+    session?.status === "closed" || !!session?.closed_at;
+  const closingClass =
+    isClosed || closing > 0
+      ? classifyClosing(closing, saldoEsperado)
+      : null;
+  const diff = closingClass ? closingClass.diffAmount : null;
+  const isOk = closingClass?.isOk ?? false;
   // Detalhamento soma exatamente totalVendido (todas as formas).
   const byPayment = byPaymentFromMovements(sales);
   // D1 (Fase 2): conta PEDIDOS, não movimentos — a venda dividida gera um
@@ -114,6 +126,8 @@ export function usePdvSession(sessionId?: string | null) {
       return (data ?? null) as any | null;
     },
     enabled: !!sessionId,
+    // Item 1: estado do turno sempre confirmado ao abrir a tela.
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
 }
 
@@ -133,6 +147,7 @@ export function usePdvSessionMovements(sessionId?: string | null) {
       return (data || []) as any[];
     },
     enabled: !!sessionId,
+    ...PDV_FRESH_QUERY_OPTIONS,
   });
 }
 

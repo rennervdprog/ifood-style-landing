@@ -30,6 +30,10 @@ const FAQS = [
     a: "Você cadastra os ingredientes de cada prato uma vez (ex: marmita = 150g de arroz + 100g de feijão + 120g de frango). A cada venda, o sistema desconta automaticamente do estoque e avisa quando algo zera. E nunca trava a venda por isso.",
   },
   {
+    q: "O Pix e o cartão são automáticos? E a nota fiscal?",
+    a: "Não — e é melhor saber antes de assinar. Pix manual e cartão manual: o cliente paga no seu Pix ou na sua maquininha, você confere o recebimento lá e o PDV só registra a venda, sem conciliação automática e sem gerar QR Code de Pix. O cupom é não fiscal: o ItaSuper não emite nota fiscal nem NFC-e. Se a sua loja precisa emitir nota, isso continua por fora do ItaSuper.",
+  },
+  {
     q: "Tem fidelidade ou multa?",
     a: "Não. Sem fidelidade, sem multa, sem taxa de adesão. Cancele quando quiser — seus relatórios podem ser exportados e seus dados ficam guardados.",
   },

@@ -11,6 +11,19 @@ import { supabase } from "@/integrations/supabase/client";
 // com data/hora, loja, operador, autorizador, valor, motivo e
 // referência; a tela de Auditoria junta também as fontes legadas
 // (movimentos, cancelamentos, sessões, desconto em pedidos).
+//
+// Item 4 (100% funcional, 19/12/2026) — auditoria limpa:
+// - evento único por ação: mergeAuditItems junta o mesmo fato vindo
+//   do trigger do banco, do registro do front e da fonte legada
+//   (desconto autorizado × pedido, operador criado trigger × front,
+//   sangria RPC × front × movimento), sem apagar repetições legítimas
+//   (PIN recusado várias vezes continua várias linhas);
+// - português simples: nenhum código cru em inglês chega à tela
+//   (pin_mismatch, retirada_dono, in/out/loss viram texto legível);
+// - unidade certa: amount nem sempre é dinheiro — estoque é kg/un,
+//   limite de desconto é %, preço por peso é R$/kg. Quem grava pode
+//   declarar `unit`; para linhas antigas a unidade é inferida pelo
+//   tipo do evento (e, no estoque, pela unidade do produto).
 
 export type PdvAuditEventType =
   | "sangria"
@@ -36,6 +49,9 @@ export type PdvAuditEventType =
   | "barcode_change"
   | "limite_desconto_alterado"
   | "teto_gaveta_alterado";
+
+/** Unidade do campo amount. Sem unidade declarada, infere pelo tipo. */
+export type AuditAmountUnit = "brl" | "kg" | "un" | "pct" | "brl_kg";
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
   sangria: "Sangria",
@@ -67,6 +83,179 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   cancelamento: "Venda cancelada",
 };
 
+/**
+ * Rótulo do evento em português. Tipo desconhecido (código novo do
+ * banco, legado) nunca aparece cru em inglês na tela do lojista.
+ */
+export function auditEventLabel(kind: string): string {
+  return AUDIT_EVENT_LABELS[kind] || "Registro do caixa";
+}
+
+/** Tipos em que a tela mostra quem autorizou (ou que não foi registrado). */
+export const AUDIT_AUTHORIZER_KINDS = new Set([
+  "sangria",
+  "suprimento",
+  "desconto_acima_limite",
+  "remover_item",
+  "limpar_venda",
+  "cancelar_venda",
+  "fechar_caixa",
+  "operador_criado",
+  "operador_editado",
+  "operador_desativado",
+  "operador_ativado",
+  "backoffice_liberado",
+  "barcode_link",
+  "barcode_change",
+  "limite_desconto_alterado",
+  "teto_gaveta_alterado",
+  "gaveta_liberacao_gerente",
+]);
+
+// Códigos crus que já foram gravados em detail/reason e precisam virar
+// português na leitura (linhas antigas não são reescritas no banco).
+const AUDIT_CODE_LABELS: Record<string, string> = {
+  // PIN / autorização
+  pin_mismatch: "PIN incorreto",
+  not_manager: "PIN não pertence a um gerente",
+  pin_locked: "PIN bloqueado por tentativas erradas",
+  manager_pin_invalid: "PIN do gerente incorreto",
+  manager_pin_required: "PIN do gerente não informado",
+  // Motivos de sangria/suprimento (slugs do PdvMovementDialog)
+  cofre: "Cofre",
+  despesa: "Despesa",
+  fornecedor: "Pagamento a fornecedor",
+  retirada_dono: "Retirada do dono",
+  troco_inicial: "Troco inicial",
+  reforco_troco: "Troco",
+  deposito: "Depósito",
+  outro: "Outro",
+  // Movimento de estoque (product_stock_movements.type)
+  in: "entrada",
+  out: "saída",
+  loss: "perda",
+  adjust: "correção do saldo",
+  adjustment: "ajuste",
+  sale: "venda",
+  // Papéis legados em inglês
+  manager: "gerente",
+  operator: "operador",
+  owner: "dono",
+};
+
+/** Traduz um código cru isolado; texto livre passa como está. */
+export function translateAuditCode(text: string | null | undefined): string {
+  const t = (text ?? "").trim();
+  return AUDIT_CODE_LABELS[t] || t;
+}
+
+/**
+ * Limpa o detalhe para exibição: traduz códigos conhecidos no começo
+ * do texto e em segmentos separados por "·"/"—", e remove o motivo
+ * repetido (sangria gravava "retirada_dono — obs · retirada_dono").
+ */
+export function humanizeAuditDetail(
+  kind: string,
+  detail: string | null | undefined,
+  unit?: AuditAmountUnit | null,
+): string {
+  let text = (detail ?? "").trim();
+  if (!text) return auditEventLabel(kind);
+
+  // Estoque gravado pelo trigger: "Produto: in 1.500 (saldo 2.000)" —
+  // tipo em inglês e número com ponto, sem unidade.
+  if (kind === "ajustar_estoque") {
+    const m = text.match(/^(.+?):\s*(\S+)\s+(-?[\d.]+)\s*\(saldo\s+(-?[\d.]+)\)$/);
+    if (m) {
+      const [, name, type, qty, balance] = m;
+      const suffix = unit === "kg" ? " kg" : unit === "un" ? " un" : "";
+      const fmt = (n: string) =>
+        Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+      return `${name}: ${translateAuditCode(type)} de ${fmt(qty)}${suffix} (saldo ${fmt(balance)}${suffix})`;
+    }
+    // Já traduzido sem unidade (a tela descobre kg/un depois, pelo
+    // cadastro do produto): só acrescenta a unidade que faltava.
+    const again = text.match(
+      /^(.+?): (entrada|saída|perda|correção do saldo|ajuste) de ([\d.,]+)(?: kg| un)? \(saldo ([\d.,]+)(?: kg| un)?\)$/,
+    );
+    if (again && unit) {
+      const [, name, type, qty, balance] = again;
+      const suffix = unit === "kg" ? " kg" : " un";
+      return `${name}: ${type} de ${qty}${suffix} (saldo ${balance}${suffix})`;
+    }
+  }
+
+  const segments = text.split(/\s+·\s+/).map((seg) => {
+    const dash = seg.split(/\s+—\s+/);
+    if (dash.length > 1 && AUDIT_CODE_LABELS[dash[0].trim()]) {
+      dash[0] = AUDIT_CODE_LABELS[dash[0].trim()];
+      return dash.join(" — ");
+    }
+    return translateAuditCode(seg);
+  });
+  // Motivo repetido no fim ("Cofre — obs · Cofre") sai.
+  const deduped = segments.filter(
+    (seg, i) =>
+      i === 0 ||
+      !segments[0].toLowerCase().startsWith(seg.toLowerCase()),
+  );
+  text = deduped.join(" · ");
+  // Papel entre parênteses em inglês: "Ana (manager)".
+  text = text.replace(/\((manager|operator|owner)\)/g, (_, role) =>
+    `(${AUDIT_CODE_LABELS[role]})`,
+  );
+  return text;
+}
+
+/** Unidade do amount: declarada, ou inferida pelo tipo (linhas antigas). */
+export function auditAmountUnit(item: {
+  kind: string;
+  unit?: AuditAmountUnit | null;
+  detail?: string;
+}): AuditAmountUnit {
+  if (item.unit) return item.unit;
+  switch (item.kind) {
+    case "limite_desconto_alterado":
+      return "pct";
+    case "ajustar_estoque":
+      // Quantidade, nunca dinheiro. Sem saber kg × un, mostra o número
+      // puro — a tela preenche a unidade pelo cadastro do produto.
+      return "un";
+    case "produto_criado":
+      return /\/kg/.test(item.detail ?? "") ? "brl_kg" : "brl";
+    default:
+      return "brl";
+  }
+}
+
+/** Valor do evento já formatado com a unidade certa (kg ≠ R$). */
+export function formatAuditAmount(item: {
+  kind: string;
+  amount: number | null;
+  unit?: AuditAmountUnit | null;
+  detail?: string;
+}): string | null {
+  if (item.amount == null || Number.isNaN(Number(item.amount))) return null;
+  const value = Number(item.amount);
+  const brl = (v: number) =>
+    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  switch (auditAmountUnit(item)) {
+    case "kg":
+      return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`;
+    case "un":
+      // Estoque sem unidade conhecida: número puro, sem fingir R$ nem un.
+      return item.kind === "ajustar_estoque" && !item.unit
+        ? value.toLocaleString("pt-BR", { maximumFractionDigits: 3 })
+        : `${value.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} un`;
+    case "pct":
+      return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+    case "brl_kg":
+      return `${brl(value)}/kg`;
+    default:
+      return brl(value);
+  }
+}
+
 export interface PdvAuditEventInput {
   storeId: string;
   eventType: PdvAuditEventType;
@@ -75,6 +264,8 @@ export interface PdvAuditEventInput {
   authorizedById?: string | null;
   authorizedByName?: string | null;
   amount?: number | null;
+  /** Unidade do amount (padrão: dinheiro). Vai em metadata.unit. */
+  unit?: AuditAmountUnit | null;
   reason?: string | null;
   detail?: string | null;
   /** Referência da venda/caixa/produto/operador quando houver. */
@@ -82,32 +273,47 @@ export interface PdvAuditEventInput {
   sessionId?: string | null;
 }
 
+// Chamadas idênticas ainda em voo (duplo clique, retry do mesmo gesto)
+// compartilham a mesma gravação em vez de duplicar o evento.
+const inFlight = new Map<string, Promise<void>>();
+
 /**
  * Grava o evento sensível. Fire-and-forget tolerante: sem a migration
  * aplicada (RPC inexistente) ou sem rede, resolve sem lançar — nunca
  * bloqueia nem desfaz a ação autorizada no caixa.
  */
-export async function logPdvAuditEvent(input: PdvAuditEventInput): Promise<void> {
-  if (!input.storeId) return;
-  try {
-    await supabase.rpc("pdv_log_audit_event" as any, {
-      _payload: {
-        store_id: input.storeId,
-        event_type: input.eventType,
-        operator_id: input.operatorId ?? null,
-        operator_name: input.operatorName ?? null,
-        authorized_by_operator_id: input.authorizedById ?? null,
-        authorized_by_name: input.authorizedByName ?? null,
-        amount: input.amount ?? null,
-        reason: input.reason ?? null,
-        detail: input.detail ?? null,
-        reference_id: input.referenceId ?? null,
-        session_id: input.sessionId ?? null,
-      },
-    } as any);
-  } catch {
-    // Pré-migration / offline: a auditoria legada segue valendo.
-  }
+export function logPdvAuditEvent(input: PdvAuditEventInput): Promise<void> {
+  if (!input.storeId) return Promise.resolve();
+  const payload = {
+    store_id: input.storeId,
+    event_type: input.eventType,
+    operator_id: input.operatorId ?? null,
+    operator_name: input.operatorName ?? null,
+    authorized_by_operator_id: input.authorizedById ?? null,
+    authorized_by_name: input.authorizedByName ?? null,
+    amount: input.amount ?? null,
+    reason: input.reason ?? null,
+    detail: input.detail ?? null,
+    reference_id: input.referenceId ?? null,
+    session_id: input.sessionId ?? null,
+    metadata: input.unit ? { unit: input.unit } : {},
+  };
+  const key = JSON.stringify(payload);
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const promise = (async () => {
+    try {
+      await supabase.rpc("pdv_log_audit_event" as any, {
+        _payload: payload,
+      } as any);
+    } catch {
+      // Pré-migration / offline: a auditoria legada segue valendo.
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+  inFlight.set(key, promise);
+  return promise;
 }
 
 /** Item normalizado da tela de Auditoria (todas as fontes). */
@@ -119,14 +325,140 @@ export interface AuditItem {
   authorizedByName?: string;
   detail: string;
   amount: number | null;
+  /** Unidade do amount quando a fonte sabe (metadata.unit / produto). */
+  unit?: AuditAmountUnit | null;
   referenceId?: string | null;
+  /** Rótulo humano da referência ("venda", "caixa", "operador"…). */
+  referenceLabel?: string | null;
+  /** Turno do evento, quando a fonte sabe (pareia desconto × pedido). */
+  sessionId?: string | null;
+}
+
+const isMissingName = (name?: string | null) =>
+  !name || name === "—" || name === "Não informado";
+
+/** Junta dois registros do mesmo fato, ficando com o melhor de cada um. */
+function mergePair(a: AuditItem, b: AuditItem): AuditItem {
+  const base = a.authorizedByName && !b.authorizedByName ? a
+    : b.authorizedByName && !a.authorizedByName ? b
+    : a;
+  const other = base === a ? b : a;
+  return {
+    ...base,
+    operatorName: isMissingName(base.operatorName)
+      ? other.operatorName
+      : base.operatorName,
+    authorizedByName: base.authorizedByName || other.authorizedByName,
+    // Detalhe mais completo vence (ex.: fechamento com justificativa).
+    detail:
+      (other.detail?.length ?? 0) > (base.detail?.length ?? 0)
+        ? other.detail
+        : base.detail,
+    amount: base.amount ?? other.amount,
+    unit: base.unit ?? other.unit,
+    referenceId: base.referenceId ?? other.referenceId,
+    referenceLabel: base.referenceLabel ?? other.referenceLabel,
+    sessionId: base.sessionId ?? other.sessionId,
+  };
+}
+
+const normalizeDetail = (detail: string) =>
+  detail
+    .toLowerCase()
+    .replace(/\s*·\s*pin definido$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Nome do operador citado no detalhe ("Ana (gerente)", "PIN trocado: Ana"). */
+function operatorSubject(detail: string): string | null {
+  const pin = detail.match(/^pin trocado:\s*(.+)$/i);
+  if (pin) return pin[1].trim().toLowerCase();
+  const paren = detail.match(/^(.+?)\s*\((gerente|operador|manager|operator)\)/i);
+  return paren ? paren[1].trim().toLowerCase() : null;
+}
+
+const minutesBetween = (a: AuditItem, b: AuditItem) =>
+  Math.abs(new Date(a.at).getTime() - new Date(b.at).getTime()) / 60_000;
+
+const amountCents = (item: AuditItem) =>
+  item.amount == null ? null : Math.round(Number(item.amount) * 100);
+
+// Tipos gravados por duas fontes para a MESMA ação (trigger do banco ×
+// registro do front, RPC × legado). Fora daqui, repetição é fato novo:
+// PIN recusado 3×, remover item 2× e liberar backoffice 2× continuam
+// aparecendo 3×/2×/2×.
+const DOUBLE_WRITER_KINDS = new Set([
+  "sangria",
+  "suprimento",
+  "desconto_acima_limite",
+  "cancelar_venda",
+  "fechar_caixa",
+  "alterar_preco",
+  "ajustar_estoque",
+  "produto_criado",
+  "produto_editado",
+  "produto_excluido",
+  "operador_criado",
+  "operador_editado",
+  "operador_desativado",
+  "operador_ativado",
+  "barcode_link",
+  "barcode_change",
+  "limite_desconto_alterado",
+  "teto_gaveta_alterado",
+]);
+
+/**
+ * O mesmo fato gravado duas vezes sem referência comum?
+ * - desconto: autorização (front, com gerente, sem pedido ainda) ×
+ *   pedido legado (com referência, sem gerente) — mesmo turno, valor
+ *   igual no centavo (aceita 1 centavo de arredondamento do %);
+ * - operador/produto/estoque: trigger (sem autorizador) × front (com
+ *   autorizador) — mesmo assunto no detalhe, segundos de distância.
+ * O pareamento é 1-para-1: dois fatos iguais de verdade (2 descontos
+ * iguais, 2 operadores de mesmo nome) continuam sendo 2 linhas.
+ */
+function isSameFactWithoutReference(a: AuditItem, b: AuditItem): boolean {
+  if (a.kind !== b.kind || !DOUBLE_WRITER_KINDS.has(a.kind)) return false;
+  // Referências diferentes e presentes = fatos diferentes.
+  if (a.referenceId && b.referenceId && a.referenceId !== b.referenceId) {
+    return false;
+  }
+  const centsA = amountCents(a);
+  const centsB = amountCents(b);
+
+  if (a.kind === "desconto_acima_limite") {
+    // Um lado é a autorização (tem gerente), o outro é o pedido legado.
+    if (!!a.authorizedByName === !!b.authorizedByName) return false;
+    if (centsA == null || centsB == null || Math.abs(centsA - centsB) > 1) {
+      return false;
+    }
+    if (a.sessionId && b.sessionId) {
+      if (a.sessionId !== b.sessionId) return false;
+      // Autorização pode preceder o fechamento da venda no mesmo turno.
+      return minutesBetween(a, b) <= 240;
+    }
+    return minutesBetween(a, b) <= 30;
+  }
+
+  // Trigger × front acontecem no mesmo gesto: janela curta.
+  if (minutesBetween(a, b) > 2) return false;
+  if (centsA != null && centsB != null && centsA !== centsB) return false;
+  if (normalizeDetail(a.detail) === normalizeDetail(b.detail)) return true;
+  if (a.kind.startsWith("operador_")) {
+    const subjectA = operatorSubject(a.detail);
+    return !!subjectA && subjectA === operatorSubject(b.detail);
+  }
+  return false;
 }
 
 /**
  * Junta as fontes da auditoria sem duplicar: o mesmo fato pode existir
- * na tabela nova (com autorizador) e na fonte legada (movimento,
- * cancelamento, sessão, pedido com desconto). Dedup por
- * tipo+referência, preferindo o item que traz autorizador.
+ * na tabela nova (com autorizador), no trigger do banco e na fonte
+ * legada (movimento, cancelamento, sessão, pedido com desconto).
+ * Dedup por tipo+referência e, sem referência comum, por pareamento
+ * 1-para-1 do mesmo fato — sempre preservando operador, autorizador,
+ * valor, motivo e referência de quem tiver cada dado.
  */
 export function mergeAuditItems(sources: AuditItem[][]): AuditItem[] {
   const byKey = new Map<string, AuditItem>();
@@ -139,12 +471,37 @@ export function mergeAuditItems(sources: AuditItem[][]): AuditItem[] {
       }
       const key = `${item.kind}:${item.referenceId}`;
       const prev = byKey.get(key);
-      if (!prev || (!prev.authorizedByName && item.authorizedByName)) {
-        byKey.set(key, item);
-      }
+      byKey.set(key, prev ? mergePair(prev, item) : item);
     }
   }
-  return [...byKey.values(), ...loose].sort(
+
+  const merged = [...byKey.values()];
+  // Cada registro aceito pareia no máximo uma vez: dois fatos iguais
+  // de verdade (2 descontos, 2 operadores de mesmo nome) não colapsam
+  // num só porque o primeiro par ficou "perto" dos dois.
+  const paired = new Set<number>();
+  for (const item of loose) {
+    // Procura o par mais próximo no tempo entre os já aceitos.
+    let bestIndex = -1;
+    let bestMinutes = Infinity;
+    merged.forEach((candidate, index) => {
+      if (paired.has(index)) return;
+      if (!isSameFactWithoutReference(candidate, item)) return;
+      const minutes = minutesBetween(candidate, item);
+      if (minutes < bestMinutes) {
+        bestMinutes = minutes;
+        bestIndex = index;
+      }
+    });
+    if (bestIndex >= 0) {
+      paired.add(bestIndex);
+      merged[bestIndex] = mergePair(merged[bestIndex], item);
+    } else {
+      merged.push(item);
+    }
+  }
+
+  return merged.sort(
     (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
   );
 }
