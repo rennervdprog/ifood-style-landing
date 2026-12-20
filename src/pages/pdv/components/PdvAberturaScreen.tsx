@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, BarChart3, ChevronRight, CreditCard, Loader2, LogOut, Pencil, Shield, Unlock, X } from "lucide-react";
+import { ArrowLeft, BarChart3, ChevronRight, CreditCard, Loader2, LogOut, Pencil, Settings, Shield, Unlock, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { formatBRLDisplay, parseBRL, parseBRLCentsInput } from "@/hooks/useBRLInput";
@@ -57,6 +57,8 @@ interface Props {
   onViewProducts?: () => void;
   onViewStock?: () => void;
   onViewFinance?: () => void;
+  /** Caixa fechado: Configurações (segmento da loja troca aqui). */
+  onViewSettings?: () => void;
   /** Se true, exibe botão "Sair da conta" no fim da tela (lojas PDV Only). */
   showSignOut?: boolean;
   /** Se true (lojas PDV Only), esconde o botão "voltar" — o painel /admin
@@ -70,7 +72,7 @@ const CHANGE_CHIPS = [
   { label: "R$ 200", value: 200 },
 ];
 
-export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, onViewProducts, onViewStock, onViewFinance, showSignOut, isPdvOnly, openingLimit, lastClosingAmount }: Props) => {
+export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, onViewProducts, onViewStock, onViewFinance, onViewSettings, showSignOut, isPdvOnly, openingLimit, lastClosingAmount }: Props) => {
   const navigate = useNavigate();
   const { operator, setOperator } = usePdvOperator(storeId);
   const [pinOpen, setPinOpen] = useState(false);
@@ -552,6 +554,17 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 </button>
               )}
             </div>
+          )}
+
+          {onViewSettings && (
+            <button
+              type="button"
+              onClick={onViewSettings}
+              className="w-full h-12 bg-card border border-border hover:border-primary/40 hover:bg-muted/40 text-foreground font-black text-xs rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+            >
+              <Settings className="h-4 w-4 text-primary" />
+              Configurações da loja
+            </button>
           )}
 
           {onViewPlan && (

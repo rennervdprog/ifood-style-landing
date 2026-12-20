@@ -162,6 +162,7 @@ const PdvAuditReport = lazyTab(() =>
 );
 import { PdvManagerGate } from "@/pages/pdv/components/PdvManagerGate";
 import { parseDiscountLimitPct } from "@/pages/pdv/state/pdvDiscountLimit";
+import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 import { PdvStatusBar } from "@/pages/pdv/components/PdvStatusBar";
 import { PdvSessionCard } from "@/pages/pdv/components/PdvSessionCard";
@@ -285,7 +286,7 @@ const PdvPageTeste = () => {
   // Ver relatórios sem abrir o caixa (a partir da tela de abertura)
   const [reportsNoSession, setReportsNoSession] = useState(false);
   const [planNoSession, setPlanNoSession] = useState(false);
-  const [noSessionView, setNoSessionView] = useState<null | "estoque" | "financeiro">(null);
+  const [noSessionView, setNoSessionView] = useState<null | "estoque" | "financeiro" | "configuracoes">(null);
   // Sessão recém-fechada: cartão de sucesso na tela de abertura com
   // atalhos para o relatório do turno e reimpressão do resumo (Z).
   const [lastClosedSession, setLastClosedSession] = useState<null | {
@@ -471,16 +472,18 @@ const PdvPageTeste = () => {
     initialDataUpdatedAt: 0,
   });
 
-  // Fallback por categoria (igual ao PdvCardapioPage): lojas com categoria
-  // "lanches"/"restaurante" também vendem combos/prato do dia no caixa.
-  const storeCats = useMemo(() => {
-    if (!store) return [] as string[];
-    return [store.category, ...(((store as any).categories || []) as string[])].filter(Boolean);
-  }, [store]);
-  const isApparel = (store as any)?.store_type === "apparel";
-  const isSnackBar = (store as any)?.store_type === "snack_bar" || storeCats.includes("lanches");
-  const isPizzeria = (store as any)?.store_type === "pizzeria";
-  const isRestaurant = (store as any)?.store_type === "restaurant" || storeCats.includes("restaurante");
+  // Fonte única de segmento (pdvSegment, 20/12): store_type manda;
+  // categoria só decide no legado food (lanches/restaurante/pizzas/
+  // pastéis continuam ligando combos/prato/builders), sem segmento
+  // fantasma na boutique com categoria legada. Mesma leitura em
+  // Produtos (PdvCardapioPage).
+  const pdvSegment = useMemo(() => resolvePdvSegment(store as any), [store]);
+  const storeCats = pdvSegment.storeCats;
+  const isApparel = pdvSegment.isApparel;
+  const isSnackBar = pdvSegment.isSnackBar;
+  const isPizzeria = pdvSegment.isPizzeria;
+  const isRestaurant = pdvSegment.isRestaurant;
+  const isPastelaria = pdvSegment.isPastelaria;
 
   // Fase 4.2 Boutique — cliente + vale-crédito da venda atual
   const [apparelCustomer, setApparelCustomer] = useState<ApparelCustomer>({ phone: "", name: "" });
@@ -1677,18 +1680,28 @@ const PdvPageTeste = () => {
           <BarChart3 className="h-5 w-5 text-primary" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold truncate">{store?.name}</p>
-            <p className="text-xs text-muted-foreground">{noSessionView === "estoque" ? "Estoque" : "Financeiro"} · Caixa fechado</p>
+            <p className="text-xs text-muted-foreground">{noSessionView === "estoque" ? "Estoque" : noSessionView === "configuracoes" ? "Configurações" : "Financeiro"} · Caixa fechado</p>
           </div>
         </header>
         <div className="flex-1 overflow-y-auto">
           <PdvManagerGate
             storeId={store.id}
-            area={noSessionView === "estoque" ? "estoque" : "financeiro"}
-            title={noSessionView === "estoque" ? "Estoque" : "Financeiro"}
+            area={noSessionView}
+            title={noSessionView === "estoque" ? "Estoque" : noSessionView === "configuracoes" ? "Configurações" : "Financeiro"}
             operator={pdvOperator}
           >
             {noSessionView === "estoque" ? (
               <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
+            ) : noSessionView === "configuracoes" ? (
+              // Caixa fechado é justamente quando o segmento pode
+              // trocar: Configurações alcançável da abertura, atrás
+              // do mesmo gate de gerente da aba da venda.
+              <PdvStoreSettingsPanel
+                storeId={store.id}
+                cashOpen={!!currentSession}
+                cartItemCount={cart.length}
+                outboxCount={outboxCount}
+              />
             ) : (
               <PdvFinanceiro storeId={store.id} storeName={store.name || ""} onPayClick={pdvAccess.source === "pdv_only" ? () => { setNoSessionView(null); setPlanNoSession(true); } : undefined} />
             )}
@@ -1777,6 +1790,7 @@ const PdvPageTeste = () => {
           onViewProducts={() => navigate("/admin/cardapio")}
           onViewStock={() => setNoSessionView("estoque")}
           onViewFinance={() => setNoSessionView("financeiro")}
+          onViewSettings={() => setNoSessionView("configuracoes")}
           showSignOut={pdvAccess.source === "pdv_only"}
           isPdvOnly={pdvAccess.source === "pdv_only"}
         />
@@ -1833,10 +1847,9 @@ const PdvPageTeste = () => {
   if (typeof window !== "undefined") {
     (window as any).__pdvScaleEnabled = storeSettings.pdv_scale_enabled === true;
   }
-  const isPizzaria =
-    storeCats.includes("pizzas") ||
-    (store as any)?.store_type === "pizzeria";
-  const isPastelaria = storeCats.includes("pasteis");
+  // Builders seguem a fonte única (pdvSegment): pizzaria/pastelaria
+  // do segmento, sem fallback próprio por categoria aqui.
+  const isPizzaria = isPizzeria;
   // Filtra os produtos elegíveis para cada builder — em lojas multi-categoria,
   // o modal "Monte a Pizza" só pode listar produtos criados como pizza (e
   // idem para pastel). Legado: se nenhum produto marca a categoria, cai no
@@ -2182,7 +2195,12 @@ const PdvPageTeste = () => {
       {tab === "configuracoes" && store?.id && (
         <div className="flex-1 overflow-y-auto">
           <PdvManagerGate storeId={store.id} area="configuracoes" title="Configurações" operator={pdvOperator}>
-            <PdvStoreSettingsPanel storeId={store.id} />
+            <PdvStoreSettingsPanel
+              storeId={store.id}
+              cashOpen={!!currentSession}
+              cartItemCount={cart.length}
+              outboxCount={outboxCount}
+            />
           </PdvManagerGate>
         </div>
       )}

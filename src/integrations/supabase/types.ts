@@ -3576,6 +3576,7 @@ export type Database = {
           settings: Json
           slug: string | null
           status: Database["public"]["Enums"]["store_status"]
+          store_type: string
         }
         Insert: {
           address_cep?: string | null
@@ -3627,6 +3628,7 @@ export type Database = {
           settings?: Json
           slug?: string | null
           status?: Database["public"]["Enums"]["store_status"]
+          store_type?: string
         }
         Update: {
           address_cep?: string | null
@@ -3678,6 +3680,7 @@ export type Database = {
           settings?: Json
           slug?: string | null
           status?: Database["public"]["Enums"]["store_status"]
+          store_type?: string
         }
         Relationships: []
       }
@@ -4450,6 +4453,7 @@ export type Database = {
       store_category:
         | "lanches"
         | "pizzas"
+        | "pasteis"
         | "adegas"
         | "japonesa"
         | "saudavel"
@@ -4460,6 +4464,7 @@ export type Database = {
         | "docerias"
         | "restaurante"
         | "esfihas"
+        | "roupas"
       store_driver_status: "pending" | "accepted" | "rejected"
       store_plan_type:
         | "fixed"
@@ -4643,6 +4648,7 @@ export const Constants = {
       store_category: [
         "lanches",
         "pizzas",
+        "pasteis",
         "adegas",
         "japonesa",
         "saudavel",
@@ -4653,6 +4659,7 @@ export const Constants = {
         "docerias",
         "restaurante",
         "esfihas",
+        "roupas",
       ],
       store_driver_status: ["pending", "accepted", "rejected"],
       store_plan_type: [
