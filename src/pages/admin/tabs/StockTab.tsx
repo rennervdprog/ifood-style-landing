@@ -1,5 +1,5 @@
 // @ts-nocheck — tabelas/RPCs de estoque vivem no banco externo e não estão nos tipos gerados
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL } from "@/lib/utils";
@@ -55,10 +55,38 @@ import { calcStockValues } from "@/lib/pdvReconciliacao";
 import { apparelColorDot, sortApparelVariants } from "@/pages/pdv/apparel/apparelVariant";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { Shirt } from "lucide-react";
+import { resolvePdvSegment, type PdvSegment } from "@/pages/pdv/state/pdvSegment";
+import {
+  activeManagers,
+  filterLowStockToCurrent,
+  formatStockDelta,
+  formatStockMovement,
+  managerPinPlaceholder,
+  newStockAdjustIdempotencyKey,
+  partitionStockBySegment,
+  partitionVariantsBySegment,
+  validateVariantAdjust,
+  type ManagerPinState,
+} from "@/pages/pdv/state/stockSegment";
+import {
+  formatManagerSessionRemaining,
+  managerSessionRemainingMs,
+  useManagerSession,
+} from "@/pages/pdv/managerSession";
 
 interface Props {
   storeId: string;
   isPdvOnlyStore?: boolean;
+  /**
+   * Segmento atual da loja (item 3): quem já resolveu (PDV) passa;
+   * quem não passa (painel) deixa a aba ler a loja e resolver pela
+   * mesma fonte única (resolvePdvSegment). Sem isso o Estoque
+   * listava/somava produto de outro segmento.
+   */
+  segment?: PdvSegment;
+  /** Operador ativo no terminal — autoria do ajuste (operator_id). */
+  operatorId?: string | null;
+  operatorName?: string | null;
 }
 
 interface StockItem {
@@ -79,6 +107,10 @@ interface StockItem {
   price_per_kg?: number | null;
   section_id?: string | null;
   pdv_short_code?: string | null;
+  // Item 3: tipo p/ filtro de segmento (coluna quando a migration
+  // boutique final estiver aplicada; senão metadata/variantes).
+  pdv_product_type?: string | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 /** true quando a quantidade do item é peso (kg), não unidade. */
@@ -115,7 +147,7 @@ const MOVEMENT_LABELS: Record<string, string> = {
   return: "Devolução",
 };
 
-export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
+export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp, operatorId, operatorName }: Props) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showOnlyLow, setShowOnlyLow] = useState(false);
@@ -144,16 +176,81 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   const [variantPin, setVariantPin] = useState("");
   const [variantMin, setVariantMin] = useState("");
   const [variantSaving, setVariantSaving] = useState(false);
+  // Item 3: "atual" é o estoque do segmento; "guardados" é a aba
+  // explícita somente leitura do outro segmento (fora dos totais).
+  const [stockView, setStockView] = useState<"atual" | "guardados">("atual");
+  // Item 4: gerente selecionado antes do PIN + chave do gesto.
+  const [variantManagerId, setVariantManagerId] = useState<string | null>(null);
+  const variantAdjustKeyRef = useRef<string | null>(null);
+  const variantAdjustFingerprintRef = useRef<string>("");
+
+  // Segmento atual: prop do PDV ou leitura da loja (painel), sempre
+  // pela fonte única. A chave entra nas queries abaixo: trocar de
+  // segmento invalida o cache e nunca pinta total do segmento velho.
+  const storeSegmentQuery = useQuery({
+    queryKey: ["stock-store-segment", storeId],
+    enabled: !segmentProp,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("stores")
+        .select("store_type, category, categories, settings")
+        .eq("id", storeId)
+        .single();
+      if (error) throw error;
+      return data as any;
+    },
+    ...PDV_FRESH_QUERY_OPTIONS,
+  });
+  const resolvedSegment = segmentProp
+    ? resolvePdvSegment({
+        store_type:
+          segmentProp === "boutique"
+            ? "apparel"
+            : segmentProp === "lanches"
+              ? "snack_bar"
+              : segmentProp === "restaurante"
+                ? "restaurant"
+                : segmentProp === "pizzaria"
+                  ? "pizzeria"
+                  : "food",
+        settings: { pdv_segment: segmentProp },
+      })
+    : storeSegmentQuery.data
+      ? resolvePdvSegment(storeSegmentQuery.data)
+      : null;
+  const segment: PdvSegment | null = resolvedSegment?.segment ?? null;
+  const isApparel = !!resolvedSegment?.isApparel;
+  const segmentReady = segment !== null;
+
+  // Sessão de gerente viva (navegação): o ajuste continua pedindo PIN
+  // na hora, mas a tela diz quem liberou e quando expira — expiração
+  // clara, sem fingir que a sessão autoriza o ajuste sozinha.
+  const managerSession = useManagerSession(storeId, operatorId ?? null);
 
   const itemsQuery = useQuery({
-    queryKey: ["stock-list", storeId],
+    queryKey: ["stock-list", storeId, segment],
+    enabled: segmentReady,
     queryFn: async () => {
-      const { data: products } = await supabase
+      // pdv_product_type só existe após a migration boutique final:
+      // pré-migration o select erra e repete sem a coluna (tipo
+      // derivado de metadata/variantes, igual à venda).
+      const baseFields =
+        "id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code";
+      let productsRes: any = await supabase
         .from("products")
-        .select("id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code")
+        .select(`${baseFields}, pdv_product_type` as any)
         .eq("store_id", storeId)
         .eq("is_available", true)
         .order("name");
+      if (productsRes.error) {
+        productsRes = await supabase
+          .from("products")
+          .select(baseFields as any)
+          .eq("store_id", storeId)
+          .eq("is_available", true)
+          .order("name");
+      }
+      const products = productsRes.data;
       const { data: stocks } = await supabase
         .from("product_stock")
         .select("*")
@@ -186,6 +283,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                 : null,
           section_id: p.section_id ?? null,
           pdv_short_code: p.pdv_short_code ?? null,
+          pdv_product_type: p.pdv_product_type ?? null,
+          metadata: p.metadata ?? null,
         } as StockItem;
       });
     },
@@ -199,16 +298,32 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   // a grade cheia. Variantes entram como controle próprio: saldo,
   // mínimo, alerta, valor e ajuste com PIN/Auditoria.
   const variantsQuery = useQuery({
-    queryKey: ["stock-variants", storeId],
+    // Fonte única (item 6): mesma família de chave da grade de venda
+    // (apparel-variants) + segmento — ajuste/venda invalidam os dois
+    // lados e a troca de segmento nunca pinta saldo do segmento velho.
+    queryKey: ["apparel-variants", storeId, segment, "estoque"],
+    enabled: segmentReady,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("product_variants")
         .select(
-          "id, product_id, size, color, sku, barcode, stock_qty, price_override, active, products!inner(name, price, store_id)",
+          "id, product_id, size, color, sku, barcode, stock_qty, min_stock_qty, price_override, active, products!inner(name, price, store_id, pdv_product_type)",
         )
         .eq("products.store_id", storeId)
         .eq("active", true);
-      if (error) throw error;
+      if (error) {
+        // Pré-migration (sem min_stock_qty/pdv_product_type): repete
+        // com as colunas antigas em vez de derrubar o Estoque.
+        const retry = await (supabase as any)
+          .from("product_variants")
+          .select(
+            "id, product_id, size, color, sku, barcode, stock_qty, price_override, active, products!inner(name, price, store_id)",
+          )
+          .eq("products.store_id", storeId)
+          .eq("active", true);
+        if (retry.error) throw retry.error;
+        return (retry.data || []) as any[];
+      }
       return (data || []) as any[];
     },
     ...PDV_FRESH_QUERY_OPTIONS,
@@ -225,28 +340,106 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     variantsByProduct.set(pid, sortApparelVariants(list)),
   );
   const variantMinQty = (v: any) => Number(v.min_stock_qty ?? 2);
-  const lowVariants = variants.filter(
+  // Item 3: grade só é estoque atual em boutique; no segmento comum
+  // ela é guardada (leitura) e fora de total/valor/alerta.
+  const variantPartition = partitionVariantsBySegment(variants, isApparel);
+  const currentVariants = variantPartition.current;
+  const guardedVariants = variantPartition.guarded;
+  const lowVariants = currentVariants.filter(
     (v: any) => Number(v.stock_qty || 0) <= variantMinQty(v),
   );
-  const variantUnits = variants.reduce(
+  const variantUnits = currentVariants.reduce(
     (sum: number, v: any) => sum + Number(v.stock_qty || 0),
     0,
   );
-  const variantValue = variants.reduce(
+  const variantValue = currentVariants.reduce(
     (sum: number, v: any) =>
       sum +
       Number(v.stock_qty || 0) *
         Number(v.price_override ?? v.products?.price ?? 0),
     0,
   );
+  const currentVariantsByProduct = new Map<string, any[]>();
+  currentVariants.forEach((v: any) => {
+    if (!currentVariantsByProduct.has(v.product_id))
+      currentVariantsByProduct.set(v.product_id, []);
+    currentVariantsByProduct.get(v.product_id)!.push(v);
+  });
+  currentVariantsByProduct.forEach((list, pid) =>
+    currentVariantsByProduct.set(pid, sortApparelVariants(list)),
+  );
+
+  // Item 4: gerentes ATIVOS reais da loja (mesma RPC da lista de
+  // operadores). O placeholder/select só afirmam o que esta lista
+  // sustenta — havendo Gerente Teste, nunca "sem gerente cadastrado".
+  const managersQuery = useQuery({
+    queryKey: ["stock-managers", storeId],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("pdv_list_operators" as any, {
+        _store_id: storeId,
+      } as any);
+      if (error) throw error;
+      return activeManagers((data as any[]) || []);
+    },
+    ...PDV_FRESH_QUERY_OPTIONS,
+  });
+  const managers = managersQuery.data ?? [];
+  const managersState: ManagerPinState = managersQuery.isError
+    ? "error"
+    : managersQuery.isLoading || managersQuery.data === undefined
+      ? "loading"
+      : managers.length > 0
+        ? "has_managers"
+        : "no_managers";
+
+  const openVariantAdjust = (v: any) => {
+    setVariantAdjust(v);
+    setVariantDelta("");
+    setVariantReason("");
+    setVariantPin("");
+    setVariantManagerId(null);
+    setVariantMin(String(variantMinQty(v)));
+    // Chave do gesto nasce na abertura; retry/duplo clique reusa.
+    variantAdjustKeyRef.current = newStockAdjustIdempotencyKey(v.id);
+    variantAdjustFingerprintRef.current = "";
+  };
 
   const saveVariantAdjust = async () => {
-    if (!variantAdjust) return;
+    if (!variantAdjust || variantSaving) return;
     const delta = Number(variantDelta);
-    if (!Number.isFinite(delta) || delta === 0) {
-      toast.error("Informe o ajuste: positivo entra, negativo sai (ex.: 3 ou -1).");
+    const validation = validateVariantAdjust({
+      delta,
+      reason: variantReason,
+      managers,
+      managerId: variantManagerId,
+      pin: variantPin,
+      managersState,
+    });
+    if (validation) {
+      toast.error(validation);
       return;
     }
+    // Conteúdo mudou depois de uma falha = gesto novo (chave nova);
+    // mesmo conteúdo em retry = mesma chave (servidor não duplica).
+    const fingerprint = [
+      variantAdjust.id,
+      delta,
+      variantReason.trim(),
+      variantManagerId || "",
+      variantMin,
+    ].join("|");
+    if (
+      variantAdjustFingerprintRef.current &&
+      variantAdjustFingerprintRef.current !== fingerprint
+    ) {
+      variantAdjustKeyRef.current = newStockAdjustIdempotencyKey(variantAdjust.id);
+    }
+    variantAdjustFingerprintRef.current = fingerprint;
+    const idempotencyKey =
+      variantAdjustKeyRef.current ||
+      newStockAdjustIdempotencyKey(variantAdjust.id);
+    variantAdjustKeyRef.current = idempotencyKey;
+    const beforeQty = Number(variantAdjust.stock_qty || 0);
     setVariantSaving(true);
     try {
       const { data, error } = await (supabase as any).rpc(
@@ -254,33 +447,58 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         {
           _variant_id: variantAdjust.id,
           _delta: delta,
-          _reason: variantReason.trim() || "Ajuste manual no Estoque",
-          _manager_pin: variantPin || null,
+          _reason: variantReason.trim(),
+          _manager_pin: managers.length > 0 ? variantPin : null,
           _min_stock_qty: variantMin === "" ? null : Number(variantMin),
+          // Novos (migration estoque/segmento): gerente selecionado,
+          // operador autor e idempotência do gesto. Pré-migration a
+          // RPC antiga não conhece os parâmetros — o fallback abaixo
+          // repete sem eles e avisa, sem fingir a trava nova.
+          _manager_id: variantManagerId,
+          _operator_id: operatorId ?? null,
+          _idempotency_key: idempotencyKey,
         },
       );
       if (error) {
         if (isMissingRpcError(error)) {
-          toast.error(
-            "O ajuste de variante ainda aguarda a atualização do banco. Nada foi alterado.",
+          const retry = await (supabase as any).rpc(
+            "apparel_adjust_variant_stock",
+            {
+              _variant_id: variantAdjust.id,
+              _delta: delta,
+              _reason: variantReason.trim(),
+              _manager_pin: managers.length > 0 ? variantPin : null,
+              _min_stock_qty: variantMin === "" ? null : Number(variantMin),
+            },
           );
-          return;
+          if (retry.error) throw retry.error;
+          toast.success(
+            `Estoque ajustado (${formatStockDelta(delta)}): ${variantAdjust.products?.name || "Modelo"} ${beforeQty} → ${retry.data?.stock_qty ?? "?"} peças. O registro com gerente/idempotência aguarda a atualização do banco.`,
+          );
+        } else {
+          throw error;
         }
-        throw error;
+      } else {
+        toast.success(
+          `Estoque ajustado (${formatStockDelta(delta)}): ${variantAdjust.products?.name || "Modelo"} ${[variantAdjust.size, variantAdjust.color].filter(Boolean).join(" · ")} ${data?.before_qty ?? beforeQty} → ${data?.stock_qty ?? "?"} peças.`,
+        );
       }
-      toast.success(
-        `Estoque ajustado: ${variantAdjust.products?.name || "Modelo"} ${[variantAdjust.size, variantAdjust.color].filter(Boolean).join(" · ")} agora tem ${data?.stock_qty ?? "?"} peças.`,
-      );
       setVariantAdjust(null);
       setVariantDelta("");
       setVariantReason("");
       setVariantPin("");
       setVariantMin("");
+      setVariantManagerId(null);
+      variantAdjustKeyRef.current = null;
+      variantAdjustFingerprintRef.current = "";
       refresh();
+      // Fonte única: grade da venda, Estoque e catálogo invalidam juntos.
       queryClient.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
       queryClient.invalidateQueries({ queryKey: ["apparel-products", storeId] });
-      queryClient.invalidateQueries({ queryKey: ["stock-variants", storeId] });
+      queryClient.invalidateQueries({ queryKey: ["pdv-products", storeId] });
     } catch (e: any) {
+      // PIN inválido não vaza detalhe: mensagem única do pdvError.
+      setVariantPin("");
       toast.error(pdvErrorMessage(e, "Falha ao ajustar o estoque da variante."));
     } finally {
       setVariantSaving(false);
@@ -290,7 +508,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   // Insumos: itens só de estoque (metadata.is_ingredient) — não são
   // produtos do cardápio; são os ingredientes das fichas técnicas.
   const insumosQuery = useQuery({
-    queryKey: ["stock-insumos", storeId],
+    queryKey: ["stock-insumos", storeId, segment],
+    enabled: segmentReady,
     queryFn: async () => {
       const { data: prods } = await supabase
         .from("products")
@@ -342,7 +561,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   // Custos cadastrados (mesma fonte do lucro): valor em estoque a custo
   // sai daqui, rotulado separado do valor a preço de venda (item 5).
   const costsQuery = useQuery({
-    queryKey: ["stock-costs", storeId],
+    queryKey: ["stock-costs", storeId, segment],
+    enabled: segmentReady,
     queryFn: async () => {
       const { data, error } = await (supabase.from("product_costs" as any) as any)
         .select("product_id, cost_price")
@@ -357,7 +577,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   const costMap = costsQuery.data;
 
   const lowStockQuery = useQuery({
-    queryKey: ["low-stock", storeId],
+    queryKey: ["low-stock", storeId, segment],
+    enabled: segmentReady,
     queryFn: async () => {
       const { data } = await supabase.rpc("get_low_stock_products", {
         _store_id: storeId,
@@ -392,12 +613,34 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   };
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["stock-variants"] });
-    queryClient.invalidateQueries({ queryKey: ["stock-list"] });
-    queryClient.invalidateQueries({ queryKey: ["stock-insumos"] });
-    queryClient.invalidateQueries({ queryKey: ["low-stock"] });
-    queryClient.invalidateQueries({ queryKey: ["stock-costs"] });
+    queryClient.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["stock-list", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["stock-insumos", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["low-stock", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["stock-costs", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["stock-store-segment", storeId] });
   };
+
+  // Troca de segmento: volta para o estoque atual e invalida tudo o
+  // que soma — total/alerta do segmento anterior não sobrevive.
+  const prevSegmentRef = useRef<PdvSegment | null>(null);
+  useEffect(() => {
+    if (!segment || prevSegmentRef.current === segment) {
+      prevSegmentRef.current = segment;
+      return;
+    }
+    const isFirstResolution = prevSegmentRef.current === null;
+    prevSegmentRef.current = segment;
+    if (isFirstResolution) return;
+    setStockView("atual");
+    setShowOnlyLow(false);
+    if (segment) {
+      queryClient.invalidateQueries({ queryKey: ["stock-list", storeId] });
+      queryClient.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
+      queryClient.invalidateQueries({ queryKey: ["low-stock", storeId] });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segment, storeId]);
 
   // Ativar controle com estoque inicial
   const activateMutation = useMutation({
@@ -559,7 +802,31 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       search,
     );
 
-  const filtered = items.filter((item) => {
+  // Item 3: partição única atual × guardado. Totais, valor, alertas
+  // e busca do estoque atual usam SÓ `currentItems/currentInsumos/
+  // currentVariants`; guardado só aparece na aba explícita, leitura.
+  const itemPartition = partitionStockBySegment(items, isApparel, variantProductIds);
+  const currentItems = itemPartition.current;
+  const guardedItems = itemPartition.guarded;
+  const insumoPartition = partitionStockBySegment(insumos, isApparel, variantProductIds);
+  const currentInsumos = insumoPartition.current;
+  const guardedInsumos = insumoPartition.guarded;
+  // Modelo guardado é representado pelas variantes guardadas — não
+  // conta/lista duas vezes (item + cada variante).
+  const guardedCount =
+    guardedItems.filter((i) => !variantProductIds.has(i.product_id)).length +
+    guardedInsumos.length +
+    guardedVariants.length;
+  const currentProductIds = new Set([
+    ...currentItems
+      .filter((i) => !variantProductIds.has(i.product_id))
+      .map((i) => i.product_id),
+    ...currentInsumos.map((i) => i.product_id),
+  ]);
+  // Alerta recortado ao segmento atual (a RPC devolve a loja inteira).
+  const lowStockCurrent = filterLowStockToCurrent(lowStock, currentProductIds);
+
+  const filtered = currentItems.filter((item) => {
     // Modelo com variante aparece na seção de variantes, nunca em
     // "Sem controle" nem duplicado na lista comum.
     if (variantProductIds.has(item.product_id)) return false;
@@ -570,15 +837,28 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
     }
     return true;
   });
+  // Busca na aba Guardados respeita o recorte guardado (nunca mistura).
+  const guardedFiltered = [...guardedItems, ...guardedInsumos]
+    .filter((i) => !variantProductIds.has(i.product_id))
+    .filter(matchesSearch);
+  const guardedVariantsFiltered = guardedVariants.filter((v: any) => {
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return [v.products?.name, v.size, v.color, v.sku, v.barcode]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
 
-  const trackedItems = items.filter(
+  const trackedItems = currentItems.filter(
     (i) => i.track_stock && !variantProductIds.has(i.product_id),
   );
-  const notTracked = items.filter(
+  const notTracked = currentItems.filter(
     (i) => !i.track_stock && !variantProductIds.has(i.product_id),
   );
-  const trackedInsumos = insumos.filter((i) => i.track_stock);
-  const insumosFiltrados = insumos.filter(matchesSearch);
+  const trackedInsumos = currentInsumos.filter((i) => i.track_stock);
+  const insumosFiltrados = currentInsumos.filter(matchesSearch);
 
   // KPIs do estoque (produtos controlados + insumos)
   const allTracked = [...trackedItems, ...trackedInsumos];
@@ -608,7 +888,10 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
   // Item 1 (19/12): estoque só pinta com dado desta abertura — abrir
   // logo depois de vender mostra skeleton, nunca a quantidade/valor de
   // antes da venda como se fosse atual.
-  const fresh = pdvFreshGateAll([itemsQuery, insumosQuery, lowStockQuery, costsQuery, variantsQuery]);
+  const fresh = pdvFreshGateAll([
+    ...(segmentProp ? [] : [storeSegmentQuery]),
+    itemsQuery, insumosQuery, lowStockQuery, costsQuery, variantsQuery,
+  ]);
   const isLoading = fresh.showSkeleton;
   if (isLoading) {
     return (
@@ -628,8 +911,39 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       <TabHeader title="Estoque" subtitle={isPdvOnlyStore ? "Quantidades dos produtos — a venda baixa daqui automaticamente" : "Quantidades dos produtos e insumos — a venda baixa daqui automaticamente"} />
       <PdvUpdatingBadge show={fresh.showUpdating} />
       <PdvPendingSyncNotice storeId={storeId} />
+      {/* Item 3: estoque do segmento atual × guardados (leitura).
+          Totais/alertas acima são sempre só do segmento atual. */}
+      <div className="flex gap-2" role="tablist" aria-label="Estoque por segmento">
+        <Button
+          role="tab"
+          aria-selected={stockView === "atual"}
+          variant={stockView === "atual" ? "default" : "outline"}
+          size="sm"
+          className="min-h-11 font-bold"
+          onClick={() => setStockView("atual")}
+        >
+          Estoque atual{segment ? ` · ${isApparel ? "Boutique/Roupas" : "segmento atual"}` : ""}
+        </Button>
+        <Button
+          role="tab"
+          aria-selected={stockView === "guardados"}
+          variant={stockView === "guardados" ? "default" : "outline"}
+          size="sm"
+          className="min-h-11 font-bold"
+          onClick={() => setStockView("guardados")}
+        >
+          Ver guardados ({guardedCount})
+        </Button>
+      </div>
+      {stockView === "guardados" && (
+        <p className="text-xs text-muted-foreground">
+          Produtos de outro segmento, guardados: somente leitura, fora
+          dos totais, do valor e dos alertas, e sem venda neste segmento.
+          Para vender, troque o segmento da loja em Configurações.
+        </p>
+      )}
       {/* KPIs - resumo do estoque */}
-      {(allTracked.length > 0 || variants.length > 0) && (
+      {(allTracked.length > 0 || currentVariants.length > 0) && (
         <div className="grid grid-cols-2 gap-3">
           <Card className="bg-white">
             <CardContent className="p-4">
@@ -640,10 +954,10 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                 <span className="text-xs text-muted-foreground font-medium">Produtos controlados</span>
               </div>
               <p className="text-2xl font-bold">
-                {allTracked.length + variantsByProduct.size}
-                {variants.length > 0 && (
+                {allTracked.length + currentVariantsByProduct.size}
+                {currentVariants.length > 0 && (
                   <span className="text-sm font-bold text-muted-foreground">
-                    {" "}({variants.length} variantes)
+                    {" "}({currentVariants.length} variantes)
                   </span>
                 )}
               </p>
@@ -675,7 +989,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                 </div>
                 <span className="text-xs text-muted-foreground font-medium">Estoque baixo</span>
               </div>
-              <p className="text-2xl font-bold text-orange-600">{lowStock.length + lowVariants.length}</p>
+              <p className="text-2xl font-bold text-orange-600">{lowStockCurrent.length + lowVariants.length}</p>
             </CardContent>
           </Card>
           <Card className="bg-white">
@@ -703,7 +1017,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         </div>
       )}
       {/* Como funciona - design claro (só mostra se não tem nenhum controle ativo, dispensável) */}
-      {trackedItems.length === 0 && lowStock.length === 0 && !hideHowItWorks && (
+      {stockView === "atual" && trackedItems.length === 0 && lowStockCurrent.length === 0 && !hideHowItWorks && (
         <Card className="bg-white relative">
           <CardContent className="pt-4">
             <button
@@ -742,7 +1056,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       )}
 
       {/* Alerta estoque baixo - design claro */}
-      {lowStock.length > 0 && (
+      {stockView === "atual" && lowStockCurrent.length > 0 && (
         <Card className="bg-white border-l-4 border-l-orange-500">
           <CardContent className="pt-4">
             <div className="flex items-center gap-2 mb-3">
@@ -750,12 +1064,12 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                 <AlertTriangle className="h-5 w-5 text-orange-600" />
               </div>
               <span className="font-bold text-base">
-                {lowStock.length} produto{lowStock.length > 1 ? "s" : ""} precisando repor
+                {lowStockCurrent.length} produto{lowStockCurrent.length > 1 ? "s" : ""} precisando repor
               </span>
             </div>
             <div className="space-y-2">
-              {lowStock.map((p: any) => {
-                const item = items.find((i) => i.product_id === p.product_id);
+              {lowStockCurrent.map((p: any) => {
+                const item = currentItems.find((i) => i.product_id === p.product_id);
                 return (
                   <div key={p.product_id} className="flex items-center gap-2 bg-orange-50 rounded-lg px-3 py-2">
                     <div className="flex-1 min-w-0">
@@ -829,13 +1143,13 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         />
       )}
 
-      {lowStock.length > 0 && (
+      {stockView === "atual" && lowStockCurrent.length > 0 && (
         <Button
           variant={showOnlyLow ? "default" : "outline"}
           size="sm"
           onClick={() => setShowOnlyLow(!showOnlyLow)}
         >
-          {showOnlyLow ? "Mostrar todos" : `Ver só os ${lowStock.length} com estoque baixo`}
+          {showOnlyLow ? "Mostrar todos" : `Ver só os ${lowStockCurrent.length} com estoque baixo`}
         </Button>
       )}
 
@@ -843,14 +1157,14 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       {/* Item 3: modelos boutique por variante — mesmo saldo da grade
           de venda (product_variants.stock_qty), com mínimo/alerta,
           valor e ajuste com PIN de gerente + Auditoria. */}
-      {variants.length > 0 && (
+      {stockView === "atual" && currentVariants.length > 0 && (
         <div className="min-w-0">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-black">
             <Shirt className="h-4 w-4 text-primary" />
-            Modelos e variantes ({variantsByProduct.size} modelos · {variantUnits} peças · {formatBRL(variantValue)})
+            Modelos e variantes ({currentVariantsByProduct.size} modelos · {variantUnits} peças · {formatBRL(variantValue)})
           </h3>
           <div className="space-y-3">
-            {[...variantsByProduct.entries()]
+            {[...currentVariantsByProduct.entries()]
               .filter(([productId, vars]) => {
                 if (showOnlyLow && !vars.some((v: any) => Number(v.stock_qty || 0) <= variantMinQty(v))) return false;
                 if (!search.trim()) return true;
@@ -903,13 +1217,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
                                 size="sm"
                                 variant="outline"
                                 className="shrink-0 font-bold"
-                                onClick={() => {
-                                  setVariantAdjust(v);
-                                  setVariantDelta("");
-                                  setVariantReason("");
-                                  setVariantPin("");
-                                  setVariantMin(String(variantMinQty(v)));
-                                }}
+                                onClick={() => openVariantAdjust(v)}
                               >
                                 Ajustar
                               </Button>
@@ -926,7 +1234,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       )}
 
       {/* Produtos COM controle */}
-      {trackedItems.length > 0 && (
+      {stockView === "atual" && trackedItems.length > 0 && (
         <div>
           <h3 className="font-semibold text-sm text-muted-foreground mb-2">
             ✅ Com controle de estoque ({filtered.filter((i) => i.track_stock).length})
@@ -1012,7 +1320,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       )}
 
       {/* Produtos SEM controle */}
-      {notTracked.length > 0 && filtered.some((i) => !i.track_stock) && (
+      {stockView === "atual" && notTracked.length > 0 && filtered.some((i) => !i.track_stock) && (
         <div>
           <div className="flex items-center justify-between mb-2">
             <h3 className="font-semibold text-sm text-muted-foreground">
@@ -1090,7 +1398,7 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       )}
 
       {/* Insumos — só estoque (restaurante/ficha técnica: some no Somente PDV) */}
-      {!isPdvOnlyStore && (
+      {stockView === "atual" && !isPdvOnlyStore && !isApparel && (
       <div>
         <h3 className="font-semibold text-sm text-muted-foreground mb-1">
           Insumos — só estoque ({insumosFiltrados.length})
@@ -1259,19 +1567,63 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
       </div>
       )}
 
-      {filtered.length === 0 && !isLoading && (
+      {stockView === "atual" && filtered.length === 0 && currentVariants.length === 0 && !isLoading && (
         <div className="text-center py-8">
           <div className="w-14 h-14 rounded-2xl bg-muted/60 flex items-center justify-center mx-auto mb-3">
             <Package className="h-7 w-7 text-muted-foreground" />
           </div>
           <p className="font-semibold text-sm">
-            {items.length === 0 ? "Nenhum produto cadastrado" : "Nenhum produto encontrado"}
+            {currentItems.length === 0 ? "Nenhum produto deste segmento" : "Nenhum produto encontrado"}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            {items.length === 0
-              ? isPdvOnlyStore ? "Cadastre produtos para controlar o estoque" : "Cadastre produtos no cardápio para controlar o estoque"
+            {currentItems.length === 0
+              ? guardedCount > 0
+                ? "Há produtos guardados de outro segmento — toque em Ver guardados."
+                : isPdvOnlyStore ? "Cadastre produtos para controlar o estoque" : "Cadastre produtos no cardápio para controlar o estoque"
               : "Tente buscar por outro nome ou código"}
           </p>
+        </div>
+      )}
+
+      {/* Guardados: somente leitura — sem ajustar/ativar/vender. */}
+      {stockView === "guardados" && (
+        <div className="space-y-2">
+          {guardedFiltered.map((item) => (
+            <Card key={item.product_id} className="opacity-80">
+              <CardContent className="p-3 flex items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{item.product_name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.track_stock ? qtyLabel(item) : "Sem controle"} ·{" "}
+                    {formatBRL(item.product_price)}
+                  </p>
+                </div>
+                <Badge variant="secondary" className="shrink-0 font-bold">Guardado</Badge>
+              </CardContent>
+            </Card>
+          ))}
+          {guardedVariantsFiltered.map((v: any) => (
+            <Card key={v.id} className="opacity-80">
+              <CardContent className="p-3 flex items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">
+                    {v.products?.name || "Modelo"}{" "}
+                    {[v.size, v.color].filter(Boolean).join(" · ")}
+                    {v.sku ? ` · SKU ${v.sku}` : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {Number(v.stock_qty || 0)} peças
+                  </p>
+                </div>
+                <Badge variant="secondary" className="shrink-0 font-bold">Guardado</Badge>
+              </CardContent>
+            </Card>
+          ))}
+          {guardedFiltered.length === 0 && guardedVariantsFiltered.length === 0 && (
+            <p className="text-center text-sm text-muted-foreground py-8">
+              Nenhum produto guardado{search.trim() ? " para esta busca" : ""}.
+            </p>
+          )}
         </div>
       )}
 
@@ -1411,11 +1763,14 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
               <div key={m.id} className="flex items-center gap-3 p-2 border rounded-lg text-sm">
                 <div className="flex-1">
                   <p className="font-medium">
-                    {MOVEMENT_LABELS[m.type]}: {m.quantity > 0 ? "+" : ""}{m.type === "in" || m.type === "return" ? m.quantity : m.type === "adjust" ? `→ ${m.balance_after}` : `-${m.quantity}`}{" "}
-                    {historyProduct && isWeightItem(historyProduct) ? "kg" : "un"}
+                    {MOVEMENT_LABELS[m.type] || m.type}:{" "}
+                    {formatStockMovement(
+                      m,
+                      historyProduct && isWeightItem(historyProduct) ? "kg" : "un",
+                    )}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {m.reason || "—"} · Saldo: {m.balance_after}
+                    {m.reason || "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {format(new Date(m.created_at), "dd/MM HH:mm", { locale: ptBR })}
@@ -1444,7 +1799,8 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
         </DialogContent>
       </Dialog>
 
-      {/* Ajuste de variante (item 3): PIN de gerente + Auditoria no servidor */}
+      {/* Ajuste de variante (itens 3/4): gerente real + PIN + motivo +
+          antes/depois; ledger/Auditoria no servidor. */}
       <Dialog open={!!variantAdjust} onOpenChange={(v) => !v && setVariantAdjust(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -1461,12 +1817,24 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
               <Input
                 type="number"
                 inputMode="numeric"
+                step="1"
                 value={variantDelta}
                 onChange={(e) => setVariantDelta(e.target.value)}
                 placeholder="Ex.: 3 para repor, -1 para perda"
                 className="mt-1"
+                aria-label="Quantidade do ajuste em peças"
               />
             </label>
+            {variantAdjust && variantDelta !== "" && Number.isFinite(Number(variantDelta)) && Number(variantDelta) !== 0 && (
+              <p className="text-xs font-bold" aria-live="polite">
+                {formatStockDelta(Number(variantDelta))}:{" "}
+                {Number(variantAdjust.stock_qty || 0)} →{" "}
+                {Number(variantAdjust.stock_qty || 0) + Number(variantDelta)} peças
+                {Number(variantAdjust.stock_qty || 0) + Number(variantDelta) < 0
+                  ? " — saldo não pode ficar negativo"
+                  : ""}
+              </p>
+            )}
             <label className="block text-xs font-bold">
               Estoque mínimo (alerta)
               <Input
@@ -1479,32 +1847,91 @@ export default function StockTab({ storeId, isPdvOnlyStore }: Props) {
               />
             </label>
             <label className="block text-xs font-bold">
-              Motivo (vai para a Auditoria)
+              Motivo (obrigatório — vai para o histórico e a Auditoria)
               <Input
                 value={variantReason}
                 onChange={(e) => setVariantReason(e.target.value.slice(0, 200))}
                 placeholder="Ex.: reposição da grade M"
                 className="mt-1"
+                aria-required="true"
               />
             </label>
-            <label className="block text-xs font-bold">
-              PIN do gerente
-              <Input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                value={variantPin}
-                onChange={(e) => setVariantPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                placeholder="Sem gerente cadastrado, deixe vazio"
-                className="mt-1"
-              />
-            </label>
+            {managersState === "has_managers" && (
+              <label className="block text-xs font-bold">
+                Gerente que autoriza
+                <Select
+                  value={variantManagerId || ""}
+                  onValueChange={(v) => {
+                    setVariantManagerId(v);
+                    setVariantPin("");
+                  }}
+                >
+                  <SelectTrigger className="mt-1 min-h-11" aria-label="Gerente que autoriza o ajuste">
+                    <SelectValue placeholder="Selecione o gerente" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {managers.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            )}
+            {managersState === "no_managers" ? (
+              <p className="text-xs text-muted-foreground">
+                Sem gerente cadastrado nesta loja: quem está na conta da
+                loja confirma sem PIN. O ajuste fica registrado no
+                histórico e na Auditoria.
+              </p>
+            ) : (
+              <label className="block text-xs font-bold">
+                PIN do gerente
+                <Input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={variantPin}
+                  disabled={managersState !== "has_managers" || !variantManagerId}
+                  onChange={(e) => setVariantPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  placeholder={managerPinPlaceholder(managersState)}
+                  className="mt-1"
+                  aria-label="PIN do gerente"
+                />
+              </label>
+            )}
+            {managersState === "error" && (
+              <p className="text-xs font-bold text-destructive" role="alert">
+                Não deu para carregar os gerentes agora — ajuste bloqueado
+                até tentar de novo.
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {operatorName
+                ? `Operador: ${operatorName}. `
+                : ""}
+              {managerSession.valid && managerSession.session
+                ? `Sessão de gerente de ${managerSession.session.authorizedByName} expira em ${formatManagerSessionRemaining(managerSessionRemainingMs(managerSession.session))} — o ajuste pede o PIN na hora mesmo com a sessão viva.`
+                : "Sem sessão de gerente viva: o PIN é pedido neste ajuste."}
+            </p>
           </div>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setVariantAdjust(null)} disabled={variantSaving}>
               Cancelar
             </Button>
-            <Button onClick={saveVariantAdjust} disabled={variantSaving}>
+            <Button
+              onClick={saveVariantAdjust}
+              disabled={
+                variantSaving ||
+                managersState === "loading" ||
+                managersState === "error" ||
+                (managers.length > 0 && (!variantManagerId || variantPin.length < 4)) ||
+                !variantReason.trim() ||
+                !variantDelta ||
+                Number(variantDelta) === 0
+              }
+            >
               {variantSaving ? "Salvando…" : "Salvar ajuste"}
             </Button>
           </DialogFooter>

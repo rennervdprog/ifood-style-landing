@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, BookOpen, Layers, Pizza, Shirt, Package2, UtensilsCrossed } from "lucide-react";
@@ -11,6 +11,7 @@ import { PdvQuickGridEditor } from "@/pages/pdv/components/PdvQuickGridEditor";
 import { usePdvOperator } from "@/hooks/usePdvOperator";
 import { PdvManagerGate } from "@/pages/pdv/components/PdvManagerGate";
 import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
+import { nextProductsSubTab } from "@/pages/pdv/apparel/boutiqueTabs";
 
 // Sub-tabs pesadas — lazy para não pesar no primeiro paint do PDV.
 const AddonManager = lazy(() => import("@/components/AddonManager"));
@@ -106,14 +107,22 @@ const PdvCardapioPage = () => {
   const isRestaurant = segment.isRestaurant;
 
   const [sub, setSub] = useState<SubTab>("cardapio");
-
-  // Item 3: a sub-aba acompanha o segmento nos DOIS sentidos.
-  // Voltar de Boutique para Lanches mantinha sub="boutique", mas a
-  // tela só renderiza boutique se isApparel — Produtos ficava
-  // branco para sempre (>15s no E2E). Agora volta para Produtos.
+  // Item 5 (resíduo 20/12): a aba padrão só vale quando o SEGMENTO
+  // muda. O efeito anterior forçava boutique sempre que
+  // sub==="cardapio" em boutique — clicar "Produtos simples" era
+  // desfeito no mesmo tick e a tela nunca trocava. Agora o clique
+  // do usuário dentro do segmento nunca é sobrescrito (ida/volta
+  // 3x sem reload); trocar de segmento reaplica o padrão e voltar
+  // para Lanches nunca deixa Produtos branco.
+  const prevIsApparelRef = useRef<boolean | null>(null);
   useEffect(() => {
-    if (isApparel && sub === "cardapio") setSub("boutique");
-    if (!isApparel && sub === "boutique") setSub("cardapio");
+    const next = nextProductsSubTab({
+      current: sub,
+      prevIsApparel: prevIsApparelRef.current,
+      isApparel,
+    });
+    prevIsApparelRef.current = isApparel;
+    if (next !== sub) setSub(next);
   }, [isApparel, sub]);
 
   useEffect(() => {
@@ -184,8 +193,9 @@ const PdvCardapioPage = () => {
       <header className="h-12 border-b border-border bg-card flex items-center px-3 gap-2 sticky top-0 z-10">
         <button
           onClick={() => navigate("/admin/pdv")}
-          className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-muted transition-colors"
           title="Voltar ao PDV"
+          aria-label="Voltar ao PDV"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -220,8 +230,12 @@ const PdvCardapioPage = () => {
           ).map(({ key, label, icon: Icon }) => (
             <button
               key={key}
+              type="button"
+              role="tab"
+              aria-selected={sub === key}
+              data-subtab={key}
               onClick={() => setSub(key)}
-              className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold whitespace-nowrap border-b-2 transition-colors ${
+              className={`flex min-h-11 items-center gap-1.5 px-3 py-2.5 text-xs font-bold whitespace-nowrap border-b-2 transition-colors ${
                 sub === key
                   ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -240,18 +254,52 @@ const PdvCardapioPage = () => {
         title={isPdvOnlyStore ? "Produtos" : "Cardápio"}
         operator={pdvOperator}
       >
-      <div className="p-3">
-        {sub === "boutique" && isApparel && (
-          <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
-            <ApparelProductForm storeId={store.id} />
-          </Suspense>
+      <div className="p-3 min-w-0 max-w-full overflow-x-hidden">
+        {/* Item 5: em boutique as duas abas ficam montadas (keep-alive,
+            só uma visível) — ida/volta não recarrega, não pisca branco
+            e não perde o que estava digitado na grade. */}
+        {isApparel && (
+          <div hidden={sub !== "boutique"} aria-hidden={sub !== "boutique"}>
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground" role="status">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                  Carregando modelos e grade…
+                </div>
+              }
+            >
+              <ApparelProductForm storeId={store.id} />
+            </Suspense>
+          </div>
         )}
-        {sub === "cardapio" && (
-          <>
-            <PdvQuickGridEditor storeId={store.id} />
-            <MenuBuilder storeId={store.id} storeCategory={store.category} storeCategories={cats} />
-          </>
-        )}
+        {sub === "cardapio" || isApparel ? (
+          <div hidden={isApparel && sub !== "cardapio"} aria-hidden={isApparel && sub !== "cardapio"}>
+            {isApparel ? (
+              <div className="mb-3 rounded-2xl border border-primary/40 bg-card p-3" role="note">
+                <span className="inline-flex items-center rounded-full bg-primary px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-primary-foreground">
+                  Guardado
+                </span>
+                <p className="mt-2 text-sm font-bold text-foreground">
+                  Produtos simples guardados fora da venda boutique
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Sem grade de tamanho/cor, eles não vendem na boutique e
+                  nada foi apagado. Você pode editar; para vender aqui,
+                  converta com grade em Modelos &amp; Grade — para vender
+                  como antes, volte ao segmento anterior.
+                </p>
+              </div>
+            ) : (
+              <PdvQuickGridEditor storeId={store.id} />
+            )}
+            <MenuBuilder
+              storeId={store.id}
+              storeCategory={store.category}
+              storeCategories={cats}
+              guardedBoutique={isApparel}
+            />
+          </div>
+        ) : null}
         {sub === "adicionais" && !isPdvOnlyStore && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <AddonManager storeId={store.id} />

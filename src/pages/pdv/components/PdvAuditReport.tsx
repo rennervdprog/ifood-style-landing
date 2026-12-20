@@ -26,6 +26,7 @@ import {
   parseDiscountLimitPct,
 } from "@/pages/pdv/state/pdvDiscountLimit";
 import { useManagerSession } from "@/pages/pdv/managerSession";
+import { formatStockDelta } from "@/pages/pdv/state/stockSegment";
 import { PdvManagerSessionBanner } from "@/pages/pdv/components/PdvManagerSessionBanner";
 
 interface Props {
@@ -268,9 +269,23 @@ export function PdvAuditReport({ storeId, operator }: Props) {
             nameOf(e.authorized_by_operator_id, e.authorized_by_name) === "—"
               ? undefined
               : nameOf(e.authorized_by_operator_id, e.authorized_by_name),
-          detail,
+          detail:
+            e.event_type === "ajustar_estoque" &&
+            e.metadata?.delta != null &&
+            e.metadata?.before_qty != null &&
+            e.metadata?.after_qty != null
+              ? `${detail} · ${formatStockDelta(Number(e.metadata.delta))} (${e.metadata.before_qty} → ${e.metadata.after_qty})`
+              : detail,
           amount: e.amount == null ? null : Number(e.amount),
-          unit,
+          delta:
+            e.metadata?.delta == null ? null : Number(e.metadata.delta),
+          beforeQty:
+            e.metadata?.before_qty == null ? null : Number(e.metadata.before_qty),
+          afterQty:
+            e.metadata?.after_qty == null ? null : Number(e.metadata.after_qty),
+          // Variante é sempre unidade: sem unit declarado, o delta
+          // assinado já formata como un (formatAuditAmount).
+          unit: unit || (e.metadata?.variant_id ? "un" : null),
           referenceId: e.reference_id ? String(e.reference_id) : null,
           referenceLabel:
             e.event_type === "desconto_acima_limite" ||

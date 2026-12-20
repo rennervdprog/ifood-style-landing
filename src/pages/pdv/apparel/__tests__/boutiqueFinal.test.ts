@@ -210,7 +210,10 @@ describe("Item 3 — segmento isola catálogo", () => {
 
   it("Produtos não fica branco ao voltar para Lanches; categoria padrão boutique", () => {
     const cardapio = read("../../../PdvCardapioPage.tsx");
-    expect(cardapio).toContain('if (!isApparel && sub === "boutique") setSub("cardapio")');
+    // Resíduo item 5: padrão só na troca de segmento (boutiqueTabs);
+    // o efeito antigo desfazia o clique em "Produtos simples".
+    expect(cardapio).toContain("nextProductsSubTab");
+    expect(cardapio).not.toContain('if (isApparel && sub === "cardapio") setSub("boutique")');
     expect(cardapio).toContain("Tentar de novo");
     const form = read("../ApparelProductForm.tsx");
     expect(form).toContain("Boutique/Roupas");
