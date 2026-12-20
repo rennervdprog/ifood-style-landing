@@ -10,6 +10,7 @@ import {
   usePdvSession,
   usePdvSessionMovements,
   calcPdvTurnoResumo,
+  calcPdvTurnoFaturamento,
   formatPdvDateTime,
 } from "./usePdvTurnoResumo";
 import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
@@ -18,8 +19,14 @@ import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 const PAYMENT_LABELS: Record<string, string> = {
   dinheiro: "Dinheiro",
   maquininha_credito: "Crédito",
+  cartao_credito: "Crédito",
   maquininha_debito: "Débito",
+  cartao_debito: "Débito",
   maquininha_pix: "Pix manual",
+  pix_manual: "Pix manual",
+  pix_machine: "Pix manual",
+  vale_credito: "Vale-crédito",
+  fiado: "Fiado",
 };
 
 /**
@@ -30,9 +37,16 @@ const PAYMENT_LABELS: Record<string, string> = {
 export default function PdvTurnoConferenciaCard({
   sessionId,
   operatorName,
+  devolucoesCents,
 }: {
   sessionId: string;
   operatorName?: string | null;
+  /**
+   * Devoluções/trocas do turno em centavos (returns_cents da RPC do
+   * fechamento). null/undefined = não carregado: o card não afirma
+   * faturamento líquido sem deduzir.
+   */
+  devolucoesCents?: number | null;
 }) {
   const queryClient = useQueryClient();
   const sessionQuery = usePdvSession(sessionId);
@@ -172,6 +186,44 @@ export default function PdvTurnoConferenciaCard({
                   <span className="tabular-nums text-sm text-muted-foreground">{formatBRL(value)}</span>
                 </div>
               ))}
+
+              {/* Item 5 (limpeza boutique): faturamento do turno com
+                  devolução deduzida, bruto/devolução/líquido
+                  separados. Não mexe no saldo esperado abaixo:
+                  devolução em vale não é dinheiro da gaveta. */}
+              {devolucoesCents != null ? (
+                (() => {
+                  const fat = calcPdvTurnoFaturamento(
+                    resumo.totalVendido,
+                    devolucoesCents,
+                  );
+                  return (
+                    <div className="space-y-1.5 border-t border-border/50 pt-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Faturamento bruto</span>
+                        <span className="font-bold tabular-nums text-sm">{formatBRL(fat.bruto)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Devoluções/trocas</span>
+                        <span className="font-bold tabular-nums text-sm text-red-500">
+                          −{formatBRL(fat.devolucoes)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-foreground">Faturamento líquido</span>
+                        <span className="font-black tabular-nums text-sm text-primary">
+                          {formatBRL(fat.liquido)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : (
+                <p className="text-xs text-muted-foreground border-t border-border/50 pt-1.5">
+                  Devoluções do turno não carregadas — faturamento
+                  líquido não exibido sem deduzir.
+                </p>
+              )}
 
               {resumo.totalSuprimentos > 0 && (
                 <div className="flex items-center justify-between text-xs">

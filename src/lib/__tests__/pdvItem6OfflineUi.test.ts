@@ -90,7 +90,7 @@ describe("Item 6 — offline/UI", () => {
 
   it("banner de atencao so problema real, sem falta de foto", () => {
     const menu = read("src/pages/admin/sections/MenuBuilderReorg.tsx");
-    expect(menu).toContain("{(outOfStockCount > 0 || unsectionedProducts.length > 0) && (");
+    expect(menu).toContain("{(outOfStockCount > 0 || countedUnsectioned.length > 0) && (");
     expect(menu).not.toContain("!p.image_url || !p.section_id");
     // Estoque fresco ao abrir Produtos.
     expect(menu).toContain('refetchOnMount: "always"');

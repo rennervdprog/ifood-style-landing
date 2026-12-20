@@ -7,6 +7,7 @@ import {
 } from "@/lib/pdvReconciliacao";
 import { PDV_FRESH_QUERY_OPTIONS } from "@/lib/pdvFreshData";
 import { classifyClosing } from "@/pages/pdv/fechamentoCego";
+import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 
 // ─── Resumo de conferência de um turno ───────────────────────────────────────
 
@@ -111,6 +112,70 @@ export function getCanceledOrderIds(
     if (o?.status === "cancelado" && o?.id) ids.add(o.id);
   });
   return ids;
+}
+
+/**
+ * Faturamento do turno (limpeza boutique, item 5): a venda devolvida
+ * continua "finalizada" e o vale é passivo, então o faturamento
+ * bruto das vendas NÃO deduz a devolução sozinho. Bruto, devoluções
+ * e líquido são mostrados separados; líquido = bruto − devoluções,
+ * em centavos inteiros. Isto é só leitura do relatório — não entra
+ * no saldo esperado nem na diferença do fechamento (calcPdvTurnoResumo
+ * acima segue intacto: devolução em vale não é dinheiro da gaveta).
+ * Líquido pode ficar negativo (devolução de venda de outro turno
+ * maior que as vendas deste) e é mostrado como está, sem clamp.
+ */
+export interface PdvTurnoFaturamento {
+  /** Vendas do turno já com desconto abatido, antes das devoluções. */
+  bruto: number;
+  devolucoes: number;
+  liquido: number;
+}
+
+export function calcPdvTurnoFaturamento(
+  brutoReais: number,
+  devolucoesCents: number,
+): PdvTurnoFaturamento {
+  const brutoCents = Math.round((Number(brutoReais) || 0) * 100);
+  const devCents = Math.round(Number(devolucoesCents) || 0);
+  return {
+    bruto: brutoCents / 100,
+    devolucoes: devCents / 100,
+    liquido: (brutoCents - devCents) / 100,
+  };
+}
+
+/**
+ * Devoluções/trocas do turno em centavos, pela MESMA RPC do resumo
+ * do fechamento (pdv_closing_voucher_summary → returns_cents, janela
+ * abertura→fechamento da sessão) para relatório e fechamento nunca
+ * divergirem. Mesma queryKey do fechamento: invalidação e cache
+ * compartilhados. RPC ausente (pré-migration) devolve null — a tela
+ * avisa em vez de afirmar líquido sem deduzir.
+ */
+export function usePdvTurnoDevolucoes(
+  storeId?: string | null,
+  sessionId?: string | null,
+) {
+  return useQuery({
+    queryKey: ["pdv-closing-voucher", storeId, sessionId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc(
+        "pdv_closing_voucher_summary",
+        { _store_id: storeId, _session_id: sessionId },
+      );
+      if (error) {
+        if (isMissingRpcError(error)) return { pendingMigration: true } as any;
+        throw error;
+      }
+      // Mesmo formato que a tela de fechamento guarda nesta queryKey
+      // (objeto cru da RPC): compartilhar a chave com formato
+      // diferente faria uma tela ler o cache da outra errado.
+      return data as any;
+    },
+    enabled: !!storeId && !!sessionId,
+    ...PDV_FRESH_QUERY_OPTIONS,
+  });
 }
 
 /** Linha de sessão de caixa pelo id. */

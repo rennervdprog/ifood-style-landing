@@ -9,6 +9,7 @@ import {
 import {
   auditEventLabel,
   formatAuditAmount,
+  formatAuditBrlFromCents,
   humanizeAuditDetail,
   mergeAuditItems,
   type AuditItem,
@@ -276,5 +277,97 @@ describe("item 4 — auditoria legível", () => {
     expect(report).toContain("autorizador não registrado");
     expect(report).toContain("shortReference");
     expect(report).not.toContain("AUDIT_EVENT_LABELS[it.kind] || it.kind");
+  });
+});
+
+
+describe("limpeza boutique item 2 — auditoria: dinheiro BRL e método legível", () => {
+  // Intl usa espaço não separável depois de "R$".
+  const norm = (t: string) => t.replace(/\u00a0/g, " ");
+
+  it("detalhe do vale resgatado: numeric cru vira BRL a partir dos centavos", () => {
+    // Formato exato gravado pela RPC (cents / 100.0 com format('%s')).
+    const detail = humanizeAuditDetail(
+      "vale_credito_resgatado",
+      "Vale VALE-ABC123 resgatado: 50.00000000000000000 (saldo 85.00000000000000000 → 35.00000000000000000)",
+    );
+    expect(norm(detail)).toBe(
+      "Vale VALE-ABC123 resgatado: R$ 50,00 (saldo R$ 85,00 → R$ 35,00)",
+    );
+    expect(detail).not.toContain("50.00000000000000000");
+  });
+
+  it("devolução/troca: pago, crédito, vale e diferença em BRL", () => {
+    expect(
+      norm(
+        humanizeAuditDetail(
+          "devolucao_boutique",
+          "Devolução: 1 × Camisa M (pago 85.00) · crédito 85.00 · vale VALE-XYZ de 85.00 até 20/03/2027",
+        ),
+      ),
+    ).toBe(
+      "Devolução: 1 × Camisa M (pago R$ 85,00) · crédito R$ 85,00 · vale VALE-XYZ de R$ 85,00 até 20/03/2027",
+    );
+    expect(
+      norm(
+        humanizeAuditDetail(
+          "troca_boutique",
+          "Troca: 1 × Camisa M (pago 85.00) · crédito 85.00 · levou 1 × Calça G (50.00) · diferença -35.00",
+        ),
+      ),
+    ).toContain("diferença -R$ 35,00");
+  });
+
+  it("método nunca aparece cru: vale_credito e demais slugs viram rótulo", () => {
+    const detail = humanizeAuditDetail(
+      "vale_credito_resgatado",
+      "Pagamento vale_credito + maquininha_pix + cartao_credito",
+    );
+    expect(detail).toBe("Pagamento Vale-crédito + Pix manual + Crédito manual");
+    expect(detail).not.toContain("vale_credito");
+    expect(humanizeAuditDetail("cancelar_venda", "vale_credito")).toBe(
+      "Vale-crédito",
+    );
+  });
+
+  it("rótulos dos eventos boutique existem (não caem em Registro do caixa)", () => {
+    expect(auditEventLabel("troca_boutique")).toBe("Troca boutique");
+    expect(auditEventLabel("devolucao_boutique")).toBe("Devolução boutique");
+    expect(auditEventLabel("vale_credito_gerado")).toBe("Vale-crédito gerado");
+    expect(auditEventLabel("vale_credito_resgatado")).toBe(
+      "Vale-crédito resgatado",
+    );
+    expect(auditEventLabel("vale_credito_estornado")).toBe(
+      "Vale-crédito estornado",
+    );
+    expect(auditEventLabel("vale_credito_cancelado")).toBe(
+      "Vale-crédito cancelado",
+    );
+    expect(auditEventLabel("vale_credito_expirado")).toBe(
+      "Vale-crédito expirado",
+    );
+  });
+
+  it("valor do evento formata de centavos inteiros, sem escala longa", () => {
+    expect(norm(formatAuditBrlFromCents(5000))).toBe("R$ 50,00");
+    expect(norm(formatAuditBrlFromCents(1))).toBe("R$ 0,01");
+    expect(
+      norm(formatAuditAmount({ kind: "vale_credito_resgatado", amount: 50 })!),
+    ).toBe("R$ 50,00");
+    expect(
+      norm(formatAuditAmount({ kind: "devolucao_boutique", amount: 85 })!),
+    ).toBe("R$ 85,00");
+  });
+
+  it("quantidade de estoque e percentual não viram dinheiro", () => {
+    expect(
+      humanizeAuditDetail("ajustar_estoque", "Queijo: in 1.500 (saldo 2.000)", "kg"),
+    ).toBe("Queijo: entrada de 1,5 kg (saldo 2 kg)");
+    expect(
+      humanizeAuditDetail(
+        "desconto_acima_limite",
+        "Desconto de 10.00% sobre a venda",
+      ),
+    ).toBe("Desconto de 10.00% sobre a venda");
   });
 });

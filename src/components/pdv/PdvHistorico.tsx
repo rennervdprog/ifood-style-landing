@@ -112,6 +112,8 @@ interface HistoricoProps {
   sessionId?: string;
   session?: { opened_at?: string; opening_amount?: number | string } | null;
   operatorName?: string | null;
+  /** Operador ativo no terminal — autoria da devolução na Auditoria. */
+  operatorId?: string | null;
   limit?: number;
   onViewTurnos?: () => void;
   /** Quando true, exibe botão de troca/devolução do PDV Boutique. */
@@ -119,7 +121,7 @@ interface HistoricoProps {
 }
 
 export const PdvHistorico = ({
-  storeId, sessionId, session, operatorName, limit = HISTORICO_DEFAULT_LIMIT, onViewTurnos, isApparel = false,
+  storeId, sessionId, session, operatorName, operatorId, limit = HISTORICO_DEFAULT_LIMIT, onViewTurnos, isApparel = false,
 }: HistoricoProps) => {
   const queryClient = useQueryClient();
   const operatorNames = useOperatorNames(storeId);
@@ -484,6 +486,8 @@ export const PdvHistorico = ({
       <ApparelReturnDialog
         open={!!returnOrderId}
         orderId={returnOrderId}
+        operatorId={operatorId ?? null}
+        operatorName={operatorId ? operatorName ?? null : null}
         onClose={() => setReturnOrderId(null)}
         onDone={() => {
           queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });
@@ -630,7 +634,7 @@ const MovementRow = ({
                   <span className="flex-1 min-w-0 break-words text-foreground">
                     {it.products?.name || "Item"}
                     {apparelVariantLabel(apparelVariantFromLine(it)) && (
-                      <span className="mt-0.5 flex flex-wrap items-center gap-1 font-bold">
+                      <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1 font-bold [overflow-wrap:anywhere]">
                         {apparelVariantFromLine(it)?.color && (
                           <span
                             aria-hidden

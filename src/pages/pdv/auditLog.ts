@@ -86,6 +86,15 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   gaveta_bloqueio_dinheiro: "Dinheiro bloqueado (gaveta acima do dobro do teto)",
   gaveta_liberacao_gerente: "Gerente liberou dinheiro acima do teto",
   cancelamento: "Venda cancelada",
+  // Boutique (limpeza 20/12/2026, item 2): sem estes rótulos o evento
+  // caía em "Registro do caixa" e o detalhe cru era a única pista.
+  troca_boutique: "Troca boutique",
+  devolucao_boutique: "Devolução boutique",
+  vale_credito_gerado: "Vale-crédito gerado",
+  vale_credito_resgatado: "Vale-crédito resgatado",
+  vale_credito_estornado: "Vale-crédito estornado",
+  vale_credito_cancelado: "Vale-crédito cancelado",
+  vale_credito_expirado: "Vale-crédito expirado",
 };
 
 /**
@@ -148,7 +157,105 @@ const AUDIT_CODE_LABELS: Record<string, string> = {
   manager: "gerente",
   operator: "operador",
   owner: "dono",
+  // Formas de pagamento (slugs gravados; lista fechada do servidor,
+  // pdv_normalize_payment_method) — nunca "vale_credito" na tela.
+  vale_credito: "Vale-crédito",
+  maquininha_credito: "Crédito manual",
+  cartao_credito: "Crédito manual",
+  maquininha_debito: "Débito manual",
+  cartao_debito: "Débito manual",
+  maquininha_pix: "Pix manual",
+  pix_manual: "Pix manual",
+  pix_machine: "Pix manual",
+  pix_maquininha: "Pix manual",
+  dinheiro: "Dinheiro",
+  fiado: "Fiado",
 };
+
+/**
+ * Métodos crus dentro de um detalhe livre ("pagamento vale_credito",
+ * "vale_credito + dinheiro"): traduz a palavra inteira, do slug mais
+ * longo para o mais curto. "dinheiro"/"fiado" já são português e só
+ * viram rótulo quando o código inteiro é o método (translateAuditCode).
+ */
+const AUDIT_METHOD_SLUGS = [
+  "maquininha_credito",
+  "maquininha_debito",
+  "maquininha_pix",
+  "cartao_credito",
+  "cartao_debito",
+  "pix_maquininha",
+  "vale_credito",
+  "pix_manual",
+  "pix_machine",
+] as const;
+
+function humanizePaymentMethods(text: string): string {
+  let out = text;
+  for (const slug of AUDIT_METHOD_SLUGS) {
+    out = out.replace(
+      new RegExp(`\\b${slug}\\b`, "g"),
+      AUDIT_CODE_LABELS[slug],
+    );
+  }
+  return out;
+}
+
+/** Centavos inteiros → "R$ 50,00" (fonte única do dinheiro da auditoria). */
+export function formatAuditBrlFromCents(cents: number): string {
+  const whole = Math.round(Number(cents) || 0);
+  return (whole / 100).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+/**
+ * Token monetário cru gravado no detalhe ("50.00000000000000000",
+ * "85.00", "-35.00") → centavos inteiros, lendo a string decimal sem
+ * passar por float. O banco grava `cents / 100.0` com format('%s') e
+ * o numeric sai com a escala inteira; linhas antigas não são
+ * reescritas, então a limpeza é na exibição.
+ */
+function rawMoneyTokenToCents(token: string): number {
+  const negative = token.startsWith("-");
+  const [intPart, fracPart = ""] = token.replace("-", "").split(".");
+  const cents =
+    Number(intPart || 0) * 100 +
+    Number((fracPart + "00").slice(0, 2)) +
+    // Terceira casa ≥ 5 arredonda o centavo (meio para cima).
+    (Number(fracPart[2] ?? 0) >= 5 ? 1 : 0);
+  return negative ? -cents : cents;
+}
+
+// Eventos cujo detalhe é dinheiro por construção (troca/devolução/
+// vale): todo decimal com 2+ casas é valor e vira BRL. Nos demais,
+// só o decimal longo do numeric (6+ casas) é tratado como dinheiro —
+// quantidade de estoque (1.500 kg) nunca vira R$.
+const AUDIT_MONEY_DETAIL_KINDS = new Set([
+  "troca_boutique",
+  "devolucao_boutique",
+  "vale_credito_gerado",
+  "vale_credito_resgatado",
+  "vale_credito_estornado",
+  "vale_credito_cancelado",
+  "vale_credito_expirado",
+]);
+
+function humanizeRawMoney(kind: string, text: string): string {
+  if (kind === "ajustar_estoque") return text;
+  const minFracDigits = AUDIT_MONEY_DETAIL_KINDS.has(kind) ? 2 : 6;
+  // "R$ 50.00" já rotulado não ganha um segundo "R$"; data com ponto
+  // (20.12.2026) e percentual (10.00%) ficam como estão.
+  return text.replace(
+    new RegExp(
+      `(R\\$\\s*)?(-?\\d+\\.\\d{${minFracDigits},})(?![\\d%])(?!\\.\\d)`,
+      "g",
+    ),
+    (_match, _prefix, token) =>
+      formatAuditBrlFromCents(rawMoneyTokenToCents(token)),
+  );
+}
 
 /** Traduz um código cru isolado; texto livre passa como está. */
 export function translateAuditCode(text: string | null | undefined): string {
@@ -211,6 +318,9 @@ export function humanizeAuditDetail(
   text = text.replace(/\((manager|operator|owner)\)/g, (_, role) =>
     `(${AUDIT_CODE_LABELS[role]})`,
   );
+  // Item 2 (limpeza boutique): método cru vira rótulo e dinheiro cru
+  // do detalhe ("50.00000000000000000") vira BRL a partir dos centavos.
+  text = humanizeRawMoney(kind, humanizePaymentMethods(text));
   return text;
 }
 
@@ -252,8 +362,9 @@ export function formatAuditAmount(item: {
   }
   if (item.amount == null || Number.isNaN(Number(item.amount))) return null;
   const value = Number(item.amount);
-  const brl = (v: number) =>
-    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  // Dinheiro sempre via centavos inteiros: amount gravado como
+  // cents/100 (numeric) nunca vaza escala longa nem ruído de float.
+  const brl = (v: number) => formatAuditBrlFromCents(Math.round(v * 100));
   switch (auditAmountUnit(item)) {
     case "kg":
       return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`;

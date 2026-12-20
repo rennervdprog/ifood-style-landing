@@ -239,6 +239,52 @@ export function resolvePdvSegment(
   };
 }
 
+/** Resultado da RPC pdv_set_store_segment (campos que a tela pinta). */
+export interface PdvSegmentChangeResult {
+  segment?: string | null;
+  store_type?: string | null;
+  category?: string | null;
+  categories?: string[] | null;
+}
+
+/**
+ * Caches da loja que precisam pintar o segmento novo NA HORA
+ * (limpeza 20/12, item 7). O cartão lê a loja de
+ * ["pdv-store-full", storeId] (PdvStoreSettingsPanel); gravar só
+ * em ["pdv-store"] não alcançava essa chave (o primeiro elemento
+ * difere) e o cartão só mudava quando o refetch voltava — no
+ * banco lento, parecia que precisava recarregar a página.
+ */
+export function segmentStoreQueryKeys(storeId: string): string[][] {
+  return [
+    ["pdv-store"],
+    ["pdv-store-full", storeId],
+    ["pdv-cardapio-store"],
+    ["my-store"],
+  ];
+}
+
+/**
+ * Aplica o resultado da troca numa linha de loja em cache, sem
+ * esperar refetch. Loja diferente ou cache vazio: devolve como
+ * estava (nunca pinta segmento de outra loja).
+ */
+export function applySegmentResultToStore<
+  T extends { id?: unknown; settings?: Record<string, unknown> | null },
+>(old: T | null | undefined, storeId: string, result: PdvSegmentChangeResult | null | undefined): T | null | undefined {
+  if (!old || old.id !== storeId || !result) return old;
+  return {
+    ...old,
+    store_type: result.store_type ?? (old as PdvStoreSegmentInput).store_type,
+    category: result.category ?? (old as PdvStoreSegmentInput).category,
+    categories: result.categories ?? (old as PdvStoreSegmentInput).categories,
+    settings: {
+      ...(old.settings || {}),
+      pdv_segment: result.segment ?? old.settings?.pdv_segment,
+    },
+  };
+}
+
 /**
  * Categorias secundárias que a troca remove: as que religariam um
  * segmento diferente do destino. A principal nova (ou a mantida, no

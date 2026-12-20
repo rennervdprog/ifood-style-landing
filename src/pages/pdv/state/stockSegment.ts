@@ -228,7 +228,7 @@ export type ManagerPinState = "loading" | "has_managers" | "no_managers" | "erro
 export function managerPinPlaceholder(state: ManagerPinState): string {
   switch (state) {
     case "has_managers":
-      return "Digite o PIN do gerente";
+      return "Digite PIN do gerente";
     case "loading":
       return "Carregando gerentes…";
     case "error":
@@ -236,6 +236,40 @@ export function managerPinPlaceholder(state: ManagerPinState): string {
     default:
       return "Sem gerente cadastrado, deixe vazio";
   }
+}
+
+/**
+ * Validação compartilhada gerente+PIN (ajuste e devolução/troca,
+ * limpeza boutique 20/12 itens 1/3): a lista real de gerentes
+ * ativos decide — havendo gerente, selecionar um da lista e digitar
+ * o PIN dele é obrigatório; carregando/erro bloqueia (nunca afirma
+ * "sem gerente" sem prova); sem gerente ativo, o dono confirma sem
+ * PIN (regra vigente). Devolve a mensagem de erro ou null.
+ */
+export function validateManagerPinSelection(args: {
+  managers: readonly StockManagerLike[];
+  managerId: string | null;
+  pin: string;
+  managersState: ManagerPinState;
+  /** Complemento da mensagem ("o ajuste", "a devolução"…). */
+  action?: string;
+}): string | null {
+  if (args.managersState === "loading") {
+    return "Aguarde carregar os gerentes da loja.";
+  }
+  if (args.managersState === "error") {
+    return "Não deu para carregar os gerentes agora. Feche e tente de novo.";
+  }
+  if (args.managers.length > 0) {
+    if (!args.managerId) {
+      return `Selecione o gerente que autoriza ${args.action || "esta ação"}.`;
+    }
+    if (!args.managers.some((m) => m.id === args.managerId)) {
+      return "Gerente selecionado não está ativo nesta loja.";
+    }
+    if (args.pin.length < 4) return "Digite o PIN do gerente selecionado.";
+  }
+  return null;
 }
 
 /**
@@ -262,20 +296,7 @@ export function validateVariantAdjust(args: {
   if (!args.reason.trim()) {
     return "Informe o motivo do ajuste (vai para o histórico e a Auditoria).";
   }
-  if (args.managersState === "loading") {
-    return "Aguarde carregar os gerentes da loja.";
-  }
-  if (args.managersState === "error") {
-    return "Não deu para carregar os gerentes agora. Feche e tente de novo.";
-  }
-  if (args.managers.length > 0) {
-    if (!args.managerId) return "Selecione o gerente que autoriza o ajuste.";
-    if (!args.managers.some((m) => m.id === args.managerId)) {
-      return "Gerente selecionado não está ativo nesta loja.";
-    }
-    if (args.pin.length < 4) return "Digite o PIN do gerente selecionado.";
-  }
-  return null;
+  return validateManagerPinSelection({ ...args, action: "o ajuste" });
 }
 
 /**

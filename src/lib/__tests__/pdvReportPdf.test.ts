@@ -165,3 +165,64 @@ describe("Item 13 — downloadPdvReportPdf baixa o arquivo sem tocar na página"
     expect(printSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("limpeza boutique item 5 — PDF do turno com devolução deduzida", () => {
+  it("gera PDF válido com bruto/devolução/líquido e pagamento em vale", async () => {
+    const blob = buildPdvReportPdf(
+      bigInput({
+        periodLabel: "Relatório do turno",
+        stats: {
+          totalSales: 185,
+          faturamentoBruto: 185,
+          devolucoes: 50,
+          faturamentoLiquido: 135,
+          totalDiscount: 0,
+          totalCommission: 0,
+          hideCommission: true,
+          avgTicket: 92.5,
+          count: 2,
+          byPayment: { dinheiro: 135, vale_credito: 50 },
+          topProducts: [
+            { name: "Camisa M", qty: 1, revenue: 85, abc: "A" },
+            { name: "Calça G", qty: 1, revenue: 100, abc: "A" },
+          ],
+          peakHour: { hour: 15, count: 2 },
+          conferencia: {
+            operador: "Operador Teste",
+            periodo: "20/12/2026 15:07 → 20/12/2026 15:21",
+            abertura: 0,
+            vendas: 185,
+            vendasQtd: 2,
+            vendasPorPagamento: { dinheiro: 135, vale_credito: 50 },
+            suprimentos: 0,
+            sangrias: 0,
+            saldoEsperado: 135,
+            valorContado: 135,
+            diferenca: 0,
+          },
+        },
+        operators: [
+          { user_id: "op-1", name: "Operador Um", count: 2, total: 185 },
+        ],
+      }),
+    );
+    expect(blob.type).toBe("application/pdf");
+    const raw = await pdfText(blob);
+    expect(raw.startsWith("%PDF-")).toBe(true);
+    expect(pageCount(raw)).toBe(1);
+    expect(printSpy).not.toHaveBeenCalled();
+  });
+
+  it("fonte do PDF rotula Vale-crédito e as três linhas do faturamento", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(
+      join(process.cwd(), "src/lib/pdvReportPdf.ts"),
+      "utf8",
+    );
+    expect(src).toContain('vale_credito: "Vale-crédito"');
+    expect(src).toContain('"Faturamento bruto"');
+    expect(src).toContain('"Devoluções/trocas"');
+    expect(src).toContain('"Faturamento líquido"');
+  });
+});

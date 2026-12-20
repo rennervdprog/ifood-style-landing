@@ -179,7 +179,12 @@ export const PdvCartSection = ({
               </span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-foreground truncate">{item.name}</p>
+              <p className="text-xs font-semibold leading-tight text-foreground [overflow-wrap:anywhere]">{item.name}</p>
+              {item.metadata?.apparel_sku && (
+                <p className="mt-0.5 font-mono text-[11px] font-semibold text-muted-foreground [overflow-wrap:anywhere]">
+                  SKU {item.metadata.apparel_sku}
+                </p>
+              )}
               {item.metadata?.weight_grams && item.metadata?.price_per_kg ? (
                 <p className="text-xs text-muted-foreground truncate">
                   {item.metadata.weight_grams} g × {formatBRL(Number(item.metadata.price_per_kg))}/kg
