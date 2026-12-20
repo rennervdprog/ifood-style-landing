@@ -16,6 +16,11 @@ import { FINANCE_COPY } from "@/lib/financeCommunication";
 // Padrão de mock copiado de src/components/__tests__/RepasseHistory.test.tsx
 // (builder encadeável + thenable, mesma tabela por nome).
 
+// Datas relativas: o extrato abre em "Últimos 30 dias"; fixture com data
+// fixa sai da janela e o teste quebra sozinho 30 dias depois (foi o que
+// aconteceu em 20/12/2026 com a fixture de 20/11).
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+
 const TABLE_ROWS: Record<string, unknown> = {
   financial_transactions: [
     {
@@ -24,7 +29,7 @@ const TABLE_ROWS: Record<string, unknown> = {
       amount: 120.5,
       status: "paid",
       transaction_kind: "store_payout",
-      created_at: "2026-11-20T10:00:00.000Z",
+      created_at: daysAgo(2),
       settled_at: null,
       provider: null,
       metadata: null,
@@ -35,7 +40,7 @@ const TABLE_ROWS: Record<string, unknown> = {
       amount: 0.99,
       status: "paid",
       transaction_kind: "physical_fee",
-      created_at: "2026-11-21T10:00:00.000Z",
+      created_at: daysAgo(1),
       settled_at: null,
       provider: null,
       metadata: null,
