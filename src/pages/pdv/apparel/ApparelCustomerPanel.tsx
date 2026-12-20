@@ -29,6 +29,10 @@ interface CreditRow {
   customer_name: string | null;
   customer_phone: string | null;
   created_at: string;
+  // Item 2 (migration boutique 20/12): código e validade do vale.
+  // Pré-migration a RPC antiga não devolve — a tela omite, sem quebrar.
+  code?: string | null;
+  expires_at?: string | null;
 }
 interface CrmRow {
   name: string | null;
@@ -69,7 +73,12 @@ export default function ApparelCustomerPanel({
           .eq("store_id", storeId).eq("phone", phone).maybeSingle(),
       ]);
       if (e1) throw e1;
-      const rows = ((cr || []) as CreditRow[]).filter((r) => Number(r.balance) > 0);
+      const now = Date.now();
+      const rows = ((cr || []) as CreditRow[]).filter(
+        (r) =>
+          Number(r.balance) > 0 &&
+          (!r.expires_at || new Date(r.expires_at).getTime() >= now),
+      );
       setCredits(rows);
       if (crmRow) {
         setCrm(crmRow as CrmRow);
@@ -95,12 +104,12 @@ export default function ApparelCustomerPanel({
       <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         <User className="h-3 w-3" /> Cliente da venda
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 min-w-0">
         <input
           type="tel" inputMode="tel" placeholder="Telefone"
           value={customer.phone}
           onChange={(e) => onCustomerChange({ ...customer, phone: e.target.value.replace(/[^\d]/g, "").slice(0, 15) })}
-          className="flex-1 px-2 py-1.5 rounded-lg text-xs bg-card border border-border focus:outline-none focus:ring-1 focus:ring-primary/30"
+          className="flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs bg-card border border-border focus:outline-none focus:ring-1 focus:ring-primary/30"
           data-pdv-no-hotkey
         />
         <button
@@ -145,7 +154,12 @@ export default function ApparelCustomerPanel({
                     <span className={`w-4 h-4 rounded-full flex items-center justify-center border ${sel ? "bg-primary border-primary" : "border-border"}`}>
                       {sel && <Check className="h-2.5 w-2.5 text-primary-foreground" />}
                     </span>
-                    <span className="text-xs font-bold truncate">Vale-crédito</span>
+                    <span className="text-xs font-bold break-words">
+                      Vale-crédito{r.code ? ` ${r.code}` : ""}
+                      {r.expires_at
+                        ? ` · vale até ${new Date(r.expires_at).toLocaleDateString("pt-BR")}`
+                        : ""}
+                    </span>
                   </div>
                   <span className="text-sm font-black text-emerald-500 tabular-nums">{formatBRL(Number(r.balance))}</span>
                 </button>

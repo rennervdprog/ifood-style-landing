@@ -72,6 +72,12 @@ export function PdvSegmentCard({
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
+  // Item 6 (20/12): confirmação PERSISTENTE no cartão (toast some) —
+  // segmento + categoria principal depois da troca, conferidos no banco.
+  const [lastChange, setLastChange] = useState<{
+    segmentLabel: string;
+    categoryLabel: string;
+  } | null>(null);
 
   // Comandas abertas: mesma query/chave da tela de mesas.
   const { data: openTabs = [] } = useQuery({
@@ -154,6 +160,24 @@ export function PdvSegmentCard({
   };
 
   const invalidate = (result: any) => {
+    // Item 6: grava o resultado direto nas caches da loja — só
+    // invalidar deixava a categoria principal antiga (Boutique)
+    // pintada até o refetch voltar, e no banco lento parecia que
+    // voltar para Lanches não tinha trocado a categoria.
+    queryClient.setQueriesData({ queryKey: ["pdv-store"] }, (old: any) =>
+      old && old.id === storeId
+        ? {
+            ...old,
+            store_type: result?.store_type ?? old.store_type,
+            category: result?.category ?? old.category,
+            categories: result?.categories ?? old.categories,
+            settings: {
+              ...(old.settings || {}),
+              pdv_segment: result?.segment ?? old.settings?.pdv_segment,
+            },
+          }
+        : old,
+    );
     queryClient.invalidateQueries({ queryKey: ["pdv-store"] });
     queryClient.invalidateQueries({ queryKey: ["pdv-store-full", storeId] });
     queryClient.invalidateQueries({ queryKey: ["pdv-cardapio-store"] });
@@ -185,11 +209,52 @@ export function PdvSegmentCard({
     }
   };
 
-  const save = async (managerPin?: string) => {
+  // Item 6: "Salvando" sem confirmação — a RPC não tinha timeout e,
+  // no banco lento, a tela ficava girando sem dizer se trocou. Agora:
+  // timeout de 20s, conferência da linha da loja no banco (a troca é
+  // atômica: ou está gravada inteira, categoria incluída, ou não
+  // está) e confirmação persistente no cartão.
+  const SEGMENT_SAVE_TIMEOUT_MS = 20_000;
+
+  const verifyApplied = async (): Promise<any | null> => {
+    try {
+      const { data } = await supabase
+        .from("stores")
+        .select("id, store_type, category, categories, settings")
+        .eq("id", storeId)
+        .maybeSingle();
+      if (!data) return null;
+      return resolvePdvSegment(data as any).segment === target
+        ? {
+            segment: target,
+            store_type: (data as any).store_type,
+            category: (data as any).category,
+            categories: (data as any).categories,
+          }
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const confirmApplied = (result: any) => {
     if (!target) return;
+    invalidate(result);
+    setLastChange({
+      segmentLabel: pdvSegmentInfo(target).label,
+      categoryLabel: storeCategoryLabel(result?.category ?? store.category),
+    });
+    toast.success(
+      `Segmento alterado para ${pdvSegmentInfo(target).label} · categoria principal ${storeCategoryLabel(result?.category ?? store.category)}.`,
+    );
+    close();
+  };
+
+  const save = async (managerPin?: string) => {
+    if (!target || saving) return;
     setSaving(true);
     try {
-      const { data, error } = await supabase.rpc(
+      const rpcPromise = supabase.rpc(
         "pdv_set_store_segment" as any,
         {
           _store_id: storeId,
@@ -198,7 +263,26 @@ export function PdvSegmentCard({
           _reason: reason.trim() || null,
         } as any,
       );
+      const timeout = new Promise<{ data: null; error: Error }>((resolve) =>
+        setTimeout(
+          () => resolve({ data: null, error: new Error("segment_save_timeout") }),
+          SEGMENT_SAVE_TIMEOUT_MS,
+        ),
+      );
+      const { data, error } = (await Promise.race([rpcPromise, timeout])) as any;
       if (error) {
+        if (String(error.message || error) === "segment_save_timeout") {
+          // Não afirma nem nega: confere no banco se a troca entrou.
+          const applied = await verifyApplied();
+          if (applied) {
+            confirmApplied(applied);
+            return;
+          }
+          toast.error(
+            "O banco demorou para responder e a troca NÃO foi confirmada. Confira o segmento atual acima antes de tentar de novo — nada foi trocado pela metade.",
+          );
+          return;
+        }
         if (isMissingRpcError(error)) {
           toast.error(
             "A troca de segmento ainda aguarda a atualização do banco. Nada foi alterado — tente de novo depois que ela entrar.",
@@ -207,11 +291,7 @@ export function PdvSegmentCard({
         }
         throw error;
       }
-      invalidate(data);
-      toast.success(
-        `Segmento alterado para ${pdvSegmentInfo(target).label}. A tela já está no segmento novo.`,
-      );
-      close();
+      confirmApplied(data);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Erro ao trocar o segmento da loja"));
     } finally {
@@ -252,7 +332,18 @@ export function PdvSegmentCard({
 
       <p className="mt-2 rounded-xl bg-muted/50 px-3 py-2 text-xs font-bold leading-relaxed text-foreground">
         Segmento atual: {currentInfo.label} — {currentInfo.description}
+        <span className="block font-semibold text-muted-foreground">
+          Categoria principal da vitrine: {storeCategoryLabel(store.category)}
+        </span>
       </p>
+      {lastChange && (
+        <p className="mt-2 flex items-start gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-bold leading-relaxed text-foreground">
+          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+          Troca confirmada: segmento {lastChange.segmentLabel} · categoria
+          principal {lastChange.categoryLabel}. Produtos do segmento
+          anterior continuam guardados.
+        </p>
+      )}
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
         O segmento define a cara da tela de venda (grade de modelos da
         boutique, combos, prato do dia, Monte a Pizza/Pastel ou a grade
@@ -473,7 +564,10 @@ export function PdvSegmentCard({
                       className="flex h-11 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-black text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
                     >
                       {saving ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Salvando e conferindo…
+                        </>
                       ) : (
                         <>
                           <KeyRound className="h-4 w-4" />

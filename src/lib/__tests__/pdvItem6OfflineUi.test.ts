@@ -59,7 +59,9 @@ describe("Item 6 — offline/UI", () => {
     expect(topbar).toContain("min-w-[7.5rem]");
     expect(topbar).toContain("truncate sm:hidden");
     const cart = read("src/pages/pdv/components/PdvCartSectionTeste.tsx");
-    expect(cart).not.toContain("break-words");
+    // Boutique 20/12: nome/variante do item quebra em vez de truncar
+    // (operador sabe a peca); nome do operador segue truncado acima.
+    expect(cart).toContain("break-words");
     expect(cart).toContain("truncate min-w-0");
     // Sugestao do Renner: mobile com Fechar caixa e Sair no menu, topbar
     // livre para Online/Suprimento/Sangria/Trial; PC mantem os botoes.

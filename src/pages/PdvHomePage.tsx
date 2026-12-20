@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import PartnerClientView from "@/components/PartnerClientView";
 import "./pdv-home.css";
 
 /**
@@ -14,10 +13,19 @@ import "./pdv-home.css";
  *
  * A página pública renderiza imediatamente, sem esperar auth/banco
  * (lição de 14/12/2026: o portão antigo prendia a home num spinner
- * eterno com sessão salva e banco inacessível). O roteamento por
- * papel roda em segundo plano, idêntico ao da home anterior:
- * lojista→/admin, motoboy sem aprovação→/entregador,
- * cliente/sem papel→/cliente, parceiro→PartnerClientView, admin fica.
+ * eterno com sessão salva e banco inacessível).
+ *
+ * Home logada (aprovada pelo Renner em 20/12/2026 a partir do
+ * preview-menu-home-logado): ninguém é mais redirecionado ao abrir
+ * a home — nem lojista, nem cliente, nem motoboy aprovado (antes
+ * caía na visão de parceiro), nem admin. Quem está logado vê a
+ * mesma home com "Acessar painel" (laranja) + "Sair" no topo do
+ * PC, no menu mobile e no CTA do hero, sem botão de cadastro nem
+ * "Entrar". O destino do painel resolve em segundo plano pelo
+ * papel: lojista/admin→/admin, cliente/sem papel→/cliente,
+ * motoboy→/entregador. Visitante não muda: "Testar 7 dias grátis"
+ * + "Entrar". "Sair" desloga e a home volta a ser a do visitante,
+ * sem sair da página.
  */
 
 const WHATSAPP_URL =
@@ -28,12 +36,42 @@ const WAITLIST_WHATSAPP_URL =
   "https://wa.me/5522992796291?text=" +
   encodeURIComponent("Olá! Quero entrar na lista de espera do plano Essencial (delivery) do ItaSuper. Me avisa quando liberar?");
 
+/**
+ * Botão "Acessar painel" da home logada. Enquanto o destino por
+ * papel ainda resolve em segundo plano, renderiza desabilitado
+ * (sem href chutado); resolvido, vira o link laranja do preview.
+ */
+function AcessarPainelButton({
+  panelPath,
+  className,
+  children,
+}: {
+  panelPath: string | null;
+  className: string;
+  children?: ReactNode;
+}) {
+  if (!panelPath) {
+    return (
+      <span className={className} aria-disabled="true" aria-busy="true">
+        Acessar painel{children}
+      </span>
+    );
+  }
+  return (
+    <Link className={className} to={panelPath}>
+      Acessar painel{children}
+    </Link>
+  );
+}
+
 export default function PdvHomePage() {
-  const navigate = useNavigate();
-  const { user, loading: authLoading } = useAuth();
-  const [partnerRole, setPartnerRole] = useState<string | null>(null);
-  const [roleChecked, setRoleChecked] = useState(false);
+  const { user, loading: authLoading, signOut } = useAuth();
+  // Destino do "Acessar painel" pelo papel; null enquanto resolve
+  // (ou deslogado). A home nunca redireciona sozinha.
+  const [panelPath, setPanelPath] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const isLoggedIn = !!user;
 
   useEffect(() => {
     document.title = "ItaSuper PDV — Sistema de frente de caixa para sua loja | R$ 120/mês";
@@ -52,36 +90,77 @@ export default function PdvHomePage() {
 
   useEffect(() => { import("@/lib/pageView").then((module) => module.trackPageView("pdv_home")); }, []);
 
-  // Mesmo roteamento por papel da home anterior: quem já está logado
-  // cai no seu painel, não na página pública. Roda em segundo plano —
-  // a página abaixo renderiza na hora, sem spinner bloqueante.
+  // Home logada (20/12/2026): sem redirecionamento automático.
+  // Só resolve, em segundo plano, o destino do "Acessar painel"
+  // pelo papel — a página abaixo renderiza na hora, sem spinner
+  // bloqueante, e quem está logado já vê o menu logado.
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { setPartnerRole(null); setRoleChecked(true); return; }
+    if (!user) { setPanelPath(null); return; }
     let cancelled = false;
     (async () => {
       try {
         const { data: adminRole } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
         if (cancelled) return;
-        if (adminRole) { setPartnerRole(null); setRoleChecked(true); return; }
-        const { data: profile } = await supabase.from("profiles").select("role, is_approved").eq("user_id", user.id).maybeSingle();
+        if (adminRole) { setPanelPath("/admin"); return; }
+        const { data: profile } = await supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
         if (cancelled) return;
-        if (profile?.role === "lojista") { navigate("/admin", { replace: true }); return; }
-        if (profile?.role === "motoboy") {
-          if (!profile.is_approved) {
-            const { data: storeDriver } = await supabase.from("store_drivers").select("id").eq("driver_user_id", user.id).limit(1).maybeSingle();
-            if (!storeDriver) { navigate("/entregador", { replace: true }); return; }
-          }
-          setPartnerRole(profile.role);
-          if (!cancelled) setRoleChecked(true);
-          return;
+        // role pode trazer valores fora da união tipada (admin/moderador
+        // legados): compara como string para não perder esses destinos.
+        switch ((profile?.role ?? "") as string) {
+          case "admin":
+          case "lojista":
+          case "lojista_matriz":
+          case "lojista_unidade":
+            setPanelPath("/admin");
+            return;
+          case "motoboy":
+            // Aprovado ou não: mesma regra da home logada, sem
+            // visão de parceiro nem redirecionamento forçado.
+            setPanelPath("/entregador");
+            return;
+          case "moderador":
+            setPanelPath("/moderador");
+            return;
+          case "suporte":
+            setPanelPath("/suporte");
+            return;
+          default:
+            // cliente ou sem papel
+            setPanelPath("/cliente");
+            return;
         }
-        if (!profile?.role || profile.role === "cliente") { navigate("/cliente", { replace: true }); return; }
-      } catch (error) { console.error("PdvHomePage role check error:", error); }
-      if (!cancelled) setRoleChecked(true);
+      } catch (error) {
+        console.error("PdvHomePage panel path error:", error);
+        // Banco fora do ar não pode prender o botão desabilitado:
+        // cai no destino padrão de quem está logado sem papel
+        // de parceiro, igual ao comportamento anterior.
+        if (!cancelled) setPanelPath("/cliente");
+      }
     })();
     return () => { cancelled = true; };
-  }, [user, authLoading, navigate]);
+  }, [user, authLoading]);
+
+  // "Sair": desloga e a home volta a ser a do visitante, sem
+  // sair da página (o AuthContext zera o user e o menu troca).
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    // Fecha o menu mobile (o handler de clique dele só fecha em <a>).
+    const root = rootRef.current;
+    root?.querySelector("#mobileMenu")?.classList.remove("open");
+    const menuBtn = root?.querySelector("#menuBtn");
+    menuBtn?.setAttribute("aria-expanded", "false");
+    menuBtn?.setAttribute("aria-label", "Abrir menu");
+    try {
+      await signOut();
+      setPanelPath(null);
+    } catch (error) {
+      console.error("PdvHomePage sign out error:", error);
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   // Interações e animações do preview aprovado, escopadas na raiz da
   // página, com cleanup completo. Sem JS/observer ou com
@@ -442,8 +521,6 @@ export default function PdvHomePage() {
     return () => cleanups.forEach((fn) => fn());
   }, []);
 
-  if (roleChecked && partnerRole) return <PartnerClientView />;
-
   return (
     <div className="pdv-home" ref={rootRef}>
       <div id="progress" aria-hidden="true"></div>
@@ -459,7 +536,16 @@ export default function PdvHomePage() {
             <a href="#como-funciona">Como funciona</a>
             <a href="#duvidas">Dúvidas</a>
           </nav>
-          <Link className="btn btn-orange btn-pill" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+          {isLoggedIn ? (
+            <>
+              <AcessarPainelButton panelPath={panelPath} className="btn btn-orange btn-pill" />
+              <button type="button" className="btn btn-outline btn-pill" onClick={handleSignOut} disabled={signingOut}>
+                {signingOut ? "Saindo…" : "Sair"}
+              </button>
+            </>
+          ) : (
+            <Link className="btn btn-orange btn-pill" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+          )}
           <button className="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded={false} aria-controls="mobileMenu">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
@@ -469,7 +555,16 @@ export default function PdvHomePage() {
           <a href="#planos">Planos</a>
           <a href="#como-funciona">Como funciona</a>
           <a href="#duvidas">Dúvidas</a>
-          <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+          {isLoggedIn ? (
+            <>
+              <AcessarPainelButton panelPath={panelPath} className="btn btn-orange" />
+              <button type="button" className="btn btn-outline" onClick={handleSignOut} disabled={signingOut}>
+                {signingOut ? "Saindo…" : "Sair"}
+              </button>
+            </>
+          ) : (
+            <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+          )}
         </nav>
       </header>
 
@@ -483,14 +578,22 @@ export default function PdvHomePage() {
               <h1>Seu caixa.<br />Sua loja.<br /><span className="hl">Seu controle.</span></h1>
               <p className="lead">Frente de caixa no navegador, estoque que baixa sozinho a cada venda e fechamento que aponta sobra e falta. Por R$ 120/mês fixos, sem taxa por venda.</p>
               <div className="hero-ctas">
-                <Link className="btn btn-orange btn-shine" to="/cadastro-lojista">Testar 7 dias grátis
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </Link>
+                {isLoggedIn ? (
+                  <AcessarPainelButton panelPath={panelPath} className="btn btn-orange btn-shine">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </AcessarPainelButton>
+                ) : (
+                  <Link className="btn btn-orange btn-shine" to="/cadastro-lojista">Testar 7 dias grátis
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </Link>
+                )}
                 <a className="btn btn-outline" href={WHATSAPP_URL} target="_blank" rel="noreferrer">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                   Falar no WhatsApp</a>
               </div>
-              <p className="hero-login">Já tem uma conta? <Link to="/auth">Entrar</Link></p>
+              {!isLoggedIn && (
+                <p className="hero-login">Já tem uma conta? <Link to="/auth">Entrar</Link></p>
+              )}
               <ul className="hero-seals">
                 <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Sem cartão</li>
                 <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Pronto em 10 min</li>
@@ -879,7 +982,11 @@ export default function PdvHomePage() {
                   <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Relatórios de pico e curva ABC</li>
                   <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Mesas e comandas</li>
                 </ul>
-                <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+                {isLoggedIn ? (
+                  <AcessarPainelButton panelPath={panelPath} className="btn btn-orange" />
+                ) : (
+                  <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+                )}
                 <p className="plan-micro">Sem cartão · Sem taxa por venda · Cancele quando quiser</p>
               </article>
               <article className="plan-soon">
@@ -960,9 +1067,15 @@ export default function PdvHomePage() {
               <h2>Teste 7 dias. <span className="hl">O caixa decide.</span></h2>
               <p>Sem cartão, sem instalar nada e sem compromisso. Se em uma semana o fechamento não ficar mais claro, você não paga nada.</p>
               <div className="final-btns">
-                <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </Link>
+                {isLoggedIn ? (
+                  <AcessarPainelButton panelPath={panelPath} className="btn btn-orange">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </AcessarPainelButton>
+                ) : (
+                  <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </Link>
+                )}
                 <a className="btn btn-outline" href={WHATSAPP_URL} target="_blank" rel="noreferrer">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                   Falar no WhatsApp</a>

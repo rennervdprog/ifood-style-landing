@@ -10,6 +10,7 @@ import { cancelEmptyTab } from "@/pages/pdv/state/usePdvTables";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
+import { apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
 import {
   DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
   formatDiscountLimitPct,
@@ -233,7 +234,27 @@ export const PdvCartSectionTeste = ({
               </span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-foreground truncate">{item.name}</p>
+              {/* Item 4 (boutique 20/12): nome quebra em vez de truncar
+                  e a variante (tamanho/cor/SKU) tem linha própria —
+                  o operador sabe exatamente qual peça está vendendo. */}
+              <p className="text-xs font-semibold text-foreground break-words">{item.name}</p>
+              {(() => {
+                const variant = apparelVariantFromLine(item as any);
+                const label = apparelVariantLabel(variant);
+                if (!label) return null;
+                return (
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs font-bold text-foreground">
+                    {variant?.color && (
+                      <span
+                        aria-hidden
+                        className="inline-block h-3 w-3 shrink-0 rounded-full border border-border"
+                        style={{ backgroundColor: apparelColorDot(variant.color) }}
+                      />
+                    )}
+                    <span className="break-words">{label}</span>
+                  </p>
+                );
+              })()}
               {item.metadata?.weight_grams && item.metadata?.price_per_kg ? (
                 <p className="text-xs text-muted-foreground truncate">
                   {item.metadata.weight_grams} g × {formatBRL(Number(item.metadata.price_per_kg))}/kg

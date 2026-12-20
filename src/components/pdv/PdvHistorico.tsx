@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { PdvCancelSaleDialog } from "./PdvCancelSaleDialog";
 import { ApparelReturnDialog } from "@/pages/pdv/apparel/ApparelReturnDialog";
+import { apparelLineLabel, apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
 import {
   usePdvSessionMovements,
   calcPdvTurnoResumo,
@@ -145,7 +146,7 @@ export const PdvHistorico = ({
     queryFn: async () => {
       if (!orderIds.length) return {};
       const { data } = await (supabase as any).from("orders")
-        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,order_items(quantity,unit_price,metadata,products(name))")
+        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,order_items(quantity,unit_price,metadata,variant_id,products(name),product_variants(size,color,sku))")
         .in("id", orderIds);
       const map: Record<string, any> = {};
       (data || []).forEach((o: any) => { map[o.id] = o; });
@@ -474,7 +475,7 @@ const MovementRow = ({
   };
   const itemsPreview = order?.order_items?.length
     ? order.order_items.slice(0, 3)
-        .map((it: any) => `${itemQtyLabel(it)} ${it.products?.name || "Item"}`).join(", ")
+        .map((it: any) => `${itemQtyLabel(it)} ${apparelLineLabel(it)}`).join(", ")
       + (order.order_items.length > 3 ? "…" : "")
     : null;
 
@@ -530,7 +531,21 @@ const MovementRow = ({
               {order.order_items.map((it: any, i: number) => (
                 <li key={i} className="flex items-center gap-2 text-xs">
                   <span className="font-bold text-muted-foreground min-w-6 tabular-nums">{itemQtyLabel(it)}</span>
-                  <span className="flex-1 truncate text-foreground">{it.products?.name || "Item"}</span>
+                  <span className="flex-1 min-w-0 break-words text-foreground">
+                    {it.products?.name || "Item"}
+                    {apparelVariantLabel(apparelVariantFromLine(it)) && (
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1 font-bold">
+                        {apparelVariantFromLine(it)?.color && (
+                          <span
+                            aria-hidden
+                            className="inline-block h-3 w-3 shrink-0 rounded-full border border-border"
+                            style={{ backgroundColor: apparelColorDot(apparelVariantFromLine(it)?.color) }}
+                          />
+                        )}
+                        {apparelVariantLabel(apparelVariantFromLine(it))}
+                      </span>
+                    )}
+                  </span>
                   {it.unit_price != null && (
                     <span className="text-muted-foreground tabular-nums">{formatBRL(Number(it.unit_price) * Number(it.quantity || 1))}</span>
                   )}
@@ -607,7 +622,7 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
     queryKey: ["pdv-session-orders", session.id],
     queryFn: async () => {
        const { data } = await (supabase as any).from("orders")
-        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, order_items(quantity, unit_price, metadata, products(name))")
+        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, order_items(quantity, unit_price, metadata, variant_id, products(name), product_variants(size,color,sku))")
         .eq("pdv_session_id" as any, session.id).in("status", ["finalizado", "cancelado"])
         .order("created_at", { ascending: false });
       return (data || []) as any[];

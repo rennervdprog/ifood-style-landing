@@ -47,8 +47,8 @@ export default function LabelPrintDialog({ items, onClose }: Props) {
   const handlePrint = () => window.print();
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-3 print:static print:bg-transparent print:p-0">
-      <div className="bg-background rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col print:max-w-none print:max-h-none print:rounded-none">
+    <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-3 overflow-x-hidden print:static print:bg-transparent print:p-0">
+      <div className="bg-background rounded-2xl w-full max-w-lg max-h-[90dvh] overflow-hidden flex flex-col min-w-0 print:max-w-none print:max-h-none print:rounded-none">
         <div className="flex items-center justify-between p-3 border-b border-border print:hidden">
           <p className="font-bold text-sm">Etiquetas ({items.length})</p>
           <div className="flex items-center gap-2">
@@ -64,17 +64,20 @@ export default function LabelPrintDialog({ items, onClose }: Props) {
           </div>
         </div>
 
-        <div ref={ref} className="flex-1 overflow-auto p-3 print:overflow-visible print:p-0">
-          <div className="grid grid-cols-2 gap-2 print:block print:gap-0" id="label-sheet">
+        <div ref={ref} className="flex-1 overflow-auto p-3 min-w-0 print:overflow-visible print:p-0">
+          {/* Item 5: na tela a etiqueta ocupa a largura disponível
+              (1 coluna no celular estreito — 2 × 50mm estourava a
+              direita); 50×30mm só na impressão. */}
+          <div className="grid grid-cols-1 min-[440px]:grid-cols-2 gap-2 justify-items-center print:block print:gap-0" id="label-sheet">
             {items.map((it, i) => (
               <div
                 key={i}
-                className={`border border-dashed border-border rounded-md p-1.5 text-center text-xs break-inside-avoid print:border-none ${i < items.length - 1 ? "print:page-break-after-always" : ""}`}
-                style={{ width: "50mm", minHeight: "30mm" }}
+                className={`border border-dashed border-border rounded-md p-1.5 text-center text-xs break-inside-avoid w-full max-w-[50mm] min-h-[30mm] print:w-[50mm] print:border-none ${i < items.length - 1 ? "print:page-break-after-always" : ""}`}
               >
-                <p className="font-bold truncate leading-tight text-xs">{it.productName}</p>
-                <p className="text-xs text-muted-foreground truncate">
+                <p className="font-bold break-words leading-tight text-xs">{it.productName}</p>
+                <p className="text-xs text-muted-foreground break-words">
                   {[it.size, it.color].filter(Boolean).join(" · ")}
+                  {it.sku ? ` · SKU ${it.sku}` : ""}
                 </p>
                 <p className="font-black text-[12px]">{formatBRL(it.price)}</p>
                 <svg

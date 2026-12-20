@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Loader2, Search, Shirt, X, ArrowLeft, Tag } from "lucide-react";
 import type { Product } from "@/pages/pdv/types";
 import LabelPrintDialog, { type LabelData } from "./LabelPrintDialog";
+import { apparelColorDot } from "./apparelVariant";
 
 /** TTL das variantes (estoque muda em outros terminais; o realtime cobre o resto). */
 const APPAREL_VARIANTS_STALE_MS = 15_000;
@@ -82,6 +83,16 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
     return products.filter((p) => byProduct.has(p.id) && (!q || p.name.toLowerCase().includes(q)));
   }, [products, byProduct, search]);
 
+  // Reteste 20/12: produto simples antigo (segmento anterior) não
+  // tem grade — ele fica GUARDADO e fora da venda boutique, nunca
+  // modelo vendável sem variante nem some sem explicação. A grade
+  // só vende quem tem variante; o guardado aparece rotulado aqui e
+  // pode ser convertido com grade em Modelos & Grade.
+  const guardedWithoutGrid = useMemo(
+    () => products.filter((p) => !byProduct.has(p.id)),
+    [products, byProduct],
+  );
+
   const totalStock = (pid: string) =>
     (byProduct.get(pid) || []).reduce((s, v) => s + Number(v.stock_qty || 0), 0);
 
@@ -116,11 +127,24 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
         ) : filtered.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <Shirt className="h-10 w-10 mx-auto mb-2 opacity-30" />
-            <p className="text-sm">Nenhum modelo com grade cadastrada.</p>
-            <p className="text-xs mt-1 opacity-70">Cadastre em Cardápio → Modelos & Grade.</p>
+            <p className="text-sm font-bold text-foreground">Nenhum modelo com grade para vender.</p>
+            <p className="text-xs mt-1 opacity-70">
+              Cadastre um modelo com tamanhos e cores em Cardápio → Modelos &amp; Grade.
+            </p>
+            {guardedWithoutGrid.length > 0 && (
+              <p className="mx-auto mt-3 max-w-sm rounded-xl border border-border bg-card px-3 py-2 text-xs leading-relaxed text-foreground">
+                {guardedWithoutGrid.length}{" "}
+                {guardedWithoutGrid.length === 1
+                  ? "produto antigo está guardado"
+                  : "produtos antigos estão guardados"}{" "}
+                fora da venda boutique (sem grade de tamanho/cor). Nada foi
+                apagado: converta com grade em Modelos &amp; Grade ou volte
+                ao segmento anterior para vender como antes.
+              </p>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 min-w-0">
             {filtered.map((p) => {
               const stock = totalStock(p.id);
               const colors = uniqueColors(p.id);
@@ -128,7 +152,7 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
                 <button
                   key={p.id}
                   onClick={() => setOpenProduct(p)}
-                  className="text-left bg-card border border-border/60 rounded-2xl overflow-hidden hover:border-primary/40 active:scale-[0.98] transition-all"
+                  className="text-left bg-card border border-border/60 rounded-2xl overflow-hidden hover:border-primary/40 active:scale-[0.98] transition-all min-w-0"
                 >
                   <div className="aspect-square bg-muted/40 flex items-center justify-center">
                     {p.image_url ? (
@@ -146,7 +170,8 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
                           <span
                             key={c}
                             title={c}
-                            className="w-3 h-3 rounded-full border border-border bg-muted"
+                            className="w-3 h-3 rounded-full border border-border"
+                            style={{ backgroundColor: apparelColorDot(c) }}
                           />
                         ))}
                         {colors.length > 4 && (
@@ -231,6 +256,9 @@ function VariantMatrixSheet({
         apparel_parent_product_id: product.id,
         apparel_size: v.size,
         apparel_color: v.color,
+        // Item 4: SKU viaja no carrinho/metadata — sem ele carrinho,
+        // histórico e troca não mostravam o SKU da peça.
+        apparel_sku: v.sku,
       },
       // Estes campos garantem que o addItem trate como produto simples
       sold_by_weight: false,
@@ -239,8 +267,8 @@ function VariantMatrixSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-background w-full sm:max-w-2xl sm:rounded-2xl rounded-t-2xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden">
+      <div className="bg-background w-full max-w-full sm:max-w-2xl sm:rounded-2xl rounded-t-2xl max-h-[90dvh] overflow-hidden flex flex-col min-w-0">
         <div className="flex items-center gap-2 p-3 border-b border-border">
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted">
             <ArrowLeft className="h-4 w-4" />
@@ -274,13 +302,25 @@ function VariantMatrixSheet({
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto p-3">
-          <table className="w-full text-xs border-separate border-spacing-1">
+        <div className="flex-1 overflow-auto p-3 min-w-0">
+          {/* Item 5: tabela com largura mínima interna e rolagem só
+              dentro da folha — a página nunca estoura para a direita
+              no celular; cabeçalho de cor leva a bolinha da cor. */}
+          <table className="w-full min-w-[320px] text-xs border-separate border-spacing-1">
             <thead>
               <tr>
                 <th className="text-left text-muted-foreground font-bold px-2">Tam \ Cor</th>
                 {colors.map((c) => (
-                  <th key={c} className="text-center text-muted-foreground font-bold px-2 py-1">{c}</th>
+                  <th key={c} className="text-center text-muted-foreground font-bold px-2 py-1">
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        aria-hidden
+                        className="inline-block h-3 w-3 shrink-0 rounded-full border border-border"
+                        style={{ backgroundColor: apparelColorDot(c) }}
+                      />
+                      <span className="break-words">{c}</span>
+                    </span>
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -303,7 +343,7 @@ function VariantMatrixSheet({
                         <button
                           onClick={() => handleCellClick(v)}
                           disabled={out}
-                          className={`w-full min-h-12 rounded-xl border-2 font-bold text-sm flex flex-col items-center justify-center transition-all active:scale-95 ${
+                          className={`w-full min-w-14 min-h-12 rounded-xl border-2 font-bold text-sm flex flex-col items-center justify-center transition-all active:scale-95 ${
                             out
                               ? "bg-red-500/5 border-red-500/20 text-red-500/40 cursor-not-allowed"
                               : inCart > 0
