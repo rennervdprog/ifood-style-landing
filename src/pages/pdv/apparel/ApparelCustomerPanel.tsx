@@ -12,6 +12,7 @@ export interface ApparelCustomer {
 export interface ApparelCredit {
   id: string;
   amount: number;
+  code?: string | null;
 }
 
 interface Props {
@@ -44,9 +45,10 @@ interface CrmRow {
 /**
  * Painel Boutique — Fase 4.2:
  * - Captura telefone/nome do cliente (CRM)
- * - Busca vale-crédito ativo e permite aplicar como desconto
- * O componente é auto-suficiente: o cast p/ o preço final acontece no PdvPage
- * (setDiscountInput/Type) via useEffect controlado por `credit`.
+ * - Busca vale-crédito ativo; selecionar pré-preenche o código no
+ * Receber, onde o vale entra como FORMA DE PAGAMENTO (item 1 da
+ * finalização boutique) — nunca mais como desconto com baixa
+ * pós-venda best-effort.
  */
 export default function ApparelCustomerPanel({
   storeId, customer, onCustomerChange, credit, onCreditChange, finalTotal,
@@ -96,7 +98,7 @@ export default function ApparelCustomerPanel({
     if (credit?.id === row.id) { onCreditChange(null); return; }
     // Nunca aplicar mais do que o total do carrinho — o restante permanece como saldo do cliente
     const applyAmount = Math.min(Number(row.balance), Math.max(0, finalTotal));
-    onCreditChange({ id: row.id, amount: applyAmount });
+    onCreditChange({ id: row.id, amount: applyAmount, code: row.code ?? null });
   };
 
   return (
@@ -168,7 +170,7 @@ export default function ApparelCustomerPanel({
           </div>
           {credit && (
             <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2 py-1.5">
-              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Vale aplicado</span>
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Vale selecionado — use no Receber</span>
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-black text-emerald-600 tabular-nums">−{formatBRL(credit.amount)}</span>
                 <button onClick={() => onCreditChange(null)} className="p-0.5 rounded hover:bg-emerald-500/10">

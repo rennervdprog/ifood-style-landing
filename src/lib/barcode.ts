@@ -119,7 +119,7 @@ export function isMissingBarcodeColumnError(error: unknown): boolean {
   // `internal_code` entra no mesmo select do catálogo: se a coluna dela
   // é a que falta, o fallback sem as colunas novas também precisa rodar
   // (senão o catálogo inteiro volta vazio).
-  if (!text.includes("barcode") && !text.includes("internal_code")) return false;
+  if (!text.includes("barcode") && !text.includes("internal_code") && !text.includes("pdv_product_type")) return false;
   return (
     e.code === "42703" || // undefined_column
     e.code === "PGRST204" || // coluna fora do schema cache

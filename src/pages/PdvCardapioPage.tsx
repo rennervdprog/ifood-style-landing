@@ -46,7 +46,8 @@ const PdvCardapioPage = () => {
     setAdminStoreId((prev) => (prev === urlStoreId ? prev : urlStoreId));
   }, [urlStoreId]);
 
-  const { data: store, isFetched } = useQuery({
+  const { data: store, isFetched, isError: storeError, refetch: refetchStore } = useQuery({
+    retry: 1,
     queryKey: ["pdv-cardapio-store", user?.id, adminStoreId],
     enabled: !!user?.id,
     queryFn: async () => {
@@ -106,9 +107,14 @@ const PdvCardapioPage = () => {
 
   const [sub, setSub] = useState<SubTab>("cardapio");
 
+  // Item 3: a sub-aba acompanha o segmento nos DOIS sentidos.
+  // Voltar de Boutique para Lanches mantinha sub="boutique", mas a
+  // tela só renderiza boutique se isApparel — Produtos ficava
+  // branco para sempre (>15s no E2E). Agora volta para Produtos.
   useEffect(() => {
     if (isApparel && sub === "cardapio") setSub("boutique");
-  }, [isApparel]); // eslint-disable-line
+    if (!isApparel && sub === "boutique") setSub("cardapio");
+  }, [isApparel, sub]);
 
   useEffect(() => {
     if (!user) navigate("/", { replace: true });
@@ -123,10 +129,36 @@ const PdvCardapioPage = () => {
     }
   }, [store?.id, pdvAccess.enabled, pdvAccess.isLoading, navigate]);
 
-  if (!isFetched) {
+  if (!isFetched && !storeError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-3 px-6 text-center">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Carregando produtos…</p>
+      </div>
+    );
+  }
+
+  if (storeError && !store) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-3 px-6 text-center">
+        <p className="text-sm font-bold text-foreground">
+          Não foi possível carregar a loja agora.
+        </p>
+        <p className="text-sm text-muted-foreground max-w-xs">
+          Nada foi alterado. Confira a conexão e tente de novo.
+        </p>
+        <button
+          onClick={() => refetchStore()}
+          className="bg-primary text-primary-foreground font-bold px-5 py-2.5 rounded-xl text-sm"
+        >
+          Tentar de novo
+        </button>
+        <button
+          onClick={() => navigate("/admin/pdv")}
+          className="text-sm font-bold text-primary underline underline-offset-2"
+        >
+          Voltar ao PDV
+        </button>
       </div>
     );
   }

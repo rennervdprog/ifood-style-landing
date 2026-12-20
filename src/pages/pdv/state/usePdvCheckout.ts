@@ -74,6 +74,9 @@ const RPC_DRAWER_CASH_BLOCKED = /drawer_cash_blocked/i;
 // tratado ANTES do genérico /manager_pin/ (que fala de desconto).
 const RPC_CASH_RECEIVED = /cash_received|cash_manager_pin/i;
 const RPC_MANAGER_PIN_LOCKED = /manager_pin_locked/i;
+// Item 1 (boutique final): recusa do vale é negócio — nunca fila
+// offline nem fallback; a mensagem traduzida diz o motivo.
+const RPC_VOUCHER = /voucher_|credit_expired|credit_not_found/i;
 
 function isRpcNetworkError(message: string): boolean {
   return RPC_NETWORK_ERROR.test(message);
@@ -169,6 +172,19 @@ export interface CheckoutContext {
    * payload e o servidor reverifica (pdv_assert_cash_received).
    * Nunca entra na fila offline — sem conexão, a venda espera. */
   cashManagerPin?: string | null;
+  /**
+   * Item 1 (boutique final): vale-crédito como forma de pagamento.
+   * O servidor trava a linha do vale e resgata na MESMA transação
+   * da venda; a chave de idempotência é do gesto (retry não
+   * resgata dobrado). Venda com vale NUNCA entra na fila offline —
+   * sem conexão o saldo poderia ser gasto em dois caixas.
+   */
+  voucher?: {
+    code: string;
+    amountCents: number;
+    idempotencyKey: string;
+    managerPin?: string | null;
+  } | null;
   /** Callbacks de UI após sucesso. Recebe o `orderId` gerado (ou placeholder offline).
    * Fase 2: `stockDecremented=true` quando a RPC já baixou o estoque (o
    * chamador pula a baixa client-side); `offlineQueued=true` quando a venda
@@ -223,6 +239,7 @@ export function usePdvCheckout() {
         operatorId,
         discountManagerPin,
         cashManagerPin,
+        voucher,
         onSuccess,
         onClearScheduled,
         onEmptiesFlowStart,
@@ -302,21 +319,36 @@ export function usePdvCheckout() {
       }
 
       // ── Validação de pagamento ──
+      // Vale entra como parte do pagamento: dividido/simples fecham
+      // o RESTANTE (total − vale). Vale que fecha o total dispensa
+      // outra forma. Sem vale, a regra é a de sempre.
+      const voucherCents = voucher ? Math.max(0, Math.round(voucher.amountCents)) : 0;
+      const voucherAmount = voucherCents / 100;
+      const remainderTotal = Math.max(0, Math.round(finalTotal * 100) - voucherCents) / 100;
+      if (voucher && (voucherCents <= 0 || voucherAmount > finalTotal + 0.004)) {
+        toast.error("Valor do vale inválido para esta venda. Confira o saldo e o valor aplicado.");
+        return;
+      }
       if (splitMode) {
         const splitTotal = sumMoney(splitPayments.map((p) => p.amount));
-        if (Math.abs(splitTotal - finalTotal) > 0.01) {
+        if (Math.abs(splitTotal - remainderTotal) > 0.01) {
           toast.error("Pagamentos não fecham o total.");
           return;
         }
-      } else {
+      } else if (remainderTotal > 0.004) {
         if (!paymentMethod) {
           toast.error("Selecione o pagamento.");
           return;
         }
-        if (paymentMethod === "dinheiro" && cashReceived && cashVal < finalTotal) {
+        if (paymentMethod === "dinheiro" && cashReceived && cashVal < remainderTotal) {
           toast.error("Valor recebido menor que o total.");
           return;
         }
+      }
+      // Venda com vale nunca enfileira offline (saldo em dois caixas).
+      if (voucher && typeof navigator !== "undefined" && navigator.onLine === false) {
+        toast.error("Sem conexão: o vale-crédito só pode ser usado com internet, para o saldo não ser gasto duas vezes. A venda não foi registrada.");
+        return;
       }
 
       // Item 1 (resíduos 23h): faixa do valor recebido, recalculada
@@ -370,12 +402,25 @@ export function usePdvCheckout() {
           console.warn("[PDV] Auth audit skipped:", authError);
         }
 
-        const primaryMethod = splitMode
-          ? splitPayments[0]?.method || "dinheiro"
-          : paymentMethod;
-        const paymentsPayload = splitMode
+        const otherPayments = splitMode
           ? splitPayments
-          : [{ method: paymentMethod, amount: finalTotal }];
+          : remainderTotal > 0.004
+            ? [{ method: paymentMethod, amount: remainderTotal }]
+            : [];
+        const paymentsPayload = voucher
+          ? [
+              ...otherPayments,
+              {
+                method: "vale_credito",
+                amount: voucherAmount,
+                voucher_code: voucher.code,
+              },
+            ]
+          : otherPayments;
+        const primaryMethod =
+          [...paymentsPayload].sort((a, b) => b.amount - a.amount)[0]?.method ||
+          paymentMethod ||
+          "dinheiro";
 
         // 1) Order — tenta RPC atômica primeiro (Fase 1 P0: 3 inserts não
         //    atômicos podiam deixar pedido sem itens / sem movimento).
@@ -411,6 +456,11 @@ export function usePdvCheckout() {
               ? cashVal
               : null,
           cash_manager_pin: cashManagerPin ?? null,
+          // Item 1 (boutique final): código/chave/PIN do vale. O PIN
+          // nunca entra na fila offline — venda com vale nem enfileira.
+          voucher_code: voucher?.code ?? null,
+          voucher_idempotency_key: voucher?.idempotencyKey ?? null,
+          voucher_manager_pin: voucher?.managerPin ?? null,
           // Fase 2 (L-02a): baixa o estoque DENTRO da transação do finalize.
           decrement_stock: true,
           items: cart.map((item) => {
@@ -471,7 +521,12 @@ export function usePdvCheckout() {
                 toast.error("Sessão de PDV não está aberta. Reabra o caixa e tente de novo.");
                 return;
               }
-              if (isRpcNetworkError(message)) {
+              if (isRpcNetworkError(message) && voucher) {
+                // Timeout/rede com vale: não enfileira. A chave de
+                // idempotência do gesto protege o retry manual.
+                toast.error("A conexão caiu ao concluir com vale-crédito. Confira o histórico antes de tentar de novo — o vale não foi usado duas vezes.");
+                return;
+              } else if (isRpcNetworkError(message)) {
                 shouldQueueOffline = true;
               } else if (isRpcFunctionMissing(message)) {
                 // Bloco 2 (E2E 18/12): sem fallback de inserts diretos —
@@ -486,8 +541,15 @@ export function usePdvCheckout() {
               } else if (RPC_MANAGER_PIN_LOCKED.test(message)) {
                 toast.error(pdvErrorMessage(message));
                 return;
+              } else if (RPC_VOUCHER.test(message)) {
+                toast.error(pdvErrorMessage(message, "Não foi possível usar o vale nesta venda."));
+                return;
               } else if (/manager_pin/i.test(message)) {
-                toast.error(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`);
+                toast.error(
+                  voucher
+                    ? "Resgate acima do limite precisa de autorização do gerente."
+                    : `Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`,
+                );
                 return;
               } else if (/client_uuid_conflict/i.test(message)) {
                 // Bloco 3 A8: identificador já usado — nada foi vendido;
@@ -520,6 +582,9 @@ export function usePdvCheckout() {
               });
               toast.error(CASH_BLOCKED_MESSAGE);
               return;
+            } else if (isRpcNetworkError(message) && voucher) {
+              toast.error("A conexão caiu ao concluir com vale-crédito. Confira o histórico antes de tentar de novo — o vale não foi usado duas vezes.");
+              return;
             } else if (isRpcNetworkError(message)) {
               shouldQueueOffline = true;
               console.warn("[PDV] RPC pdv_finalize_sale falhou:", rpcCatch);
@@ -533,8 +598,15 @@ export function usePdvCheckout() {
             } else if (RPC_MANAGER_PIN_LOCKED.test(message)) {
               toast.error(pdvErrorMessage(message));
               return;
+            } else if (RPC_VOUCHER.test(message)) {
+              toast.error(pdvErrorMessage(message, "Não foi possível usar o vale nesta venda."));
+              return;
             } else if (/manager_pin/i.test(message)) {
-              toast.error(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`);
+              toast.error(
+                voucher
+                  ? "Resgate acima do limite precisa de autorização do gerente."
+                  : `Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`,
+              );
               return;
             } else if (/client_uuid_conflict/i.test(message)) {
               toast.error("Esta venda não foi registrada. Conclua de novo.");
@@ -574,7 +646,7 @@ export function usePdvCheckout() {
         if (!orderId && shouldQueueOffline && isOfflineQueueEnabled()) {
           // Defesa em profundidade: PIN de gerente do recebido nunca
           // vai para o localStorage, nem se um chamador futuro errar.
-          const { cash_manager_pin: _cashPin, ...queuePayload } =
+          const { cash_manager_pin: _cashPin, voucher_manager_pin: _voucherPin, ...queuePayload } =
             rpcPayload as typeof rpcPayload & {
               cash_manager_pin?: string | null;
             };

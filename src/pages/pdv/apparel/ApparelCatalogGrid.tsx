@@ -6,10 +6,10 @@ import { toast } from "sonner";
 import { Loader2, Search, Shirt, X, ArrowLeft, Tag } from "lucide-react";
 import type { Product } from "@/pages/pdv/types";
 import LabelPrintDialog, { type LabelData } from "./LabelPrintDialog";
-import { apparelColorDot } from "./apparelVariant";
+import { apparelColorDot, compareApparelColors, compareApparelSizes, sortApparelVariants } from "./apparelVariant";
 
-/** TTL das variantes (estoque muda em outros terminais; o realtime cobre o resto). */
-const APPAREL_VARIANTS_STALE_MS = 15_000;
+/** Timeout da grade: erro recuperável, nunca branco infinito (item 3). */
+const APPAREL_VARIANTS_TIMEOUT_MS = 12_000;
 
 interface Variant {
   id: string;
@@ -39,19 +39,39 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
   const [search, setSearch] = useState("");
   const [openProduct, setOpenProduct] = useState<Product | null>(null);
 
-  const { data: variants = [], isLoading, refetch } = useQuery({
+  // Item 2: fonte única do estoque da variante, lida fresca a cada
+  // abertura e escopada pela LOJA (join), não pela lista de produtos
+  // em cache — a query antiga dependia dos ids em memória com a
+  // mesma queryKey, então troca de segmento/reload podia pintar a
+  // grade com saldo velho (11 no PDV × 12 em Modelos & Grade).
+  const {
+    data: variants = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["apparel-variants", storeId],
     enabled: !!storeId,
-    staleTime: APPAREL_VARIANTS_STALE_MS,
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 1,
     queryFn: async () => {
-      const ids = products.map((p) => p.id);
-      if (!ids.length) return [] as Variant[];
-      const { data } = await supabase
-        .from("product_variants" as any)
-        .select("id, product_id, size, color, stock_qty, price_override, sku, barcode, active")
-        .in("product_id", ids)
+      const query = (supabase as any)
+        .from("product_variants")
+        .select(
+          "id, product_id, size, color, stock_qty, price_override, sku, barcode, active, products!inner(store_id)",
+        )
+        .eq("products.store_id", storeId)
         .eq("active", true);
-      return ((data || []) as unknown) as Variant[];
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("apparel_variants_timeout")),
+          APPAREL_VARIANTS_TIMEOUT_MS,
+        ),
+      );
+      const { data, error } = await Promise.race([query, timeout]);
+      if (error) throw error;
+      return sortApparelVariants(((data || []) as unknown) as Variant[]);
     },
   });
 
@@ -120,7 +140,23 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 pb-3">
-        {isLoading ? (
+        {isError ? (
+          <div role="alert" className="mx-auto max-w-sm space-y-3 py-12 text-center">
+            <p className="text-sm font-bold text-foreground">
+              Não foi possível carregar a grade agora.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              O estoque não foi alterado. Confira a conexão e tente de novo.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="min-h-11 rounded-xl bg-primary px-4 text-sm font-extrabold text-primary-foreground"
+            >
+              Tentar de novo
+            </button>
+          </div>
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
           </div>
@@ -162,7 +198,7 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
                     )}
                   </div>
                   <div className="p-2.5 space-y-1">
-                    <p className="text-sm font-semibold leading-tight truncate">{p.name}</p>
+                    <p className="text-sm font-semibold leading-tight break-words">{p.name}</p>
                     <p className="text-sm font-black text-primary pdv-mono">{formatBRL(Number(p.price))}</p>
                     <div className="flex items-center justify-between gap-1">
                       <div className="flex -space-x-1">
@@ -228,8 +264,8 @@ function VariantMatrixSheet({
       sSet.add(v.size || "—");
       cSet.add(v.color || "—");
     });
-    const s = Array.from(sSet);
-    const c = Array.from(cSet);
+    const s = Array.from(sSet).sort(compareApparelSizes);
+    const c = Array.from(cSet).sort(compareApparelColors);
     const m = new Map<string, Variant>();
     variants.forEach((v) => m.set(`${v.size || "—"}::${v.color || "—"}`, v));
     return { sizes: s, colors: c, matrix: m };
@@ -274,7 +310,7 @@ function VariantMatrixSheet({
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold truncate">{product.name}</p>
+            <p className="text-sm font-bold break-words">{product.name}</p>
             <p className="text-xs text-muted-foreground pdv-mono">{formatBRL(Number(product.price))}</p>
           </div>
           <button
@@ -306,10 +342,10 @@ function VariantMatrixSheet({
           {/* Item 5: tabela com largura mínima interna e rolagem só
               dentro da folha — a página nunca estoura para a direita
               no celular; cabeçalho de cor leva a bolinha da cor. */}
-          <table className="w-full min-w-[320px] text-xs border-separate border-spacing-1">
+          <table className="w-full min-w-[280px] text-xs border-separate border-spacing-1">
             <thead>
               <tr>
-                <th className="text-left text-muted-foreground font-bold px-2">Tam \ Cor</th>
+                <th className="sticky left-0 z-10 bg-background text-left text-muted-foreground font-bold px-2">Tam \ Cor</th>
                 {colors.map((c) => (
                   <th key={c} className="text-center text-muted-foreground font-bold px-2 py-1">
                     <span className="inline-flex items-center gap-1">
@@ -327,7 +363,7 @@ function VariantMatrixSheet({
             <tbody>
               {sizes.map((s) => (
                 <tr key={s}>
-                  <td className="font-black text-sm px-2 py-1">{s}</td>
+                  <td className="sticky left-0 z-10 bg-background font-black text-sm px-2 py-1">{s}</td>
                   {colors.map((c) => {
                     const v = matrix.get(`${s}::${c}`);
                     if (!v) {

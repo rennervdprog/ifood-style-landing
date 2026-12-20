@@ -41,7 +41,9 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
     "gaveta_alerta_teto", "gaveta_bloqueio_dinheiro", "gaveta_liberacao_gerente",
     "teto_gaveta_alterado"],
   venda: ["desconto_acima_limite", "limite_desconto_alterado", "remover_item", "limpar_venda", "cancelar_venda",
-    "troca_boutique", "devolucao_boutique", "vale_credito_gerado"],
+    "troca_boutique", "devolucao_boutique", "vale_credito_gerado",
+    "vale_credito_resgatado", "vale_credito_estornado",
+    "vale_credito_cancelado", "vale_credito_expirado"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
@@ -100,6 +102,10 @@ const AUDIT_ICONS: Record<string, LucideIcon> = {
   troca_boutique: Shirt,
   devolucao_boutique: Shirt,
   vale_credito_gerado: Wallet,
+  vale_credito_resgatado: Wallet,
+  vale_credito_estornado: Wallet,
+  vale_credito_cancelado: XCircle,
+  vale_credito_expirado: Wallet,
 };
 
 const auditIcon = (kind: string): LucideIcon =>
