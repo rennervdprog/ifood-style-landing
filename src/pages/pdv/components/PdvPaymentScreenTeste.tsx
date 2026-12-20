@@ -24,6 +24,11 @@ import { formatBRL } from "@/lib/utils";
  *    Nenhuma regra de negócio foi alterada, só explicitada.
  */
 import { parseBRL } from "@/hooks/useBRLInput";
+import {
+  pdvFromCents,
+  pdvPaymentCalc,
+  pdvToCents,
+} from "@/pages/pdv/state/pdvPaymentCalc";
 
 interface PdvPaymentScreenProps {
   finalTotal: number;
@@ -141,8 +146,16 @@ export const PdvPaymentScreenTeste = ({
   const [voucherCancelReason, setVoucherCancelReason] = useState("");
   const voucherBlock = voucherInfo ? voucherBlockReason(voucherInfo) : null;
   const voucherAppliedCents = voucherInfo && !voucherBlock ? voucherAmountCents : 0;
-  const remainderTotal = Math.max(0, finalTotal - fromCents(voucherAppliedCents));
-  const voucherCoversTotal = voucherAppliedCents > 0 && remainderTotal <= 0.004;
+  // Regra única em centavos (pdvPaymentCalc): falta pagar =
+  // total − vale aplicado. O "Exato" é a falta, nunca o total
+  // cheio (venda R$ 50 + vale R$ 25 → Exato R$ 25).
+  const paymentCalc = pdvPaymentCalc({
+    totalCents: pdvToCents(finalTotal),
+    voucherAppliedCents,
+    cashReceivedCents: cashReceived ? pdvToCents(parseBRL(cashReceived)) : null,
+  });
+  const remainderTotal = pdvFromCents(paymentCalc.amountDueCents);
+  const voucherCoversTotal = paymentCalc.voucherCoversTotal;
   const cashReason =
     cashBlockedReason ||
     "Dinheiro bloqueado: gaveta acima do dobro do teto. Faça sangria ou peça a liberação do gerente. Pix e cartão continuam.";
@@ -189,6 +202,49 @@ export const PdvPaymentScreenTeste = ({
             {formatBRL(finalTotal)}
           </p>
         </div>
+
+        {/* Conta do pagamento com vale: Total − Vale aplicado =
+            Falta pagar; Recebido/Troco sobre a falta (regra única
+            em centavos). Sem vale, a tela segue como sempre foi. */}
+        {voucherAppliedCents > 0 && (
+          <div
+            aria-label="Resumo do pagamento com vale"
+            className="mb-1 space-y-1.5 rounded-2xl border border-border bg-card p-4 text-sm"
+          >
+            <p className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Total</span>
+              <b className="tabular-nums">{formatBRL(finalTotal)}</b>
+            </p>
+            <p className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Vale aplicado</span>
+              <b className="tabular-nums">
+                − {formatBRL(fromCents(voucherAppliedCents))}
+              </b>
+            </p>
+            <p className="flex justify-between gap-2 border-t border-border pt-1.5">
+              <span className="font-bold">Falta pagar</span>
+              <b className="tabular-nums text-primary">
+                {formatBRL(remainderTotal)}
+              </b>
+            </p>
+            {paymentMethod === "dinheiro" && !splitMode && cashReceived && (
+              <>
+                <p className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Recebido</span>
+                  <b className="tabular-nums">
+                    {formatBRL(parseBRL(cashReceived))}
+                  </b>
+                </p>
+                <p className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Troco</span>
+                  <b className="tabular-nums">
+                    {formatBRL(pdvFromCents(paymentCalc.changeCents))}
+                  </b>
+                </p>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Grade 2x2 de formas de pagamento */}
         <div className="grid grid-cols-2 gap-3">
@@ -300,7 +356,7 @@ export const PdvPaymentScreenTeste = ({
               })}
               <button
                 type="button"
-                onClick={() => setCashReceived(String(finalTotal))}
+                onClick={() => setCashReceived(String(pdvFromCents(paymentCalc.exactCents)))}
                 className="min-h-12 rounded-xl border-2 border-border bg-card text-sm font-extrabold text-foreground active:bg-muted"
               >
                 Exato
@@ -326,7 +382,7 @@ export const PdvPaymentScreenTeste = ({
                     Falta
                   </p>
                   <p className="text-xs font-medium text-destructive">
-                    o cliente deve completar
+                    faltam {formatBRL(valorFaltante)} — o cliente deve completar
                   </p>
                 </div>
                 <p className="text-2xl font-extrabold text-destructive">

@@ -156,7 +156,8 @@ describe("Item 2 — troca atômica com PIN e vale com código", () => {
 describe("Item 3 — Estoque integra variantes", () => {
   it("StockTab lê product_variants e exclui modelo da lista comum", () => {
     const stock = read("../../../admin/tabs/StockTab.tsx");
-    expect(stock).toContain('"stock-variants"');
+    // Resíduos boutique item 3/6: chave única da grade + segmento
+    expect(stock).toContain('"apparel-variants", storeId, segment, "estoque"');
     expect(stock).toContain("variantProductIds.has(item.product_id)");
     expect(stock).toContain("apparel_adjust_variant_stock");
     expect(stock).toContain("Modelos e variantes");
@@ -174,7 +175,9 @@ describe("Item 5 — mobile e bolinha de cor", () => {
   it("etiqueta não fixa 50mm na tela (tamanho configurável, item 5 final)", () => {
     const label = read("../LabelPrintDialog.tsx");
     expect(label).toContain("LABEL_SIZES");
-    expect(label).toContain("maxWidth: `${size.widthMm}mm`");
+    // Resíduos boutique item 2: caixa na proporção exata do tamanho
+    expect(label).toContain("width: `min(100%, ${size.widthMm}mm)`");
+    expect(label).toContain("aspectRatio: `${size.widthMm} / ${size.heightMm}`");
     expect(label).toContain("Baixar PDF");
     expect(label).not.toContain('style={{ width: "50mm"');
   });

@@ -58,7 +58,7 @@ const CODE_MESSAGES: Record<string, string> = {
   cash_received_too_high:
     "Valor recebido acima do máximo de R$ 1.000.000,00: a venda não confirma com esse valor, nem com PIN de gerente. Confira o valor digitado.",
   cash_received_below_total:
-    "Valor recebido menor que o total da venda. Confira o valor entregue pelo cliente.",
+    "Valor recebido menor que o que falta pagar. Confira o valor entregue pelo cliente.",
   cash_manager_pin_required:
     "Valor recebido muito alto: um gerente precisa autorizar o recebimento com o PIN.",
   cash_manager_pin_invalid:
@@ -178,6 +178,9 @@ export function pdvErrorMessage(error: unknown, fallback = "Algo deu errado. Ten
     if (
       (codeMatch[1] === "invalid_opening_amount" ||
         codeMatch[1] === "cash_received_too_high" ||
+        // O servidor manda "faltam R$ X ..." com o valor exato da
+        // falta (total − vale − recebido): a frase dele vence.
+        codeMatch[1] === "cash_received_below_total" ||
         codeMatch[1] === "cash_manager_pin_required") &&
       codeMatch[2] &&
       PT_HINT.test(codeMatch[2])

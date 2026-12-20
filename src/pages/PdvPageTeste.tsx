@@ -119,6 +119,11 @@ import {
   voucherRedeemPlan,
   type VoucherInfo,
 } from "@/pages/pdv/apparel/voucher";
+import {
+  pdvFromCents,
+  pdvPaymentCalc,
+  pdvToCents,
+} from "@/pages/pdv/state/pdvPaymentCalc";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import SnackBarCombosBar from "@/pages/pdv/snackbar/SnackBarCombosBar";
 import RestaurantDailyMenuBar from "@/pages/pdv/restaurant/RestaurantDailyMenuBar";
@@ -535,8 +540,15 @@ const PdvPageTeste = () => {
     voucherInfo && !voucherBlockReason(voucherInfo)
       ? (voucherPlan?.amountCents ?? 0)
       : 0;
-  const voucherRemainderTotal =
-    Math.max(0, voucherToCents(finalTotal) - voucherAmountCents) / 100;
+  // Regra única em centavos (pdvPaymentCalc): falta pagar =
+  // total − vale aplicado (a mesma conta da tela, do checkout e
+  // do servidor). Nada de recalcular solto aqui.
+  const voucherRemainderTotal = pdvFromCents(
+    pdvPaymentCalc({
+      totalCents: voucherToCents(finalTotal),
+      voucherAppliedCents: voucherAmountCents,
+    }).amountDueCents,
+  );
   const clearVoucher = useCallback(() => {
     setVoucherCode("");
     setVoucherInfo(null);
@@ -1662,10 +1674,22 @@ const PdvPageTeste = () => {
     }),
     managerReleased: drawerManagerReleased,
   });
-  // Troco/falta sobre o RESTANTE depois do vale (vale não é dinheiro).
-  const voucherTroco = cashVal - voucherRemainderTotal;
+  // Troco/falta sobre o RESTANTE depois do vale (vale não é
+  // dinheiro), pela regra única em centavos: recebido R$ 24,99
+  // numa falta de R$ 25 falta R$ 0,01 — sem tolerância de float.
+  const paymentCalc = pdvPaymentCalc({
+    totalCents: pdvToCents(finalTotal),
+    voucherAppliedCents: voucherAmountCents,
+    cashReceivedCents: cashReceived ? pdvToCents(cashVal) : null,
+  });
+  const voucherTroco = pdvFromCents(
+    paymentCalc.changeCents - paymentCalc.missingCents,
+  );
   const voucherTrocoNegativo =
-    paymentMethod === "dinheiro" && !splitMode && !!cashReceived && voucherTroco < -0.004;
+    paymentMethod === "dinheiro" &&
+    !splitMode &&
+    !!cashReceived &&
+    paymentCalc.missingCents > 0;
   // Item 1 (resíduos 23h): faixa do valor recebido (só dinheiro sem
   // divisão tem "recebido"). Limite da loja em
   // settings.pdv_cash_received_limit (padrão R$ 1.000).
@@ -1945,7 +1969,7 @@ const PdvPageTeste = () => {
             operator={pdvOperator}
           >
             {noSessionView === "estoque" ? (
-              <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
+              <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} segment={pdvSegment.segment} operatorId={pdvOperator?.id ?? null} operatorName={pdvOperator?.name ?? null} />
             ) : noSessionView === "configuracoes" ? (
               // Caixa fechado é justamente quando o segmento pode
               // trocar: Configurações alcançável da abertura, atrás
@@ -2239,7 +2263,7 @@ const PdvPageTeste = () => {
       paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
       cashReceived={cashReceived} setCashReceived={setCashReceived}
       troco={Math.max(0, voucherTroco)} trocoNegativo={voucherTrocoNegativo}
-      valorFaltante={Math.max(0, voucherRemainderTotal - cashVal)}
+      valorFaltante={pdvFromCents(paymentCalc.missingCents)}
       voucherCode={voucherCode}
       setVoucherCode={(v) => { setVoucherCode(v); if (voucherInfo && normalizeVoucherCode(v) !== voucherInfo.code) { setVoucherInfo(null); setVoucherAmountInput(""); } }}
       voucherInfo={voucherInfo}
@@ -2423,7 +2447,7 @@ const PdvPageTeste = () => {
       {tab === "estoque" && store?.id && (
         <div className="flex-1 overflow-y-auto">
           <PdvManagerGate storeId={store.id} area="estoque" title="Estoque" operator={pdvOperator}>
-            <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} />
+            <StockTab storeId={store.id} isPdvOnlyStore={pdvAccess.source === "pdv_only"} segment={pdvSegment.segment} operatorId={pdvOperator?.id ?? null} operatorName={pdvOperator?.name ?? null} />
           </PdvManagerGate>
         </div>
       )}

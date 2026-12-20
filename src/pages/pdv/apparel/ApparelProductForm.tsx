@@ -237,6 +237,7 @@ export default function ApparelProductForm({ storeId }: Props) {
             stock_qty: v.stock ?? 0,
             sku: v.sku ?? null,
             barcode: v.barcode ?? null,
+            price_override: v.price != null && Number(v.price) > 0 ? Number(v.price) : null,
           })),
         });
         if (error) {
@@ -272,6 +273,7 @@ export default function ApparelProductForm({ storeId }: Props) {
           stock_qty: v.stock ?? 0,
           sku: v.sku ?? null,
           barcode: v.barcode ?? null,
+          price_override: v.price != null && Number(v.price) > 0 ? Number(v.price) : null,
         })),
       });
       if (error) throw error;
@@ -332,7 +334,7 @@ export default function ApparelProductForm({ storeId }: Props) {
               <button
                 type="button"
                 onClick={() => { setConverting(null); resetForm(); }}
-                className="mt-1 text-xs font-bold text-primary underline underline-offset-2"
+                className="mt-1 inline-flex min-h-11 items-center text-xs font-bold text-primary underline underline-offset-2"
               >
                 Cancelar conversão (continua guardado fora da venda)
               </button>
@@ -354,7 +356,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                 <img src={imageUrl} alt="" className="w-full h-full object-cover" />
                 <span
                   onClick={(e) => { e.stopPropagation(); setImageUrl(""); }}
-                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center"
+                  className="absolute top-0 right-0 w-11 h-11 rounded-full bg-black/50 text-white flex items-center justify-center"
                 >
                   <X className="h-3 w-3" />
                 </span>
@@ -375,12 +377,12 @@ export default function ApparelProductForm({ storeId }: Props) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ex.: Camiseta Básica"
-                className="mt-1 w-full px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm font-normal focus:border-primary focus:outline-none"
+                className="mt-1 w-full min-h-11 px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm font-normal focus:border-primary focus:outline-none"
               />
             </label>
             <label className="text-xs font-bold">
               Preço base (R$) *
-              <div className="mt-1 flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border bg-muted/40 focus-within:border-primary">
+              <div className="mt-1 flex items-center gap-1.5 min-h-11 px-3 py-2.5 rounded-xl border border-border bg-muted/40 focus-within:border-primary">
                 <span className="text-muted-foreground font-bold text-sm">R$</span>
                 <input
                   type="number"
@@ -404,7 +406,7 @@ export default function ApparelProductForm({ storeId }: Props) {
             <button
               type="button"
               onClick={duplicateLastGrid}
-              className="text-xs font-bold text-primary underline underline-offset-2"
+              className="inline-flex min-h-11 items-center text-xs font-bold text-primary underline underline-offset-2"
             >
               Usar a grade do modelo anterior (estoque zerado)
             </button>
@@ -421,7 +423,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                   key={p.label}
                   type="button"
                   onClick={() => { setSizesRaw(p.sizes); setManual([]); }}
-                  className={`text-xs font-bold px-2 py-1 rounded-full border transition-colors ${
+                  className={`inline-flex min-h-11 items-center text-xs font-bold px-3 py-2 rounded-full border transition-colors ${
                     sizesRaw === p.sizes
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-muted/40 text-muted-foreground border-border hover:border-primary"
@@ -436,7 +438,7 @@ export default function ApparelProductForm({ storeId }: Props) {
             value={sizesRaw}
             onChange={(e) => { setSizesRaw(e.target.value); setManual([]); }}
             placeholder="P, M, G, GG"
-            className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm focus:border-primary focus:outline-none"
+            className="w-full min-h-11 px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm focus:border-primary focus:outline-none"
           />
         </div>
 
@@ -447,7 +449,7 @@ export default function ApparelProductForm({ storeId }: Props) {
             value={colorsRaw}
             onChange={(e) => { setColorsRaw(e.target.value); setManual([]); }}
             placeholder="Preto, Branco, Azul..."
-            className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm focus:border-primary focus:outline-none"
+            className="w-full min-h-11 px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm focus:border-primary focus:outline-none"
           />
           <div className="flex gap-1 flex-wrap mt-1.5">
             {COLOR_SUGGESTIONS.map((c) => {
@@ -461,7 +463,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                     setColorsRaw(next.join(", "));
                     setManual([]);
                   }}
-                  className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full border transition-colors ${
+                  className={`inline-flex min-h-11 items-center gap-1 text-xs font-bold px-3 py-2 rounded-full border transition-colors ${
                     active
                       ? "bg-primary/10 text-primary border-primary/50"
                       : "bg-muted/40 text-muted-foreground border-border hover:border-primary/50"
@@ -486,7 +488,7 @@ export default function ApparelProductForm({ storeId }: Props) {
             min="0"
             value={initialStock}
             onChange={(e) => { setInitialStock(Number(e.target.value) || 0); setManual([]); }}
-            className="mt-1 w-32 px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm font-normal focus:border-primary focus:outline-none"
+            className="mt-1 w-32 min-h-11 px-3 py-2.5 rounded-xl border border-border bg-muted/40 text-sm font-normal focus:border-primary focus:outline-none"
           />
         </label>
 
@@ -501,16 +503,112 @@ export default function ApparelProductForm({ storeId }: Props) {
                 Estoque total: <b className="text-foreground">{totalStock}</b> peças
               </p>
             </div>
-            <div className="border border-border rounded-xl overflow-hidden max-w-full">
-              <div className="overflow-x-auto max-h-64 overflow-y-auto max-w-full">
-                <table className="w-full min-w-[300px] text-xs">
+            {/* Item 2 (resíduo 20/12): 320–430px = card por variante,
+                campos empilhados, sem tabela e sem overflow-x da
+                página; >=431px mantém a tabela. Toque >=44px em
+                todos os controles; SKU monospace em largura total. */}
+            <div className="space-y-2 min-[431px]:hidden" data-testid="grade-cards-mobile">
+              {grid.map((v, i) => (
+                <div key={i} className="min-w-0 rounded-xl border border-border bg-card p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 text-sm font-black break-words">
+                      {v.size || "—"} · {v.color || "—"}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setManual(grid.filter((_, j) => j !== i))}
+                      className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-border text-red-500"
+                      aria-label={`Remover variante ${v.size || ""} ${v.color || ""}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs font-bold">
+                      Tamanho
+                      <input
+                        value={v.size || ""}
+                        onChange={(e) => updateVariant(i, { size: e.target.value })}
+                        aria-label={`Tamanho da variante ${i + 1}`}
+                        className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-muted/40 px-3 text-sm font-normal focus:border-primary focus:outline-none"
+                      />
+                    </label>
+                    <label className="text-xs font-bold">
+                      Cor
+                      <input
+                        value={v.color || ""}
+                        onChange={(e) => updateVariant(i, { color: e.target.value })}
+                        aria-label={`Cor da variante ${i + 1}`}
+                        className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-muted/40 px-3 text-sm font-normal focus:border-primary focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold">Estoque</span>
+                    <div className="mt-1 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updateVariant(i, { stock: Math.max(0, (Number(v.stock) || 0) - 1) })}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-base font-bold"
+                        aria-label={`Diminuir estoque da variante ${i + 1}`}
+                      >−</button>
+                      <input
+                        type="number"
+                        min="0"
+                        inputMode="numeric"
+                        value={v.stock}
+                        onChange={(e) => updateVariant(i, { stock: Number(e.target.value) || 0 })}
+                        aria-label={`Estoque da variante ${i + 1}`}
+                        className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-muted/40 px-3 text-center text-sm focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => updateVariant(i, { stock: (Number(v.stock) || 0) + 1 })}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-base font-bold"
+                        aria-label={`Aumentar estoque da variante ${i + 1}`}
+                      >+</button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                    <label className="text-xs font-bold">
+                      Preço da variante (R$)
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        value={v.price ?? ""}
+                        onChange={(e) => updateVariant(i, { price: e.target.value === "" ? undefined : Number(e.target.value) })}
+                        placeholder={price ? `Base ${price}` : "Preço base"}
+                        aria-label={`Preço da variante ${i + 1}`}
+                        className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-muted/40 px-3 text-sm font-normal focus:border-primary focus:outline-none"
+                      />
+                    </label>
+                    <label className="text-xs font-bold">
+                      SKU único
+                      <input
+                        value={v.sku || ""}
+                        onChange={(e) => updateVariant(i, { sku: e.target.value })}
+                        placeholder="Ex.: CAM-P-BRANCO"
+                        aria-label={`SKU da variante ${i + 1}`}
+                        className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-muted/40 px-3 font-mono text-[13px] font-normal focus:border-primary focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden border border-border rounded-xl overflow-hidden max-w-full min-[431px]:block">
+              <div className="overflow-x-auto max-h-96 overflow-y-auto max-w-full">
+                <table className="w-full min-w-[560px] text-xs">
                   <thead className="sticky top-0 bg-muted/60 backdrop-blur">
                     <tr className="text-left text-muted-foreground">
                       <th className="sticky left-0 z-10 bg-muted/60 py-2 px-2 font-bold">Tamanho</th>
                       <th className="py-2 px-2 font-bold">Cor</th>
-                      <th className="py-2 px-2 font-bold w-24">Estoque</th>
+                      <th className="py-2 px-2 font-bold w-36">Estoque</th>
+                      <th className="py-2 px-2 font-bold w-32">Preço (R$)</th>
                       <th className="py-2 px-2 font-bold">SKU</th>
-                      <th className="py-2 px-2 w-10"></th>
+                      <th className="py-2 px-2 w-12"></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -534,37 +632,55 @@ export default function ApparelProductForm({ storeId }: Props) {
                             <button
                               type="button"
                               onClick={() => updateVariant(i, { stock: Math.max(0, (Number(v.stock) || 0) - 1) })}
-                              className="w-6 h-6 rounded-md border border-border flex items-center justify-center text-sm font-bold hover:bg-muted"
+                              className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-sm font-bold hover:bg-muted"
+                              aria-label={`Diminuir estoque da variante ${i + 1}`}
                             >−</button>
                             <input
                               type="number"
                               min="0"
                               value={v.stock}
                               onChange={(e) => updateVariant(i, { stock: Number(e.target.value) || 0 })}
-                              className="w-14 px-1.5 py-1 rounded-md border border-border bg-muted/40 text-center text-xs"
+                              aria-label={`Estoque da variante ${i + 1}`}
+                              className="min-h-11 w-16 px-1.5 rounded-md border border-border bg-muted/40 text-center text-xs"
                             />
                             <button
                               type="button"
                               onClick={() => updateVariant(i, { stock: (Number(v.stock) || 0) + 1 })}
-                              className="w-6 h-6 rounded-md border border-border flex items-center justify-center text-sm font-bold hover:bg-muted"
+                              className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-sm font-bold hover:bg-muted"
+                              aria-label={`Aumentar estoque da variante ${i + 1}`}
                             >+</button>
                           </div>
+                        </td>
+                        <td className="py-1.5 px-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={v.price ?? ""}
+                            onChange={(e) => updateVariant(i, { price: e.target.value === "" ? undefined : Number(e.target.value) })}
+                            placeholder={price || "Base"}
+                            aria-label={`Preço da variante ${i + 1}`}
+                            className="min-h-11 w-full min-w-20 px-2 rounded-md border border-border bg-muted/40 text-xs"
+                          />
                         </td>
                         <td className="py-1.5 px-2">
                           <input
                             value={v.sku || ""}
                             onChange={(e) => updateVariant(i, { sku: e.target.value })}
                             placeholder="SKU único"
-                            className="w-full min-w-16 px-2 py-1 rounded-md border border-border bg-muted/40 text-xs"
+                            aria-label={`SKU da variante ${i + 1}`}
+                            className="min-h-11 w-full min-w-32 px-2 rounded-md border border-border bg-muted/40 font-mono text-xs"
                           />
                         </td>
                         <td className="py-1.5 px-2 text-right">
                           <button
+                            type="button"
                             onClick={() => setManual(grid.filter((_, j) => j !== i))}
-                            className="text-red-500/70 hover:text-red-500 p-1"
+                            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-red-500/70 hover:text-red-500"
                             title="Remover variante"
+                            aria-label={`Remover variante ${v.size || ""} ${v.color || ""}`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         </td>
                       </tr>
@@ -583,7 +699,7 @@ export default function ApparelProductForm({ storeId }: Props) {
           <button
             onClick={save}
             disabled={saving || !name.trim() || !price || !grid.length}
-            className="flex items-center gap-2 bg-primary text-primary-foreground font-bold px-5 py-2.5 rounded-xl text-sm active:scale-95 disabled:opacity-40 shadow-sm"
+            className="flex min-h-11 items-center gap-2 bg-primary text-primary-foreground font-bold px-5 py-2.5 rounded-xl text-sm active:scale-95 disabled:opacity-40 shadow-sm"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             {converting ? "Salvar grade e liberar para venda" : "Salvar modelo"}
@@ -704,7 +820,7 @@ export default function ApparelProductForm({ storeId }: Props) {
                 <button
                   type="button"
                   onClick={() => startConversion(p)}
-                  className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
                 >
                   Converter com grade
                 </button>

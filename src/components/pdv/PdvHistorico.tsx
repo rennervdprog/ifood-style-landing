@@ -207,7 +207,31 @@ export const PdvHistorico = ({
     // Vendas = pedidos distintos, não movimentos (venda dividida gera um
     // movimento por forma de pagamento, mas é uma venda só).
     const salesCount = countSales(sales);
-    return { count: salesCount, total, avg: salesCount ? total / salesCount : 0, cash, sangria, suprimento };
+    // Item 6: bruto/desconto por PEDIDO distinto (perna dividida não
+    // duplica) e vale resgatado separado do dinheiro — vale/Pix/
+    // cartão nunca entram no KPI Dinheiro nem no esperado da gaveta.
+    const seenOrders = new Set<string>();
+    let gross = 0;
+    let discount = 0;
+    for (const m of sales) {
+      const oid = m.order_id ? String(m.order_id) : null;
+      if (!oid || seenOrders.has(oid)) continue;
+      seenOrders.add(oid);
+      const order = ordersMap[oid];
+      if (!order) continue;
+      gross += Number(order.subtotal ?? order.total_price ?? 0);
+      discount += Number(order.pdv_discount ?? 0);
+    }
+    const voucherRedeemed = sales
+      .filter((m: any) => m.payment_method === "vale_credito")
+      .reduce((sum: number, m: any) => sum + Number(m.amount), 0);
+    const nonCash = sales
+      .filter((m: any) => m.payment_method !== "dinheiro")
+      .reduce((sum: number, m: any) => sum + Number(m.amount), 0);
+    return {
+      count: salesCount, total, avg: salesCount ? total / salesCount : 0,
+      cash, sangria, suprimento, gross, discount, voucherRedeemed, nonCash,
+    };
   }, [movements, ordersMap]);
 
   const openedAt = session?.opened_at ? new Date(session.opened_at) : null;
@@ -291,6 +315,10 @@ export const PdvHistorico = ({
                 <Kpi label="Total" value={formatBRL(kpis.total)} tone="emerald" />
                 <Kpi label="Ticket" value={formatBRL(kpis.avg)} />
                 <Kpi label="Dinheiro" value={formatBRL(kpis.cash)} />
+                {kpis.gross > 0 && <Kpi label="Bruto" value={formatBRL(kpis.gross)} />}
+                {kpis.discount > 0 && <Kpi label="Desconto" value={`−${formatBRL(kpis.discount)}`} tone="red" />}
+                {kpis.voucherRedeemed > 0 && <Kpi label="Vale resgatado" value={formatBRL(kpis.voucherRedeemed)} />}
+                {kpis.nonCash > 0 && <Kpi label="Pix/cartão/vale" value={formatBRL(kpis.nonCash)} />}
                 {kpis.sangria > 0 && <Kpi label="Sangria" value={`−${formatBRL(kpis.sangria)}`} tone="red" />}
                 {kpis.suprimento > 0 && <Kpi label="Supr." value={`+${formatBRL(kpis.suprimento)}`} tone="blue" />}
               </>

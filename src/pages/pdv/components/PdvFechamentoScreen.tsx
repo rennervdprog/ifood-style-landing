@@ -413,6 +413,9 @@ export const PdvFechamentoScreen = ({
                   ["Devoluções/trocas", -(voucherSummary.returns_cents || 0)],
                   ["Vale emitido no turno", voucherSummary.voucher_issued_cents],
                   ["Vale resgatado no turno", voucherSummary.voucher_redeemed_cents],
+                  ...(voucherSummary.voucher_refunded_cents
+                    ? [["Saldo devolvido ao vale", voucherSummary.voucher_refunded_cents]]
+                    : []),
                   ["Vale em aberto (passivo)", voucherSummary.voucher_open_cents],
                 ].map(([label, cents]: any) => (
                   <div key={label} className="flex justify-between items-center gap-2">
@@ -422,10 +425,19 @@ export const PdvFechamentoScreen = ({
                     </span>
                   </div>
                 ))}
+                <div className="flex justify-between items-center gap-2 border-t border-border/40 pt-2">
+                  <span className="text-sm font-bold">
+                    Dinheiro esperado na gaveta
+                  </span>
+                  <span className="text-sm font-extrabold tabular-nums">
+                    {formatBRL(saldoEsperado)}
+                  </span>
+                </div>
                 <p className="text-xs text-muted-foreground">
-                  Vale resgatado separa do dinheiro: não entra no
-                  esperado da gaveta. Vale em aberto é compromisso com
-                  o cliente, não dinheiro em caixa.
+                  Esperado = troco inicial + vendas em dinheiro +
+                  suprimentos − sangrias. Vale, Pix e cartão ficam fora
+                  dele. Vale em aberto é compromisso com o cliente, não
+                  dinheiro em caixa.
                 </p>
               </div>
             ) : null}

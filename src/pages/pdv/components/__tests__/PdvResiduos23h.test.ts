@@ -109,7 +109,8 @@ describe("item 1 — recebido alto: códigos e ligações", () => {
       "máximo de R$ 1.000.000,00",
     );
     expect(pdvErrorMessage("cash_received_below_total")).toContain(
-      "menor que o total",
+      // Resíduos boutique item 1: falta é sobre o que falta pagar (vale abate)
+      "menor que o que falta pagar",
     );
     const detalhe = pdvErrorMessage(
       "cash_manager_pin_required: valor recebido de R$ 10.000,00 muito alto para o total de R$ 52,13 e acima do limite de R$ 1.000,00 da loja; um gerente precisa autorizar o recebimento com o PIN",

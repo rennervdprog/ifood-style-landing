@@ -99,7 +99,8 @@ describe("Resíduos 18/12 noite — varejo sem restaurante no Somente PDV", () =
 
   it("Estoque: sem Insumos no pdv_only e contagem segue o filtro", () => {
     const s = src("src/pages/admin/tabs/StockTab.tsx");
-    expect(s).toContain("{!isPdvOnlyStore && (");
+    // Resíduos boutique item 3: insumos também somem em boutique/guardados
+    expect(s).toContain('{stockView === "atual" && !isPdvOnlyStore && !isApparel && (');
     expect(s).toContain("filtered.filter((i) => i.track_stock).length");
     expect(s).toContain("filtered.filter((i) => !i.track_stock).length");
   });
