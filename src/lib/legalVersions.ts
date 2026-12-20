@@ -11,8 +11,9 @@
  * Gravar uma versão desatualizada em `terms_acceptance` faz o usuário nascer
  * já pendente de reaceite e registra aceite de um texto que ele não leu.
  */
-export const CURRENT_TERMS_VERSION = "6.9";
-export const CURRENT_PRIVACY_VERSION = "6.8";
+export const CURRENT_TERMS_VERSION = "7.0";
+export const CURRENT_PRIVACY_VERSION = "6.9";
+export const CURRENT_COOKIES_VERSION = "1.0";
 
 /**
  * Compara duas versões legais no formato "maior.menor".
