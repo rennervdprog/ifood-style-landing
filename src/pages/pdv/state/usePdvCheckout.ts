@@ -22,6 +22,10 @@ import {
   parseDrawerLimit,
   recordDrawerEvent,
 } from "./pdvDrawerLimit";
+import {
+  cashReceivedGuard,
+  parseCashReceivedLimit,
+} from "./pdvCashReceivedGuard";
 
 /**
  * Timeout de rede para a RPC (Fase 3).
@@ -66,6 +70,10 @@ const RPC_SESSION_CLOSED = /sessão de pdv não está aberta|session_not_open/i;
 // recusa o movimento em dinheiro (trigger na migration
 // 20261219235000), inclusive dividido com parte em dinheiro.
 const RPC_DRAWER_CASH_BLOCKED = /drawer_cash_blocked/i;
+// Item 1 (resíduos 23h): valor recebido absurdo — código próprio,
+// tratado ANTES do genérico /manager_pin/ (que fala de desconto).
+const RPC_CASH_RECEIVED = /cash_received|cash_manager_pin/i;
+const RPC_MANAGER_PIN_LOCKED = /manager_pin_locked/i;
 
 function isRpcNetworkError(message: string): boolean {
   return RPC_NETWORK_ERROR.test(message);
@@ -156,6 +164,11 @@ export interface CheckoutContext {
   /** PIN do gerente que autorizou desconto acima do limite (gate do carrinho).
    * Vai no payload: o servidor reverifica (pdv_assert_discount_manager_pin). */
   discountManagerPin?: string | null;
+  /** PIN do gerente que autorizou o valor recebido alto (faixa B).
+   * Separado do PIN de desconto: vai em `cash_manager_pin` no
+   * payload e o servidor reverifica (pdv_assert_cash_received).
+   * Nunca entra na fila offline — sem conexão, a venda espera. */
+  cashManagerPin?: string | null;
   /** Callbacks de UI após sucesso. Recebe o `orderId` gerado (ou placeholder offline).
    * Fase 2: `stockDecremented=true` quando a RPC já baixou o estoque (o
    * chamador pula a baixa client-side); `offlineQueued=true` quando a venda
@@ -209,6 +222,7 @@ export function usePdvCheckout() {
         pdvCommissionRate,
         operatorId,
         discountManagerPin,
+        cashManagerPin,
         onSuccess,
         onClearScheduled,
         onEmptiesFlowStart,
@@ -305,10 +319,39 @@ export function usePdvCheckout() {
         }
       }
 
+      // Item 1 (resíduos 23h): faixa do valor recebido, recalculada
+      // aqui da mesma fonte (settings da loja) — não confia no
+      // chamador. Só dinheiro sem divisão tem "recebido".
+      const cashGuard =
+        paymentMethod === "dinheiro" && !splitMode && cashReceived
+          ? cashReceivedGuard({
+              total: finalTotal,
+              cashReceived: cashVal,
+              limit: parseCashReceivedLimit(store.settings),
+            })
+          : null;
+      if (cashGuard?.invalid) {
+        toast.error(
+          pdvErrorMessage(
+            "cash_received_too_high: valor recebido acima do máximo",
+          ),
+        );
+        return;
+      }
+      // Faixa B offline NÃO enfileira: o PIN do gerente nunca é
+      // gravado no aparelho. Sem conexão, espera a internet voltar.
+      const browserOfflineNow =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+      if (cashGuard?.needsManagerPin && browserOfflineNow) {
+        toast.error(
+          "Valor recebido muito alto precisa da autorização do gerente no servidor. Sem conexão agora: confira a internet e confirme de novo quando ela voltar — a venda não foi registrada.",
+        );
+        return;
+      }
+
       setLoading(true);
       try {
-        const browserOffline =
-          typeof navigator !== "undefined" && navigator.onLine === false;
+        const browserOffline = browserOfflineNow;
 
         // Auditoria de operador (Fase 2 P1): quem registrou a venda.
         // Nunca deixa o PDV travado offline por causa da checagem de auth.
@@ -359,6 +402,15 @@ export function usePdvCheckout() {
           created_by: createdBy,
           operator_id: operatorId ?? null,
           manager_pin: discountManagerPin ?? null,
+          // Item 1 (resíduos 23h): o recebido finalmente vai ao
+          // servidor (antes só payments[].amount = total), separado
+          // do PIN de desconto. Pré-migration o servidor ignora as
+          // chaves novas e a guarda da tela já valeu.
+          cash_received:
+            paymentMethod === "dinheiro" && !splitMode && cashReceived
+              ? cashVal
+              : null,
+          cash_manager_pin: cashManagerPin ?? null,
           // Fase 2 (L-02a): baixa o estoque DENTRO da transação do finalize.
           decrement_stock: true,
           items: cart.map((item) => {
@@ -428,6 +480,12 @@ export function usePdvCheckout() {
                 console.warn("[PDV] RPC pdv_finalize_sale ausente:", rpcErr);
                 toast.error("Não foi possível concluir a venda. Tente de novo.");
                 return;
+              } else if (RPC_CASH_RECEIVED.test(message)) {
+                toast.error(pdvErrorMessage(message));
+                return;
+              } else if (RPC_MANAGER_PIN_LOCKED.test(message)) {
+                toast.error(pdvErrorMessage(message));
+                return;
               } else if (/manager_pin/i.test(message)) {
                 toast.error(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`);
                 return;
@@ -469,6 +527,12 @@ export function usePdvCheckout() {
               console.warn("[PDV] RPC pdv_finalize_sale ausente:", rpcCatch);
               toast.error("Não foi possível concluir a venda. Tente de novo.");
               return;
+            } else if (RPC_CASH_RECEIVED.test(message)) {
+              toast.error(pdvErrorMessage(message));
+              return;
+            } else if (RPC_MANAGER_PIN_LOCKED.test(message)) {
+              toast.error(pdvErrorMessage(message));
+              return;
             } else if (/manager_pin/i.test(message)) {
               toast.error(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente.`);
               return;
@@ -495,11 +559,29 @@ export function usePdvCheckout() {
         // Fase 3: se a RPC não voltou (timeout / offline) e a feature flag
         // está ativa, enfileira e trata como sucesso — o cupom é impresso e
         // o operador entrega o produto. A fila reenvia depois.
+        if (
+          !orderId &&
+          shouldQueueOffline &&
+          cashGuard?.needsManagerPin
+        ) {
+          // Faixa B com a rede caindo no meio: nada de fila — o PIN
+          // do gerente não pode ser gravado no aparelho.
+          toast.error(
+            "A conexão caiu e o valor recebido muito alto precisa da autorização do gerente no servidor. Confira a internet e confirme de novo — a venda não foi registrada nem ficou na fila.",
+          );
+          return;
+        }
         if (!orderId && shouldQueueOffline && isOfflineQueueEnabled()) {
+          // Defesa em profundidade: PIN de gerente do recebido nunca
+          // vai para o localStorage, nem se um chamador futuro errar.
+          const { cash_manager_pin: _cashPin, ...queuePayload } =
+            rpcPayload as typeof rpcPayload & {
+              cash_manager_pin?: string | null;
+            };
           const enqueued = outboxEnqueue({
             client_uuid: clientUuid,
             store_id: store.id,
-            payload: rpcPayload,
+            payload: queuePayload,
           });
           if (enqueued) {
             try {

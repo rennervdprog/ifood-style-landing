@@ -148,6 +148,48 @@ export function usePdvCatalog(params: {
     return result;
   }, [filtered, sectionMap]);
 
+  // Item 3 (resíduos 23h): produtos da loja que TÊM adicionais,
+  // carregados uma vez por carga do catálogo (2 queries — grupos
+  // diretos + grupos vinculados, os mesmos dois caminhos de
+  // fetchProductAddons). Antes, cada clique esperava essas 2 queries
+  // só para saber se abria o modal. `null` = ainda não sabe (carga
+  // em andamento ou busca falhou): o clique cai no fallback por
+  // produto, com dedupe/fila (pdvAddAction). Conjunto vazio é
+  // resposta válida: nenhum produto tem adicionais, clique direto.
+  const { data: addonProductIds = null } = useQuery({
+    queryKey: ["pdv-addon-products", storeId],
+    queryFn: async (): Promise<Set<string> | null> => {
+      const collect = async (table: string): Promise<string[] | null> => {
+        const pageSize = 1000;
+        const all: string[] = [];
+        for (let from = 0; ; from += pageSize) {
+          const { data, error } = await (supabase as any)
+            .from(table)
+            .select("product_id, products!inner(store_id)")
+            .eq("products.store_id", storeId)
+            .range(from, from + pageSize - 1);
+          if (error) return null;
+          const rows = (data || []) as any[];
+          for (const row of rows) {
+            if (row?.product_id) all.push(String(row.product_id));
+          }
+          if (rows.length < pageSize) break;
+        }
+        return all;
+      };
+      const [direct, linked] = await Promise.all([
+        collect("addon_groups"),
+        collect("product_addon_groups"),
+      ]);
+      // Qualquer falha volta a "não sabe": melhor o fallback por
+      // clique do que adicionar sem o modal de adicional obrigatório.
+      if (direct === null || linked === null) return null;
+      return new Set([...direct, ...linked]);
+    },
+    enabled: !!storeId,
+    staleTime: PRODUCTS_STALE_MS,
+  });
+
   // Estoque dos produtos (para badges no catálogo)
   const { data: stockMap = new Map() } = useQuery({
     queryKey: ["pdv-stock", storeId],
@@ -162,5 +204,14 @@ export function usePdvCatalog(params: {
     staleTime: STOCK_STALE_MS,
   });
 
-  return { sections, products, prodLoading, sectionMap, filtered, grouped, stockMap };
+  return {
+    sections,
+    products,
+    prodLoading,
+    sectionMap,
+    filtered,
+    grouped,
+    stockMap,
+    addonProductIds,
+  };
 }

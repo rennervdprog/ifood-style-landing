@@ -5,6 +5,7 @@ import StoreSettings from "@/components/StoreSettings";
 import { PdvDrawerLimitCard } from "@/pages/pdv/components/PdvDrawerLimitCard";
 import { PdvDiscountLimitCard } from "@/pages/pdv/components/PdvDiscountLimitCard";
 import { PdvOpeningLimitCard } from "@/pages/pdv/components/PdvOpeningLimitCard";
+import { PdvCashReceivedLimitCard } from "@/pages/pdv/components/PdvCashReceivedLimitCard";
 
 /**
  * Wrapper que carrega o registro completo da loja e renderiza o
@@ -47,6 +48,8 @@ export function PdvStoreSettingsPanel({ storeId }: { storeId: string }) {
       <PdvDiscountLimitCard storeId={store.id} storeSettings={store.settings || null} />
       {/* Item 3 (reteste 22h): limite de troco inicial da abertura. */}
       <PdvOpeningLimitCard storeId={store.id} storeSettings={store.settings || null} />
+      {/* Item 1 (resíduos 23h): limite do valor recebido em dinheiro. */}
+      <PdvCashReceivedLimitCard storeId={store.id} storeSettings={store.settings || null} />
       <StoreSettings
         storeId={store.id}
         pdvOnly

@@ -48,7 +48,8 @@ export type PdvAuditEventType =
   | "barcode_link"
   | "barcode_change"
   | "limite_desconto_alterado"
-  | "teto_gaveta_alterado";
+  | "teto_gaveta_alterado"
+  | "recebido_acima_limite";
 
 /** Unidade do campo amount. Sem unidade declarada, infere pelo tipo. */
 export type AuditAmountUnit = "brl" | "kg" | "un" | "pct" | "brl_kg";
@@ -77,6 +78,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   barcode_change: "Código de barras trocado",
   limite_desconto_alterado: "Limite de desconto alterado",
   teto_gaveta_alterado: "Teto de gaveta alterado",
+  recebido_acima_limite: "Valor recebido acima do limite",
   gaveta_alerta_teto: "Gaveta acima do limite",
   gaveta_bloqueio_dinheiro: "Dinheiro bloqueado (gaveta acima do dobro do teto)",
   gaveta_liberacao_gerente: "Gerente liberou dinheiro acima do teto",
@@ -109,6 +111,7 @@ export const AUDIT_AUTHORIZER_KINDS = new Set([
   "barcode_change",
   "limite_desconto_alterado",
   "teto_gaveta_alterado",
+  "recebido_acima_limite",
   "gaveta_liberacao_gerente",
 ]);
 

@@ -6,6 +6,8 @@ import { formatBRLDisplay, parseBRL, parseBRLCentsInput } from "@/hooks/useBRLIn
 import { formatBRL } from "@/lib/utils";
 import {
   DEFAULT_OPENING_AMOUNT_LIMIT,
+  MAX_OPENING_AMOUNT,
+  openingAmountInvalidWarning,
   openingGuard,
   openingGuardWarning,
 } from "@/pages/pdv/state/pdvOpeningGuard";
@@ -129,6 +131,11 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
   // Bootstrap sem nenhum gerente: não há PIN para pedir — vale a
   // confirmação extra e a Auditoria registra sem autorizador.
   const needsManagerForOpening = guard.needsManagerPin && hasManager !== false;
+  // Item 2 (resíduos 23h): acima do teto duro o troco é inválido —
+  // alerta inline e botão desabilitado ANTES de qualquer PIN (o
+  // limite configurável é só o limiar que pede gerente; acima do
+  // máximo não abre). A frase completa mora no pdvOpeningGuard.
+  const openingLimitValue = openingLimit ?? DEFAULT_OPENING_AMOUNT_LIMIT;
 
   const [editingOp, setEditingOp] = useState<PdvOperatorListItem | null>(null);
   const [editName, setEditName] = useState("");
@@ -261,6 +268,16 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           onSubmit={(e) => {
             e.preventDefault();
             if (!operator) { setPinOpen(true); return; }
+            if (guard.invalid) {
+              toast.error(
+                openingAmountInvalidWarning({
+                  formattedAmount: formatBRL(openingValue),
+                  formattedLimit: formatBRL(openingLimitValue),
+                  formattedMax: formatBRL(MAX_OPENING_AMOUNT),
+                }),
+              );
+              return;
+            }
             if (!countedConfirmed) {
               toast.error("Conte o troco da gaveta e confirme o valor para abrir o caixa.");
               return;
@@ -428,13 +445,31 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                   Contei o dinheiro da gaveta agora: são {formatBRL(openingValue)} de troco
                 </span>
               </label>
+              {guard.invalid && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-border border-l-4 border-l-primary bg-card px-3 py-3"
+                >
+                  <p className="text-sm font-bold leading-snug text-foreground">
+                    {openingAmountInvalidWarning({
+                      formattedAmount: formatBRL(openingValue),
+                      formattedLimit: formatBRL(openingLimitValue),
+                      formattedMax: formatBRL(MAX_OPENING_AMOUNT),
+                    })}
+                  </p>
+                </div>
+              )}
               {guard.needsManagerPin && (
                 <div
                   role="alert"
                   className="space-y-3 rounded-xl border border-border border-l-4 border-l-primary bg-card px-3 py-3"
                 >
                   <p className="text-sm font-bold leading-snug text-foreground">
-                    {openingGuardWarning(guard.reasons, formatBRL(openingValue))}
+                    {openingGuardWarning(
+                      guard.reasons,
+                      formatBRL(openingValue),
+                      formatBRL(openingLimitValue),
+                    )}
                   </p>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-left">
                     <input
@@ -456,6 +491,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             type={operator ? "submit" : "button"}
             disabled={
               loading ||
+              guard.invalid ||
               (!!operator && !countedConfirmed) ||
               (!!operator && guard.needsManagerPin && !extraConfirmed)
             }
@@ -466,7 +502,9 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
             {operator ? "Abrir caixa" : "Selecione o operador"}
           </button>
           <p className="text-xs text-center text-muted-foreground -mt-2">
-            {operator && !countedConfirmed
+            {guard.invalid
+              ? `Troco acima do máximo de ${formatBRL(MAX_OPENING_AMOUNT)}: corrija o valor para abrir o caixa.`
+              : operator && !countedConfirmed
               ? "Confirme o troco contado acima para liberar a abertura."
               : operator && guard.needsManagerPin && !extraConfirmed
                 ? "Confirme o valor alto acima para liberar a abertura."

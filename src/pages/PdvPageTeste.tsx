@@ -42,7 +42,6 @@ import { getCanceledOrderIds } from "@/components/pdv/usePdvTurnoResumo";
 import ProductDetailModal from "@/components/ProductDetailModal";
 import type { CartAddon } from "@/contexts/CartContext";
 import { fetchProductAddons } from "@/lib/productAddons";
-import { hasPizzaCatalog } from "@/types/pizza";
 
 // Builders compartilhados com o app cliente — lazy para não pesar no PDV.
 const PizzaHalfHalfModal = lazy(() => import("@/components/PizzaHalfHalfModal"));
@@ -135,6 +134,18 @@ import {
   recordDrawerEvent,
 } from "@/pages/pdv/state/pdvDrawerLimit";
 import { parseOpeningLimit } from "@/pages/pdv/state/pdvOpeningGuard";
+import {
+  MAX_CASH_RECEIVED,
+  cashReceivedFooterReason,
+  cashReceivedGuard,
+  cashReceivedWarning,
+  parseCashReceivedLimit,
+} from "@/pages/pdv/state/pdvCashReceivedGuard";
+import {
+  createAddonFetchQueue,
+  resolvePdvAddAction,
+  type AddonFetchQueue,
+} from "@/pages/pdv/state/pdvAddAction";
 import { PdvWeightDialog } from "@/pages/pdv/components/PdvWeightDialog";
 import { PdvCreateWeightProductDialog } from "@/pages/pdv/components/PdvCreateWeightProductDialog";
 import PdvDeliveryManualDialog from "@/components/pdv/PdvDeliveryManualDialog";
@@ -368,6 +379,16 @@ const PdvPageTeste = () => {
   // PIN do gerente que autorizou desconto acima do limite no carrinho — só
   // em memória, reapresentado à RPC (finalize/comanda) que reverifica.
   const discountManagerPinRef = useRef<string | null>(null);
+  // Item 1 (resíduos 23h): valor recebido absurdo — confirmação extra
+  // (checkbox na tela de pagamento) e, na faixa B, PIN do gerente só
+  // em ref, reapresentado à RPC no mesmo gesto e apagado ao terminar
+  // (nunca em state/localStorage; faixa B nem entra na fila offline).
+  const [cashConfirmed, setCashConfirmed] = useState(false);
+  const [cashGateOpen, setCashGateOpen] = useState(false);
+  const cashManagerPinRef = useRef<string | null>(null);
+  useEffect(() => {
+    setCashConfirmed(false);
+  }, [cashReceived, finalTotal, paymentMethod, splitMode]);
   // A2: chave de idempotência do movimento em andamento — um retry do mesmo
   // gesto reutiliza a chave; o sucesso ou o cancelamento do modal a limpa.
   const movementKeyRef = useRef<{ sig: string; uuid: string } | null>(null);
@@ -577,6 +598,7 @@ const PdvPageTeste = () => {
     filtered,
     grouped,
     stockMap,
+    addonProductIds,
   } = usePdvCatalog({
     storeId: store?.id,
     search,
@@ -652,38 +674,70 @@ const PdvPageTeste = () => {
     enabled: !!store?.id && !currentSession?.id,
   });
 
+  // Item 1 (resíduos 23h): bootstrap sem gerente não tem PIN para
+  // pedir na faixa B do recebido — vale a confirmação extra.
+  // Erro ao listar mantém o PIN (fail-closed, igual à abertura).
+  const { data: hasManager = true } = useQuery({
+    queryKey: ["pdv-has-manager", store?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc(
+        "pdv_list_operators" as any,
+        { _store_id: store!.id } as any,
+      );
+      if (error) return true;
+      return ((data as any[]) || []).some(
+        (o: any) => o?.active && o?.role === "gerente",
+      );
+    },
+    enabled: !!store?.id,
+    staleTime: PDV_STORES_STALE_MS,
+  });
+
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
   // Mantemos só o wrapper `clearSale` para que ele também resete o passo mobile.
   // No PDV, produtos simples (sem addons/tamanhos/pizza) devem ir direto ao
   // carrinho — o modal só aparece quando há real necessidade de customização.
   // Isso mantém o fluxo rápido de balcão (1 clique = 1 item).
-  const addItem = async (p: Product) => {
-    if (p.sold_by_weight) {
+  // Item 3 (resíduos 23h): clique síncrono. O conjunto de produtos
+  // com adicionais vem do catálogo (2 queries por carga); conhecido,
+  // produto simples entra na hora e com adicionais abre o modal na
+  // hora — sem esperar rede por clique. Desconhecido (null), o
+  // fallback busca o produto com dedupe em voo + fila de contagem
+  // (10 cliques = 1 busca e 10 itens, ou 1 modal).
+  const addonQueueRef = useRef<AddonFetchQueue<Product> | null>(null);
+  const addItem = (p: Product) => {
+    const action = resolvePdvAddAction({
+      product: p,
+      addonProductIds,
+    });
+    if (action === "weight") {
       setWeightProduct(p);
       return;
     }
-    const meta: any = (p as any).metadata || {};
-    const hasSizes = Array.isArray(meta.sizes) && meta.sizes.length > 0;
-    const hasPizza = hasPizzaCatalog(meta);
-    const hasPastel = !!meta.pastel_builder || meta.builder_type === "pastel";
-    if (hasSizes || hasPizza || hasPastel) {
+    if (action === "modal") {
       openProduct(p);
       return;
     }
-    try {
-      const { groups } = await fetchProductAddons(p.id);
-      if (groups && groups.length > 0) {
-        openProduct(p);
-      } else {
-        addScannedProduct(p);
-      }
-    } catch {
-      // Em caso de falha ao checar addons, abre o modal (comportamento antigo, seguro).
-      openProduct(p);
+    if (action === "add") {
+      addScannedProduct(p);
+      return;
     }
+    if (!addonQueueRef.current) {
+      addonQueueRef.current = createAddonFetchQueue<Product>({
+        fetchHasAddons: async (productId) => {
+          const { groups } = await fetchProductAddons(productId);
+          return !!groups && groups.length > 0;
+        },
+        onAdd: addScannedProduct,
+        onOpenModal: openProduct,
+      });
+    }
+    addonQueueRef.current.click(p);
   };
   const clearSale = () => {
     discountManagerPinRef.current = null;
+    cashManagerPinRef.current = null;
+    setCashConfirmed(false);
     clearSaleCart();
     setCheckoutStep("cart");
     setOrderDone(false);
@@ -799,6 +853,13 @@ const PdvPageTeste = () => {
         pdvDiscount: discountAmount,
         commissionRate: storePlan.pdvCommissionRate ?? 0,
         managerPin: discountManagerPinRef.current,
+        // Item 1 (resíduos 23h): recebido + PIN do recebido alto,
+        // separados do PIN de desconto (servidor reverifica).
+        cashReceived:
+          paymentMethod === "dinheiro" && !splitMode && cashReceived
+            ? parseBRL(cashReceived)
+            : null,
+        cashManagerPin: cashManagerPinRef.current,
       });
       queryClient.invalidateQueries({ queryKey: ["pdv-tabs-open", store?.id] });
       queryClient.invalidateQueries({ queryKey: ["pdv-tables", store?.id] });
@@ -883,6 +944,26 @@ const PdvPageTeste = () => {
       toast.error(CASH_BLOCKED_MESSAGE);
       return;
     }
+    // Item 1 (resíduos 23h): recebido absurdo não confirma sem a
+    // conferência; faixa B abre o gate do gerente ANTES de finalizar
+    // (o PIN volta pelo onLogin e este mesmo gesto continua).
+    // Bootstrap sem gerente: só a confirmação extra.
+    if (cashGuard?.invalid) {
+      toast.error(cashWarningText || "Valor recebido acima do máximo.");
+      return;
+    }
+    if (cashGuard?.needsConfirmation && !cashConfirmed) {
+      toast.error("Confirme o valor recebido na tela de pagamento para concluir.");
+      return;
+    }
+    if (
+      cashGuard?.needsManagerPin &&
+      hasManager &&
+      !cashManagerPinRef.current
+    ) {
+      setCashGateOpen(true);
+      return;
+    }
     if (finalizingRef.current) return;
     finalizingRef.current = true;
     try {
@@ -908,6 +989,7 @@ const PdvPageTeste = () => {
       pdvCommissionRate: storePlan.pdvCommissionRate ?? 0,
       operatorId: pdvOperator?.id ?? null,
       discountManagerPin: discountManagerPinRef.current,
+      cashManagerPin: cashManagerPinRef.current,
     onSuccess: async ({ orderId, stockDecremented, offlineQueued }) => {
       // Item 11 (varredura 2026-10-30): limpa o estado da venda JÁ na
       // conclusão. A tela de sucesso usa só `lastSale` (não lê o carrinho);
@@ -1066,6 +1148,8 @@ const PdvPageTeste = () => {
     });
     } finally {
       finalizingRef.current = false;
+      // PIN do recebido alto morre com o gesto: retry pede de novo.
+      cashManagerPinRef.current = null;
     }
   };
 
@@ -1339,9 +1423,42 @@ const PdvPageTeste = () => {
     }),
     managerReleased: drawerManagerReleased,
   });
+  // Item 1 (resíduos 23h): faixa do valor recebido (só dinheiro sem
+  // divisão tem "recebido"). Limite da loja em
+  // settings.pdv_cash_received_limit (padrão R$ 1.000).
+  const cashReceivedLimit = parseCashReceivedLimit(
+    (store as any)?.settings,
+  );
+  const cashGuard =
+    paymentMethod === "dinheiro" && !splitMode && cashReceived
+      ? cashReceivedGuard({
+          total: finalTotal,
+          cashReceived: cashVal,
+          limit: cashReceivedLimit,
+        })
+      : null;
+  const cashWarningText = cashGuard
+    ? cashReceivedWarning({
+        tier: cashGuard.tier,
+        formattedTotal: formatBRL(finalTotal),
+        formattedReceived: formatBRL(cashVal),
+        formattedTroco: formatBRL(cashGuard.troco),
+        formattedLimit: formatBRL(cashReceivedLimit),
+        formattedMax: formatBRL(MAX_CASH_RECEIVED),
+      })
+    : null;
+  const cashFooterReason = cashGuard
+    ? cashReceivedFooterReason({
+        tier: cashGuard.tier,
+        confirmed: cashConfirmed,
+        formattedMax: formatBRL(MAX_CASH_RECEIVED),
+      })
+    : null;
   const canConfirmPayment =
     !loading && !checkoutLoading && !orderDone && cart.length > 0 &&
     !currentSaleCashBlocked &&
+    !cashGuard?.invalid &&
+    (!cashGuard?.needsConfirmation || cashConfirmed) &&
     (splitMode ? splitCompleteConfirm : (!!paymentMethod && !trocoNegativo));
   // Registra alerta/bloqueio na Auditoria ao CRUZAR o limite nesta
   // página (transição observada). Montar a página já acima do teto não
@@ -1863,6 +1980,11 @@ const PdvPageTeste = () => {
       canConfirm={canConfirmPayment}
       cashBlocked={cashBlockedNow}
       cashBlockedReason={CASH_BLOCKED_MESSAGE}
+      cashReceivedTier={cashGuard?.tier ?? "ok"}
+      cashReceivedConfirmed={cashConfirmed}
+      setCashReceivedConfirmed={setCashConfirmed}
+      cashReceivedWarning={cashWarningText}
+      cashReceivedFooterReason={cashFooterReason}
     />
   );
 
@@ -1961,6 +2083,7 @@ const PdvPageTeste = () => {
           session={currentSession ?? null}
           products={products as any}
           discountLimitPct={discountLimitPct}
+          cashReceivedLimit={cashReceivedLimit}
         />
       )}
 
@@ -2520,6 +2643,23 @@ const PdvPageTeste = () => {
             const fn = pendingSangria.current;
             pendingSangria.current = null;
             if (fn) fn(mgr.id, pin, mgr.name);
+          }}
+        />
+      )}
+
+      {/* Item 1 (resíduos 23h): gerente autoriza o valor recebido
+          alto (faixa B); o PIN volta em ref e o gesto continua. */}
+      {cashGateOpen && store?.id && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={store.id}
+          requiredRole="gerente"
+          title="Gerente: valor recebido alto"
+          onClose={() => setCashGateOpen(false)}
+          onLogin={(_mgr, pin) => {
+            setCashGateOpen(false);
+            cashManagerPinRef.current = pin ?? null;
+            void handleVenda();
           }}
         />
       )}

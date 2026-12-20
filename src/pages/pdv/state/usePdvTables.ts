@@ -269,8 +269,13 @@ export async function cancelEmptyTab(
 export async function rpcCloseTab(args: {
   tabId: string; sessionId: string; payments: { method: string; amount: number }[];
   pdvDiscount?: number; commissionRate?: number; managerPin?: string | null;
+  /** Item 1 (resíduos 23h): valor recebido em dinheiro e PIN do
+   * gerente que autorizou o recebido alto — separados do PIN de
+   * desconto; o servidor reverifica (pdv_assert_cash_received). */
+  cashReceived?: number | null;
+  cashManagerPin?: string | null;
 }) {
-  const { data, error } = await (supabase as any).rpc("pdv_close_tab", {
+  const baseParams = {
     _tab_id: args.tabId,
     _session_id: args.sessionId,
     _payments: args.payments,
@@ -278,8 +283,29 @@ export async function rpcCloseTab(args: {
     _commission_rate: args.commissionRate ?? 0,
     // Desconto acima do limite da loja reverificado no servidor.
     _manager_pin: args.managerPin ?? null,
+  };
+  const { data, error } = await (supabase as any).rpc("pdv_close_tab", {
+    ...baseParams,
+    _cash_received: args.cashReceived ?? null,
+    _cash_manager_pin: args.cashManagerPin ?? null,
   });
-  if (error) throw error;
+  if (error) {
+    // Pré-migration (20261220000000 ainda não aplicada): a função
+    // antiga não conhece os parâmetros novos e o PostgREST devolve
+    // PGRST202. Repete sem eles — a guarda da tela (confirmação +
+    // PIN) já valeu; a reverificação/auditoria do servidor só
+    // passa a valer depois da migration. Qualquer outro erro
+    // (PIN recusado, comanda fechada) NÃO cai no retry.
+    const missingNewParams =
+      (error as any)?.code === "PGRST202" ||
+      /could not find the function|schema cache/i.test(
+        String((error as any)?.message ?? error),
+      );
+    if (!missingNewParams) throw error;
+    const retry = await (supabase as any).rpc("pdv_close_tab", baseParams);
+    if (retry.error) throw retry.error;
+    return retry.data as string; // order_id
+  }
   return data as string; // order_id
 }
 
