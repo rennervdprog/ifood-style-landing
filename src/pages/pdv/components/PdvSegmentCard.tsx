@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -16,10 +16,12 @@ import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog"
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import {
+  applySegmentResultToStore,
   PDV_SEGMENTS,
   pdvSegmentInfo,
   resolvePdvSegment,
   segmentCategoriesRemoved,
+  segmentStoreQueryKeys,
   storeCategoryLabel,
   type PdvSegment,
   type PdvStoreSegmentInput,
@@ -63,8 +65,27 @@ export function PdvSegmentCard({
   outboxCount,
 }: Props) {
   const queryClient = useQueryClient();
-  const current = resolvePdvSegment(store).segment;
+  // Item 7 (limpeza 20/12): o cartão pinta o resultado da RPC na
+  // hora, sem esperar o refetch da loja nem reload. A prop `store`
+  // vem de ["pdv-store-full", storeId] no painel; enquanto ela não
+  // alcança a troca, vale a linha aplicada localmente. Quando a
+  // prop alcança (mesmo segmento e categoria), o override sai.
+  const [appliedStore, setAppliedStore] = useState<
+    (PdvStoreSegmentInput & { id?: string }) | null
+  >(null);
+  const effectiveStore = appliedStore ?? store;
+  const current = resolvePdvSegment(effectiveStore).segment;
   const currentInfo = pdvSegmentInfo(current);
+  useEffect(() => {
+    if (
+      appliedStore &&
+      resolvePdvSegment(store).segment ===
+        resolvePdvSegment(appliedStore).segment &&
+      (store.category ?? null) === (appliedStore.category ?? null)
+    ) {
+      setAppliedStore(null);
+    }
+  }, [store, appliedStore]);
 
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<PdvSegment | null>(null);
@@ -146,10 +167,10 @@ export function PdvSegmentCard({
 
   const targetInfo = target ? pdvSegmentInfo(target) : null;
   const newPrimary = targetInfo
-    ? targetInfo.primaryCategory ?? store.category ?? null
+    ? targetInfo.primaryCategory ?? effectiveStore.category ?? null
     : null;
   const removedCategories = target
-    ? segmentCategoriesRemoved(store, target)
+    ? segmentCategoriesRemoved(effectiveStore, target)
     : [];
 
   const close = () => {
@@ -160,24 +181,25 @@ export function PdvSegmentCard({
   };
 
   const invalidate = (result: any) => {
-    // Item 6: grava o resultado direto nas caches da loja — só
-    // invalidar deixava a categoria principal antiga (Boutique)
-    // pintada até o refetch voltar, e no banco lento parecia que
-    // voltar para Lanches não tinha trocado a categoria.
-    queryClient.setQueriesData({ queryKey: ["pdv-store"] }, (old: any) =>
-      old && old.id === storeId
-        ? {
-            ...old,
-            store_type: result?.store_type ?? old.store_type,
-            category: result?.category ?? old.category,
-            categories: result?.categories ?? old.categories,
-            settings: {
-              ...(old.settings || {}),
-              pdv_segment: result?.segment ?? old.settings?.pdv_segment,
-            },
-          }
-        : old,
+    // Item 7 (limpeza 20/12): grava o resultado direto em TODAS as
+    // caches da loja — inclusive ["pdv-store-full", storeId], que é
+    // de onde este cartão lê via prop. Antes só ["pdv-store"] era
+    // gravada (chave diferente, não alcança a do painel) e o resto
+    // dependia do refetch: no banco lento o cartão seguia no
+    // segmento antigo até recarregar a página. O estado local
+    // aplicado garante a pintura imediata mesmo se alguma cache
+    // tiver outro formato; as invalidações abaixo só confirmam.
+    const applied = applySegmentResultToStore(
+      { id: storeId, ...effectiveStore },
+      storeId,
+      result,
     );
+    if (applied) setAppliedStore(applied);
+    for (const queryKey of segmentStoreQueryKeys(storeId)) {
+      queryClient.setQueriesData({ queryKey }, (old: any) =>
+        applySegmentResultToStore(old, storeId, result),
+      );
+    }
     queryClient.invalidateQueries({ queryKey: ["pdv-store"] });
     queryClient.invalidateQueries({ queryKey: ["pdv-store-full", storeId] });
     queryClient.invalidateQueries({ queryKey: ["pdv-cardapio-store"] });
@@ -253,10 +275,12 @@ export function PdvSegmentCard({
     invalidate(result);
     setLastChange({
       segmentLabel: pdvSegmentInfo(target).label,
-      categoryLabel: storeCategoryLabel(result?.category ?? store.category),
+      categoryLabel: storeCategoryLabel(
+        result?.category ?? effectiveStore.category,
+      ),
     });
     toast.success(
-      `Segmento alterado para ${pdvSegmentInfo(target).label} · categoria principal ${storeCategoryLabel(result?.category ?? store.category)}.`,
+      `Segmento alterado para ${pdvSegmentInfo(target).label} · categoria principal ${storeCategoryLabel(result?.category ?? effectiveStore.category)}.`,
     );
     close();
   };
@@ -344,7 +368,7 @@ export function PdvSegmentCard({
       <p className="mt-2 rounded-xl bg-muted/50 px-3 py-2 text-xs font-bold leading-relaxed text-foreground">
         Segmento atual: {currentInfo.label} — {currentInfo.description}
         <span className="block font-semibold text-muted-foreground">
-          Categoria principal da vitrine: {storeCategoryLabel(store.category)}
+          Categoria principal da vitrine: {storeCategoryLabel(effectiveStore.category)}
         </span>
       </p>
       {lastChange && (
@@ -487,17 +511,17 @@ export function PdvSegmentCard({
                       )}
                       <p className="rounded-xl bg-muted/50 px-3 py-2">
                         Na vitrine, a categoria principal{" "}
-                        {newPrimary && newPrimary !== store.category ? (
+                        {newPrimary && newPrimary !== effectiveStore.category ? (
                           <>
                             muda de{" "}
-                            <strong>{storeCategoryLabel(store.category)}</strong>{" "}
+                            <strong>{storeCategoryLabel(effectiveStore.category)}</strong>{" "}
                             para <strong>{storeCategoryLabel(newPrimary)}</strong>{" "}
                             — a loja passa a aparecer nesse filtro do app.
                           </>
                         ) : (
                           <>
                             continua{" "}
-                            <strong>{storeCategoryLabel(store.category)}</strong>{" "}
+                            <strong>{storeCategoryLabel(effectiveStore.category)}</strong>{" "}
                             (varejo mantém a categoria atual; ajuste depois
                             em Categorias da Loja se o ramo for outro).
                           </>

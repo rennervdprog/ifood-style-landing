@@ -32,6 +32,8 @@ interface MenuToolbarProps {
   onOpenSectionManage: () => void;
   disableDailyMenu?: boolean;
   isPdvOnlyStore?: boolean;
+  /** Rótulo do filtro "todos" (boutique: "Todos os simples"). */
+  allLabel?: string;
 }
 
 const PRIMARY_FILTERS: { id: ProductFilter; label: string }[] = [
@@ -55,6 +57,7 @@ export const MenuToolbarReorg = ({
   onOpenSectionManage,
   disableDailyMenu,
   isPdvOnlyStore,
+  allLabel,
 }: MenuToolbarProps) => (
   <div className="sticky top-0 z-20 -mx-2 border-b border-border bg-background/95 px-2 py-3 backdrop-blur">
     <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -80,7 +83,7 @@ export const MenuToolbarReorg = ({
               filter === item.id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
-            {item.label}
+            {item.id === "all" && allLabel ? allLabel : item.label}
             {filterCounts?.[item.id] !== undefined && filterCounts?.[item.id] !== null ? <span className="ml-1.5 text-xs tabular-nums">{filterCounts[item.id]}</span> : null}
           </button>
         ))}

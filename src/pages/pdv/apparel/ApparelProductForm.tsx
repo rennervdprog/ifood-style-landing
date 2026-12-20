@@ -569,7 +569,11 @@ export default function ApparelProductForm({ storeId }: Props) {
                       >+</button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                  {/* Item 6 (limpeza 20/12): preço e SKU empilhados
+                      em largura total no card mobile — em 2 colunas
+                      (360–430px) o SKU longo ficava cortado dentro
+                      do campo. Sem overflow: campo min-w-0. */}
+                  <div className="grid grid-cols-1 gap-2">
                     <label className="text-xs font-bold">
                       Preço da variante (R$)
                       <input
@@ -591,6 +595,8 @@ export default function ApparelProductForm({ storeId }: Props) {
                         onChange={(e) => updateVariant(i, { sku: e.target.value })}
                         placeholder="Ex.: CAM-P-BRANCO"
                         aria-label={`SKU da variante ${i + 1}`}
+                        title={v.sku || undefined}
+                        data-testid="sku-mobile"
                         className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-muted/40 px-3 font-mono text-[13px] font-normal focus:border-primary focus:outline-none"
                       />
                     </label>
@@ -770,13 +776,18 @@ export default function ApparelProductForm({ storeId }: Props) {
                       <span
                         key={i}
                         title={v.sku ? `SKU: ${v.sku}` : undefined}
-                        className={`text-xs px-2 py-0.5 rounded-full font-bold border ${
+                        className={`max-w-full min-w-0 text-xs px-2 py-1 rounded-xl font-bold border ${
                           Number(v.stock_qty) > 0
                             ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-400"
                             : "bg-red-500/10 text-red-600 border-red-500/30"
                         }`}
                       >
                         {v.size || "—"}/{v.color || "—"} · {v.stock_qty}
+                        {v.sku ? (
+                          <span className="block max-w-full font-mono text-[11px] font-semibold [overflow-wrap:anywhere]">
+                            SKU {v.sku}
+                          </span>
+                        ) : null}
                       </span>
                     ))}
                   </div>

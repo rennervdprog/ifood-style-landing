@@ -33,6 +33,11 @@ import { plural } from "@/lib/plural";
 
 export interface PdvReportStats {
   totalSales: number;
+  /** Relatório do turno: bruto/devolução/líquido separados (item 5).
+   *  Ausentes/null no relatório de período. */
+  faturamentoBruto?: number | null;
+  devolucoes?: number | null;
+  faturamentoLiquido?: number | null;
   totalDiscount: number;
   totalCommission: number;
   /** Somente PDV: sem linha de comissão (não se aplica ao plano). */
@@ -83,8 +88,14 @@ export interface PdvReportPdfInput {
 const PAYMENT_LABELS: Record<string, string> = {
   dinheiro: "Dinheiro",
   maquininha_credito: "Crédito",
+  cartao_credito: "Crédito",
   maquininha_debito: "Débito",
+  cartao_debito: "Débito",
   maquininha_pix: "Pix manual",
+  pix_manual: "Pix manual",
+  pix_machine: "Pix manual",
+  vale_credito: "Vale-crédito",
+  fiado: "Fiado",
 };
 
 const MARGIN_X = 14;
@@ -250,7 +261,18 @@ export function buildPdvReportPdf(input: PdvReportPdfInput): Blob {
   y = labelValueTable(
     doc,
     [
-      ["Faturamento", formatBRL(stats.totalSales)],
+      ...(stats.faturamentoLiquido != null &&
+      stats.faturamentoBruto != null &&
+      stats.devolucoes != null
+        ? ([
+            ["Faturamento bruto", formatBRL(stats.faturamentoBruto)],
+            ["Devoluções/trocas", `-${formatBRL(stats.devolucoes)}`],
+            ["Faturamento líquido", formatBRL(stats.faturamentoLiquido)],
+          ] as [string, string][])
+        : ([["Faturamento", formatBRL(stats.totalSales)]] as [
+            string,
+            string,
+          ][])),
       ["Nº de vendas", String(stats.count)],
       ["Valor médio por venda", formatBRL(stats.avgTicket)],
       ["Descontos", formatBRL(stats.totalDiscount)],

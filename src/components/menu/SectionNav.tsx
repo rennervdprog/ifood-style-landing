@@ -19,6 +19,8 @@ interface SectionNavProps {
   unsectionedCount: number;
   /** Somente PDV fala "Categoria"; delivery mantém "Seção". */
   isPdvOnlyStore?: boolean;
+  /** Rótulo do "todos" (boutique: "Todos os simples guardados"). */
+  allLabel?: string;
 }
 
 export const SectionNav = ({
@@ -30,11 +32,12 @@ export const SectionNav = ({
   totalProducts,
   unsectionedCount,
   isPdvOnlyStore = false,
+  allLabel = "Todos os produtos",
 }: SectionNavProps) => {
   const groupLabel = isPdvOnlyStore ? "Categorias" : "Seções";
   const ungroupedLabel = isPdvOnlyStore ? "Sem categoria" : "Sem seção";
   const allItems: SectionNavItem[] = [
-    { id: "all", name: "Todos os produtos", count: totalProducts },
+    { id: "all", name: allLabel, count: totalProducts },
     ...items,
     ...(unsectionedCount > 0 ? [{ id: "none" as const, name: ungroupedLabel, count: unsectionedCount }] : []),
   ];

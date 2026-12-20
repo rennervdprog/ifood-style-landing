@@ -289,9 +289,17 @@ export function PdvAuditReport({ storeId, operator }: Props) {
           referenceId: e.reference_id ? String(e.reference_id) : null,
           referenceLabel:
             e.event_type === "desconto_acima_limite" ||
-            e.event_type === "cancelar_venda"
+            e.event_type === "cancelar_venda" ||
+            e.event_type === "troca_boutique" ||
+            e.event_type === "devolucao_boutique" ||
+            e.event_type === "vale_credito_gerado" ||
+            e.event_type === "vale_credito_resgatado" ||
+            e.event_type === "vale_credito_estornado"
               ? "venda"
-              : e.event_type.startsWith("operador_")
+              : e.event_type === "vale_credito_cancelado" ||
+                  e.event_type === "vale_credito_expirado"
+                ? "vale"
+                : e.event_type.startsWith("operador_")
                 ? "operador"
                 : e.event_type === "ajustar_estoque" ||
                     e.event_type.startsWith("produto_") ||

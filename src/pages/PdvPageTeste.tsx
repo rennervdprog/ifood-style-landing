@@ -2374,6 +2374,7 @@ const PdvPageTeste = () => {
             sessionId={currentSession?.id}
             session={currentSession as any}
             operatorName={pdvOperator?.name || operatorName}
+            operatorId={pdvOperator?.id ?? null}
             onViewTurnos={() => setTab("turnos")}
             isApparel={isApparel}
           />

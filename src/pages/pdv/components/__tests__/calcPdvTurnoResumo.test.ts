@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { calcPdvTurnoResumo } from "@/components/pdv/usePdvTurnoResumo";
+import {
+  calcPdvTurnoResumo,
+  calcPdvTurnoFaturamento,
+} from "@/components/pdv/usePdvTurnoResumo";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 // D1 (Fase 2, 2026-12-05): o fechamento somava vendas canceladas e contava
 // MOVIMENTOS em vez de pedidos — venda dividida (1 pedido, 2 movimentos)
@@ -67,5 +72,68 @@ describe("D1 — calcPdvTurnoResumo exclui cancelados e conta pedidos", () => {
     expect(resumo.salesCount).toBe(0);
     expect(resumo.byPayment).toEqual({});
     expect(resumo.saldoEsperado).toBe(100);
+  });
+});
+
+
+describe("limpeza boutique item 5 — faturamento do turno deduz devoluções", () => {
+  it("bruto R$ 185, devolução R$ 50 → líquido R$ 135, separados", () => {
+    expect(calcPdvTurnoFaturamento(185, 5000)).toEqual({
+      bruto: 185,
+      devolucoes: 50,
+      liquido: 135,
+    });
+  });
+
+  it("sem devolução o líquido é o bruto; devolução maior que a venda fica negativa, sem clamp", () => {
+    expect(calcPdvTurnoFaturamento(100, 0).liquido).toBe(100);
+    expect(calcPdvTurnoFaturamento(30, 5000)).toEqual({
+      bruto: 30,
+      devolucoes: 50,
+      liquido: -20,
+    });
+  });
+
+  it("centavo exato: bruto R$ 85,01 − devolução de 1 centavo = R$ 85,00", () => {
+    expect(calcPdvTurnoFaturamento(85.01, 1).liquido).toBe(85);
+  });
+
+  it("fechamento não muda: vale/devolução fora do saldo esperado e da diferença", () => {
+    // Venda R$ 100 em dinheiro + R$ 50 em vale; gaveta conta R$ 100.
+    const movements = [
+      { id: "m1", type: "sale", amount: 100, payment_method: "dinheiro", order_id: "order-a" },
+      { id: "m2", type: "sale", amount: 50, payment_method: "vale_credito", order_id: "order-b" },
+    ];
+    const resumo = calcPdvTurnoResumo(
+      { ...SESSION, opening_amount: 0, closing_amount: 100 },
+      movements,
+      new Set(),
+    );
+    expect(resumo.totalVendido).toBe(150);
+    expect(resumo.saldoEsperado).toBe(100);
+    expect(resumo.diff).toBe(0);
+    expect(resumo.isOk).toBe(true);
+    // O líquido do relatório deduz a devolução sem tocar a conferência.
+    expect(calcPdvTurnoFaturamento(resumo.totalVendido, 5000).liquido).toBe(100);
+  });
+
+  it("relatório do turno mostra bruto/devolução/líquido e Vale-crédito, sem slug cru", () => {
+    const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+    const relatorios = read("src/components/pdv/PdvRelatorios.tsx");
+    expect(relatorios).toContain("Faturamento líquido");
+    expect(relatorios).toContain("Faturamento bruto");
+    expect(relatorios).toContain("Devoluções/trocas");
+    expect(relatorios).toContain("usePdvTurnoDevolucoes");
+    expect(relatorios).toContain('vale_credito:       { label: "Vale-crédito"');
+    const card = read("src/components/pdv/PdvTurnoConferenciaCard.tsx");
+    expect(card).toContain("Faturamento líquido");
+    expect(card).toContain('vale_credito: "Vale-crédito"');
+    // A fórmula do fechamento segue a mesma de antes do item 5.
+    const resumo = read("src/components/pdv/usePdvTurnoResumo.ts");
+    expect(resumo).toContain(
+      "const saldoEsperado = opening + dinheiro + totalSuprimentos - totalSangrias;",
+    );
+    expect(resumo).toContain("pdv_closing_voucher_summary");
+    expect(resumo).toContain("returns_cents");
   });
 });

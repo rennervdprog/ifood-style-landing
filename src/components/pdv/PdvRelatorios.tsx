@@ -8,7 +8,7 @@ import {
   TrendingUp, TrendingDown, ShoppingBag, BarChart3, Clock,
   Banknote, CreditCard, Smartphone, Loader2,
   Trophy, ChevronDown, ChevronUp,
-  ArrowUpRight, Percent, Receipt, Download, Users, Printer,
+  ArrowUpRight, Percent, Receipt, Download, Users, Printer, Ticket,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -37,7 +37,9 @@ import { PdvFreshSkeleton, PdvPendingSyncNotice, PdvUpdatingBadge } from "@/comp
 import {
   usePdvSession,
   usePdvSessionMovements,
+  usePdvTurnoDevolucoes,
   calcPdvTurnoResumo,
+  calcPdvTurnoFaturamento,
   formatPdvDateTime,
 } from "@/components/pdv/usePdvTurnoResumo";
 
@@ -59,6 +61,12 @@ const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }
   // Item 6: Pix do PDV e manual (sem QR/chave do sistema).
   maquininha_pix:     { label: "Pix manual",     icon: Smartphone, color: "text-primary bg-primary/10" },
   pix_manual:         { label: "Pix manual",     icon: Smartphone, color: "text-primary bg-primary/10" },
+  pix_machine:        { label: "Pix manual",     icon: Smartphone, color: "text-primary bg-primary/10" },
+  cartao_credito:     { label: "Crédito",        icon: CreditCard, color: "text-blue-500 bg-blue-500/10" },
+  cartao_debito:      { label: "Débito",         icon: CreditCard, color: "text-indigo-500 bg-indigo-500/10" },
+  // Nunca o slug cru no gráfico/CSV: vale é forma de pagamento.
+  vale_credito:       { label: "Vale-crédito",   icon: Ticket,     color: "text-primary bg-primary/10" },
+  fiado:              { label: "Fiado",          icon: Receipt,    color: "text-muted-foreground bg-muted/50" },
 };
 
 const PAYMENT_COLORS: Record<string, string> = {
@@ -508,6 +516,21 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     );
     return calcPdvTurnoResumo(drillSession, drillMovements, canceledIds);
   }, [isDrillDown, drillSession, drillMovements, orders]);
+  // Item 5 (limpeza boutique): devoluções do turno (returns_cents da
+  // mesma RPC do fechamento) para o faturamento líquido deduzir a
+  // devolução. Só no drill-down; relatório de período segue como está.
+  const devolucoesQuery = usePdvTurnoDevolucoes(
+    isDrillDown ? storeId : null,
+    isDrillDown ? sessionId : null,
+  );
+  const devolucoesCents =
+    devolucoesQuery.data?.returns_cents == null
+      ? null
+      : Math.round(Number(devolucoesQuery.data.returns_cents) || 0);
+  const turnoFaturamento =
+    isDrillDown && stats && devolucoesCents != null
+      ? calcPdvTurnoFaturamento(stats.totalSales, devolucoesCents)
+      : null;
   const drillPeriodLabel = useMemo(() => {
     if (!isDrillDown || !drillSession) return dateRangeLabel;
     const fim = drillSession.status === "open" ? "agora" : formatPdvDateTime(drillSession.closed_at);
@@ -534,7 +557,16 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       lines.push("");
     }
     lines.push("RESUMO");
-    lines.push(`Faturamento;${stats.totalSales.toFixed(2)}`);
+    if (turnoFaturamento) {
+      // Turno: bruto/devolução/líquido separados (item 5).
+      lines.push(`Faturamento bruto;${turnoFaturamento.bruto.toFixed(2)}`);
+      lines.push(`Devoluções/trocas;${(-turnoFaturamento.devolucoes).toFixed(2)}`);
+      lines.push(`Faturamento líquido;${turnoFaturamento.liquido.toFixed(2)}`);
+    } else {
+      lines.push(`Faturamento;${stats.totalSales.toFixed(2)}`);
+      if (isDrillDown)
+        lines.push("Devoluções/trocas;não carregadas (líquido não calculado)");
+    }
     lines.push(`Vendas;${stats.count}`);
     lines.push(`Valor médio por venda;${stats.avgTicket.toFixed(2)}`);
     lines.push(`Descontos;${stats.totalDiscount.toFixed(2)}`);
@@ -618,6 +650,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     costQuery,
     drillSessionQuery,
     drillMovementsQuery,
+    devolucoesQuery,
   ]);
   if (fresh.showSkeleton) {
     return (
@@ -655,6 +688,10 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
   const printStats: PdvReportStats | null = stats
     ? {
         totalSales: stats.totalSales,
+        // Turno: PDF mostra bruto/devolução/líquido (item 5).
+        faturamentoBruto: turnoFaturamento?.bruto ?? null,
+        devolucoes: turnoFaturamento?.devolucoes ?? null,
+        faturamentoLiquido: turnoFaturamento?.liquido ?? null,
         totalDiscount: stats.totalDiscount,
         totalCommission: stats.totalCommission,
         hideCommission: isPdvOnlyStore,
@@ -772,6 +809,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
           <PdvTurnoConferenciaCard
             sessionId={sessionId}
             operatorName={operatorStats[0]?.name}
+            devolucoesCents={devolucoesCents}
           />
         )}
 
@@ -794,14 +832,23 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
               <div className="bg-card border border-border rounded-2xl p-3.5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                   <TrendingUp className="h-3.5 w-3.5 text-primary" />
-                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Faturamento</p>
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{turnoFaturamento ? "Faturamento líquido" : "Faturamento"}</p>
                   {!sessionId && (
                     <span className="ml-auto">
                       <VariationBadge current={stats.totalSales} previous={prevData?.total ?? 0} formatDelta={(d) => formatBRL(d)} />
                     </span>
                   )}
                 </div>
-                <p className="text-xl font-black tabular-nums text-primary">{formatBRL(stats.totalSales)}</p>
+                <p className="text-xl font-black tabular-nums text-primary">{formatBRL(turnoFaturamento ? turnoFaturamento.liquido : stats.totalSales)}</p>
+                {turnoFaturamento ? (
+                  <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
+                    Bruto {formatBRL(turnoFaturamento.bruto)} · Devoluções −{formatBRL(turnoFaturamento.devolucoes)}
+                  </p>
+                ) : isDrillDown ? (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Devoluções não carregadas — valor sem deduzir devolução.
+                  </p>
+                ) : null}
                 <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                   {plural(stats.count, "venda")}
                   {!sessionId && (

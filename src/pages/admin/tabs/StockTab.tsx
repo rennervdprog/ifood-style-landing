@@ -73,6 +73,7 @@ import {
   managerSessionRemainingMs,
   useManagerSession,
 } from "@/pages/pdv/managerSession";
+import { usePdvOperator } from "@/hooks/usePdvOperator";
 
 interface Props {
   storeId: string;
@@ -149,6 +150,12 @@ const MOVEMENT_LABELS: Record<string, string> = {
 
 export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp, operatorId, operatorName }: Props) {
   const queryClient = useQueryClient();
+  // Item 3 (limpeza 20/12): autoria do ajuste — prop de quem chama
+  // ou, se o chamador não passar (painel), a sessão do operador do
+  // terminal. Havendo sessão, a Auditoria nunca fica sem operador.
+  const { operator: sessionOperator } = usePdvOperator(storeId);
+  const actorOperatorId = operatorId ?? sessionOperator?.id ?? null;
+  const actorOperatorName = operatorName ?? sessionOperator?.name ?? null;
   const [search, setSearch] = useState("");
   const [showOnlyLow, setShowOnlyLow] = useState(false);
 
@@ -225,7 +232,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   // Sessão de gerente viva (navegação): o ajuste continua pedindo PIN
   // na hora, mas a tela diz quem liberou e quando expira — expiração
   // clara, sem fingir que a sessão autoriza o ajuste sozinha.
-  const managerSession = useManagerSession(storeId, operatorId ?? null);
+  const managerSession = useManagerSession(storeId, actorOperatorId);
 
   const itemsQuery = useQuery({
     queryKey: ["stock-list", storeId, segment],
@@ -455,7 +462,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
           // RPC antiga não conhece os parâmetros — o fallback abaixo
           // repete sem eles e avisa, sem fingir a trava nova.
           _manager_id: variantManagerId,
-          _operator_id: operatorId ?? null,
+          _operator_id: actorOperatorId,
           _idempotency_key: idempotencyKey,
         },
       );
@@ -1857,26 +1864,31 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
               />
             </label>
             {managersState === "has_managers" && (
-              <label className="block text-xs font-bold">
+              <label className="block text-xs font-bold" htmlFor="stock-adjust-manager">
                 Gerente que autoriza
-                <Select
+                {/* Select NATIVO (item 4, limpeza 20/12): o Radix
+                    abria a lista atrás do Dialog (SelectContent
+                    z-50 < overlay z-[100]/conteúdo z-[110]) — no
+                    toque parecia não abrir. O nativo abre no
+                    clique/toque e no teclado, com o seletor do
+                    aparelho no mobile e foco visível. */}
+                <select
+                  id="stock-adjust-manager"
                   value={variantManagerId || ""}
-                  onValueChange={(v) => {
-                    setVariantManagerId(v);
+                  onChange={(e) => {
+                    setVariantManagerId(e.target.value || null);
                     setVariantPin("");
                   }}
+                  className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm font-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  aria-label="Gerente que autoriza o ajuste"
                 >
-                  <SelectTrigger className="mt-1 min-h-11" aria-label="Gerente que autoriza o ajuste">
-                    <SelectValue placeholder="Selecione o gerente" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {managers.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Selecione o gerente</option>
+                  {managers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
               </label>
             )}
             {managersState === "no_managers" ? (
@@ -1886,9 +1898,10 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
                 histórico e na Auditoria.
               </p>
             ) : (
-              <label className="block text-xs font-bold">
+              <label className="block text-xs font-bold" htmlFor="stock-adjust-manager-pin">
                 PIN do gerente
                 <Input
+                  id="stock-adjust-manager-pin"
                   type="password"
                   inputMode="numeric"
                   autoComplete="off"
@@ -1896,7 +1909,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
                   disabled={managersState !== "has_managers" || !variantManagerId}
                   onChange={(e) => setVariantPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
                   placeholder={managerPinPlaceholder(managersState)}
-                  className="mt-1"
+                  className="mt-1 min-h-11"
                   aria-label="PIN do gerente"
                 />
               </label>
@@ -1908,8 +1921,8 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              {operatorName
-                ? `Operador: ${operatorName}. `
+              {actorOperatorName
+                ? `Operador: ${actorOperatorName}. `
                 : ""}
               {managerSession.valid && managerSession.session
                 ? `Sessão de gerente de ${managerSession.session.authorizedByName} expira em ${formatManagerSessionRemaining(managerSessionRemainingMs(managerSession.session))} — o ajuste pede o PIN na hora mesmo com a sessão viva.`
