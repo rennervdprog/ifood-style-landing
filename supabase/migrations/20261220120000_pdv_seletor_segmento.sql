@@ -392,8 +392,7 @@ BEGIN
          category = v_new_category,
          categories = v_new_categories,
          settings = COALESCE(settings, '{}'::jsonb)
-                    || jsonb_build_object('pdv_segment', _segment),
-         updated_at = now()
+                    || jsonb_build_object('pdv_segment', _segment)
    WHERE id = _store_id;
 
   INSERT INTO public.pdv_audit_events (
