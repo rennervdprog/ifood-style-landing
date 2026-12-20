@@ -89,7 +89,15 @@ export function usePdvSession(params: {
 
   // ── Abre caixa ──
   const openSession = useCallback(
-    async (openingAmount: number, operatorId?: string | null) => {
+    async (
+      openingAmount: number,
+      operatorId?: string | null,
+      auth?: {
+        managerPin: string;
+        manager: { id: string; name: string };
+        operatorName?: string | null;
+      } | null,
+    ) => {
       if (!storeId || !userId) return false;
       setLoading(true);
       try {
@@ -112,14 +120,41 @@ export function usePdvSession(params: {
         // Bloco 2 (E2E 18/12): abertura só pela RPC pdv_open_session —
         // insert direto em pdv_sessions está fechado no banco (fundo
         // negativo e operador de outra loja passavam pelo insert).
-        const { data: rpcRes, error } = await supabase.rpc(
+        // Item 3 (reteste 22h): troco muito alto / muito acima do
+        // último fechamento leva o PIN do gerente, que o servidor
+        // reverifica (migration 20261219235000) e grava a abertura
+        // na Auditoria com valor, operador e autorizador. Enquanto a
+        // migration não é aplicada, a RPC antiga não conhece
+        // _manager_pin: repete sem ele (nada foi executado) e a
+        // abertura autorizada é registrada aqui via pdv_log_audit_event.
+        let usedLegacyOpen = false;
+        // Sem autorização (abertura normal), a chamada é a de sempre:
+        // 1 RPC, sem custo extra antes ou depois da migration.
+        let { data: rpcRes, error } = await supabase.rpc(
           "pdv_open_session" as any,
           {
             _store_id: storeId,
             _opening_amount: openingAmount,
             _operator_id: operatorId || null,
+            ...(auth ? { _manager_pin: auth.managerPin } : {}),
           } as any,
         );
+        if (
+          error &&
+          /could not find the function|function .* does not exist|PGRST202/i.test(
+            String((error as any)?.message || ""),
+          )
+        ) {
+          usedLegacyOpen = true;
+          ({ data: rpcRes, error } = await supabase.rpc(
+            "pdv_open_session" as any,
+            {
+              _store_id: storeId,
+              _opening_amount: openingAmount,
+              _operator_id: operatorId || null,
+            } as any,
+          ));
+        }
         if (error) throw error;
         const r = rpcRes as any;
         if (!r?.ok) {
@@ -130,9 +165,35 @@ export function usePdvSession(params: {
             setScreen("venda");
             return false;
           }
+          if (r?.error === "opening_manager_pin_required") {
+            toast.error(
+              "Troco inicial muito alto: um gerente precisa autorizar a abertura com o PIN.",
+            );
+            return false;
+          }
+          if (r?.error === "trial_expired") {
+            toast.error(
+              "Período de teste encerrado. Assine um plano para abrir o caixa.",
+            );
+            return false;
+          }
           throw new Error("Erro ao abrir caixa.");
         }
         const data = r.session;
+        if (usedLegacyOpen && auth) {
+          void logPdvAuditEvent({
+            storeId,
+            eventType: "abrir_caixa",
+            operatorId: operatorId ?? null,
+            operatorName: auth.operatorName ?? null,
+            authorizedById: auth.manager.id,
+            authorizedByName: auth.manager.name,
+            amount: openingAmount,
+            detail: `Abertura de caixa autorizada pelo gerente · troco inicial ${formatBRL(openingAmount)}`,
+            referenceId: (data as any)?.id ?? null,
+            sessionId: (data as any)?.id ?? null,
+          });
+        }
         setCurrentSession(data as any as PdvSession);
         writeCachedSession(storeId, data as any as PdvSession);
         setScreen("venda");

@@ -115,7 +115,9 @@ describe("item 8 — padrões seguros", () => {
     expect(abertura).toMatch(/Contei o dinheiro da gaveta agora/);
     // Sem confirmação, o submit não abre e o botão fica desabilitado.
     expect(abertura).toMatch(/if \(!countedConfirmed\)/);
-    expect(abertura).toMatch(/disabled=\{loading \|\| \(!!operator && !countedConfirmed\)\}/);
+    expect(abertura).toMatch(/!!operator && !countedConfirmed/);
+    // Item 3 (reteste 22h): valor alto também trava sem confirmação extra.
+    expect(abertura).toMatch(/guard\.needsManagerPin && !extraConfirmed/);
     // Mudar o valor desfaz a confirmação anterior.
     expect(abertura).toMatch(/setCountedConfirmed\(false\);\s*\}, \[openingAmount\]\)/);
   });

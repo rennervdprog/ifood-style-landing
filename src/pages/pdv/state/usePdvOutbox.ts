@@ -63,10 +63,15 @@ export function usePdvOutbox(storeId: string | undefined | null) {
           // Fase 2 (L-02b): falta de estoque na sincronização fica visível
           // com o motivo — a fila retenta sozinha quando repor.
           const stockFailed = res.errors.some((e) => /insufficient_stock/i.test(e));
+          const drawerBlocked = res.errors.some((e) =>
+            /drawer_cash_blocked/i.test(e),
+          );
           toast.error(
-            stockFailed
-              ? `${res.failed} venda(s) sem estoque para sincronizar — reponha o estoque e sincronize de novo.`
-              : `${res.failed} venda(s) ainda não sincronizaram — tentarei de novo.`,
+            drawerBlocked
+              ? `${res.failed} venda(s) em dinheiro aguardando a gaveta baixar do dobro do teto — faça sangria ou peça a liberação do gerente e sincronize de novo.`
+              : stockFailed
+                ? `${res.failed} venda(s) sem estoque para sincronizar — reponha o estoque e sincronize de novo.`
+                : `${res.failed} venda(s) ainda não sincronizaram — tentarei de novo.`,
           );
         }
       } finally {

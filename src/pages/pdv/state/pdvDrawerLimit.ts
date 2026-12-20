@@ -32,6 +32,22 @@ export const DRAWER_LIMIT_SETTINGS_KEY = "pdv_drawer_limit";
 export type DrawerLimitState = "off" | "ok" | "alerta" | "bloqueio";
 
 /**
+ * Motivo único do bloqueio — banner, recebimento, toast e Auditoria
+ * contam a mesma história, com as mesmas palavras. Sem valores: o
+ * operador comum não vê o esperado da gaveta (fechamento cego).
+ */
+export const CASH_BLOCKED_MESSAGE =
+  "Dinheiro bloqueado: gaveta acima do dobro do teto. Faça sangria ou peça a liberação do gerente. Pix e cartão continuam.";
+
+/** Dinheiro está bloqueado agora? (acima de 2× e sem liberação vigente) */
+export function drawerCashBlocked(
+  state: DrawerLimitState,
+  managerReleased: boolean,
+): boolean {
+  return state === "bloqueio" && !managerReleased;
+}
+
+/**
  * Lê o teto de gaveta de `stores.settings`.
  * null/ausente/zero/negativo/inválido = desligado (comportamento atual).
  */
@@ -161,6 +177,13 @@ export interface RecordDrawerEventInput {
   operatorId: string | null;
   /** PIN do gerente — obrigatório em liberacao_gerente, verificado no servidor. */
   managerPin: string | null;
+  /**
+   * Motivo da liberação (obrigatório em liberacao_gerente): vai para
+   * pdv_drawer_events.reason e aparece na Auditoria. Enquanto a
+   * migration não é aplicada a RPC antiga ignora o campo — a tela já
+   * exige o motivo, só a persistência dele depende da migration.
+   */
+  reason?: string | null;
 }
 
 /** Adaptador da chamada RPC — injetado para o teste não precisar do Supabase. */
@@ -189,6 +212,7 @@ export async function recordDrawerEvent(
       drawer_limit: input.drawerLimit,
       operator_id: input.operatorId,
       manager_pin: input.managerPin,
+      reason: input.reason ?? null,
     });
     if (error) return { recorded: false, eventId: null };
     const id = (data as any)?.event_id;

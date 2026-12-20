@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Banknote, CreditCard, Smartphone, X, Plus, Wallet, Users } from "lucide-react";
 import { formatBRL, addMoney, subtractMoney } from "@/lib/utils";
 import { parseBRL, formatBRLDisplay, parseBRLCentsInput } from "@/hooks/useBRLInput";
@@ -12,6 +12,12 @@ interface Props {
   total: number;
   payments: SplitPayment[];
   onChange: (payments: SplitPayment[]) => void;
+  /**
+   * Item 1 (reteste 22h): gaveta acima do dobro do teto — nenhuma
+   * parte nova em dinheiro entra na divisão, e parte em dinheiro já
+   * lançada precisa ser trocada (o Confirmar fica bloqueado no pai).
+   */
+  cashBlocked?: boolean;
 }
 
 const METHODS = [
@@ -33,8 +39,17 @@ const COLORS: Record<string, string> = {
  * Mostra saldo restante e permite adicionar/remover pagamentos.
  * Quando soma == total, está completo.
  */
-export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
-  const [pickerMethod, setPickerMethod] = useState<string>("dinheiro");
+export const PdvSplitPayment = ({ total, payments, onChange, cashBlocked = false }: Props) => {
+  const [pickerMethod, setPickerMethod] = useState<string>(
+    cashBlocked ? "maquininha_pix" : "dinheiro",
+  );
+  // Bloqueio ligou com Dinheiro já escolhido no seletor: troca para
+  // Pix manual para o "Adicionar" não lançar dinheiro bloqueado.
+  useEffect(() => {
+    if (cashBlocked && pickerMethod === "dinheiro") {
+      setPickerMethod("maquininha_pix");
+    }
+  }, [cashBlocked, pickerMethod]);
   const [pickerAmount, setPickerAmount] = useState("");
   // Fase 2 item 9 — dividir por pessoa: gera N pagamentos iguais.
   const [peopleCount, setPeopleCount] = useState<number>(2);
@@ -44,6 +59,7 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
   const isComplete = Math.abs(remaining) < 0.01;
 
   const addPayment = () => {
+    if (cashBlocked && pickerMethod === "dinheiro") return;
     const amt = pickerAmount ? parseBRL(pickerAmount) : remaining;
     if (amt <= 0) return;
     const finalAmt = Math.min(amt, remaining);
@@ -64,14 +80,17 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
     const base = Math.floor(cents / n);
     const rest = cents - base * n;
     const list: SplitPayment[] = Array.from({ length: n }).map((_, i) => ({
-      method: "dinheiro",
+      // Com dinheiro bloqueado, a divisão nasce em Pix manual.
+      method: cashBlocked ? "maquininha_pix" : "dinheiro",
       amount: (i === n - 1 ? base + rest : base) / 100,
     }));
     onChange(list);
   };
 
-  const changeMethodAt = (idx: number, method: string) =>
+  const changeMethodAt = (idx: number, method: string) => {
+    if (cashBlocked && method === "dinheiro") return;
     onChange(payments.map((p, i) => (i === idx ? { ...p, method } : p)));
+  };
 
   return (
     <div className="space-y-2.5">
@@ -95,7 +114,14 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
                   aria-label="Alterar forma de pagamento"
                 >
                   {METHODS.map((mm) => (
-                    <option key={mm.id} value={mm.id}>{mm.label}</option>
+                    <option
+                      key={mm.id}
+                      value={mm.id}
+                      disabled={cashBlocked && mm.id === "dinheiro"}
+                    >
+                      {mm.label}
+                      {cashBlocked && mm.id === "dinheiro" ? " (bloqueado)" : ""}
+                    </option>
                   ))}
                 </select>
                 <span className="text-sm font-black">{formatBRL(p.amount)}</span>
@@ -190,14 +216,25 @@ export const PdvSplitPayment = ({ total, payments, onChange }: Props) => {
             {METHODS.map((m) => {
               const Icon = m.icon;
               const sel = pickerMethod === m.id;
+              const methodBlocked = cashBlocked && m.id === "dinheiro";
               return (
                 <button
                   key={m.id}
+                  type="button"
+                  disabled={methodBlocked}
+                  aria-disabled={methodBlocked || undefined}
+                  title={
+                    methodBlocked
+                      ? "Dinheiro bloqueado: gaveta acima do dobro do teto. Faça sangria ou peça a liberação do gerente."
+                      : undefined
+                  }
                   onClick={() => setPickerMethod(m.id)}
                   className={`flex flex-col items-center gap-1 px-1 py-2 rounded-lg border text-xs font-bold transition-all ${
-                    sel
-                      ? `${COLORS[m.color]} ring-2 ring-offset-1 ring-current ring-offset-background`
-                      : "bg-card border-border/60 text-muted-foreground hover:bg-muted/40"
+                    methodBlocked
+                      ? "cursor-not-allowed bg-muted/50 border-border/60 text-muted-foreground opacity-50"
+                      : sel
+                        ? `${COLORS[m.color]} ring-2 ring-offset-1 ring-current ring-offset-background`
+                        : "bg-card border-border/60 text-muted-foreground hover:bg-muted/40"
                   }`}
                 >
                   <Icon className="h-4 w-4" />

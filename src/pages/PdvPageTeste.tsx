@@ -122,15 +122,19 @@ import { usePdvOperator, pdvOperatorExpiresAt } from "@/hooks/usePdvOperator";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { PdvMovementDialog } from "@/pages/pdv/components/PdvMovementDialog";
 import { PdvDrawerLimitBanner } from "@/pages/pdv/components/PdvDrawerLimitBanner";
+import { PdvDrawerReleaseDialog } from "@/pages/pdv/components/PdvDrawerReleaseDialog";
 import {
+  CASH_BLOCKED_MESSAGE,
   parseDrawerLimit,
   drawerLimitState,
+  drawerCashBlocked,
   cashPortionOfSale,
   cashSaleBlocked,
   isManagerReleaseValid,
   resolveDrawerReleasedAt,
   recordDrawerEvent,
 } from "@/pages/pdv/state/pdvDrawerLimit";
+import { parseOpeningLimit } from "@/pages/pdv/state/pdvOpeningGuard";
 import { PdvWeightDialog } from "@/pages/pdv/components/PdvWeightDialog";
 import { PdvCreateWeightProductDialog } from "@/pages/pdv/components/PdvCreateWeightProductDialog";
 import PdvDeliveryManualDialog from "@/components/pdv/PdvDeliveryManualDialog";
@@ -350,6 +354,9 @@ const PdvPageTeste = () => {
   // acima de 2× o teto. releasedAt local cobre a página atual; a
   // persistida (pdv_drawer_events, migration pendente) cobre reload.
   const [drawerReleaseGateOpen, setDrawerReleaseGateOpen] = useState(false);
+  // Item 1 (reteste 22h): liberação pede MOTIVO antes do PIN.
+  const [drawerReleaseReasonOpen, setDrawerReleaseReasonOpen] = useState(false);
+  const [drawerReleaseReason, setDrawerReleaseReason] = useState("");
   const [drawerReleasedAtLocal, setDrawerReleasedAtLocal] = useState<{ sessionId: string; at: string } | null>(null);
   const [clearGateOpen, setClearGateOpen] = useState(false);
   // Item 1: botão "-" (Ver produtos/busca rápida) segue a mesma regra
@@ -624,6 +631,27 @@ const PdvPageTeste = () => {
     refetchInterval: PDV_MOVEMENTS_REFETCH_MS,
   });
 
+  // Item 3 (reteste 22h): valor contado no último fechamento, para a
+  // tela de abertura pedir confirmação extra + PIN quando o troco
+  // inicial salta muito acima dele. Só o número vai para a regra —
+  // a tela não mostra o valor ao operador (fechamento cego).
+  const { data: lastClosingAmount = null } = useQuery({
+    queryKey: ["pdv-last-closing", store?.id],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("pdv_sessions" as any) as any)
+        .select("closing_amount")
+        .eq("store_id", store!.id)
+        .eq("status", "closed")
+        .order("closed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error || !data) return null;
+      const v = Number((data as any).closing_amount);
+      return Number.isFinite(v) ? v : null;
+    },
+    enabled: !!store?.id && !currentSession?.id,
+  });
+
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
   // Mantemos só o wrapper `clearSale` para que ele também resete o passo mobile.
   // No PDV, produtos simples (sem addons/tamanhos/pizza) devem ir direto ao
@@ -790,8 +818,17 @@ const PdvPageTeste = () => {
 
   // ── Abrir caixa (delegado a usePdvSession) ──
   // Fase 2: registra o operador (PIN) que abriu o caixa.
-  const handleAbrirCaixa = async () => {
-    await openSession(parseBRL(openingAmount), pdvOperator?.id ?? null);
+  const handleAbrirCaixa = async (auth?: {
+    managerPin: string;
+    manager: { id: string; name: string };
+  }) => {
+    await openSession(
+      parseBRL(openingAmount),
+      pdvOperator?.id ?? null,
+      auth
+        ? { ...auth, operatorName: pdvOperator?.name ?? null }
+        : null,
+    );
     // Item 1: estado do caixa mudou — o Financeiro não pode seguir
     // dizendo "Caixa fechado" a partir do cache de antes da abertura.
     invalidatePdvFreshData(queryClient);
@@ -820,9 +857,30 @@ const PdvPageTeste = () => {
         managerReleased: drawerManagerReleased,
       })
     ) {
-      toast.error(
-        "Gaveta acima do limite: venda em dinheiro bloqueada. Faça sangria ou peça a liberação do gerente. Pix e cartão continuam.",
-      );
+      // Tentativa bloqueada entra na Auditoria (bloqueio do
+      // episódio, sem duplicar) — banner, recebimento e Auditoria
+      // contam a mesma história.
+      if (store?.id && currentSession?.id && drawerLimit !== null) {
+        void recordDrawerEvent(
+          async (payload) => {
+            const { data, error } = await supabase.rpc(
+              "pdv_record_drawer_event" as any,
+              { _payload: payload } as any,
+            );
+            return { data, error };
+          },
+          {
+            storeId: store.id,
+            sessionId: currentSession.id,
+            kind: "bloqueio_dinheiro",
+            drawerBalance: saldoEsperado,
+            drawerLimit,
+            operatorId: pdvOperator?.id ?? null,
+            managerPin: null,
+          },
+        );
+      }
+      toast.error(CASH_BLOCKED_MESSAGE);
       return;
     }
     if (finalizingRef.current) return;
@@ -1010,13 +1068,6 @@ const PdvPageTeste = () => {
       finalizingRef.current = false;
     }
   };
-
-  // UI/UX: pode confirmar o pagamento? (lógica era do PdvCartSection)
-  const splitTotalConfirm = (splitPayments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
-  const splitCompleteConfirm = splitMode && Math.abs(splitTotalConfirm - finalTotal) < 0.01;
-  const canConfirmPayment =
-    !loading && !checkoutLoading && !orderDone && cart.length > 0 &&
-    (splitMode ? splitCompleteConfirm : (!!paymentMethod && !trocoNegativo));
 
   // ── Movimentação ──
   const handleMoviment = async (type: "sangria" | "suprimento") => {
@@ -1270,6 +1321,28 @@ const PdvPageTeste = () => {
     releasedAt: drawerReleasedAt,
     lastSangriaAt,
   });
+  const cashBlockedNow = drawerCashBlocked(drawerState, drawerManagerReleased);
+
+  // UI/UX: pode confirmar o pagamento? (lógica era do PdvCartSection)
+  // Item 1 (reteste 22h): com dinheiro bloqueado, o Confirmar NÃO
+  // confirma venda em dinheiro nem dividida com parte em dinheiro —
+  // Pix/cartão (parte em dinheiro zero) confirma normal.
+  const splitTotalConfirm = (splitPayments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const splitCompleteConfirm = splitMode && Math.abs(splitTotalConfirm - finalTotal) < 0.01;
+  const currentSaleCashBlocked = cashSaleBlocked({
+    state: drawerState,
+    cashPortion: cashPortionOfSale({
+      splitMode,
+      splitPayments,
+      paymentMethod,
+      finalTotal,
+    }),
+    managerReleased: drawerManagerReleased,
+  });
+  const canConfirmPayment =
+    !loading && !checkoutLoading && !orderDone && cart.length > 0 &&
+    !currentSaleCashBlocked &&
+    (splitMode ? splitCompleteConfirm : (!!paymentMethod && !trocoNegativo));
   // Registra alerta/bloqueio na Auditoria ao CRUZAR o limite nesta
   // página (transição observada). Montar a página já acima do teto não
   // registra de novo — o cruzamento foi registrado quando aconteceu.
@@ -1327,13 +1400,16 @@ const PdvPageTeste = () => {
   // Bug P0 corrigido: usa functional updater para não depender de `paymentMethod`
   // no closure — antes o F4 podia ciclar a partir de um valor stale.
   const cyclePayment = useCallback(() => {
-    const ids = PDV_METHODS.map(m => m.id);
+    // Item 1: atalho de teclado também não pousa em Dinheiro bloqueado.
+    const ids = PDV_METHODS.map(m => m.id).filter(
+      (id) => !(cashBlockedNow && id === "dinheiro"),
+    );
     setPaymentMethod((prev: string) => {
-      if (!prev) return ids[0];
+      if (!prev || !ids.includes(prev)) return ids[0];
       const idx = ids.indexOf(prev);
       return ids[(idx + 1) % ids.length];
     });
-  }, [setPaymentMethod]);
+  }, [setPaymentMethod, cashBlockedNow]);
 
   usePdvShortcuts({
     enabled: screen === "venda" && tab === "venda",
@@ -1576,6 +1652,8 @@ const PdvPageTeste = () => {
           openingAmount={openingAmount}
           setOpeningAmount={setOpeningAmount}
           onOpen={handleAbrirCaixa}
+          openingLimit={parseOpeningLimit((store as any)?.settings)}
+          lastClosingAmount={lastClosingAmount}
           loading={sessionLoading || loading}
           onViewReports={() => { setSelectedSessionId(null); setReportsNoSession(true); }}
           onViewPlan={pdvAccess.source === "pdv_only" ? () => setPlanNoSession(true) : undefined}
@@ -1783,6 +1861,8 @@ const PdvPageTeste = () => {
       onConfirm={handleVenda}
       loading={loading || checkoutLoading}
       canConfirm={canConfirmPayment}
+      cashBlocked={cashBlockedNow}
+      cashBlockedReason={CASH_BLOCKED_MESSAGE}
     />
   );
 
@@ -1856,7 +1936,7 @@ const PdvPageTeste = () => {
           state={drawerState}
           managerReleased={drawerManagerReleased}
           onSangria={() => setMovModal("sangria")}
-          onManagerRelease={() => setDrawerReleaseGateOpen(true)}
+          onManagerRelease={() => setDrawerReleaseReasonOpen(true)}
         />
       )}
 
@@ -2444,9 +2524,24 @@ const PdvPageTeste = () => {
         />
       )}
 
+      {/* Item 1 (reteste 22h): motivo da liberação ANTES do PIN —
+          liberação só com sangria ou PIN do gerente com motivo e
+          Auditoria. */}
+      {drawerReleaseReasonOpen && (
+        <PdvDrawerReleaseDialog
+          onCancel={() => setDrawerReleaseReasonOpen(false)}
+          onConfirm={(reason) => {
+            setDrawerReleaseReason(reason);
+            setDrawerReleaseReasonOpen(false);
+            setDrawerReleaseGateOpen(true);
+          }}
+        />
+      )}
+
       {/* Item 7: gerente libera a venda em dinheiro com a gaveta acima
           de 2× o teto. O PIN é reapresentado à RPC do evento (servidor
-          reverifica); sem a migration, a liberação vale nesta página. */}
+          reverifica) junto do motivo; sem a migration, a liberação
+          vale nesta página e o motivo só persiste depois dela. */}
       {drawerReleaseGateOpen && store?.id && (
         <PdvOperatorLoginDialog
           open
@@ -2475,6 +2570,7 @@ const PdvPageTeste = () => {
                   drawerLimit,
                   operatorId: pdvOperator?.id ?? null,
                   managerPin: pin ?? null,
+                  reason: drawerReleaseReason || null,
                 },
               ).then(() => {
                 queryClient.invalidateQueries({
