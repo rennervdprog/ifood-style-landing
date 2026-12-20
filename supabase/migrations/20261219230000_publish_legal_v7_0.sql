@@ -652,13 +652,16 @@ $terms_v70$,
     effective_date = EXCLUDED.effective_date, is_current = true
   RETURNING id
 )
-DELETE FROM public.legal_document_changes WHERE document_id IN (SELECT id FROM new_terms);
+, del_old AS (
+  DELETE FROM public.legal_document_changes WHERE document_id IN (SELECT id FROM new_terms) RETURNING 1
+)
 INSERT INTO public.legal_document_changes (document_id, section, change_type, summary, legal_basis, audience, display_order)
-SELECT * FROM (VALUES (new_terms.id, 'Oferta atual e futuro', 'modified', 'Somente PDV (R$ 120/mês) é a oferta disponível, com 7 dias de teste grátis sem cartão, aviso no dia 5 e no último dia, sem cobrança automática e um teste por CPF/CNPJ. O delivery pelo plano Essencial está em breve, com lista de espera e preço de referência de R$ 89,90/mês + R$ 0,99 por entrega quando lançar.', 'CDC, arts. 6º, III, 31 e 46', ARRAY['lojista']::text[], 10),
-(new_terms.id, 'Taxa por entrega e repasse', 'modified', 'A taxa de R$ 0,99 por entrega do Essencial é paga pelo cliente final por padrão, discriminada antes da confirmação, com rateio configurável pela loja. Cobrança do acumulado às segundas quando o saldo atinge R$ 150 ou mais; bloqueio a partir de R$ 500 ou mais de 30 dias sem pagamento. Sem comissão sobre o valor da venda, sem esconder a taxa.', 'CDC, arts. 6º, III, 31 e 46', ARRAY['lojista']::text[], 20),
-(new_terms.id, 'Pagamentos manuais e fiscal', 'added', 'Pix, cartão, dinheiro e fiado no PDV são registro manual do recebimento da loja, sem processamento nem conciliação automática pelo ItaSuper. O ItaSuper emite cupom não fiscal e não emite NFC-e, NF-e nem SAT; a obrigação fiscal da venda é da loja.', 'CDC, arts. 6º, III e 31', ARRAY['lojista']::text[], 30),
-(new_terms.id, 'Operação, saída e suporte', 'modified', 'Sem SLA de disponibilidade prometido; offline do PDV com limites escritos; exportação de produtos, clientes, vendas, estoque e financeiro em CSV; cancelamento sem multa e sem reembolso proporcional do mês pago, salvo disposição legal.', 'CDC, arts. 6º, III e 51', ARRAY['lojista']::text[], 40),
-(new_terms.id, 'Delivery futuro', 'added', 'Bot de WhatsApp, aplicativo do cliente, PIN de entrega e motoboy são cláusulas do delivery futuro e só valem no lançamento do Essencial, com identificação de atendimento automatizado, opt-out e transferência para humano.', 'LGPD; CDC, art. 31', ARRAY['all']::text[], 50)) AS v(document_id, section, change_type, summary, legal_basis, audience, display_order);
+SELECT new_terms.id, v.section, v.change_type, v.summary, v.legal_basis, v.audience, v.display_order
+FROM new_terms CROSS JOIN (VALUES ('Oferta atual e futuro', 'modified', 'Somente PDV (R$ 120/mês) é a oferta disponível, com 7 dias de teste grátis sem cartão, aviso no dia 5 e no último dia, sem cobrança automática e um teste por CPF/CNPJ. O delivery pelo plano Essencial está em breve, com lista de espera e preço de referência de R$ 89,90/mês + R$ 0,99 por entrega quando lançar.', 'CDC, arts. 6º, III, 31 e 46', ARRAY['lojista']::text[], 10),
+('Taxa por entrega e repasse', 'modified', 'A taxa de R$ 0,99 por entrega do Essencial é paga pelo cliente final por padrão, discriminada antes da confirmação, com rateio configurável pela loja. Cobrança do acumulado às segundas quando o saldo atinge R$ 150 ou mais; bloqueio a partir de R$ 500 ou mais de 30 dias sem pagamento. Sem comissão sobre o valor da venda, sem esconder a taxa.', 'CDC, arts. 6º, III, 31 e 46', ARRAY['lojista']::text[], 20),
+('Pagamentos manuais e fiscal', 'added', 'Pix, cartão, dinheiro e fiado no PDV são registro manual do recebimento da loja, sem processamento nem conciliação automática pelo ItaSuper. O ItaSuper emite cupom não fiscal e não emite NFC-e, NF-e nem SAT; a obrigação fiscal da venda é da loja.', 'CDC, arts. 6º, III e 31', ARRAY['lojista']::text[], 30),
+('Operação, saída e suporte', 'modified', 'Sem SLA de disponibilidade prometido; offline do PDV com limites escritos; exportação de produtos, clientes, vendas, estoque e financeiro em CSV; cancelamento sem multa e sem reembolso proporcional do mês pago, salvo disposição legal.', 'CDC, arts. 6º, III e 51', ARRAY['lojista']::text[], 40),
+('Delivery futuro', 'added', 'Bot de WhatsApp, aplicativo do cliente, PIN de entrega e motoboy são cláusulas do delivery futuro e só valem no lançamento do Essencial, com identificação de atendimento automatizado, opt-out e transferência para humano.', 'LGPD; CDC, art. 31', ARRAY['all']::text[], 50)) AS v(section, change_type, summary, legal_basis, audience, display_order);
 
 WITH new_privacy AS (
   INSERT INTO public.legal_documents (kind, version, version_num, effective_date, content_md, summary, is_current)
@@ -848,12 +851,15 @@ $privacy_v69$,
     effective_date = EXCLUDED.effective_date, is_current = true
   RETURNING id
 )
-DELETE FROM public.legal_document_changes WHERE document_id IN (SELECT id FROM new_privacy);
+, del_old AS (
+  DELETE FROM public.legal_document_changes WHERE document_id IN (SELECT id FROM new_privacy) RETURNING 1
+)
 INSERT INTO public.legal_document_changes (document_id, section, change_type, summary, legal_basis, audience, display_order)
-SELECT * FROM (VALUES (new_privacy.id, 'Papéis e bases legais', 'modified', 'Matriz controlador/operador por fluxo (conta do lojista, operação do PDV, cliente final, motoboy, marketing e lista de espera), base legal por finalidade e consentimento de marketing separado do aceite dos Termos.', 'LGPD, arts. 7º e 11', ARRAY['all']::text[], 10),
-(new_privacy.id, 'Subprocessadores', 'modified', 'Lista atualizada de fornecedores que processam dados para operar o serviço, incluindo pagamentos, mensageria, diagnóstico de erros com gravação de sessão, geocodificação, IA assistida e atualização do aplicativo.', 'LGPD, arts. 6º, VI, 33 e 39', ARRAY['all']::text[], 20),
-(new_privacy.id, 'Localização e retenção', 'modified', 'Localização do motoboy é só a última posição, apagada ao ficar offline, sem histórico de trajeto. Prazos de referência de retenção por categoria e canal de direitos sem conta.', 'LGPD, arts. 6º, 15, 16 e 18', ARRAY['all']::text[], 30),
-(new_privacy.id, 'Cookies e medição de visitas', 'modified', 'Política de Cookies 1.0 com inventário real do armazenamento local; medição de uso, incluindo a medição própria de visitas, só com consentimento de analytics. Sem Google Analytics e sem pixel de marketing hoje.', 'LGPD, arts. 7º, I, e 8º', ARRAY['all']::text[], 40)) AS v(document_id, section, change_type, summary, legal_basis, audience, display_order);
+SELECT new_privacy.id, v.section, v.change_type, v.summary, v.legal_basis, v.audience, v.display_order
+FROM new_privacy CROSS JOIN (VALUES ('Papéis e bases legais', 'modified', 'Matriz controlador/operador por fluxo (conta do lojista, operação do PDV, cliente final, motoboy, marketing e lista de espera), base legal por finalidade e consentimento de marketing separado do aceite dos Termos.', 'LGPD, arts. 7º e 11', ARRAY['all']::text[], 10),
+('Subprocessadores', 'modified', 'Lista atualizada de fornecedores que processam dados para operar o serviço, incluindo pagamentos, mensageria, diagnóstico de erros com gravação de sessão, geocodificação, IA assistida e atualização do aplicativo.', 'LGPD, arts. 6º, VI, 33 e 39', ARRAY['all']::text[], 20),
+('Localização e retenção', 'modified', 'Localização do motoboy é só a última posição, apagada ao ficar offline, sem histórico de trajeto. Prazos de referência de retenção por categoria e canal de direitos sem conta.', 'LGPD, arts. 6º, 15, 16 e 18', ARRAY['all']::text[], 30),
+('Cookies e medição de visitas', 'modified', 'Política de Cookies 1.0 com inventário real do armazenamento local; medição de uso, incluindo a medição própria de visitas, só com consentimento de analytics. Sem Google Analytics e sem pixel de marketing hoje.', 'LGPD, arts. 7º, I, e 8º', ARRAY['all']::text[], 40)) AS v(section, change_type, summary, legal_basis, audience, display_order);
 
 INSERT INTO public.legal_documents (kind, version, version_num, effective_date, content_md, summary, is_current)
 VALUES ('cookies', '1.0', 100, '2027-01-18T03:00:00Z', $cookies_v10$# Política de Cookies do ItaSuper
