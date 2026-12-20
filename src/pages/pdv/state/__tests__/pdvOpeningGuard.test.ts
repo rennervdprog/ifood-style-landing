@@ -30,10 +30,10 @@ describe("openingGuard", () => {
   it("abertura normal continua rápida: sem PIN", () => {
     expect(
       openingGuard({ openingAmount: 0, limit: 1000, lastClosingAmount: 800 }),
-    ).toEqual({ needsManagerPin: false, reasons: [] });
+    ).toEqual({ needsManagerPin: false, reasons: [], invalid: false });
     expect(
       openingGuard({ openingAmount: 200, limit: 1000, lastClosingAmount: 150 }),
-    ).toEqual({ needsManagerPin: false, reasons: [] });
+    ).toEqual({ needsManagerPin: false, reasons: [], invalid: false });
     // Exatamente no limite abre normal.
     expect(
       openingGuard({ openingAmount: 1000, limit: 1000, lastClosingAmount: null })

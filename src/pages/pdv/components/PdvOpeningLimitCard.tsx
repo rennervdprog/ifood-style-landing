@@ -9,6 +9,7 @@ import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog"
 import { pdvErrorMessage } from "@/lib/pdvError";
 import {
   DEFAULT_OPENING_AMOUNT_LIMIT,
+  MAX_OPENING_AMOUNT,
   OPENING_LIMIT_SETTINGS_KEY,
   parseOpeningLimit,
 } from "@/pages/pdv/state/pdvOpeningGuard";
@@ -121,7 +122,9 @@ export function PdvOpeningLimitCard({ storeId, storeSettings }: Props) {
         É uma trava contra erro de digitação (zero a mais no troco), não
         um teto: com o PIN do gerente a abertura passa com o valor
         contado, e fica registrada na Auditoria. Valor muito acima do
-        último fechamento também pede o PIN.
+        último fechamento também pede o PIN. O teto duro é{" "}
+        {formatBRL(MAX_OPENING_AMOUNT)}: troco inicial acima disso não
+        abre o caixa, nem com PIN de gerente.
       </p>
       <label className="mt-3 block text-xs font-bold text-muted-foreground">
         Limite sem PIN do gerente (R$)

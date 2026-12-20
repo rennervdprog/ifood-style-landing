@@ -62,3 +62,55 @@ export function shouldHoldUpdateToast(
   }
   return OTHER_CRITICAL_ROUTES.some((re) => re.test(pathname));
 }
+
+/**
+ * Decisão no CLIQUE em "Atualizar" (item 4, resíduos 23h): o gate é
+ * re-checado na hora do clique, não só quando o toast apareceu. Se
+ * uma venda começou depois que o aviso surgiu, o clique NÃO
+ * recarrega no meio dela: guarda o update e reapresenta quando a
+ * venda liberar (flushPending no versionWatcher). Preserva o #977:
+ * caixa fechado/carrinho vazio continua aplicando na hora.
+ */
+export function updateClickDecision(
+  pathname: string,
+  state: PdvSaleState | null = currentState,
+): "hold" | "apply" {
+  return shouldHoldUpdateToast(pathname, state) ? "hold" : "apply";
+}
+
+/**
+ * Resultado tipado da tentativa de aplicar a atualização (item 4,
+ * resíduos 23h) — o chamador decide reload/retry pela causa, não por
+ * um boolean que mistura tudo:
+ * - "activated": o SW novo assumiu (controllerchange) — recarregar.
+ * - "already-active": não há SW em espera nem instalando; a versão
+ *   nova já assumiu (ex.: outra aba aplicou) — recarregar entra nela.
+ * - "still-waiting": há SW em espera/instalando que não assumiu no
+ *   prazo — vale 1 retry antes de desistir.
+ * - "no-registration": sem SW do app registrado — retry pode
+ *   registrar/baixar; persistindo, só o reload manual resolve.
+ * Mora aqui (módulo puro) para ser testável sem o virtual:pwa-register.
+ */
+export type ApplyServiceWorkerUpdateResult =
+  | "activated"
+  | "already-active"
+  | "still-waiting"
+  | "no-registration";
+
+/** Retry de 1 ciclo: só a primeira falha transitória tenta de novo. */
+export function shouldRetryServiceWorkerUpdate(
+  result: ApplyServiceWorkerUpdateResult,
+  attemptsDone: number,
+): boolean {
+  return (
+    attemptsDone < 1 &&
+    (result === "still-waiting" || result === "no-registration")
+  );
+}
+
+/** true = pode recarregar já na versão nova. */
+export function isServiceWorkerUpdateApplied(
+  result: ApplyServiceWorkerUpdateResult,
+): boolean {
+  return result === "activated" || result === "already-active";
+}
