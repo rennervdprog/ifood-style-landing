@@ -25,6 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { pdvErrorMessage } from "@/lib/pdvError";
 import { Camera, Upload, Store, Phone, Tag, MapPin, Link, Copy, Wallet, Search, Loader2, Bell, CreditCard, QrCode, Banknote, CheckCircle2, XCircle, Truck, Bike, MessageSquare, Eye, EyeOff, ExternalLink, Star, Volume2 } from "lucide-react";
 import { isVoiceSupported, speakText, newOrderSpeech, attendantSpeech } from "@/lib/voiceAlerts";
 import { requestPushPermissionAndRegister } from "@/lib/firebase";
@@ -60,6 +61,7 @@ const CATEGORY_OPTIONS = [
   { value: "docerias", label: "Docerias" },
   { value: "restaurante", label: "Restaurante" },
   { value: "esfihas", label: "Esfihas" },
+  { value: "roupas", label: "Boutique/Roupas" },
 ];
 
 type PizzaPriceMode = "maior" | "media" | "soma";
@@ -453,7 +455,7 @@ const SectionSaveButtonReorg = ({ section, savingSection, onSave, label }: {
       categories: finalCategories as any, image_url: imageUrl || null, slug: cleanSlug || null,
       settings: { ...(storeSettings || {}), google_review_url: googleReviewUrl.trim() || null },
     } as any).eq("id", storeId);
-    if (error) { toast.error(`Erro ao salvar: ${error.message || "Verifique os dados"}`); setSavingSection(null); return; }
+    if (error) { toast.error(pdvErrorMessage(error, "Erro ao salvar. Verifique os dados.")); setSavingSection(null); return; }
     if (user) {
       const cleanWhatsapp = whatsapp.replace(/\D/g, "");
       await supabase.from("profiles").update({ whatsapp_number: cleanWhatsapp || null }).eq("user_id", user.id);
@@ -479,7 +481,7 @@ const SectionSaveButtonReorg = ({ section, savingSection, onSave, label }: {
       if (resolved.coords) { payload.latitude = resolved.coords.lat; payload.longitude = resolved.coords.lng; }
     } catch (e) { console.warn("[StoreSettingsTeste] geocode falhou:", e); }
     const { error } = await supabase.from("stores").update(payload as any).eq("id", storeId);
-    if (error) { toast.error(`Erro ao salvar: ${error.message || "Verifique os dados"}`); setSavingSection(null); return; }
+    if (error) { toast.error(pdvErrorMessage(error, "Erro ao salvar. Verifique os dados.")); setSavingSection(null); return; }
     finishSection("endereco", true, "Endereço salvo!");
   };
 
@@ -505,7 +507,7 @@ const SectionSaveButtonReorg = ({ section, savingSection, onSave, label }: {
       estimated_delivery_time: estimatedDeliveryTime.trim() || null,
       free_delivery_threshold: freeDeliveryEnabled ? parsedFreeThreshold : null,
     } as any).eq("id", storeId);
-    if (error) { toast.error(`Erro ao salvar: ${error.message || "Verifique os dados"}`); setSavingSection(null); return; }
+    if (error) { toast.error(pdvErrorMessage(error, "Erro ao salvar. Verifique os dados.")); setSavingSection(null); return; }
     finishSection("entrega", true, "Entrega e taxas salvas!");
   };
 
@@ -523,7 +525,7 @@ const SectionSaveButtonReorg = ({ section, savingSection, onSave, label }: {
       pix_direto_beneficiary: pixDiretoBeneficiary.trim() || null,
       pix_direto_instructions: pixDiretoInstructions.trim() || null,
     } as any).eq("id", storeId);
-    if (error) { toast.error(`Erro ao salvar: ${error.message || "Verifique os dados"}`); setSavingSection(null); return; }
+    if (error) { toast.error(pdvErrorMessage(error, "Erro ao salvar. Verifique os dados.")); setSavingSection(null); return; }
     finishSection("pagamentos", true, "Pagamentos salvos!");
   };
 
@@ -535,7 +537,7 @@ const SectionSaveButtonReorg = ({ section, savingSection, onSave, label }: {
         auto_print_delivery: printModeDelivery === "auto",
         auto_accept_orders: autoAcceptOrders },
     } as any).eq("id", storeId);
-    if (error) { toast.error(`Erro ao salvar: ${error.message || "Verifique os dados"}`); setSavingSection(null); return; }
+    if (error) { toast.error(pdvErrorMessage(error, "Erro ao salvar. Verifique os dados.")); setSavingSection(null); return; }
     finishSection("impressao", true, "Impressão salva!");
   };
 

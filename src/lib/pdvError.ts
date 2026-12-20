@@ -104,6 +104,13 @@ const CODE_MESSAGES: Record<string, string> = {
   direct_write_forbidden: "Esta alteração precisa ser feita pela tela do PDV.",
   store_not_found: "Loja não encontrada.",
   store_protected_columns: "Este dado não pode ser alterado por aqui. Fale com o suporte.",
+  // Segmento da loja (20/12/2026)
+  invalid_segment: "Segmento inválido. Escolha um dos segmentos da lista.",
+  segment_unchanged: "A loja já está nesse segmento.",
+  cash_session_open: "Feche o caixa para trocar o segmento da loja.",
+  open_tabs_exist: "Feche ou cancele as comandas abertas para trocar o segmento.",
+  category_segment_mismatch:
+    "A categoria principal não combina com o segmento da loja. Para mudar de segmento, use Trocar segmento nas Configurações do PDV — pede o PIN do gerente.",
 };
 
 /** Erros crus do Postgres/PostgREST/rede mais comuns no PDV. */

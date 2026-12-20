@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import {
   FileText, ShieldCheck, XCircle, ArrowUpFromLine, ArrowDownToLine,
   Loader2, Inbox, Percent, Package, UserPlus, Lock, LockOpen, Tag,
-  Barcode, KeyRound, Trash2, Eraser, Gauge, Wallet, ShoppingBag,
+  Barcode, KeyRound, Trash2, Eraser, Gauge, Wallet, ShoppingBag, Shirt,
   type LucideIcon,
 } from "lucide-react";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
@@ -44,7 +44,7 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
-    "operador_desativado", "operador_ativado", "backoffice_liberado",
+    "operador_desativado", "operador_ativado", "backoffice_liberado", "segmento_alterado",
   ],
   pin: ["pin_recusado"],
 };
@@ -95,6 +95,7 @@ const AUDIT_ICONS: Record<string, LucideIcon> = {
   gaveta_alerta_teto: Gauge,
   gaveta_bloqueio_dinheiro: Gauge,
   gaveta_liberacao_gerente: Gauge,
+  segmento_alterado: Shirt,
 };
 
 const auditIcon = (kind: string): LucideIcon =>

@@ -6,6 +6,7 @@ import { PdvDrawerLimitCard } from "@/pages/pdv/components/PdvDrawerLimitCard";
 import { PdvDiscountLimitCard } from "@/pages/pdv/components/PdvDiscountLimitCard";
 import { PdvOpeningLimitCard } from "@/pages/pdv/components/PdvOpeningLimitCard";
 import { PdvCashReceivedLimitCard } from "@/pages/pdv/components/PdvCashReceivedLimitCard";
+import { PdvSegmentCard } from "@/pages/pdv/components/PdvSegmentCard";
 
 /**
  * Wrapper que carrega o registro completo da loja e renderiza o
@@ -13,7 +14,18 @@ import { PdvCashReceivedLimitCard } from "@/pages/pdv/components/PdvCashReceived
  * Usado principalmente por lojas PDV Only, que não têm acesso ao
  * painel `/admin` completo.
  */
-export function PdvStoreSettingsPanel({ storeId }: { storeId: string }) {
+export function PdvStoreSettingsPanel({
+  storeId,
+  cashOpen = false,
+  cartItemCount = 0,
+  outboxCount = 0,
+}: {
+  storeId: string;
+  /** Bloqueios da troca de segmento (caixa/carrinho/fila offline). */
+  cashOpen?: boolean;
+  cartItemCount?: number;
+  outboxCount?: number;
+}) {
   const { data: store, isLoading } = useQuery({
     queryKey: ["pdv-store-full", storeId],
     enabled: !!storeId,
@@ -41,6 +53,17 @@ export function PdvStoreSettingsPanel({ storeId }: { storeId: string }) {
         <Settings className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-black">Configurações da loja</h2>
       </div>
+      {/* Segmento da loja (20/12): boutique/lanches/restaurante/
+          pizzaria/pastelaria/varejo, com PIN e categoria da vitrine
+          acompanhando. Caixa fechado também chega aqui pela tela de
+          abertura (atalho Configurações). */}
+      <PdvSegmentCard
+        storeId={store.id}
+        store={store}
+        cashOpen={cashOpen}
+        cartItemCount={cartItemCount}
+        outboxCount={outboxCount}
+      />
       {/* Item 7: teto de gaveta (alerta de sangria) — config da loja. */}
       <PdvDrawerLimitCard storeId={store.id} storeSettings={store.settings || null} />
       {/* Item 2 (reteste): limite de desconto sem PIN — mesma fonte

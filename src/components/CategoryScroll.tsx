@@ -1,5 +1,5 @@
 import { memo, useCallback } from "react";
-import { Pizza, Beef, Beer, Utensils, Fish, IceCream, Coffee, Flame, Pill, Cake, ChefHat, Circle, UtensilsCrossed } from "lucide-react";
+import { Pizza, Beef, Beer, Utensils, Fish, IceCream, Coffee, Flame, Pill, Cake, ChefHat, Circle, Shirt, UtensilsCrossed } from "lucide-react";
 
 const categories = [
   { icon: Utensils, label: "Todos", value: "all" },
@@ -15,6 +15,7 @@ const categories = [
   { icon: Pill, label: "Farmácias", value: "farmacias" },
   { icon: Cake, label: "Docerias", value: "docerias" },
   { icon: Circle, label: "Esfihas", value: "esfihas" },
+  { icon: Shirt, label: "Boutique/Roupas", value: "roupas" },
 ];
 
 interface Props {
