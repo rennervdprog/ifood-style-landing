@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { hasAnalyticsConsent } from "@/lib/cookieConsent";
 
 /**
  * Tracking de visitas — Fase 1+2 do plano de analytics.
@@ -48,6 +49,10 @@ export async function trackPageView(
   opts: { storeId?: string | null } = {}
 ) {
   if (typeof window === "undefined") return;
+  // Medição de visitas é analytics: só roda com consentimento explícito
+  // (Política de Cookies 1.0). Sem consentimento, nada é coletado nem o
+  // visitor_hash é criado.
+  if (!hasAnalyticsConsent()) return;
   const dedupeKey = `pv_${page}_${opts.storeId || ""}_at`;
   try {
     const last = Number(sessionStorage.getItem(dedupeKey) || 0);

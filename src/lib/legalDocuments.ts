@@ -161,6 +161,7 @@ export async function recordLegalAcceptance(
     .update({
       terms_version_accepted: termsVersion,
       privacy_version_accepted: privacyVersion,
+      terms_accepted_at: new Date().toISOString(),
     })
     .eq("user_id", userId);
   if (error) throw error;

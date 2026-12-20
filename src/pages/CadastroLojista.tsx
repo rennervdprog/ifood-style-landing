@@ -53,7 +53,7 @@ const PLATFORM_CITIES = ["itatinga"];
          const m = today.getMonth() - d.getMonth();
          if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
          return age >= 18 && age <= 120;
-       }, "Lojista deve ter 18 anos ou mais (cláusula 2.2 dos Termos)"),
+       }, "Lojista deve ter 18 anos ou mais (cláusula 3 dos Termos)"),
      whatsapp: z.string().trim().min(1, "WhatsApp é obrigatório").min(10, "WhatsApp inválido (ex: 14 99999-9999)").max(20),
   storeCategory: z.enum(storeCategories as unknown as [string, ...string[]], { errorMap: () => ({ message: "Selecione uma categoria" }) }),
   cep: z.string().min(8, "CEP inválido"),
