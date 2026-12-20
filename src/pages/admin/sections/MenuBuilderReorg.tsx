@@ -57,6 +57,14 @@ interface MenuBuilderProps {
   storeId: string;
   storeCategory?: string;
   storeCategories?: string[];
+  /**
+   * Item 5 (resíduo boutique 20/12): aba "Produtos simples" em
+   * boutique. Lista SÓ simples guardados (sem grade), com badge
+   * Guardado; editar continua permitido, vender/ativar/duplicar/
+   * excluir/criar simples fica bloqueado nesta aba. Fora da
+   * boutique (undefined/false) o comportamento é o de sempre.
+   */
+  guardedBoutique?: boolean;
 }
 
 type ConfirmState = {
@@ -70,7 +78,7 @@ type ConfirmState = {
 const PRODUCT_FIELDS =
   "id, store_id, section_id, name, price, description, image_url, is_available, metadata, sold_by_weight, price_per_kg, weight_unit, sort_order, created_at, promo_active, promo_price";
 
-const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuilderProps) => {
+const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBoutique = false }: MenuBuilderProps) => {
   const queryClient = useQueryClient();
   // Loja Somente PDV (plano pdv_only): a tela fala "Produtos", nao "Cardapio".
   const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
@@ -153,6 +161,42 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       );
     },
   });
+
+  // Item 5: quais produtos TÊM grade (mesma fonte do catálogo de
+  // venda). Em boutique, quem não tem é simples guardado. Erro ou
+  // timeout NÃO vira lista errada: vira erro recuperável com retry
+  // e nenhum modelo é mostrado como guardado sem prova.
+  const {
+    data: guardedVariantIds,
+    isLoading: guardedLoading,
+    isError: guardedError,
+    refetch: refetchGuarded,
+  } = useQuery({
+    queryKey: ["guarded-variant-product-ids", storeId],
+    enabled: guardedBoutique && !!storeId,
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 1,
+    queryFn: async (): Promise<Set<string>> => {
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("guarded-timeout")), 10000),
+      );
+      const { data, error } = await Promise.race([
+        (supabase as any)
+          .from("product_variants")
+          .select("product_id, products!inner(store_id)")
+          .eq("products.store_id", storeId)
+          .eq("active", true),
+        timeout,
+      ]);
+      if (error) throw error;
+      return new Set(((data || []) as any[]).map((r) => String(r.product_id)));
+    },
+  });
+  const guardedBlocked = () =>
+    toast.error(
+      "Produto guardado fora da venda boutique: aqui só dá para editar. Para vender, converta com grade em Modelos & Grade.",
+    );
 
   // Slug da loja — pra copiar link público do produto
   const { data: storeSlug } = useQuery({
@@ -342,6 +386,10 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   );
 
   const visibleProducts = useMemo(() => {
+    // Item 5: guardados = simples sem grade. Sem a prova das
+    // variantes (carregando/erro) a lista fica vazia e a tela
+    // mostra loading/erro recuperável — nunca modelo misturado.
+    if (guardedBoutique && !guardedVariantIds) return [];
     let list: any[] = [];
     if (activeSection === "all") list = products || [];
     else if (activeSection === "none") list = unsectionedProducts;
@@ -360,8 +408,11 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
         (p: any) => matchesProductSearch(p, search) || p.description?.toLowerCase().includes(q)
       );
     }
+    if (guardedBoutique && guardedVariantIds) {
+      list = list.filter((p: any) => !guardedVariantIds.has(String(p.id)));
+    }
     return list;
-  }, [activeSection, products, unsectionedProducts, productsBySection, filter, search]);
+  }, [activeSection, products, unsectionedProducts, productsBySection, filter, search, guardedBoutique, guardedVariantIds]);
 
   // ---------- Invalidation helpers ----------
   const invalidateProducts = () => {
@@ -698,6 +749,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const toggleProductAvailable = async (id: string, available: boolean) => {
+    if (guardedBoutique) return guardedBlocked();
     const { error } = await supabase.from("products").update({ is_available: !available }).eq("id", id);
     if (error) {
       toast.error("Erro");
@@ -708,6 +760,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const toggleProductOutOfStock = async (id: string, currentMeta: any) => {
+    if (guardedBoutique) return guardedBlocked();
     const isOOS = !!currentMeta?.out_of_stock;
     const newMeta = { ...(currentMeta || {}), out_of_stock: !isOOS };
     const { error } = await supabase.from("products").update({ metadata: newMeta } as any).eq("id", id);
@@ -720,6 +773,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const duplicateProduct = async (product: any) => {
+    if (guardedBoutique) return guardedBlocked();
     const { error } = await supabase.from("products").insert({
       store_id: storeId,
       section_id: product.section_id ?? null,
@@ -742,6 +796,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const deleteProductConfirm = (id: string, name: string) => {
+    if (guardedBoutique) return guardedBlocked();
     setConfirmState({
       title: "Excluir produto?",
       description: `"${name}" será removido permanentemente. Esta ação não pode ser desfeita.`,
@@ -901,6 +956,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const bulkAvailable = async (available: boolean) => {
+    if (guardedBoutique) return guardedBlocked();
     if (selectedIds.size === 0) return;
     setBulkBusy(true);
     const ids = Array.from(selectedIds);
@@ -916,6 +972,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const bulkOutOfStock = async (value: boolean) => {
+    if (guardedBoutique) return guardedBlocked();
     if (selectedIds.size === 0) return;
     setBulkBusy(true);
     const ids = Array.from(selectedIds);
@@ -939,6 +996,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const bulkDeleteConfirm = () => {
+    if (guardedBoutique) return guardedBlocked();
     if (selectedIds.size === 0) return;
     const n = selectedIds.size;
     setConfirmState({
@@ -983,6 +1041,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const bulkDuplicate = async () => {
+    if (guardedBoutique) return guardedBlocked();
     if (selectedIds.size === 0) return;
     setBulkBusy(true);
     const ids = Array.from(selectedIds);
@@ -1094,12 +1153,14 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
 
   // ---------- Handlers helpers ----------
   const openCreate = () => {
+    if (guardedBoutique) return guardedBlocked();
     const sectionId =
       activeSection === "all" || activeSection === "none" ? null : (activeSection as string);
     setProductSheet({ mode: "create", sectionId });
   };
 
   const openFirstProduct = () => {
+    if (guardedBoutique) return guardedBlocked();
     setProductSheet({ mode: "create", sectionId: null });
   };
 
@@ -1166,8 +1227,13 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
   };
 
   const renderProductCard = (product: any) => (
+    <div key={product.id} className="min-w-0">
+      {guardedBoutique && (
+        <span className="mb-1.5 inline-flex items-center rounded-full bg-primary px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-primary-foreground">
+          Guardado · fora da venda boutique
+        </span>
+      )}
     <ProductCardReorg
-      key={product.id}
       product={product}
       sections={sections || []}
       addonGroups={addonGroupsByProduct.get(product.id) || []}
@@ -1220,6 +1286,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
         setMovingProductId(null);
       }}
     />
+    </div>
   );
 
   // ---------- Loading state ----------
@@ -1248,7 +1315,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
             <h2 className={adminTextRoles.pageTitle}>{isPdvOnlyStore ? "Produtos" : "Cardápio"}</h2>
             <p className={cn(adminTextRoles.body, "mt-1 text-muted-foreground")}>Mantenha seus produtos organizados e prontos para vender.</p>
           </div>
-          <p className={adminTextRoles.caption}><span className="text-primary">{activeCount} ativos</span>{pausedCount > 0 ? ` · ${pausedCount} pausados` : ""} · {sections?.length || 0} {isPdvOnlyStore ? ((sections?.length || 0) === 1 ? "categoria" : "categorias") : ((sections?.length || 0) === 1 ? "seção" : "seções")}</p>
+          <p className={adminTextRoles.caption}>{guardedBoutique ? <span className="text-primary">{visibleProducts.length} guardados fora da venda</span> : <><span className="text-primary">{activeCount} ativos</span>{pausedCount > 0 ? ` · ${pausedCount} pausados` : ""} · {sections?.length || 0} {isPdvOnlyStore ? ((sections?.length || 0) === 1 ? "categoria" : "categorias") : ((sections?.length || 0) === 1 ? "seção" : "seções")}</>}</p>
         </div>
       </header>
 
@@ -1370,7 +1437,25 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
             </div>
 
             {/* Grid de produtos */}
-            {visibleProducts.length === 0 ? (
+            {guardedBoutique && guardedLoading ? (
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-10 text-sm text-muted-foreground" role="status">
+                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                Carregando produtos guardados…
+              </div>
+            ) : guardedBoutique && guardedError ? (
+              <div className="space-y-3 rounded-2xl border border-border bg-card px-4 py-10 text-center" role="alert">
+                <p className="text-sm font-bold text-foreground">Não foi possível carregar os guardados agora.</p>
+                <p className="text-xs text-muted-foreground">Nada foi alterado e nenhum guardado entrou na venda. Confira a conexão e tente de novo.</p>
+                <button type="button" onClick={() => refetchGuarded()} className="min-h-11 rounded-xl bg-primary px-5 text-sm font-extrabold text-primary-foreground">
+                  Tentar de novo
+                </button>
+              </div>
+            ) : guardedBoutique && visibleProducts.length === 0 && !search && filter === "all" ? (
+              <div className="rounded-2xl border border-border bg-card px-4 py-10 text-center">
+                <p className="text-sm font-bold text-foreground">Nenhum produto simples guardado.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Todos os produtos desta loja têm grade e vendem em Modelos &amp; Grade.</p>
+              </div>
+            ) : visibleProducts.length === 0 ? (
               <EmptySectionState
                 hasSearch={!!search}
                 onCreate={openCreate}
@@ -1401,6 +1486,9 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <span className="min-w-0 truncate text-sm font-bold text-foreground">{product.name}</span>
+                            {guardedBoutique && (
+                              <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary-foreground">Guardado</span>
+                            )}
                             {(product.metadata as any)?.pdv_only && (
                               <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">Somente PDV</span>
                             )}
@@ -1495,7 +1583,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories }: MenuBuild
       )}
 
       {/* Mobile FAB */}
-      {cardapioView === "produtos" && !showFullEmpty && productSheet === null && selectedIds.size === 0 && (
+      {cardapioView === "produtos" && !guardedBoutique && !showFullEmpty && productSheet === null && selectedIds.size === 0 && (
         <button
           onClick={openCreate}
           className="lg:hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-all hover:bg-primary/90 active:scale-95"

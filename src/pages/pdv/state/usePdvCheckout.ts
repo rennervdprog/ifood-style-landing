@@ -1,8 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { sumMoney } from "@/lib/utils";
+import { formatBRL, sumMoney } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
 import { printPdvReceipt } from "@/lib/thermalPrint";
 import type { CartItem, PdvSession } from "../types";
@@ -26,6 +26,11 @@ import {
   cashReceivedGuard,
   parseCashReceivedLimit,
 } from "./pdvCashReceivedGuard";
+import {
+  pdvFromCents,
+  pdvPaymentCalc,
+  pdvToCents,
+} from "./pdvPaymentCalc";
 
 /**
  * Timeout de rede para a RPC (Fase 3).
@@ -218,8 +223,14 @@ export interface CheckoutContext {
 export function usePdvCheckout() {
   const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
+  // Duplo clique/retry do mesmo gesto: uma venda só. O botão já
+  // desabilita com loading, mas o segundo clique pode entrar
+  // antes do re-render — esta trava síncrona fecha a janela. O
+  // servidor também é idempotente (client_uuid + chave do vale),
+  // isto evita o erro/toast duplicado na tela.
+  const inFlightRef = useRef(false);
 
-  const handleVenda = useCallback(
+  const handleVendaInner = useCallback(
     async (ctx: CheckoutContext) => {
       const {
         store,
@@ -322,26 +333,53 @@ export function usePdvCheckout() {
       // Vale entra como parte do pagamento: dividido/simples fecham
       // o RESTANTE (total − vale). Vale que fecha o total dispensa
       // outra forma. Sem vale, a regra é a de sempre.
+      // Regra única em centavos (pdvPaymentCalc), a mesma da tela
+      // e do servidor: falta pagar = total − vale aplicado.
       const voucherCents = voucher ? Math.max(0, Math.round(voucher.amountCents)) : 0;
-      const voucherAmount = voucherCents / 100;
-      const remainderTotal = Math.max(0, Math.round(finalTotal * 100) - voucherCents) / 100;
-      if (voucher && (voucherCents <= 0 || voucherAmount > finalTotal + 0.004)) {
+      const paymentCalc = pdvPaymentCalc({
+        totalCents: pdvToCents(finalTotal),
+        voucherAppliedCents: voucherCents,
+        cashReceivedCents:
+          paymentMethod === "dinheiro" && !splitMode && cashReceived
+            ? pdvToCents(cashVal)
+            : null,
+        otherPaymentsCents: splitMode
+          ? pdvToCents(sumMoney(splitPayments.map((p) => p.amount)))
+          : null,
+      });
+      const voucherAmount = pdvFromCents(voucherCents);
+      const remainderTotal = pdvFromCents(paymentCalc.amountDueCents);
+      if (voucher && (voucherCents <= 0 || voucherCents > paymentCalc.totalCents)) {
         toast.error("Valor do vale inválido para esta venda. Confira o saldo e o valor aplicado.");
         return;
       }
       if (splitMode) {
-        const splitTotal = sumMoney(splitPayments.map((p) => p.amount));
-        if (Math.abs(splitTotal - remainderTotal) > 0.01) {
-          toast.error("Pagamentos não fecham o total.");
+        if (!paymentCalc.paymentsCloseTotal) {
+          toast.error(
+            `Pagamentos não fecham o total: faltam ${formatBRL(
+              pdvFromCents(
+                Math.abs(
+                  paymentCalc.totalCents -
+                    (paymentCalc.paymentsTotalCents ?? 0),
+                ),
+              ),
+            )}.`,
+          );
           return;
         }
-      } else if (remainderTotal > 0.004) {
+      } else if (paymentCalc.amountDueCents > 0) {
         if (!paymentMethod) {
           toast.error("Selecione o pagamento.");
           return;
         }
-        if (paymentMethod === "dinheiro" && cashReceived && cashVal < remainderTotal) {
-          toast.error("Valor recebido menor que o total.");
+        if (
+          paymentMethod === "dinheiro" &&
+          cashReceived &&
+          paymentCalc.missingCents > 0
+        ) {
+          toast.error(
+            `Faltam ${formatBRL(pdvFromCents(paymentCalc.missingCents))} para fechar o pagamento.`,
+          );
           return;
         }
       }
@@ -357,7 +395,10 @@ export function usePdvCheckout() {
       const cashGuard =
         paymentMethod === "dinheiro" && !splitMode && cashReceived
           ? cashReceivedGuard({
-              total: finalTotal,
+              // Faixa do recebido sobre a FALTA (total − vale), a
+              // mesma base da página e do servidor — não o total
+              // cheio, que escondia recebido absurdo com vale.
+              total: remainderTotal,
               cashReceived: cashVal,
               limit: parseCashReceivedLimit(store.settings),
             })
@@ -821,6 +862,19 @@ export function usePdvCheckout() {
       }
     },
     [queryClient],
+  );
+
+  const handleVenda = useCallback(
+    async (ctx: CheckoutContext) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      try {
+        await handleVendaInner(ctx);
+      } finally {
+        inFlightRef.current = false;
+      }
+    },
+    [handleVendaInner],
   );
 
   return { handleVenda, checkoutLoading: loading };

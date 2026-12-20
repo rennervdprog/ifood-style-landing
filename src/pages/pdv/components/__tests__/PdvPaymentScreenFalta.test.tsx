@@ -39,7 +39,9 @@ describe("PdvPaymentScreenTeste — FALTA mostra o valor que falta (D6)", () => 
     );
 
     expect(screen.getByText("Falta")).toBeInTheDocument();
-    expect(screen.getByText(/2,50/)).toBeInTheDocument();
+    // Resíduos boutique item 1: "faltam R$ 2,50" + número grande
+    expect(screen.getByText(/faltam R\$ 2,50/)).toBeInTheDocument();
+    expect(screen.getAllByText(/2,50/).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("Troco")).not.toBeInTheDocument();
   });
 

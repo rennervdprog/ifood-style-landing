@@ -4,6 +4,7 @@
 // monta a intenção (código + valor) e o servidor, com lock na linha
 // do vale dentro da mesma transação da venda, aceita ou recusa.
 // Sem React/Supabase — testável isolado.
+import { pdvPaymentCalc } from "../state/pdvPaymentCalc";
 
 export type VoucherStatus =
   | "active"
@@ -124,19 +125,18 @@ export function voucherRedeemPlan(args: {
   balanceCents: number;
   requestedCents?: number | null;
 }): VoucherRedeemPlan {
-  const total = Math.max(0, Math.round(args.totalCents));
-  const balance = Math.max(0, Math.round(args.balanceCents));
-  const cap = Math.min(total, balance);
-  const requested =
-    args.requestedCents == null
-      ? cap
-      : Math.max(0, Math.round(args.requestedCents));
-  const amountCents = Math.min(requested, cap);
+  // Regra única (pdvPaymentCalc): aplicado = min(saldo, total,
+  // pedido); restante = total − aplicado. Não recalcular aqui.
+  const calc = pdvPaymentCalc({
+    totalCents: args.totalCents,
+    voucherBalanceCents: args.balanceCents,
+    voucherRequestedCents: args.requestedCents ?? null,
+  });
   return {
-    amountCents,
-    remainingBalanceCents: balance - amountCents,
-    remainderCents: total - amountCents,
-    coversTotal: total > 0 && amountCents >= total,
+    amountCents: calc.voucherAppliedCents,
+    remainingBalanceCents: calc.voucherRemainingBalanceCents,
+    remainderCents: calc.amountDueCents,
+    coversTotal: calc.voucherCoversTotal,
   };
 }
 

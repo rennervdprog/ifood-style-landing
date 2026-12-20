@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { formatStockDelta } from "@/pages/pdv/state/stockSegment";
 
 // Item 2 (auditoria, 19/12/2026) — registro de eventos sensíveis do PDV.
 //
@@ -240,7 +241,15 @@ export function formatAuditAmount(item: {
   amount: number | null;
   unit?: AuditAmountUnit | null;
   detail?: string;
+  /** Delta assinado do estoque (metadata.delta): -2/+1, nunca ABS. */
+  delta?: number | null;
 }): string | null {
+  // Item 4 (resíduos boutique): amount do ajuste é ABS(delta) no
+  // banco — mostrar só o módulo escondia o sinal e o histórico lia
+  // "+-2". Com delta assinado, um sinal só: -2 un / +1 un.
+  if (item.kind === "ajustar_estoque" && item.delta != null && Number.isFinite(Number(item.delta))) {
+    return formatStockDelta(Number(item.delta), item.unit === "kg" ? "kg" : "un");
+  }
   if (item.amount == null || Number.isNaN(Number(item.amount))) return null;
   const value = Number(item.amount);
   const brl = (v: number) =>
@@ -331,6 +340,10 @@ export interface AuditItem {
   authorizedByName?: string;
   detail: string;
   amount: number | null;
+  /** Delta assinado do ajuste de estoque (metadata.delta). */
+  delta?: number | null;
+  beforeQty?: number | null;
+  afterQty?: number | null;
   /** Unidade do amount quando a fonte sabe (metadata.unit / produto). */
   unit?: AuditAmountUnit | null;
   referenceId?: string | null;
@@ -361,6 +374,9 @@ function mergePair(a: AuditItem, b: AuditItem): AuditItem {
         ? other.detail
         : base.detail,
     amount: base.amount ?? other.amount,
+    delta: base.delta ?? other.delta,
+    beforeQty: base.beforeQty ?? other.beforeQty,
+    afterQty: base.afterQty ?? other.afterQty,
     unit: base.unit ?? other.unit,
     referenceId: base.referenceId ?? other.referenceId,
     referenceLabel: base.referenceLabel ?? other.referenceLabel,
