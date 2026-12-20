@@ -177,7 +177,9 @@ describe("telas usam a fonte única, sem fallback próprio", () => {
     expect(card).toContain("Motivo da troca (opcional");
     expect(card).toContain("aguarda a atualização do banco");
     // Sem UPDATE direto na loja: store_type protegido, troca só RPC.
-    expect(card).not.toContain('.from("stores")');
+    // Leitura de conferencia pos-troca (item 6 boutique) e permitida.
+    expect(card).not.toMatch(/\.from\("stores"\)[\s\S]{0,200}\.update\(/);
+    expect(card).toContain('.select("id, store_type, category, categories, settings")');
     // Invalidações que fazem a tela virar na hora.
     for (const key of ["pdv-store", "pdv-store-full", "pdv-cardapio-store", "my-store", "pdv_store_v1"]) {
       expect(card).toContain(key);
