@@ -17,12 +17,23 @@ import {
   apparelVariantLabel,
 } from "./apparelVariant";
 import { invalidatePdvFreshData } from "@/lib/pdvFreshData";
+import { usePdvOperator } from "@/hooks/usePdvOperator";
+import {
+  activeManagers,
+  managerPinPlaceholder,
+  validateManagerPinSelection,
+  type ManagerPinState,
+  type StockManagerLike,
+} from "@/pages/pdv/state/stockSegment";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   orderId: string | null;
   onDone?: () => void;
+  /** Operador ativo no terminal — autoria na Auditoria (item 3). */
+  operatorId?: string | null;
+  operatorName?: string | null;
 }
 
 interface OrderItemRow {
@@ -75,7 +86,7 @@ type Mode = "credit" | "refund" | "exchange";
  *   (pré-migration) a tela diz que aguarda o banco e NÃO chama a RPC
  *   antiga, que creditaria o valor cheio sem repor estoque.
  */
-export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) => {
+export const ApparelReturnDialog = ({ open, onClose, orderId, onDone, operatorId, operatorName }: Props) => {
   const queryClient = useQueryClient();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [items, setItems] = useState<OrderItemRow[]>([]);
@@ -85,6 +96,25 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
   const [qtyMap, setQtyMap] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<Mode>("exchange");
   const [managerPin, setManagerPin] = useState("");
+  // Item 1 (limpeza 20/12): gerentes ATIVOS reais da loja — o texto
+  // "Sem gerente cadastrado" era fixo e aparecia mesmo havendo
+  // gerente. null = ainda carregando (nunca afirma sem prova).
+  const [managers, setManagers] = useState<StockManagerLike[] | null>(null);
+  const [managersError, setManagersError] = useState(false);
+  const [managerId, setManagerId] = useState<string | null>(null);
+  // Item 3: autoria — prop de quem chama ou, se o chamador esquecer,
+  // a sessão do operador do terminal (usePdvOperator, por loja).
+  // Havendo sessão, a Auditoria nunca fica "Operador não informado".
+  const { operator: sessionOperator } = usePdvOperator(order?.store_id ?? null);
+  const actorOperatorId = operatorId ?? sessionOperator?.id ?? null;
+  const actorOperatorName = operatorName ?? sessionOperator?.name ?? null;
+  const managersState: ManagerPinState = managersError
+    ? "error"
+    : managers === null
+      ? "loading"
+      : managers.length > 0
+        ? "has_managers"
+        : "no_managers";
   const [replacements, setReplacements] = useState<ReplacementVariant[]>([]);
   const [replacementId, setReplacementId] = useState<string>("");
   const [result, setResult] = useState<ReturnResult | null>(null);
@@ -97,6 +127,9 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
     setResult(null);
     setLoadError(null);
     setManagerPin("");
+    setManagerId(null);
+    setManagers(null);
+    setManagersError(false);
     setReplacementId("");
     idempotencyRef.current = null;
     (async () => {
@@ -145,6 +178,18 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
         rows.forEach((r) => { r.returned_qty = byItem.get(r.id) || 0; });
       } catch { /* pré-migration */ }
       setOrder(orderRow || null);
+      // Gerentes reais da loja da venda (mesma RPC do ajuste de
+      // estoque): só gerente ativo entra no select.
+      const { data: ops, error: opsError } = await supabase.rpc(
+        "pdv_list_operators" as any,
+        { _store_id: orderRow.store_id } as any,
+      );
+      if (opsError) {
+        setManagersError(true);
+        setManagers([]);
+      } else {
+        setManagers(activeManagers((ops as any[]) || []));
+      }
       setItems(rows);
       const initial: Record<string, number> = {};
       rows.forEach((r) => { initial[r.id] = 0; });
@@ -205,6 +250,17 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
       toast.error("Escolha a variante que o cliente vai levar na troca.");
       return;
     }
+    const managerValidation = validateManagerPinSelection({
+      managers: managers ?? [],
+      managerId,
+      pin: managerPin,
+      managersState,
+      action: mode === "exchange" ? "a troca" : "a devolução",
+    });
+    if (managerValidation) {
+      toast.error(managerValidation);
+      return;
+    }
     if (!idempotencyRef.current) {
       idempotencyRef.current =
         typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -218,6 +274,12 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
           order_id: orderId,
           mode,
           manager_pin: managerPin || null,
+          // Autoria p/ Auditoria (item 3): gerente SELECIONADO +
+          // operador da sessão. RPC antiga ignora as chaves novas;
+          // a migration de autoria confere o PIN contra o gerente
+          // selecionado e grava operador + autorizador.
+          manager_id: managerId,
+          operator_id: actorOperatorId,
           idempotency_key: idempotencyRef.current,
           items: selected.map((it) => ({
             order_item_id: it.id,
@@ -244,6 +306,7 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
       queryClient.invalidateQueries({ queryKey: ["stock-variants"] });
       queryClient.invalidateQueries({ queryKey: ["pdv-voucher-history"] });
       setManagerPin("");
+      setManagerId(null);
       onDone?.();
       toast.success(
         mode === "exchange"
@@ -341,7 +404,7 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
                             style={{ backgroundColor: apparelColorDot(variant.color) }}
                           />
                         )}
-                        <span className="break-words">
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
                           {variantLabel || "Sem variante registrada"} · pago {formatBRL(paidUnit)}
                           {discount > 0 && paidUnit !== Number(it.unit_price)
                             ? ` (de ${formatBRL(Number(it.unit_price))})`
@@ -391,12 +454,13 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
             </div>
 
             {mode === "exchange" && (
-              <label className="block text-xs font-bold">
+              <label className="block text-xs font-bold" htmlFor="apparel-return-replacement">
                 Cliente leva (variante com estoque)
                 <select
+                  id="apparel-return-replacement"
                   value={replacementId}
                   onChange={(e) => { touchGesture(); setReplacementId(e.target.value); }}
-                  className="mt-1 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm font-normal"
+                  className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm font-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <option value="">Escolha tamanho/cor…</option>
                   {replacements.map((v) => (
@@ -414,24 +478,66 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
               </label>
             )}
 
-            <label className="block text-xs font-bold">
-              <span className="flex items-center gap-1">
-                <KeyRound className="h-3.5 w-3.5 text-primary" /> PIN do gerente
-              </span>
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                value={managerPin}
-                onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                placeholder="PIN de quem autoriza a troca"
-                className="mt-1 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm font-normal"
-                data-pdv-no-hotkey
-              />
-              <span className="mt-1 block font-normal text-muted-foreground">
-                Sem gerente cadastrado, o dono confirma sem PIN. O PIN nunca fica gravado.
-              </span>
-            </label>
+            {managersState === "has_managers" && (
+              <label className="block text-xs font-bold" htmlFor="apparel-return-manager">
+                Gerente que autoriza
+                {/* Select NATIVO (item 4): abre no toque/clique e no
+                    teclado, com o seletor do aparelho no mobile —
+                    o Radix abria atrás do Dialog (z-50 < z-[110]). */}
+                <select
+                  id="apparel-return-manager"
+                  value={managerId ?? ""}
+                  onChange={(e) => {
+                    setManagerId(e.target.value || null);
+                    setManagerPin("");
+                  }}
+                  className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm font-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  aria-label="Gerente que autoriza a devolução"
+                >
+                  <option value="">Selecione o gerente</option>
+                  {(managers ?? []).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {managersState === "no_managers" ? (
+              <p className="text-xs text-muted-foreground">
+                Sem gerente cadastrado nesta loja: o dono confirma sem
+                PIN. A devolução fica registrada na Auditoria.
+              </p>
+            ) : (
+              <label className="block text-xs font-bold" htmlFor="apparel-return-manager-pin">
+                <span className="flex items-center gap-1">
+                  <KeyRound className="h-3.5 w-3.5 text-primary" /> PIN do gerente
+                </span>
+                <input
+                  id="apparel-return-manager-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={managerPin}
+                  disabled={managersState !== "has_managers" || !managerId}
+                  onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  placeholder={managerPinPlaceholder(managersState)}
+                  className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 py-2 text-sm font-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                  aria-label="PIN do gerente"
+                  data-pdv-no-hotkey
+                />
+                <span className="mt-1 block font-normal text-muted-foreground">
+                  {actorOperatorName ? `Operador: ${actorOperatorName}. ` : ""}
+                  O PIN nunca fica gravado.
+                </span>
+              </label>
+            )}
+            {managersState === "error" && (
+              <p className="text-xs font-bold text-destructive" role="alert">
+                Não deu para carregar os gerentes agora — devolução
+                bloqueada até tentar de novo.
+              </p>
+            )}
 
             <div className="space-y-1 rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm">
               <div className="flex items-center justify-between gap-2">
@@ -463,7 +569,17 @@ export const ApparelReturnDialog = ({ open, onClose, orderId, onDone }: Props) =
         {!result && !loadError && (
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
-            <Button onClick={submit} disabled={saving || returnTotal <= 0}>
+            <Button
+              onClick={submit}
+              disabled={
+                saving ||
+                returnTotal <= 0 ||
+                managersState === "loading" ||
+                managersState === "error" ||
+                (managersState === "has_managers" &&
+                  (!managerId || managerPin.length < 4))
+              }
+            >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirmar"}
             </Button>
           </DialogFooter>

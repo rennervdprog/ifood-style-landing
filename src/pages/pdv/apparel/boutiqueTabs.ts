@@ -44,6 +44,31 @@ export function nextProductsSubTab(args: {
  * na lista de simples. ids null = ainda não sabe (carregando/erro):
  * nada é dado como guardado sem prova.
  */
+/** Rótulos da aba de simples guardados (limpeza 20/12, item 6). */
+export const GUARDED_ALL_LABEL = "Todos os simples guardados";
+export const GUARDED_FILTER_ALL_LABEL = "Todos os simples";
+
+/**
+ * Quem entra nas CONTAGENS da tela (limpeza 20/12, item 6).
+ * Causa do sintoma: em boutique a lista mostra só simples
+ * guardados, mas "Todos/Ativos/categorias" contavam modelos +
+ * simples — o número não batia com a lista e parecia erro.
+ * Agora a contagem é do mesmo conjunto da lista: em boutique,
+ * só simples sem grade (modelo com grade conta em Modelos &
+ * Grade); fora da boutique, todos os produtos, como sempre.
+ * Sem a prova das variantes (carregando/erro) conta zero —
+ * nunca um total misturado que a lista não mostra.
+ */
+export function countedProductsForList<T extends { id: unknown }>(
+  products: readonly T[],
+  guardedBoutique: boolean,
+  variantProductIds: ReadonlySet<string> | null | undefined,
+): T[] {
+  if (!guardedBoutique) return [...products];
+  if (!variantProductIds) return [];
+  return products.filter((p) => !variantProductIds.has(String(p.id)));
+}
+
 export function isGuardedSimpleProduct(
   productId: string,
   variantProductIds: ReadonlySet<string> | null | undefined,

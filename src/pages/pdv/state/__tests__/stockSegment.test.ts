@@ -188,7 +188,7 @@ describe("item 4 — gerente real, select e placeholder", () => {
 
   it("placeholder afirma só o que a lista sustenta", () => {
     expect(managerPinPlaceholder("has_managers")).toBe(
-      "Digite o PIN do gerente",
+      "Digite PIN do gerente",
     );
     expect(managerPinPlaceholder("loading")).not.toContain("Sem gerente");
     expect(managerPinPlaceholder("error")).not.toContain("Sem gerente");

@@ -52,6 +52,11 @@ import { SortableProductGrid } from "@/components/menu/SortableProductGrid";
 import { ProductViewToggle } from "@/components/ProductViewToggle";
 import { useProductViewMode } from "@/lib/productViewMode";
 import { formatBRL } from "@/lib/utils";
+import {
+  countedProductsForList,
+  GUARDED_ALL_LABEL,
+  GUARDED_FILTER_ALL_LABEL,
+} from "@/pages/pdv/apparel/boutiqueTabs";
 
 interface MenuBuilderProps {
   storeId: string;
@@ -320,11 +325,29 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
     return map;
   }, [products]);
 
+  // Item 6 (limpeza 20/12): contagens do MESMO conjunto da lista.
+  // Em boutique a lista é só simples guardados; contar modelos +
+  // simples em "Todos/Ativos/categoria" fazia o número não bater
+  // com a tela. Modelo com grade conta em Modelos & Grade.
+  const countedProducts = useMemo(
+    () => countedProductsForList(products || [], guardedBoutique, guardedVariantIds),
+    [products, guardedBoutique, guardedVariantIds]
+  );
+  const countedBySection = useMemo(() => {
+    const map = new Map<string | null, any[]>();
+    countedProducts.forEach((p: any) => {
+      const k = p.section_id || null;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(p);
+    });
+    return map;
+  }, [countedProducts]);
+
   const productCounts = useMemo(() => {
     const map = new Map<string | null, number>();
-    productsBySection.forEach((list, key) => map.set(key, list.length));
+    countedBySection.forEach((list, key) => map.set(key, list.length));
     return map;
-  }, [productsBySection]);
+  }, [countedBySection]);
 
   const addonGroupsByProduct = useMemo(() => {
     const map = new Map<string, any[]>();
@@ -348,19 +371,23 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
 
   const unsectionedProducts = productsBySection.get(null) || [];
 
+  // totalProducts (todos, modelos inclusive) só decide a tela
+  // vazia; quem aparece em contagem é countedTotal.
   const totalProducts = products?.length || 0;
+  const countedTotal = countedProducts.length;
+  const countedUnsectioned = countedBySection.get(null) || [];
   const activeCount = useMemo(
-    () => (products || []).filter((p: any) => p.is_available).length,
-    [products]
+    () => countedProducts.filter((p: any) => p.is_available).length,
+    [countedProducts]
   );
-  const pausedCount = totalProducts - activeCount;
+  const pausedCount = countedTotal - activeCount;
   const outOfStockCount = useMemo(
-    () => (products || []).filter((p: any) => p.is_available && p.metadata?.out_of_stock).length,
-    [products]
+    () => countedProducts.filter((p: any) => p.is_available && p.metadata?.out_of_stock).length,
+    [countedProducts]
   );
   const noImageCount = useMemo(
-    () => (products || []).filter((p: any) => !p.image_url).length,
-    [products]
+    () => countedProducts.filter((p: any) => !p.image_url).length,
+    [countedProducts]
   );
 
   // Item 6: atencao e problema real de venda (esgotado ou sem
@@ -368,21 +395,21 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
   // banner — segue disponivel no filtro "sem imagem" da toolbar.
   const attentionCount = useMemo(
     () =>
-      (products || []).filter(
+      countedProducts.filter(
         (p: any) => !p.section_id || (p.is_available && p.metadata?.out_of_stock)
       ).length,
-    [products]
+    [countedProducts]
   );
 
   const filterCounts = useMemo(
     () => ({
-      all: totalProducts,
+      all: countedTotal,
       active: activeCount,
       paused: pausedCount,
       out_of_stock: outOfStockCount,
       no_image: noImageCount,
     }),
-    [totalProducts, activeCount, pausedCount, outOfStockCount, noImageCount]
+    [countedTotal, activeCount, pausedCount, outOfStockCount, noImageCount]
   );
 
   const visibleProducts = useMemo(() => {
@@ -1146,7 +1173,9 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
 
   const activeSectionName =
     activeSection === "all"
-      ? "Todos os produtos"
+      ? guardedBoutique
+        ? GUARDED_ALL_LABEL
+        : "Todos os produtos"
       : activeSection === "none"
         ? (isPdvOnlyStore ? "Sem categoria" : "Sem seção")
         : (sections || []).find((s: any) => s.id === activeSection)?.name || "";
@@ -1315,7 +1344,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
             <h2 className={adminTextRoles.pageTitle}>{isPdvOnlyStore ? "Produtos" : "Cardápio"}</h2>
             <p className={cn(adminTextRoles.body, "mt-1 text-muted-foreground")}>Mantenha seus produtos organizados e prontos para vender.</p>
           </div>
-          <p className={adminTextRoles.caption}>{guardedBoutique ? <span className="text-primary">{visibleProducts.length} guardados fora da venda</span> : <><span className="text-primary">{activeCount} ativos</span>{pausedCount > 0 ? ` · ${pausedCount} pausados` : ""} · {sections?.length || 0} {isPdvOnlyStore ? ((sections?.length || 0) === 1 ? "categoria" : "categorias") : ((sections?.length || 0) === 1 ? "seção" : "seções")}</>}</p>
+          <p className={adminTextRoles.caption}>{guardedBoutique ? <span className="text-primary">{countedTotal} {countedTotal === 1 ? "simples guardado" : "simples guardados"} fora da venda · modelos com grade ficam em Modelos &amp; Grade</span> : <><span className="text-primary">{activeCount} ativos</span>{pausedCount > 0 ? ` · ${pausedCount} pausados` : ""} · {sections?.length || 0} {isPdvOnlyStore ? ((sections?.length || 0) === 1 ? "categoria" : "categorias") : ((sections?.length || 0) === 1 ? "seção" : "seções")}</>}</p>
         </div>
       </header>
 
@@ -1356,7 +1385,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
       ) : (
       <>
 
-      {(outOfStockCount > 0 || unsectionedProducts.length > 0) && (
+      {(outOfStockCount > 0 || countedUnsectioned.length > 0) && (
         <section className="mb-4 scroll-mt-28 rounded-2xl border border-border bg-card">
           <button onClick={() => setAttentionOpen((o) => !o)} className="flex w-full items-center gap-2 px-4 py-3 text-left" aria-expanded={attentionOpen}>
             <Package className="h-4 w-4 shrink-0 text-primary" />
@@ -1365,7 +1394,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
                 {attentionCount} produto{attentionCount === 1 ? "" : "s"} precisa{attentionCount === 1 ? "" : "m"} de atenção
               </span>
               <span className="block text-xs text-muted-foreground break-words">
-                {outOfStockCount} esgotado{outOfStockCount === 1 ? "" : "s"} · {unsectionedProducts.length} {isPdvOnlyStore ? "sem categoria" : "sem seção"}
+                {outOfStockCount} esgotado{outOfStockCount === 1 ? "" : "s"} · {countedUnsectioned.length} {isPdvOnlyStore ? "sem categoria" : "sem seção"}
               </span>
             </span>
             <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", attentionOpen && "rotate-180")} />
@@ -1373,7 +1402,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
           {attentionOpen && (
             <div className="grid divide-y divide-border border-t border-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
               <button onClick={() => { setFilter("out_of_stock"); setActiveSection("all"); setAttentionOpen(false); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-destructive" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{outOfStockCount}</strong> produto{outOfStockCount === 1 ? "" : "s"} esgotado{outOfStockCount === 1 ? "" : "s"}</span></button>
-              <button onClick={() => { setFilter("all"); setActiveSection("none"); setAttentionOpen(false); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{unsectionedProducts.length}</strong> produto{unsectionedProducts.length === 1 ? "" : "s"} {isPdvOnlyStore ? "sem categoria" : "sem seção"}</span></button>
+              <button onClick={() => { setFilter("all"); setActiveSection("none"); setAttentionOpen(false); }} className="flex items-center gap-2 px-4 py-3 text-left hover:bg-muted"><Package className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground"><strong className="text-foreground">{countedUnsectioned.length}</strong> produto{countedUnsectioned.length === 1 ? "" : "s"} {isPdvOnlyStore ? "sem categoria" : "sem seção"}</span></button>
             </div>
           )}
         </section>
@@ -1396,8 +1425,9 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
             onSelect={setActiveSection}
             onManage={() => setSectionSheetOpen(true)}
             onNewSection={() => setSectionSheetOpen(true)}
-            totalProducts={totalProducts}
-            unsectionedCount={unsectionedProducts.length}
+            totalProducts={countedTotal}
+            unsectionedCount={countedUnsectioned.length}
+            allLabel={guardedBoutique ? GUARDED_ALL_LABEL : undefined}
             isPdvOnlyStore={isPdvOnlyStore}
           />
 
@@ -1409,6 +1439,7 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
               filter={filter}
               onFilterChange={setFilter}
               filterCounts={filterCounts}
+              allLabel={guardedBoutique ? GUARDED_FILTER_ALL_LABEL : undefined}
               selectionMode={selectionMode}
               onToggleSelectionMode={() => {
                 if (selectionMode) clearSelection();
@@ -1429,7 +1460,14 @@ const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBout
                   {activeSectionName}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  {visibleProducts.length} produto{visibleProducts.length === 1 ? "" : "s"}
+                  {visibleProducts.length}{" "}
+                  {guardedBoutique
+                    ? visibleProducts.length === 1
+                      ? "simples guardado"
+                      : "simples guardados"
+                    : visibleProducts.length === 1
+                      ? "produto"
+                      : "produtos"}
                   {search && ` para "${search}"`}
                 </p>
               </div>
