@@ -89,7 +89,7 @@ describe("item 8 — padrões seguros", () => {
     const stock = read("src/pages/admin/tabs/StockTab.tsx");
     expect(stock).toContain("Valor em estoque (a preço de venda)");
     expect(stock).toMatch(/A custo:/);
-    expect(stock).toMatch(/itens com custo cadastrado/);
+    expect(stock).toMatch(/produto\(s\) sem custo cadastrado/);
     expect(stock).toMatch(/product_costs/);
     // Falha ao ler custo não derruba a aba nem finge total a custo.
     expect(stock).toMatch(/não deu para ler os custos agora/);
