@@ -33,6 +33,15 @@ export const OPENING_LIMIT_SETTINGS_KEY = "pdv_opening_amount_limit";
 export const DEFAULT_OPENING_AMOUNT_LIMIT = 1000;
 
 /**
+ * Teto duro do troco inicial (item 2, resíduos 23h): acima disso a
+ * abertura é inválida e NÃO abre, nem com PIN de gerente — o limite
+ * configurável é só o limiar que pede o PIN, não o teto. A tela
+ * desabilita o botão e explica antes do PIN; o servidor recusa com
+ * a mesma frase completa (invalid_opening_amount).
+ */
+export const MAX_OPENING_AMOUNT = 1_000_000;
+
+/**
  * Lê o limite de troco inicial das settings da loja.
  * Ausente/inválido/zero/negativo volta ao padrão de R$ 1.000 — nunca
  * "sem limite" (era assim que R$ 999.999,99 passava em silêncio).
@@ -58,6 +67,8 @@ export interface OpeningGuardResult {
   /** true = confirmação extra + PIN do gerente antes de abrir. */
   needsManagerPin: boolean;
   reasons: OpeningGuardReason[];
+  /** true = acima do teto duro: não abre, nem com PIN. */
+  invalid: boolean;
 }
 
 /**
@@ -87,19 +98,47 @@ export function openingGuard(input: {
       reasons.push("acima_do_ultimo_fechamento");
     }
   }
-  return { needsManagerPin: reasons.length > 0, reasons };
+  const invalid = amountCents > MAX_OPENING_AMOUNT * 100;
+  return {
+    // Acima do teto duro não há PIN que libere: a tela mostra o
+    // alerta de valor inválido em vez do fluxo de autorização.
+    needsManagerPin: !invalid && reasons.length > 0,
+    reasons,
+    invalid,
+  };
 }
 
-/** Texto do aviso na tela de abertura (sem revelar o último fechamento). */
+/**
+ * Texto do aviso na tela de abertura (sem revelar o último
+ * fechamento). Com o limite formatado, a frase diz de onde saiu o
+ * pedido de PIN: acima do limite da loja, gerente autoriza.
+ */
 export function openingGuardWarning(
   reasons: OpeningGuardReason[],
   formattedAmount: string,
+  formattedLimit?: string,
 ): string {
+  const limite = formattedLimit
+    ? ` Acima do limite de ${formattedLimit} da loja, abrir pede o PIN de um gerente.`
+    : "";
   if (reasons.includes("valor_alto") && reasons.includes("acima_do_ultimo_fechamento")) {
-    return `Troco inicial de ${formattedAmount} é bem alto e bem acima do último fechamento. Confira a contagem: para abrir assim, um gerente precisa autorizar com o PIN.`;
+    return `Troco inicial de ${formattedAmount} é bem alto e bem acima do último fechamento. Confira a contagem: para abrir assim, um gerente precisa autorizar com o PIN.${limite}`;
   }
   if (reasons.includes("acima_do_ultimo_fechamento")) {
-    return `Troco inicial de ${formattedAmount} está bem acima do último fechamento. Confira a contagem: para abrir assim, um gerente precisa autorizar com o PIN.`;
+    return `Troco inicial de ${formattedAmount} está bem acima do último fechamento. Confira a contagem: para abrir assim, um gerente precisa autorizar com o PIN.${limite}`;
   }
-  return `Troco inicial de ${formattedAmount} é bem alto. Confira a contagem: para abrir assim, um gerente precisa autorizar com o PIN.`;
+  return `Troco inicial de ${formattedAmount} é bem alto. Confira a contagem: para abrir assim, um gerente precisa autorizar com o PIN.${limite}`;
+}
+
+/**
+ * Frase completa do troco acima do teto duro — a mesma história na
+ * tela de abertura, no card de Configurações e no erro do servidor:
+ * o limite configurável é o limiar do PIN; o máximo não abre.
+ */
+export function openingAmountInvalidWarning(input: {
+  formattedAmount: string;
+  formattedLimit: string;
+  formattedMax: string;
+}): string {
+  return `Troco inicial de ${input.formattedAmount} está acima do máximo de ${input.formattedMax} e o caixa não abre com esse valor, nem com PIN de gerente. Confira a contagem (zero a mais?): acima do limite de ${input.formattedLimit} da loja a abertura já pede confirmação extra e PIN do gerente.`;
 }

@@ -45,7 +45,24 @@ const CODE_MESSAGES: Record<string, string> = {
   session_already_open: "Já existe um caixa aberto para esta loja.",
   session_already_closed: "Este caixa já foi fechado.",
   session_store_mismatch: "A sessão de caixa não pertence a esta loja.",
-  invalid_opening_amount: "Troco inicial inválido.",
+  // Item 2 (resíduos 23h): frase completa — o limite configurável
+  // (padrão R$ 1.000) é o limiar que pede PIN de gerente; acima do
+  // máximo de R$ 1.000.000,00 não abre, nem com PIN. Quando o
+  // servidor manda o detalhe com os valores da loja, ele vence
+  // (ver pdvErrorMessage abaixo).
+  invalid_opening_amount:
+    "Troco inicial acima do máximo de R$ 1.000.000,00: o caixa não abre com esse valor, nem com PIN de gerente. Confira a contagem — acima do limite da loja (padrão R$ 1.000,00) a abertura já pede confirmação extra e PIN do gerente.",
+  // Item 1 (resíduos 23h): valor recebido absurdo. Faixa B sem PIN,
+  // PIN errado e teto duro têm código próprio — nunca caem na frase
+  // genérica de desconto/PIN.
+  cash_received_too_high:
+    "Valor recebido acima do máximo de R$ 1.000.000,00: a venda não confirma com esse valor, nem com PIN de gerente. Confira o valor digitado.",
+  cash_received_below_total:
+    "Valor recebido menor que o total da venda. Confira o valor entregue pelo cliente.",
+  cash_manager_pin_required:
+    "Valor recebido muito alto: um gerente precisa autorizar o recebimento com o PIN.",
+  cash_manager_pin_invalid:
+    "PIN de gerente incorreto para autorizar o valor recebido alto.",
   invalid_amount: "Valor inválido. Confira e tente de novo.",
   invalid_closing_method: "Forma de fechamento inválida.",
   invalid_denomination_count: "Contagem de cédulas inválida.",
@@ -135,6 +152,19 @@ export function pdvErrorMessage(error: unknown, fallback = "Algo deu errado. Ten
     if (codeMatch[1] === "insufficient_drawer_balance" && codeMatch[2]) {
       const value = codeMatch[2].match(/R\$\s*([\d.,]+)/);
       if (value) return `Sangria maior que o saldo da gaveta (R$ ${value[1].replace(".", ",")}).`;
+    }
+    // Item 2: o servidor enriquece invalid_opening_amount com os
+    // valores reais da loja (troco, máximo e limite) — o detalhe em
+    // português é a frase completa e vence a genérica acima.
+    if (
+      (codeMatch[1] === "invalid_opening_amount" ||
+        codeMatch[1] === "cash_received_too_high" ||
+        codeMatch[1] === "cash_manager_pin_required") &&
+      codeMatch[2] &&
+      PT_HINT.test(codeMatch[2])
+    ) {
+      const detail = codeMatch[2].trim().replace(/\.$/, "");
+      return detail.charAt(0).toUpperCase() + detail.slice(1) + ".";
     }
     if (codeMatch[1] === "insufficient_stock" && codeMatch[2]?.includes("estoque atual")) {
       const detail = codeMatch[2].trim().replace(/\.$/, "");

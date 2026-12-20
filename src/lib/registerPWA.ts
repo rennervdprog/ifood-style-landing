@@ -4,6 +4,9 @@
  * O firebase-messaging-sw.js é separado e não é tocado aqui.
  */
 import { Capacitor } from "@capacitor/core";
+import type { ApplyServiceWorkerUpdateResult } from "@/lib/pdvUpdateGate";
+
+export type { ApplyServiceWorkerUpdateResult };
 
 const APP_SW_PATH = "/sw.js";
 
@@ -47,7 +50,7 @@ export async function registerPWA() {
     const { registerSW } = await import("virtual:pwa-register");
     // Garante que o browser sempre revalide o SW no servidor (não usa cache HTTP)
     try {
-      const reg = await navigator.serviceWorker.getRegistration();
+      const reg = await getAppRegistration();
       if (reg && "updateViaCache" in reg) {
         // Best-effort: alguns navegadores não permitem setar depois
         (reg as any).updateViaCache = "none";
@@ -74,7 +77,7 @@ export async function registerPWA() {
     setInterval(() => {
       void (async () => {
         try {
-          const reg = await navigator.serviceWorker.getRegistration();
+          const reg = await getAppRegistration();
           await reg?.update?.();
         } catch {
           /* falha transiente de rede — ignorada */
@@ -88,6 +91,29 @@ export async function registerPWA() {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+/**
+ * Registration do SW do app (/sw.js) — nunca o do Firebase
+ * (firebase-messaging-sw.js, escopo próprio). getRegistration() sem
+ * escopo devolve o registration da página, que pode não ser o do
+ * app; procurar pelo scriptURL garante que ensure/apply falem com o
+ * SW certo. Sem nenhum /sw.js, cai no registration da página.
+ */
+export async function getAppRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    const app = regs.find((r) =>
+      [r.active, r.waiting, r.installing].some((w) =>
+        w?.scriptURL?.endsWith(APP_SW_PATH),
+      ),
+    );
+    if (app) return app;
+    return (await navigator.serviceWorker.getRegistration()) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -144,7 +170,7 @@ export async function waitForWaitingWorker(
 export async function ensureUpdateReady(timeoutMs = 300_000): Promise<boolean> {
   if (!("serviceWorker" in navigator)) return false;
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
+    const reg = await getAppRegistration();
     if (!reg) return false;
     try {
       await reg.update();
@@ -159,8 +185,10 @@ export async function ensureUpdateReady(timeoutMs = 300_000): Promise<boolean> {
 
 /**
  * Aplica a atualização cujo SW já está em "waiting": pede SKIP_WAITING
- * e espera o `controllerchange`. Retorna true SOMENTE se o SW novo
- * assumiu de verdade — quem chama só recarrega nesse caso.
+ * e espera o `controllerchange`. O resultado é tipado
+ * (ApplyServiceWorkerUpdateResult): quem chama só recarrega em
+ * "activated"/"already-active" e tenta 1 retry nas falhas
+ * transitórias antes de oferecer o reload manual.
  *
  * NUNCA apagar caches aqui: o Cache Storage é compartilhado por TODAS
  * as abas abertas sob o mesmo SW (foi a causa do loop "Atualizando o
@@ -176,27 +204,35 @@ export async function ensureUpdateReady(timeoutMs = 300_000): Promise<boolean> {
  * aguardada em segundo plano, ANTES do aviso (ensureUpdateReady), e
  * esta função só confirma uma troca que já está pronta.
  */
-export async function applyServiceWorkerUpdate(timeoutMs = 8000): Promise<boolean> {
-  if (!("serviceWorker" in navigator)) return false;
+export async function applyServiceWorkerUpdate(
+  timeoutMs = 8000,
+): Promise<ApplyServiceWorkerUpdateResult> {
+  if (!("serviceWorker" in navigator)) return "no-registration";
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
-    if (!reg) return false;
+    const reg = await getAppRegistration();
+    if (!reg) return "no-registration";
     const waiting = reg.waiting ?? (await waitForWaitingWorker(reg, 5000));
-    if (!waiting) return false;
-    return await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => finish(false), timeoutMs);
-      function finish(ok: boolean) {
+    if (!waiting) {
+      // Nada em espera: se há SW ativo e nenhum instalando, a versão
+      // nova já assumiu — recarregar entra nela. Instalando sem
+      // chegar a waiting no prazo é espera, não ausência.
+      if (reg.installing) return "still-waiting";
+      return reg.active ? "already-active" : "no-registration";
+    }
+    return await new Promise<ApplyServiceWorkerUpdateResult>((resolve) => {
+      const timer = setTimeout(() => finish("still-waiting"), timeoutMs);
+      function finish(result: ApplyServiceWorkerUpdateResult) {
         clearTimeout(timer);
         navigator.serviceWorker.removeEventListener("controllerchange", onChange);
-        resolve(ok);
+        resolve(result);
       }
       function onChange() {
-        finish(true);
+        finish("activated");
       }
       navigator.serviceWorker.addEventListener("controllerchange", onChange);
       waiting.postMessage({ type: "SKIP_WAITING" });
     });
   } catch {
-    return false;
+    return "no-registration";
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Loader2, Plus, X, Trash2, ArrowRightLeft, XCircle, Receipt, CheckCircle2,
@@ -29,6 +29,13 @@ import {
   discountNeedsManagerPin,
   formatDiscountLimitPct,
 } from "@/pages/pdv/state/pdvDiscountLimit";
+import {
+  DEFAULT_CASH_RECEIVED_LIMIT,
+  MAX_CASH_RECEIVED,
+  cashReceivedFooterReason,
+  cashReceivedGuard,
+  cashReceivedWarning,
+} from "@/pages/pdv/state/pdvCashReceivedGuard";
 
 /** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
 const MESAS_TICK_MS = 60_000;
@@ -39,6 +46,8 @@ interface Props {
   products: Product[];
   /** Limite de desconto sem PIN da loja (%) — fonte única (item 2). */
   discountLimitPct?: number;
+  /** Limite do valor recebido sem PIN da loja (item 1, resíduos 23h). */
+  cashReceivedLimit?: number;
 }
 
 type StatusKey = "free" | "occupied" | "billing";
@@ -87,7 +96,7 @@ function timeAgo(iso: string): string {
   return rm ? `${h}h${rm}m` : `${h}h`;
 }
 
-export const PdvMesasView = ({ storeId, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT }: Props) => {
+export const PdvMesasView = ({ storeId, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT, cashReceivedLimit = DEFAULT_CASH_RECEIVED_LIMIT }: Props) => {
   const { tables, tabs, loading, refresh } = usePdvTables(storeId);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [showNewTable, setShowNewTable] = useState(false);
@@ -344,6 +353,7 @@ export const PdvMesasView = ({ storeId, session, products, discountLimitPct = DE
           tabId={selectedTabId}
           storeId={storeId}
           discountLimitPct={discountLimitPct}
+          cashReceivedLimit={cashReceivedLimit}
           session={session}
           products={products}
           tables={tables}
@@ -497,11 +507,12 @@ function QuickTabDialog({ storeId, onClose, onCreated }: { storeId: string; onCl
 }
 
 function TabDrawer({
-  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct,
+  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct, cashReceivedLimit,
 }: {
   tabId: string;
   storeId: string;
   discountLimitPct: number;
+  cashReceivedLimit: number;
   session: PdvSession | null;
   products: Product[];
   tables: PdvTableRow[];
@@ -742,6 +753,7 @@ function TabDrawer({
             tabId={tabId}
             storeId={storeId}
             discountLimitPct={discountLimitPct}
+            cashReceivedLimit={cashReceivedLimit}
             sessionId={session.id}
             total={total}
             onClose={() => setShowClose(false)}
@@ -791,9 +803,10 @@ function TabDrawer({
   );
 }
 
-function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, discountLimitPct }: {
+function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, discountLimitPct, cashReceivedLimit }: {
   tabId: string; storeId: string; sessionId: string; total: number; onClose: () => void; onDone: () => void;
   discountLimitPct: number;
+  cashReceivedLimit: number;
 }) {
   // Mesmo enum do balcão (PDV_METHODS) — unificado para filtros/relatórios casarem.
   const [method, setMethod] = useState<"dinheiro" | "maquininha_credito" | "maquininha_debito" | "maquininha_pix">("dinheiro");
@@ -802,6 +815,38 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
   const [cashReceived, setCashReceived] = useState("");
   const [saving, setSaving] = useState(false);
   const [showDiscountGate, setShowDiscountGate] = useState(false);
+  // Item 1 (resíduos 23h): recebido absurdo na comanda segue a mesma
+  // guarda do balcão — confirmação extra, PIN do gerente na faixa B
+  // e teto duro. PINs só em ref, reapresentados à RPC no mesmo
+  // gesto e apagados ao terminar (nunca em state/localStorage).
+  const [cashConfirmed, setCashConfirmed] = useState(false);
+  const [showCashGate, setShowCashGate] = useState(false);
+  const discountPinRef = useRef<string | null>(null);
+  const cashPinRef = useRef<string | null>(null);
+  // Bootstrap sem gerente: não há PIN para pedir — vale a
+  // confirmação extra (mesma regra da abertura). Erro ao listar
+  // mantém o PIN (fail-closed).
+  const [hasManager, setHasManager] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase.rpc(
+        "pdv_list_operators" as any,
+        { _store_id: storeId } as any,
+      );
+      if (cancelled) return;
+      if (error) { setHasManager(true); return; }
+      setHasManager(
+        ((data as any[]) || []).some(
+          (o: any) => o?.active && o?.role === "gerente",
+        ),
+      );
+    })();
+    return () => { cancelled = true; };
+  }, [storeId]);
+  useEffect(() => {
+    setCashConfirmed(false);
+  }, [cashReceived, method]);
 
   const discountAmount = (() => {
     const v = parseBRL(discountInput);
@@ -811,18 +856,64 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
   const finalTotal = Math.max(0, total - discountAmount);
   const cashVal = parseBRL(cashReceived);
   const troco = cashVal - finalTotal;
+  const cashGuard =
+    method === "dinheiro" && cashReceived
+      ? cashReceivedGuard({
+          total: finalTotal,
+          cashReceived: cashVal,
+          limit: cashReceivedLimit,
+        })
+      : null;
+  const cashWarningText = cashGuard
+    ? cashReceivedWarning({
+        tier: cashGuard.tier,
+        formattedTotal: formatBRL(finalTotal),
+        formattedReceived: formatBRL(cashVal),
+        formattedTroco: formatBRL(cashGuard.troco),
+        formattedLimit: formatBRL(cashReceivedLimit),
+        formattedMax: formatBRL(MAX_CASH_RECEIVED),
+      })
+    : null;
+  const cashFooterReason = cashGuard
+    ? cashReceivedFooterReason({
+        tier: cashGuard.tier,
+        confirmed: cashConfirmed,
+        formattedMax: formatBRL(MAX_CASH_RECEIVED),
+      })
+    : null;
 
   const submit = async () => {
+    if (cashGuard?.invalid) {
+      toast.error(cashWarningText || "Valor recebido acima do máximo.");
+      return;
+    }
+    if (cashGuard?.needsConfirmation && !cashConfirmed) {
+      toast.error("Confirme o valor recebido acima para fechar a comanda.");
+      return;
+    }
     // Desconto acima do limite da loja exige autorização do gerente
     // (mesma regra do balcão, fonte única em pdvDiscountLimit.ts).
-    if (discountNeedsManagerPin({ subtotal: total, discountAmount, limitPct: discountLimitPct })) {
+    if (
+      discountNeedsManagerPin({ subtotal: total, discountAmount, limitPct: discountLimitPct }) &&
+      !discountPinRef.current
+    ) {
       setShowDiscountGate(true);
+      return;
+    }
+    // Faixa B do recebido: PIN do gerente (bootstrap sem gerente
+    // fecha só com a confirmação extra).
+    if (
+      cashGuard?.needsManagerPin &&
+      hasManager !== false &&
+      !cashPinRef.current
+    ) {
+      setShowCashGate(true);
       return;
     }
     await performSubmit();
   };
 
-  const performSubmit = async (managerPin?: string) => {
+  const performSubmit = async () => {
     if (method === "dinheiro" && troco < 0) {
       toast.error("Valor recebido menor que o total");
       return;
@@ -833,13 +924,18 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
         tabId, sessionId,
         payments: [{ method, amount: finalTotal }],
         pdvDiscount: discountAmount,
-        managerPin: managerPin ?? null,
+        managerPin: discountPinRef.current,
+        cashReceived:
+          method === "dinheiro" && cashReceived ? cashVal : null,
+        cashManagerPin: cashPinRef.current,
       });
       toast.success("Comanda fechada");
       onDone();
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao fechar"));
     } finally {
+      discountPinRef.current = null;
+      cashPinRef.current = null;
       setSaving(false);
     }
   };
@@ -905,12 +1001,50 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
               </span>
             </div>
           )}
+          {cashGuard && cashGuard.tier !== "ok" && cashWarningText && (
+            <div
+              role="alert"
+              className="space-y-3 rounded-xl border border-border border-l-4 border-l-primary bg-card px-3 py-3 mb-4"
+            >
+              <p className="flex items-start gap-2 text-sm font-bold leading-snug text-foreground">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1">{cashWarningText}</span>
+              </p>
+              {!cashGuard.invalid && (
+                <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-left">
+                  <input
+                    type="checkbox"
+                    checked={cashConfirmed}
+                    onChange={(e) => setCashConfirmed(e.target.checked)}
+                    className="h-5 w-5 shrink-0 accent-primary"
+                  />
+                  <span className="text-sm font-bold leading-snug text-foreground">
+                    Conferi o valor recebido e o troco: confirmo o
+                    fechamento assim
+                    {cashGuard.needsManagerPin
+                      ? " (um gerente autoriza com o PIN ao confirmar)"
+                      : ""}
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
         </>
       )}
 
+      {cashFooterReason && (
+        <p className="mb-2 text-center text-xs font-bold leading-snug text-primary">
+          {cashFooterReason}
+        </p>
+      )}
       <button
         onClick={submit}
-        disabled={saving || (method === "dinheiro" && !!cashReceived && troco < 0)}
+        disabled={
+          saving ||
+          (method === "dinheiro" && !!cashReceived && troco < 0) ||
+          !!cashGuard?.invalid ||
+          (!!cashGuard?.needsConfirmation && !cashConfirmed)
+        }
         className="w-full bg-primary text-primary-foreground rounded-md py-2 text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-2"
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -923,9 +1057,29 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
           open={showDiscountGate}
           storeId={storeId}
           onClose={() => setShowDiscountGate(false)}
-          onLogin={(_mgr, pin) => { setShowDiscountGate(false); void performSubmit(pin); }}
+          onLogin={(_mgr, pin) => {
+            setShowDiscountGate(false);
+            discountPinRef.current = pin ?? null;
+            void submit();
+          }}
           requiredRole="gerente"
           title="Autorização do gerente"
+        />
+      )}
+
+      {/* Item 1 (resíduos 23h): gerente autoriza o recebido alto. */}
+      {showCashGate && (
+        <PdvOperatorLoginDialog
+          open={showCashGate}
+          storeId={storeId}
+          onClose={() => setShowCashGate(false)}
+          onLogin={(_mgr, pin) => {
+            setShowCashGate(false);
+            cashPinRef.current = pin ?? null;
+            void submit();
+          }}
+          requiredRole="gerente"
+          title="Gerente: valor recebido alto"
         />
       )}
     </ModalShell>

@@ -25,12 +25,18 @@
  * Não roda em: dev, preview Lovable, iframe.
  */
 import { BUILD_ID } from "@/lib/buildInfo";
-import { applyServiceWorkerUpdate, ensureUpdateReady } from "@/lib/registerPWA";
+import {
+  applyServiceWorkerUpdate,
+  ensureUpdateReady,
+} from "@/lib/registerPWA";
 import { Capacitor } from "@capacitor/core";
 import { toast } from "sonner";
 import {
   PDV_SALE_STATE_EVENT,
+  isServiceWorkerUpdateApplied,
   shouldHoldUpdateToast,
+  shouldRetryServiceWorkerUpdate,
+  updateClickDecision,
 } from "@/lib/pdvUpdateGate";
 
 const POLL_MS = 60_000;
@@ -71,25 +77,18 @@ async function fetchRemoteBuildId(): Promise<string | null> {
   }
 }
 
-// Anti-loop: se o usuário já tentou atualizar para este build nesta
-// sessão e a troca não completou, não mostramos o aviso de novo — ele
-// volta no próximo abrir do app (fechar e abrir resolve pelo SW em
-// espera, que assume quando o app fecha por completo).
-const SUPPRESS_KEY = "vw:updateSuppressedFor";
+// Item 4 (resíduos 23h): a falha ao aplicar NÃO suprime mais o
+// aviso pela sessão inteira (era o "tiro único": uma falha prendia
+// o aparelho na versão antiga até fechar o app). Agora o clique
+// tenta 1 retry e, persistindo, oferece "Recarregar agora"; o
+// promptedForBuild só evita toast duplicado nesta página — depois
+// de recarregar, se ainda estiver na versão antiga, avisa de novo.
 
-function isSuppressed(remoteId: string): boolean {
-  try {
-    return sessionStorage.getItem(SUPPRESS_KEY) === remoteId;
-  } catch {
-    return false;
-  }
-}
-
-function suppress(remoteId: string) {
-  try {
-    sessionStorage.setItem(SUPPRESS_KEY, remoteId);
-  } catch {}
-}
+// Ids estáveis: reapresentar o aviso substitui o anterior em vez de
+// empilhar toasts iguais.
+const UPDATE_TOAST_ID = "version-update-available";
+const UPDATE_PROGRESS_TOAST_ID = "version-update-progress";
+const UPDATE_FAILED_TOAST_ID = "version-update-failed";
 
 let promptedForBuild: string | null = null;
 let preparingBuild: string | null = null;
@@ -101,7 +100,6 @@ let preparingBuild: string | null = null;
  */
 async function prepareAndPrompt(remoteId: string) {
   if (promptedForBuild === remoteId || preparingBuild === remoteId) return;
-  if (isSuppressed(remoteId)) return;
   preparingBuild = remoteId;
   let ready = false;
   try {
@@ -117,45 +115,86 @@ async function prepareAndPrompt(remoteId: string) {
     );
     return;
   }
-  if (promptedForBuild === remoteId || isSuppressed(remoteId)) return;
+  if (promptedForBuild === remoteId) return;
   promptedForBuild = remoteId;
 
   console.info(`[VersionWatcher] Versão pronta para instalar: ${BUILD_ID} → ${remoteId}`);
+  // Reapresentação depois de falha/guardada substitui o aviso anterior.
+  try {
+    toast.dismiss(UPDATE_FAILED_TOAST_ID);
+  } catch {}
 
   toast("Nova versão disponível", {
+    id: UPDATE_TOAST_ID,
     description: "Toque em Atualizar para recarregar na versão nova.",
     duration: Infinity,
     action: {
       label: "Atualizar",
       onClick: async () => {
+        // Item 4: re-checa o gate NO CLIQUE. Se uma venda começou
+        // depois que o aviso apareceu, não recarrega no meio dela:
+        // guarda o update e reapresenta quando a venda liberar
+        // (flushPending ouve PDV_SALE_STATE_EVENT/popstate).
+        if (updateClickDecision(window.location.pathname) === "hold") {
+          pendingBuildId = remoteId;
+          promptedForBuild = null;
+          try {
+            toast.dismiss(UPDATE_TOAST_ID);
+          } catch {}
+          toast("Atualização guardada", {
+            id: UPDATE_FAILED_TOAST_ID,
+            description:
+              "Há uma venda em andamento. O aviso volta quando ela terminar.",
+            duration: 6000,
+          });
+          return;
+        }
         // A versão já está baixada e em espera: a troca é rápida.
         // O aviso de progresso é só o feedback do toque.
-        const progressId = toast("Atualizando para a nova versão…", {
+        toast("Atualizando para a nova versão…", {
+          id: UPDATE_PROGRESS_TOAST_ID,
           description: "Pode levar alguns segundos. Não feche o app.",
           duration: Infinity,
         });
-        let ok = false;
-        try {
-          ok = await applyServiceWorkerUpdate();
-        } catch {}
-        if (ok) {
+        let result = await applyServiceWorkerUpdate().catch(
+          () => "no-registration" as const,
+        );
+        // Retry de 1 ciclo antes de desistir: espera a versão nova
+        // ficar pronta de novo e tenta aplicar outra vez.
+        if (shouldRetryServiceWorkerUpdate(result, 0)) {
+          await ensureUpdateReady(15_000).catch(() => false);
+          result = await applyServiceWorkerUpdate().catch(
+            () => "no-registration" as const,
+          );
+        }
+        if (isServiceWorkerUpdateApplied(result)) {
           try {
             window.location.reload();
           } catch {}
           return;
         }
-        // Sem reload às cegas: recarregar sem o SW novo ter assumido
-        // devolve a página na versão velha e o aviso volta — o loop
-        // de 2026-11-07. Suprime o aviso deste build nesta sessão e
-        // orienta o destrave manual.
+        // Sem reload às cegas automático: recarregar sem o SW novo
+        // ter assumido devolve a página na versão velha — o loop de
+        // 2026-11-07. Mas a falha não suprime mais a sessão: o
+        // lojista pode recarregar agora por escolha dele (o SW em
+        // espera assume no reload) ou fechar e abrir o app.
         try {
-          toast.dismiss(progressId);
+          toast.dismiss(UPDATE_PROGRESS_TOAST_ID);
         } catch {}
-        suppress(remoteId);
+        promptedForBuild = null;
         toast("A atualização não completou", {
+          id: UPDATE_FAILED_TOAST_ID,
           description:
-            "Feche o app por completo e abra de novo para entrar na versão nova.",
-          duration: 12_000,
+            "Toque em Recarregar agora para entrar na versão nova, ou feche o app por completo e abra de novo.",
+          duration: Infinity,
+          action: {
+            label: "Recarregar agora",
+            onClick: () => {
+              try {
+                window.location.reload();
+              } catch {}
+            },
+          },
         });
       },
     },

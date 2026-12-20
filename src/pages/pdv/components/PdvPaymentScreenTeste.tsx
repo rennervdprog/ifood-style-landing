@@ -47,6 +47,18 @@ interface PdvPaymentScreenProps {
   cashBlocked?: boolean;
   /** Motivo visível do bloqueio (mesma frase do banner/Auditoria). */
   cashBlockedReason?: string;
+  /**
+   * Item 1 (resíduos 23h): valor recebido absurdo para o total.
+   * Faixa A pede o checkbox de confirmação extra; faixa B, além
+   * dele, o PIN do gerente ao confirmar (gate no pai); acima do
+   * teto duro não confirma. Textos vêm da regra pura
+   * (pdvCashReceivedGuard) já formatados pelo pai.
+   */
+  cashReceivedTier?: "ok" | "confirm" | "manager" | "invalid";
+  cashReceivedConfirmed?: boolean;
+  setCashReceivedConfirmed?: (v: boolean) => void;
+  cashReceivedWarning?: string | null;
+  cashReceivedFooterReason?: string | null;
 }
 
 /** Cores do quadrado arredondado por trás de cada ícone (mesmo padrão do protótipo). */
@@ -82,6 +94,11 @@ export const PdvPaymentScreenTeste = ({
   canConfirm,
   cashBlocked = false,
   cashBlockedReason,
+  cashReceivedTier = "ok",
+  cashReceivedConfirmed = false,
+  setCashReceivedConfirmed,
+  cashReceivedWarning,
+  cashReceivedFooterReason,
 }: PdvPaymentScreenProps) => {
   const cashReason =
     cashBlockedReason ||
@@ -291,6 +308,39 @@ export const PdvPaymentScreenTeste = ({
                 </p>
               </div>
             )}
+
+            {/* Item 1 (resíduos 23h): recebido absurdo — alerta com a
+                conta (total/recebido/troco) e confirmação extra. */}
+            {cashReceivedTier !== "ok" && cashReceivedWarning && (
+              <div
+                role="alert"
+                className="mt-3 space-y-3 rounded-xl border border-border border-l-4 border-l-primary bg-card px-4 py-3"
+              >
+                <p className="flex items-start gap-2.5 text-sm font-bold leading-snug text-foreground">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1">{cashReceivedWarning}</span>
+                </p>
+                {cashReceivedTier !== "invalid" && (
+                  <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-left">
+                    <input
+                      type="checkbox"
+                      checked={cashReceivedConfirmed}
+                      onChange={(e) =>
+                        setCashReceivedConfirmed?.(e.target.checked)
+                      }
+                      className="h-5 w-5 shrink-0 accent-primary"
+                    />
+                    <span className="text-sm font-bold leading-snug text-foreground">
+                      Conferi o valor recebido e o troco: confirmo o
+                      recebimento assim
+                      {cashReceivedTier === "manager"
+                        ? " (um gerente autoriza com o PIN ao confirmar)"
+                        : ""}
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -365,6 +415,11 @@ export const PdvPaymentScreenTeste = ({
         {cashSelectionBlocked && (
           <p className="mb-2 text-center text-xs font-bold leading-snug text-primary">
             {cashReason}
+          </p>
+        )}
+        {!cashSelectionBlocked && cashReceivedFooterReason && (
+          <p className="mb-2 text-center text-xs font-bold leading-snug text-primary">
+            {cashReceivedFooterReason}
           </p>
         )}
         <button
