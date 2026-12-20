@@ -94,7 +94,7 @@ const VAREJO_LABELS: PdvSegmentLabels = {
   ...FOOD_LABELS,
   storeNamePlaceholder: "Ex: Mercado Central",
   addressHint: "Endereço físico da loja, para o cliente encontrar você.",
-  reviewHint: BOUTIQUE_LABELS.reviewHint.replaceAll("a cliente", "o cliente"),
+  reviewHint: BOUTIQUE_LABELS.reviewHint.split("a cliente").join("o cliente"),
   printHint: "Defina quantas vias do cupom serão impressas a cada venda.",
   secondCopyLabel: "Loja + cliente",
   autoPrintHint:
