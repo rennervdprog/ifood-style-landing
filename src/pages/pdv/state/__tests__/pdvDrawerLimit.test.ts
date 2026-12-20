@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import {
+  CASH_BLOCKED_MESSAGE,
   parseDrawerLimit,
   drawerLimitState,
+  drawerCashBlocked,
   cashPortionOfSale,
   cashSaleBlocked,
   isManagerReleaseValid,
@@ -239,5 +241,58 @@ describe("resolveDrawerReleasedAt (hotfix 19/12: tela de erro ao abrir o PDV)", 
         persisted: "2026-12-19T14:00:00Z",
       }),
     ).toBe("2026-12-19T16:00:00Z");
+  });
+});
+
+describe("aceite reteste 22h: teto R$ 50, gaveta R$ 120", () => {
+  it("gaveta acima do dobro bloqueia dinheiro e dividido com dinheiro", () => {
+    const state = drawerLimitState(120, 50);
+    expect(state).toBe("bloqueio");
+    expect(drawerCashBlocked(state, false)).toBe(true);
+    expect(
+      cashSaleBlocked({ state, cashPortion: 80, managerReleased: false }),
+    ).toBe(true);
+    const dividido = cashPortionOfSale({
+      splitMode: true,
+      splitPayments: [
+        { method: "dinheiro", amount: 30 },
+        { method: "maquininha_pix", amount: 50 },
+      ],
+      paymentMethod: "",
+      finalTotal: 80,
+    });
+    expect(
+      cashSaleBlocked({ state, cashPortion: dividido, managerReleased: false }),
+    ).toBe(true);
+  });
+  it("Pix/cartão passa; sangria que baixa de R$ 100 destrava; liberação destrava", () => {
+    const state = drawerLimitState(120, 50);
+    expect(
+      cashSaleBlocked({ state, cashPortion: 0, managerReleased: false }),
+    ).toBe(false);
+    expect(drawerLimitState(120 - 30, 50)).toBe("alerta");
+    expect(drawerCashBlocked(drawerLimitState(90, 50), false)).toBe(false);
+    expect(drawerCashBlocked(state, true)).toBe(false);
+  });
+  it("motivo único do bloqueio (banner = recebimento = Auditoria)", () => {
+    expect(CASH_BLOCKED_MESSAGE).toContain("acima do dobro do teto");
+    expect(CASH_BLOCKED_MESSAGE).toContain("Pix e cartão continuam");
+  });
+  it("liberação leva o motivo para a Auditoria", async () => {
+    const rpc = vi.fn(async (_p: any) => ({ data: { event_id: "ev-2" }, error: null }));
+    await recordDrawerEvent(rpc, {
+      storeId: "store-1",
+      sessionId: "session-1",
+      kind: "liberacao_gerente",
+      drawerBalance: 120,
+      drawerLimit: 50,
+      operatorId: "op-1",
+      managerPin: "1234",
+      reason: "sangria só no fim do turno",
+    });
+    expect(rpc.mock.calls[0]![0]).toMatchObject({
+      kind: "liberacao_gerente",
+      reason: "sangria só no fim do turno",
+    });
   });
 });

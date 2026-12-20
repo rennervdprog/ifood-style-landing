@@ -44,6 +44,38 @@ export interface SaveOperatorInput {
   detail: string;
 }
 
+/** Item 2 (reteste 22h): mensagem exata do PIN repetido, sem revelar o dono. */
+export const PIN_ALREADY_IN_USE_MESSAGE =
+  "Este PIN já está em uso por outro operador. Escolha outro PIN.";
+
+/** O erro é PIN repetido? (código novo, exceção antiga ou texto do servidor) */
+export function isPinAlreadyInUse(errorCode: string | null | undefined): boolean {
+  return /pin_already_in_use|pin_in_use|pin_duplic/i.test(errorCode || "");
+}
+
+/**
+ * Auditoria da tentativa com PIN repetido — SEM gravar o PIN e sem
+ * dizer de quem ele é. Tipo `pin_recusado` (já aceito pelo servidor
+ * atual): registra mesmo antes da migration nova; quando o servidor
+ * novo já auditou na mesma transação (`audited: true`), o cliente
+ * não grava de novo (sem duplicado).
+ */
+function auditPinAlreadyInUseAttempt(input: SaveOperatorInput): void {
+  void logPdvAuditEvent({
+    storeId: input.storeId,
+    eventType: "pin_recusado",
+    operatorId: input.operator?.id ?? null,
+    operatorName: input.operator?.name ?? null,
+    authorizedById: input.authorizedBy?.id ?? null,
+    authorizedByName: input.authorizedBy?.name ?? null,
+    detail:
+      `PIN já usado por outro operador na tentativa de ` +
+      `${input.id ? "editar" : "cadastrar"} ${input.name} (${input.role}) — ` +
+      `nenhum operador criado ou alterado, PIN não registrado`,
+    referenceId: input.id,
+  });
+}
+
 export interface OperatorAdminResult {
   ok: boolean;
   id?: string | null;
@@ -115,10 +147,18 @@ export async function saveOperatorWithManagerPin(
   if (!error) {
     const r = data as any;
     if (r?.ok) return { ok: true, id: r.id ?? input.id };
+    if (isPinAlreadyInUse(r?.error) && !r?.audited) {
+      auditPinAlreadyInUseAttempt(input);
+    }
     return { ok: false, errorCode: r?.error || "save_failed", error: r };
   }
   if (!isMissingRpc(error)) {
-    return { ok: false, errorCode: String((error as any)?.message || ""), error };
+    const code = String((error as any)?.message || "");
+    // Servidor atual levanta exceção pin_already_in_use: a tentativa
+    // entra na Auditoria aqui (sem PIN, sem dono) e a tela mostra a
+    // mensagem específica em vez de "Erro ao cadastrar".
+    if (isPinAlreadyInUse(code)) auditPinAlreadyInUseAttempt(input);
+    return { ok: false, errorCode: code, error };
   }
 
   // Pré-migration: caminho antigo + auditoria pelo cliente (1 evento).
@@ -130,9 +170,11 @@ export async function saveOperatorWithManagerPin(
     _role: input.role,
   } as any);
   if (legacy.error) {
+    const code = String((legacy.error as any)?.message || "");
+    if (isPinAlreadyInUse(code)) auditPinAlreadyInUseAttempt(input);
     return {
       ok: false,
-      errorCode: String((legacy.error as any)?.message || ""),
+      errorCode: code,
       error: legacy.error,
       usedLegacyPath: true,
     };
@@ -217,6 +259,7 @@ export function operatorAdminErrorMessage(
   fallback: string,
 ): string {
   const code = result.errorCode || "";
+  if (isPinAlreadyInUse(code)) return PIN_ALREADY_IN_USE_MESSAGE;
   if (code.includes("last_manager")) return "Não pode remover o último gerente";
   if (code.includes("self_promotion"))
     return "Ninguém se promove a gerente: outro gerente precisa autorizar";

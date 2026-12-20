@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import StoreSettings from "@/components/StoreSettings";
 import { PdvDrawerLimitCard } from "@/pages/pdv/components/PdvDrawerLimitCard";
 import { PdvDiscountLimitCard } from "@/pages/pdv/components/PdvDiscountLimitCard";
+import { PdvOpeningLimitCard } from "@/pages/pdv/components/PdvOpeningLimitCard";
 
 /**
  * Wrapper que carrega o registro completo da loja e renderiza o
@@ -44,6 +45,8 @@ export function PdvStoreSettingsPanel({ storeId }: { storeId: string }) {
       {/* Item 2 (reteste): limite de desconto sem PIN — mesma fonte
           lida pelo caixa, comandas, pedido manual e Auditoria. */}
       <PdvDiscountLimitCard storeId={store.id} storeSettings={store.settings || null} />
+      {/* Item 3 (reteste 22h): limite de troco inicial da abertura. */}
+      <PdvOpeningLimitCard storeId={store.id} storeSettings={store.settings || null} />
       <StoreSettings
         storeId={store.id}
         pdvOnly
