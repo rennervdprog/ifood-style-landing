@@ -128,10 +128,11 @@ describe("limpeza boutique item 5 — faturamento do turno deduz devoluções", 
     const card = read("src/components/pdv/PdvTurnoConferenciaCard.tsx");
     expect(card).toContain("Faturamento líquido");
     expect(card).toContain('vale_credito: "Vale-crédito"');
-    // A fórmula do fechamento segue a mesma de antes do item 5.
+    // Fórmula do fechamento: reembolso em dinheiro sai da gaveta
+    // (20/12); vale/Pix/cartão seguem fora do esperado.
     const resumo = read("src/components/pdv/usePdvTurnoResumo.ts");
     expect(resumo).toContain(
-      "const saldoEsperado = opening + dinheiro + totalSuprimentos - totalSangrias;",
+      "opening + dinheiro + totalSuprimentos - totalSangrias - totalReembolsosDinheiro;",
     );
     expect(resumo).toContain("pdv_closing_voucher_summary");
     expect(resumo).toContain("returns_cents");
