@@ -23,7 +23,7 @@ import {
  *   calcPdvTurnoResumo (mesma conta da conferência/fechamento), com
  *   venda cancelada fora dos totais. Sem turno aberto, mostra "Caixa
  *   fechado" — nunca um número inventado.
- * - Saldo do mês: vendas do balcão no mês + suprimentos − sangrias
+ * - Saldo do mês: vendas do caixa no mês + suprimentos − sangrias
  *   (usePdvSaldoMes, mesma fonte do card de fluxo). É resultado do mês,
  *   não é o dinheiro que está na gaveta.
  * - Troco inicial: opening_amount da sessão aberta — o valor que estava
@@ -164,7 +164,7 @@ export default function PdvGavetaCard({ storeId }: { storeId: string }) {
                 {formatBRL(saldoMes.data?.saldo ?? 0)}
               </p>
               <p className="text-xs leading-snug text-muted-foreground">
-                Só vendas do balcão no mês. Troco inicial, sangria e suprimento são
+                Só vendas do caixa no mês. Troco inicial, sangria e suprimento são
                 movimento de gaveta — não são receita nem despesa aqui.
               </p>
             </div>

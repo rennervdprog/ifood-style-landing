@@ -86,7 +86,7 @@ const PRODUCT_FIELDS =
 const MenuBuilderReorg = ({ storeId, storeCategory, storeCategories, guardedBoutique = false }: MenuBuilderProps) => {
   const queryClient = useQueryClient();
   // Loja Somente PDV (plano pdv_only): a tela fala "Produtos", nao "Cardapio".
-  const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
+  const isPdvOnlyStore = useIsPdvOnlyStore(storeId) || guardedBoutique;
 
   // ---------- UI state ----------
   const [activeSection, setActiveSection] = useState<SectionScope>("all");
@@ -1775,7 +1775,7 @@ const EmptyState = ({
       >
         Importar CSV
       </button>
-      {onOpenDailyMenu && (
+      {onOpenDailyMenu && !guardedBoutique && (
         <button
           onClick={onOpenDailyMenu}
           className="bg-card border border-border text-foreground px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-muted transition-colors"

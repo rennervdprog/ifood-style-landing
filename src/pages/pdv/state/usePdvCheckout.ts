@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { formatBRL, sumMoney } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
 import { printPdvReceipt } from "@/lib/thermalPrint";
+import { resolvePdvSegment } from "./pdvSegment";
 import type { CartItem, PdvSession } from "../types";
 import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
 import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./pdvOutbox";
@@ -798,9 +799,11 @@ export function usePdvCheckout() {
             })),
           });
           const printOpts = {
+            segment: resolvePdvSegment(store as any).segment,
             copies: settingsObj.print_copies === 1 ? 1 : 2,
             paperWidth: settingsObj.print_paper_width === 58 ? 58 : 80,
             splitByPrinter:
+              resolvePdvSegment(store as any).segment !== "boutique" &&
               settingsObj.print_split_kitchen !== false &&
               cart.some((it) => (it as any).printer_target === "kitchen"),
           } as const;

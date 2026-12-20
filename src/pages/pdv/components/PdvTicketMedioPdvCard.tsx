@@ -11,7 +11,7 @@ import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 import { plural } from "@/lib/plural";
 
 /**
- * Valor médio por venda — mês corrente, só vendas do balcão.
+ * Valor médio por venda — mês corrente, só vendas do caixa.
  */
 export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) {
   const query = useQuery({
@@ -64,7 +64,7 @@ export default function PdvTicketMedioPdvCard({ storeId }: { storeId: string }) 
               {formatBRL(data?.avg ?? 0)}
             </div>
             <div className="text-xs text-muted-foreground">
-              por venda no balcão · {plural(data?.count ?? 0, "venda no mês", "vendas no mês")}
+              por venda no caixa · {plural(data?.count ?? 0, "venda no mês", "vendas no mês")}
             </div>
           </>
         ) : (

@@ -134,6 +134,9 @@ export interface PrintOptions {
    * e depois o cupom completo do CLIENTE. Ignora `copies`.
    */
   splitByPrinter?: boolean;
+  /** Segmento da loja: boutique imprime via cliente (+ etiqueta de
+   *  troca na 2ª via), sem via cozinha/delivery nem origem balcão. */
+  segment?: string | null;
 }
 
 // ─── Labels ───────────────────────────────────────────────────────────────
@@ -148,6 +151,7 @@ const paymentLabels: Record<string, string> = {
 };
 
 const pdvPaymentLabels: Record<string, string> = {
+  vale_credito: "Vale-crédito",
   dinheiro: "Dinheiro",
   maquininha_credito: "Cartão Crédito",
   maquininha_debito: "Cartão Débito",
@@ -299,6 +303,15 @@ function renderItems(items: PrintOrderItem[] | undefined): string {
     const ppk = Number((item as any)?.metadata?.price_per_kg || 0);
     if (wg > 0 && ppk > 0) {
       html += `<div style="font-size:11px;color:#444;padding-left:14px">${wg} g × ${formatBRL(ppk)}/kg</div>`;
+    }
+
+    // Boutique: tamanho/cor/SKU da peça em linha própria do cupom.
+    const apparelSize = (item as any)?.metadata?.apparel_size;
+    const apparelColor = (item as any)?.metadata?.apparel_color;
+    const apparelSku = (item as any)?.metadata?.apparel_sku;
+    if (apparelSize || apparelColor || apparelSku) {
+      const parts = [apparelSize, apparelColor].filter(Boolean).join(" · ");
+      html += `<div style="font-size:11px;color:#444;padding-left:14px;word-break:break-word">${esc(parts)}${apparelSku ? `${parts ? " · " : ""}SKU ${esc(String(apparelSku))}` : ""}</div>`;
     }
 
     // Bloco de sabores (meio a meio / 3 ou 4 sabores) — uma linha por sabor, destacado.
@@ -716,9 +729,12 @@ export function printPdvReceipt(order: PrintPdvOrder, storeName: string, options
   const discount = Number(order.pdv_discount || 0);
   const splits = Array.isArray(order.payments) ? order.payments : [];
 
-  const origin = order.table_identifier
-    ? `MESA / COMANDA ${esc(String(order.table_identifier).toUpperCase())}`
-    : "BALCÃO";
+  const isBoutique = options.segment === "boutique";
+  const origin = isBoutique
+    ? "LOJA"
+    : order.table_identifier
+      ? `MESA / COMANDA ${esc(String(order.table_identifier).toUpperCase())}`
+      : "BALCÃO";
 
   const discountHtml = discount > 0
     ? `<div style="display:flex;justify-content:space-between;font-size:13px"><span>Desconto:</span><span>-${formatBRL(discount)}</span></div>`
@@ -763,7 +779,7 @@ ${renderFooter()}
   const kitchenItems = items.filter(
     (it) => it.printer_target === "kitchen" || it.printer_target === "both",
   );
-  if (options.splitByPrinter && kitchenItems.length > 0) {
+  if (!isBoutique && options.splitByPrinter && kitchenItems.length > 0) {
     // Ticket da cozinha (sem preços, letra grande, só o essencial)
     const kitchenBody = `
 ${originBanner("COZINHA — PREPARAR")}
@@ -792,7 +808,7 @@ ${generalObsHtml}
       `<div style="text-align:center;font-size:10px;font-weight:bold;letter-spacing:2px;padding:2px 0;border-top:1px dashed #000;border-bottom:1px dashed #000;margin-bottom:4px">VIA CLIENTE</div>` +
       body;
   } else {
-    container.innerHTML = wrapCopies(body, copies, ["VIA INTERNA", "VIA CLIENTE"]);
+    container.innerHTML = wrapCopies(body, copies, isBoutique ? ["VIA CLIENTE", "ETIQUETA DE TROCA"] : ["VIA INTERNA", "VIA CLIENTE"]);
   }
 
   safePrint();

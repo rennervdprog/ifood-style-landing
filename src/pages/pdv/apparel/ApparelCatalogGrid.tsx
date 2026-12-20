@@ -165,7 +165,7 @@ export default function ApparelCatalogGrid({ storeId, products, addItem, getQty 
             <Shirt className="h-10 w-10 mx-auto mb-2 opacity-30" />
             <p className="text-sm font-bold text-foreground">Nenhum modelo com grade para vender.</p>
             <p className="text-xs mt-1 opacity-70">
-              Cadastre um modelo com tamanhos e cores em Cardápio → Modelos &amp; Grade.
+              Cadastre um modelo com tamanhos e cores em Modelos → Modelos &amp; Grade.
             </p>
             {guardedWithoutGrid.length > 0 && (
               <p className="mx-auto mt-3 max-w-sm rounded-xl border border-border bg-card px-3 py-2 text-xs leading-relaxed text-foreground">
