@@ -17,13 +17,16 @@ interface Props {
   storeCnpj?: string | null;
   onClose: () => void;
   onDone: () => void;
+  /** Operador ativo no terminal — autoria na Auditoria. */
+  operatorId?: string | null;
+  operatorName?: string | null;
 }
 
 const REASONS = ["Erro do operador", "Cliente desistiu", "Produto em falta", "Pagamento recusado", "Outro"];
 
 export function PdvCancelSaleDialog({
   open, orderId, orderTotal, orderNumber, storeName,
-  paperWidth = 80, storePhone, storeCnpj, onClose, onDone,
+  paperWidth = 80, storePhone, storeCnpj, onClose, onDone, operatorId, operatorName,
 }: Props) {
   const [reason, setReason] = useState(REASONS[0]);
   const [custom, setCustom] = useState("");
@@ -33,23 +36,34 @@ export function PdvCancelSaleDialog({
   if (!open || !orderId) return null;
 
   const submit = async () => {
+    if (!operatorId) { toast.error("Selecione o operador do terminal antes de cancelar."); return; }
     const finalReason = reason === "Outro" ? custom.trim() : reason;
     if (finalReason.length < 3) { toast.error("Descreva o motivo"); return; }
     if (!/^[0-9]{4,8}$/.test(pin)) { toast.error("PIN de 4 a 8 dígitos"); return; }
     setBusy(true);
     try {
-      const { data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
+      // Assinatura nova grava operador + gerente na Auditoria;
+      // pré-migration cai na antiga (gerente) sem travar o caixa.
+      let { data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
         _order_id: orderId, _pin: pin, _reason: finalReason,
+        _operator_id: operatorId,
       } as any);
+      if (error && /PGRST202|function.*does not exist|schema cache/i.test(String(error.message || error.code || ""))) {
+        ({ data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
+          _order_id: orderId, _pin: pin, _reason: finalReason,
+        } as any));
+      }
       if (error) throw error;
       const r = data as any;
       if (!r?.ok) {
         const map: Record<string, string> = {
           pin_mismatch: "PIN incorreto",
+          operator_required: "Selecione o operador do terminal antes de cancelar.",
           already_canceled: "Venda já cancelada",
           reason_required: "Motivo obrigatório",
           forbidden: "Sem permissão",
           order_not_found: "Venda não encontrada",
+          sale_partially_refunded: "Venda já tem reembolso parcial: use Reembolsar itens para o restante.",
         };
         toast.error(r?.error === "pin_locked"
           ? `PIN bloqueado por ${Math.max(1, Math.ceil((r?.retry_after_seconds ?? 900) / 60))} minuto(s) após tentativas erradas. Tente novamente depois.`
@@ -105,7 +119,9 @@ export function PdvCancelSaleDialog({
         <div className="p-5 space-y-4">
           <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-xs">
             <p className="font-bold text-red-600">Valor: {formatBRL(orderTotal)}</p>
-            <p className="text-muted-foreground mt-1">Ação registrada na auditoria com operador e motivo.</p>
+            <p className="text-muted-foreground mt-1">
+              Ação registrada na Auditoria com operador{operatorName ? ` (${operatorName})` : ""}, gerente que autoriza e motivo. Estoque retorna como retorno de cancelamento.
+            </p>
           </div>
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase text-muted-foreground">Motivo</label>
