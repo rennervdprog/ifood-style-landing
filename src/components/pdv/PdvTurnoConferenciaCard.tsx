@@ -225,6 +225,18 @@ export default function PdvTurnoConferenciaCard({
                 </p>
               )}
 
+              {resumo.totalReembolsosDinheiro !== 0 && (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <ArrowUpRight className="h-3 w-3 text-red-500" />
+                    Reembolsos em dinheiro
+                  </span>
+                  <span className="font-bold tabular-nums text-sm text-red-500">
+                    −{formatBRL(resumo.totalReembolsosDinheiro)}
+                  </span>
+                </div>
+              )}
+
               {resumo.totalSuprimentos > 0 && (
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -253,7 +265,7 @@ export default function PdvTurnoConferenciaCard({
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <Banknote className="h-3 w-3 text-primary" />
                   Saldo esperado
-                  <span className="text-muted-foreground">(abertura + dinheiro + suprimentos − sangrias)</span>
+                  <span className="text-muted-foreground">(abertura + dinheiro + suprimentos − sangrias − reembolsos em dinheiro)</span>
                 </span>
                 <span className="font-bold tabular-nums text-sm text-primary">
                   {formatBRL(resumo.saldoEsperado)}

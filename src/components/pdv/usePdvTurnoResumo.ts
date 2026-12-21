@@ -20,6 +20,10 @@ export interface PdvTurnoResumo {
   totalSuprimentos: number;
   /** Vendas em dinheiro (compõem o saldo esperado do caixa). */
   dinheiro: number;
+  /** Reembolsos em dinheiro do turno (saem da gaveta). */
+  totalReembolsosDinheiro: number;
+  /** Reembolsos por forma (dinheiro/Pix/cartão/vale), valores + . */
+  reembolsosByPayment: Record<string, number>;
   saldoEsperado: number;
   /** null quando o turno está aberto ou sem valor contado. */
   diff: number | null;
@@ -54,7 +58,30 @@ export function calcPdvTurnoResumo(
   const dinheiro = sales
     .filter((m: any) => m.payment_method === "dinheiro")
     .reduce((s: number, m: any) => s + Number(m.amount), 0);
-  const saldoEsperado = opening + dinheiro + totalSuprimentos - totalSangrias;
+  // Reembolso em dinheiro sai da gaveta; cancelamento devolve.
+  // Pix/cartão/vale não geram movimento de gaveta.
+  const refundMovs = movements.filter(
+    (m: any) => m.type === "refund" || m.type === "refund_cancel",
+  );
+  const totalReembolsosDinheiro = roundCents(
+    refundMovs
+      .filter((m: any) => m.payment_method === "dinheiro")
+      .reduce(
+        (s: number, m: any) =>
+          s + (m.type === "refund" ? Number(m.amount) : -Number(m.amount)),
+        0,
+      ),
+  );
+  const reembolsosByPayment: Record<string, number> = {};
+  for (const m of refundMovs) {
+    const method = m.payment_method || "dinheiro";
+    reembolsosByPayment[method] = roundCents(
+      (reembolsosByPayment[method] || 0) +
+        (m.type === "refund" ? Number(m.amount) : -Number(m.amount)),
+    );
+  }
+  const saldoEsperado =
+    opening + dinheiro + totalSuprimentos - totalSangrias - totalReembolsosDinheiro;
   // Item 3: sem tolerância — conferido só com diferença de R$ 0,00
   // (antes |diff| < R$ 0,05 escondia falta/sobra de até 4 centavos).
   // Turno fechado contando R$ 0,00 também tem diferença (não é "sem
@@ -82,6 +109,8 @@ export function calcPdvTurnoResumo(
     totalSangrias,
     totalSuprimentos,
     dinheiro,
+    totalReembolsosDinheiro,
+    reembolsosByPayment,
     saldoEsperado,
     diff,
     isOk,

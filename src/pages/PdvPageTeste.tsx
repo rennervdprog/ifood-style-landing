@@ -1630,7 +1630,14 @@ const PdvPageTeste = () => {
   const turnoDinheiro = sumMoney(movements.filter(m => m.type === "sale" && m.payment_method === "dinheiro" && !canceledOrderIds.has((m as any).order_id)).map(m => m.amount));
   const turnoSangrias = sumMoney(movements.filter(m => m.type === "sangria").map(m => m.amount));
   const turnoSuprimentos = sumMoney(movements.filter(m => m.type === "suprimento").map(m => m.amount));
-  const saldoEsperado = addMoney((currentSession?.opening_amount ?? 0), turnoDinheiro, turnoSuprimentos, -turnoSangrias);
+  // Reembolso em dinheiro sai da gaveta (cancelamento devolve);
+  // Pix/cartão/vale não mexem no esperado.
+  const turnoReembolsosDinheiro = sumMoney(
+    movements
+      .filter(m => (m.type === "refund" || m.type === "refund_cancel") && m.payment_method === "dinheiro")
+      .map(m => (m.type === "refund" ? m.amount : -Number(m.amount || 0))),
+  );
+  const saldoEsperado = addMoney((currentSession?.opening_amount ?? 0), turnoDinheiro, turnoSuprimentos, -turnoSangrias, -turnoReembolsosDinheiro);
 
   // ── Item 7: teto de gaveta ──
   // Teto da loja (settings.pdv_drawer_limit; null = desligado) sobre o
