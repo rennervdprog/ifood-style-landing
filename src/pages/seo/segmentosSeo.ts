@@ -1,14 +1,28 @@
 /**
- * Páginas públicas de segmento (SEO) — 21/12/2026.
+ * Páginas públicas de segmento (SEO) — 21/12/2026, revisadas como
+ * páginas de vendas no estilo da home nova do PDV (pedido do Renner
+ * em 21/12/2026): hero com a dor do segmento, rotina animada em
+ * demonstração, blocos enxutos, números verdadeiros, preço único,
+ * bloco honesto e FAQ do segmento.
  *
  * Fonte única do conteúdo das 3 páginas. Preço: R$ 120/mês fixos,
  * sem taxa por venda e sem fidelidade.
- * Nada aqui promete nota fiscal, delivery, comanda de mesa,
- * meio a meio ou ficha técnica — limites ditos na própria página.
+ * Nada aqui promete o que o PDV ainda não faz — os limites são
+ * ditos na própria página, no bloco honesto.
+ * Sem depoimento, número de clientes ou prova inventada: a tela
+ * animada é demonstração com dados de exemplo, rotulada como tal.
  */
 export interface SegmentoSeoFaq {
   pergunta: string;
   resposta: string;
+}
+
+export interface SegmentoSeoBlocoLinha {
+  rotulo: string;
+  detalhe: string;
+  valor: string;
+  /** Largura da barrinha de estoque (0-100), quando fizer sentido. */
+  barra?: number;
 }
 
 export interface SegmentoSeo {
@@ -18,16 +32,35 @@ export interface SegmentoSeo {
   nome: string;
   title: string;
   description: string;
+  /** Selo pequeno acima do título do hero. */
+  badge: string;
   h1: string;
-  abertura: string[];
+  /** Trecho do h1 pintado de laranja, igual à home. */
+  h1Destaque: string;
+  /** Uma frase com a dor do segmento e a promessa. */
+  heroSub: string;
+  /** Selos de confiança do hero. */
   selos: string[];
   passosTitulo: string;
   passos: { titulo: string; texto: string }[];
-  recursosTitulo: string;
-  recursos: { titulo: string; texto: string }[];
-  /** Linhas da tela de demonstração (dados fictícios identificados). */
+  /** Blocos alternados: 1 frase curta + visual de demonstração. */
+  blocos: {
+    kicker: string;
+    titulo: string;
+    texto: string;
+    visualTitulo: string;
+    visualNota: string;
+    linhas: SegmentoSeoBlocoLinha[];
+    rodape: string;
+  }[];
+  /** Rotina animada do hero (demonstração com dados de exemplo). */
   demoTitulo: string;
-  demoLinhas: { rotulo: string; valor: string }[];
+  demoProdutos: { nome: string; preco: number }[];
+  /** Índices tocados, em ordem, na venda automática lenta. */
+  demoSequencia: number[];
+  demoPagamento: "Dinheiro" | "Pix" | "Cartão";
+  /** Valor recebido na demonstração em dinheiro (para o troco). */
+  demoRecebido?: number;
   demoRodape: string;
   demoAlt: string;
   incluido: string[];
@@ -40,6 +73,12 @@ export interface SegmentoSeo {
 export const PRECO_MENSAL = 120;
 export const WHATSAPP_URL = "https://wa.me/5522992796291";
 
+const SELOS_CONFIANCA = [
+  "7 dias grátis, sem cartão",
+  "Sem instalar — abre no navegador",
+  "Sem taxa por venda",
+];
+
 export const SEGMENTOS_SEO: SegmentoSeo[] = [
   {
     slug: "sistema-pdv-para-loja-de-roupa",
@@ -48,78 +87,86 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
     title: "Sistema PDV para loja de roupa | ItaSuper",
     description:
       "PDV para boutique no navegador: grade tamanho e cor, etiqueta, troca, vale-crédito e fechamento de caixa. R$ 120/mês, sem taxa por venda.",
-    h1: "Sistema PDV para loja de roupa, direto no navegador",
-    abertura: [
-      "Quem vende roupa sabe o problema: a peça acabou no tamanho M, mas o caderno continua dizendo que tem. Aí a cliente escolhe, prova, decide — e a venda morre na hora de entregar.",
-      "No ItaSuper, cada tamanho e cor tem o seu estoque. Vendeu, baixou na variante certa. Troca e vale-crédito ficam registrados, e o fechamento do caixa mostra o dia sem você conferir venda por venda na mão.",
-    ],
-    selos: ["Grade tamanho × cor", "Etiqueta com código", "Troca e vale-crédito"],
-    passosTitulo: "Como funciona no seu dia a dia",
+    badge: "PDV pra loja de roupa e boutique",
+    h1: "Sistema PDV para loja de roupa: a grade certa, sem caderno",
+    h1Destaque: "loja de roupa",
+    heroSub:
+      "A cliente prova, decide, e o M preto acabou sem você saber? Aqui cada tamanho e cor tem o seu estoque: vendeu, baixou na variante certa — e troca e vale ficam registrados.",
+    selos: SELOS_CONFIANCA,
+    passosTitulo: "Do cadastro da peça ao fechamento do dia",
     passos: [
       {
         titulo: "Cadastre o modelo uma vez",
-        texto:
-          "Você monta a grade com tamanhos e cores e informa quantas peças tem de cada combinação. O preço e o código de cada variante ficam guardados.",
+        texto: "Monte a grade com tamanhos e cores e diga quantas peças tem de cada combinação.",
       },
       {
-        titulo: "Imprima a etiqueta da peça",
-        texto:
-          "A etiqueta sai com os dados da variante para a cliente e para o caixa lerem rápido, sem depender de etiqueta escrita à mão.",
+        titulo: "Etiquete a peça",
+        texto: "A etiqueta sai com os dados da variante, sem etiqueta escrita à mão.",
       },
       {
         titulo: "Venda pelo tamanho e pela cor",
-        texto:
-          "Na frente de caixa, a venda baixa exatamente a variante vendida. Se o M preto acabou, ele não aparece como disponível por engano.",
+        texto: "A venda baixa exatamente a variante vendida. Acabou, não aparece como disponível.",
       },
       {
-        titulo: "Troque, gere vale e feche o dia",
-        texto:
-          "Devolução vira troca ou vale-crédito com saldo registrado. No fim do dia, o fechamento separa dinheiro, Pix e cartão e mostra diferença, se houver.",
+        titulo: "Troque, gere vale e feche",
+        texto: "Devolução vira troca ou vale com saldo. O fechamento separa dinheiro, Pix e cartão.",
       },
     ],
-    recursosTitulo: "O que ajuda numa boutique de verdade",
-    recursos: [
+    blocos: [
       {
-        titulo: "Estoque por tamanho e cor",
-        texto:
-          "Controle de estoque por tamanho e cor, variante por variante — nada de somar todas as peças como se fossem iguais.",
+        kicker: "Grade tamanho × cor",
+        titulo: "Cada variante com o seu estoque",
+        texto: "Nada de somar todas as peças como se fossem iguais: o M preto é um estoque, o G preto é outro.",
+        visualTitulo: "Grade do modelo — demonstração",
+        visualNota: "estoque por variante",
+        linhas: [
+          { rotulo: "Vestido Floral · M · Preto", detalhe: "variante que mais sai", valor: "4 peças", barra: 66 },
+          { rotulo: "Vestido Floral · G · Preto", detalhe: "hora de repor", valor: "2 peças", barra: 33 },
+          { rotulo: "Vestido Floral · M · Vermelho", detalhe: "acabou — não vende por engano", valor: "0 peças", barra: 4 },
+        ],
+        rodape: "Vendeu 1 M preto: só essa variante baixa.",
       },
       {
+        kicker: "Troca e vale-crédito",
         titulo: "Troca sem papelzinho perdido",
-        texto:
-          "A troca usa o valor pago de verdade, repõe a peça devolvida na variante certa e registra a diferença.",
+        texto: "A troca usa o valor pago de verdade, repõe a peça na variante certa e o vale guarda o saldo.",
+        visualTitulo: "Troca e vale — demonstração",
+        visualNota: "tudo registrado",
+        linhas: [
+          { rotulo: "Peça devolvida", detalhe: "volta pra variante certa", valor: "R$ 89,90" },
+          { rotulo: "Peça nova levada", detalhe: "diferença calculada na hora", valor: "R$ 129,90" },
+          { rotulo: "Vale-crédito em aberto", detalhe: "saldo e validade guardados", valor: "R$ 50,00" },
+        ],
+        rodape: "Vale resgatado inteiro ou em parte, sem anotação na gaveta.",
       },
       {
-        titulo: "Vale-crédito com saldo",
-        texto:
-          "Vale gerado, resgatado inteiro ou em parte, com saldo e validade registrados. Sem anotação solta na gaveta.",
-      },
-      {
-        titulo: "Reembolso parcial por item",
-        texto:
-          "Devolveu uma peça de uma venda com várias? Reembolsa só ela, na forma combinada, e o estoque volta uma vez só.",
-      },
-      {
-        titulo: "Operador com PIN",
-        texto:
-          "Cada pessoa vende com o seu PIN. Desconto acima do limite, ajuste de estoque e troca pedem autorização do gerente.",
-      },
-      {
-        titulo: "Fechamento conferido",
-        texto:
-          "Abertura e fechamento de caixa com diferença apontada, para o dia terminar com número, não com achismo.",
+        kicker: "Fechamento",
+        titulo: "Fecha e bate. Sem discussão",
+        texto: "Abertura, sangria com PIN e fechamento com a diferença apontada — o dia termina com número.",
+        visualTitulo: "Fechamento do caixa — demonstração",
+        visualNota: "hoje · fim do dia",
+        linhas: [
+          { rotulo: "Dinheiro", detalhe: "troco calculado", valor: "R$ 412,00" },
+          { rotulo: "Pix", detalhe: "direto na sua conta", valor: "R$ 628,70" },
+          { rotulo: "Cartão", detalhe: "na sua maquininha", valor: "R$ 389,80" },
+        ],
+        rodape: "Esperado na gaveta conferido com o contado.",
       },
     ],
-    demoTitulo: "Grade do modelo — demonstração",
-    demoLinhas: [
-      { rotulo: "Vestido Floral · M · Preto", valor: "4 peças" },
-      { rotulo: "Vestido Floral · G · Preto", valor: "2 peças" },
-      { rotulo: "Vestido Floral · M · Vermelho", valor: "0 peças" },
-      { rotulo: "Vale-crédito em aberto", valor: "R$ 50,00" },
+    demoTitulo: "Caixa — boutique",
+    demoProdutos: [
+      { nome: "Vestido Floral · M · Preto", preco: 89.9 },
+      { nome: "Camiseta Básica · P · Branca", preco: 49.9 },
+      { nome: "Calça Jeans · 38 · Azul", preco: 129.9 },
+      { nome: "Blusa Tricô · G · Bege", preco: 79.9 },
+      { nome: "Saia Midi · M · Preta", preco: 69.9 },
+      { nome: "Tênis Casual · 37 · Branco", preco: 159.9 },
     ],
-    demoRodape: "Vendeu 1 M preto: o estoque dessa variante baixa na hora.",
+    demoSequencia: [0, 1],
+    demoPagamento: "Pix",
+    demoRodape: "Estoque de cada variante já baixado.",
     demoAlt:
-      "Tela de demonstração do ItaSuper mostrando a grade de um vestido por tamanho e cor, com a quantidade de peças de cada variante e um vale-crédito em aberto.",
+      "Demonstração animada da frente de caixa de uma loja de roupa: vestido e camiseta entram na venda pelo tamanho e pela cor, o total fecha e o estoque de cada variante baixa.",
     incluido: [
       "Frente de caixa no navegador",
       "Grade tamanho × cor com estoque por variante",
@@ -178,78 +225,87 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
     title: "Sistema PDV para marmitaria | ItaSuper",
     description:
       "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês fixos.",
-    h1: "Sistema PDV para marmitaria, para o pico do almoço não travar",
-    abertura: [
-      "Marmitaria vive de pico: em duas horas sai o movimento do dia, com fila no balcão, encomenda chegando e troco para calcular de cabeça. É nessa hora que venda sem registro e dinheiro misturado viram diferença no fim do dia.",
-      "O ItaSuper é um PDV para restaurante pequeno de balcão e encomenda: venda rápida tocando no item, troco calculado sozinho e fechamento separando dinheiro, Pix e cartão. Sem caderno e sem retrabalho à noite.",
-    ],
-    selos: ["Venda rápida no balcão", "Troco automático", "Fechamento por forma de pagamento"],
-    passosTitulo: "Como funciona no seu dia a dia",
+    badge: "PDV pra marmitaria e balcão",
+    h1: "Sistema PDV para marmitaria: o pico do almoço sem travar",
+    h1Destaque: "marmitaria",
+    heroSub:
+      "Em duas horas sai o movimento do dia, com fila no balcão e troco de cabeça. Aqui você toca no item, o troco sai calculado e o fechamento separa dinheiro, Pix e cartão.",
+    selos: SELOS_CONFIANCA,
+    passosTitulo: "Do cardápio cadastrado ao caixa fechado",
     passos: [
       {
-        titulo: "Cadastre marmitas e acompanhamentos",
-        texto:
-          "Marmita P, M e G, bebida, sobremesa: cada item com preço próprio, pronto para tocar e vender no pico.",
+        titulo: "Cadastre marmitas e bebidas",
+        texto: "Marmita P, M e G, suco, sobremesa: cada item com preço próprio, pronto pra tocar.",
       },
       {
         titulo: "Venda tocando no item",
-        texto:
-          "O cliente pede, você toca nos itens, escolhe dinheiro, Pix ou cartão e finaliza. O troco aparece calculado, sem conta de cabeça.",
+        texto: "O cliente pede, você toca nos itens e escolhe a forma de pagamento. Sem travar a fila.",
       },
       {
-        titulo: "Separe o dinheiro de cada forma",
-        texto:
-          "Cada venda fica registrada na forma em que foi paga. Pix e cartão entram no seu recebimento; o PDV registra e separa os valores.",
+        titulo: "Troco calculado sozinho",
+        texto: "Informou quanto recebeu, o troco aparece. Faltou, ele avisa quanto falta.",
       },
       {
-        titulo: "Feche o caixa sem retrabalho",
-        texto:
-          "No fim do almoço ou do dia, o fechamento mostra o esperado em dinheiro e aponta diferença, se houver, em vez de você somar papelzinho.",
+        titulo: "Feche sem retrabalho",
+        texto: "O fechamento mostra o esperado em dinheiro e aponta diferença, se houver.",
       },
     ],
-    recursosTitulo: "Pensado para balcão e encomenda",
-    recursos: [
+    blocos: [
       {
-        titulo: "Frente de caixa rápida",
-        texto:
-          "Busca e toque no item para a fila andar. No pico, cada segundo conta — e venda registrada não se perde no meio da correria.",
+        kicker: "Pico do almoço",
+        titulo: "Fila andando, sem travar",
+        texto: "Busca e toque no item pra venda sair rápido — e venda registrada não se perde na correria.",
+        visualTitulo: "Venda no balcão — demonstração",
+        visualNota: "horário de pico",
+        linhas: [
+          { rotulo: "Marmita M — frango", detalhe: "item mais pedido", valor: "R$ 22,00" },
+          { rotulo: "Suco natural 500 ml", detalhe: "acompanha a marmita", valor: "R$ 8,00" },
+          { rotulo: "Total da venda", detalhe: "registrado na hora", valor: "R$ 30,00" },
+        ],
+        rodape: "Cada venda entra com a forma em que foi paga.",
       },
       {
-        titulo: "Troco sem erro",
-        texto:
-          "Informou quanto o cliente entregou, o sistema mostra o troco. Se faltar, ele avisa quanto falta antes de finalizar.",
+        kicker: "Troco automático",
+        titulo: "Troco sem conta de cabeça",
+        texto: "Recebeu em dinheiro, o sistema mostra o troco. Se faltar valor, avisa antes de finalizar.",
+        visualTitulo: "Recebimento — demonstração",
+        visualNota: "dinheiro no balcão",
+        linhas: [
+          { rotulo: "Total", detalhe: "marmita + suco", valor: "R$ 30,00" },
+          { rotulo: "Recebido", detalhe: "nota entregue pelo cliente", valor: "R$ 50,00" },
+          { rotulo: "Troco", detalhe: "calculado na tela", valor: "R$ 20,00" },
+        ],
+        rodape: "Sem erro de troco no meio da fila.",
       },
       {
-        titulo: "Formas de pagamento separadas",
-        texto:
-          "Dinheiro, Pix e cartão separados no fechamento, para você saber quanto tem na gaveta e quanto caiu fora dela.",
-      },
-      {
-        titulo: "Cadastro simples de pratos",
-        texto:
-          "Marmitas, acompanhamentos e bebidas cadastrados uma vez, com preço e estoque quando você quiser controlar quantidade.",
-      },
-      {
-        titulo: "Operador com PIN",
-        texto:
-          "Quem atende vende com o próprio PIN. Desconto acima do limite e sangria pedem autorização do gerente e ficam registrados.",
-      },
-      {
-        titulo: "Diferença apontada no fechamento",
-        texto:
-          "Abriu o caixa com um valor, vendeu, sangrou: o fechamento confere o esperado com o contado e mostra a diferença.",
+        kicker: "Fechamento por forma",
+        titulo: "Fecha e bate. Sem discussão",
+        texto: "Dinheiro, Pix e cartão separados: você sabe quanto tem na gaveta e quanto caiu fora dela.",
+        visualTitulo: "Fechamento do caixa — demonstração",
+        visualNota: "fim do almoço",
+        linhas: [
+          { rotulo: "Dinheiro", detalhe: "esperado na gaveta", valor: "R$ 386,00" },
+          { rotulo: "Pix", detalhe: "direto na sua conta", valor: "R$ 512,00" },
+          { rotulo: "Cartão", detalhe: "na sua maquininha", valor: "R$ 274,00" },
+        ],
+        rodape: "Diferença apontada em vez de escondida.",
       },
     ],
-    demoTitulo: "Venda no balcão — demonstração",
-    demoLinhas: [
-      { rotulo: "Marmita M — frango", valor: "R$ 22,00" },
-      { rotulo: "Suco natural 500 ml", valor: "R$ 8,00" },
-      { rotulo: "Total", valor: "R$ 30,00" },
-      { rotulo: "Recebido em dinheiro · troco", valor: "R$ 50,00 · R$ 20,00" },
+    demoTitulo: "Caixa — marmitaria",
+    demoProdutos: [
+      { nome: "Marmita M — frango", preco: 22 },
+      { nome: "Marmita G — carne", preco: 28 },
+      { nome: "Suco natural 500 ml", preco: 8 },
+      { nome: "Refrigerante lata", preco: 6 },
+      { nome: "Sobremesa — pudim", preco: 9 },
+      { nome: "Marmita P — vegetariana", preco: 18 },
     ],
-    demoRodape: "Dinheiro, Pix e cartão ficam separados para o fechamento.",
+    demoSequencia: [0, 2],
+    demoPagamento: "Dinheiro",
+    demoRecebido: 50,
+    demoRodape: "Dinheiro, Pix e cartão separados pro fechamento.",
     demoAlt:
-      "Tela de demonstração do ItaSuper mostrando uma venda de marmitaria com marmita e suco, total de trinta reais e troco calculado a partir de cinquenta reais recebidos.",
+      "Demonstração animada da frente de caixa de uma marmitaria: marmita e suco entram na venda, o total fecha em trinta reais e o troco é calculado a partir de cinquenta reais recebidos.",
     incluido: [
       "Frente de caixa no navegador",
       "Venda rápida com troco automático",
@@ -308,78 +364,86 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
     title: "Sistema PDV para loja pequena | ItaSuper",
     description:
       "PDV para varejo no navegador: venda, estoque e fechamento de caixa num lugar só, sem instalar programa. R$ 120/mês, sem taxa por venda.",
-    h1: "Sistema PDV para loja pequena, sem caderno e sem planilha",
-    abertura: [
-      "Papelaria, pet shop, variedades, cosméticos: a loja pequena costuma vender no caderno, controlar estoque na cabeça e fechar o caixa somando papel no fim do dia. Funciona — até o estoque não bater e ninguém saber onde foi o dinheiro.",
-      "O ItaSuper junta venda, estoque e caixa num lugar só, direto no navegador. Vendeu, o estoque baixa. Fechou o dia, o sistema mostra o esperado e a diferença, se houver.",
-    ],
-    selos: ["Venda, estoque e caixa juntos", "Sem instalar programa", "Fechamento com diferença"],
-    passosTitulo: "Como funciona no seu dia a dia",
+    badge: "PDV pra varejo e loja pequena",
+    h1: "Sistema PDV para loja pequena: sair do caderno de vez",
+    h1Destaque: "loja pequena",
+    heroSub:
+      "Vender no caderno, controlar estoque na cabeça e fechar somando papel funciona — até não bater. Aqui venda, estoque e caixa moram num lugar só, direto no navegador.",
+    selos: SELOS_CONFIANCA,
+    passosTitulo: "Do produto cadastrado ao dia fechado",
     passos: [
       {
         titulo: "Cadastre os produtos",
-        texto:
-          "Nome, preço, código e quantidade em estoque. Produto por unidade ou por peso, do jeito que a sua loja vende.",
+        texto: "Nome, preço, código e quantidade. Por unidade ou por peso, do jeito que você vende.",
       },
       {
         titulo: "Venda buscando ou tocando",
-        texto:
-          "Busque pelo nome ou código, confira o total, escolha dinheiro, Pix ou cartão e finalize com o troco calculado.",
+        texto: "Busque pelo nome ou código, confira o total e finalize com o troco calculado.",
       },
       {
         titulo: "Estoque baixa sozinho",
-        texto:
-          "Cada venda desconta do estoque na hora. O que acabou aparece como acabou, em vez de ser vendido de novo por engano.",
+        texto: "Cada venda desconta na hora. O que acabou aparece como acabou.",
       },
       {
         titulo: "Feche o dia com número",
-        texto:
-          "O fechamento separa dinheiro, Pix e cartão, confere a gaveta e aponta diferença. Sem somar caderno à noite.",
+        texto: "Dinheiro, Pix e cartão separados, gaveta conferida e diferença apontada.",
       },
     ],
-    recursosTitulo: "Controle de caixa e estoque da loja",
-    recursos: [
+    blocos: [
       {
-        titulo: "Frente de caixa simples",
-        texto:
-          "Tela feita para vender rápido, sem treinamento longo. Quem atende aprende tocando nos produtos e escolhendo a forma de pagamento.",
+        kicker: "Sair do caderno",
+        titulo: "Venda, estoque e caixa juntos",
+        texto: "Sem planilha separada e sem somar papel à noite: o que vendeu já baixou do estoque.",
+        visualTitulo: "Caixa da loja — demonstração",
+        visualNota: "venda registrada",
+        linhas: [
+          { rotulo: "Caderno pautado 96 folhas", detalhe: "buscado pelo código", valor: "R$ 18,90" },
+          { rotulo: "Caneta azul (unidade)", detalhe: "2 unidades", valor: "R$ 7,00" },
+          { rotulo: "Total da venda", detalhe: "troco calculado", valor: "R$ 25,90" },
+        ],
+        rodape: "Venda registrada e estoque baixado no mesmo gesto.",
       },
       {
-        titulo: "Estoque que acompanha a venda",
-        texto:
-          "Baixa automática a cada venda e ajuste de estoque com autorização do gerente, registrado para conferir depois.",
+        kicker: "Estoque que bate",
+        titulo: "Vendeu, baixou",
+        texto: "Baixa automática a cada venda e ajuste só com PIN do gerente, registrado pra conferir depois.",
+        visualTitulo: "Estoque agora — demonstração",
+        visualNota: "a cada venda",
+        linhas: [
+          { rotulo: "Caderno pautado 96 folhas", detalhe: "41 unidades", valor: "41", barra: 82 },
+          { rotulo: "Caneta azul (unidade)", detalhe: "128 unidades", valor: "128", barra: 90 },
+          { rotulo: "Café torrado 500 g", detalhe: "6 unidades — hora de pedir", valor: "6", barra: 16 },
+        ],
+        rodape: "Produto que acabou não é vendido de novo por engano.",
       },
       {
-        titulo: "Código de barras e busca",
-        texto:
-          "Produto encontrado pelo nome, código interno ou código de barras, para não travar a fila procurando item na prateleira do sistema.",
-      },
-      {
-        titulo: "Troco calculado",
-        texto:
-          "Recebeu em dinheiro, o troco aparece pronto. Faltou valor, o sistema avisa quanto falta antes de fechar a venda.",
-      },
-      {
-        titulo: "Operador com PIN",
-        texto:
-          "Cada pessoa vende com o seu PIN. Desconto acima do limite, sangria e ajuste pedem gerente e ficam registrados.",
-      },
-      {
-        titulo: "Fechamento sem retrabalho",
-        texto:
-          "Abertura, sangria, suprimento e fechamento no mesmo lugar, com a diferença do dia apontada em vez de escondida.",
+        kicker: "Fechamento",
+        titulo: "Fecha e bate. Sem discussão",
+        texto: "Abertura, sangria, suprimento e fechamento no mesmo lugar, com a diferença do dia apontada.",
+        visualTitulo: "Fechamento do caixa — demonstração",
+        visualNota: "hoje · fim do dia",
+        linhas: [
+          { rotulo: "Dinheiro", detalhe: "troco calculado", valor: "R$ 298,40" },
+          { rotulo: "Pix", detalhe: "direto na sua conta", valor: "R$ 441,90" },
+          { rotulo: "Cartão", detalhe: "na sua maquininha", valor: "R$ 356,20" },
+        ],
+        rodape: "Esperado na gaveta conferido com o contado.",
       },
     ],
-    demoTitulo: "Caixa da loja — demonstração",
-    demoLinhas: [
-      { rotulo: "Caderno pautado 96 folhas", valor: "R$ 18,90" },
-      { rotulo: "Caneta azul (unidade)", valor: "R$ 3,50" },
-      { rotulo: "Total", valor: "R$ 22,40" },
-      { rotulo: "Estoque do caderno após a venda", valor: "41 unidades" },
+    demoTitulo: "Caixa — varejo",
+    demoProdutos: [
+      { nome: "Caderno pautado 96 folhas", preco: 18.9 },
+      { nome: "Caneta azul (unidade)", preco: 3.5 },
+      { nome: "Ração premium 1 kg", preco: 32.9 },
+      { nome: "Shampoo 300 ml", preco: 16.9 },
+      { nome: "Pilha AA (4 unidades)", preco: 14.9 },
+      { nome: "Café torrado 500 g", preco: 18.9 },
     ],
-    demoRodape: "Venda registrada e estoque baixado no mesmo gesto.",
+    demoSequencia: [0, 1, 1],
+    demoPagamento: "Pix",
+    demoRodape: "Estoque baixado no mesmo gesto da venda.",
     demoAlt:
-      "Tela de demonstração do ItaSuper mostrando uma venda de varejo com caderno e caneta, total de vinte e dois reais e quarenta centavos e o estoque atualizado após a venda.",
+      "Demonstração animada da frente de caixa de uma loja de varejo: caderno e canetas entram na venda, o total fecha e o estoque baixa sozinho.",
     incluido: [
       "Frente de caixa no navegador",
       "Estoque com baixa automática na venda",
