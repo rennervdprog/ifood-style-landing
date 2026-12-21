@@ -14,6 +14,7 @@ import {
   DownloadApp,
   SejaRevendedor,
   PdvLandingPage,
+  SegmentoSeoPage,
   BlogIndex,
   BlogPost,
   KdsPage,
@@ -90,6 +91,20 @@ export const publicRoutes = (
           <PdvLandingPage />
         </>
       }
+    />
+    {/* Paginas publicas de segmento (SEO 21/12/2026): conteudo unico por
+        segmento em src/pages/seo/segmentosSeo.ts, preco R$ 120/mes. */}
+    <Route
+      path={ROUTES.public.pdvLojaDeRoupa}
+      element={<><RouteMeta path={ROUTES.public.pdvLojaDeRoupa} /><SegmentoSeoPage slug="sistema-pdv-para-loja-de-roupa" /></>}
+    />
+    <Route
+      path={ROUTES.public.pdvMarmitaria}
+      element={<><RouteMeta path={ROUTES.public.pdvMarmitaria} /><SegmentoSeoPage slug="sistema-pdv-para-marmitaria" /></>}
+    />
+    <Route
+      path={ROUTES.public.pdvVarejo}
+      element={<><RouteMeta path={ROUTES.public.pdvVarejo} /><SegmentoSeoPage slug="sistema-pdv-para-varejo" /></>}
     />
     <Route path="/blog" element={<><RouteMeta path={ROUTES.public.blog} /><BlogIndex /></>} />
     <Route path="/blog/:slug" element={<BlogPost />} />

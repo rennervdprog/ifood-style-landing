@@ -23,6 +23,9 @@ export const ROUTES = {
     vaga: (cidade: string) => `/vaga/${encodeURIComponent(cidade)}`,
     links: "/links",
     pdv: "/pdv",
+    pdvLojaDeRoupa: "/sistema-pdv-para-loja-de-roupa",
+    pdvMarmitaria: "/sistema-pdv-para-marmitaria",
+    pdvVarejo: "/sistema-pdv-para-varejo",
   },
   auth: {
     login: "/auth",

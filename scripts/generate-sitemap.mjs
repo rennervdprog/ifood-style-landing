@@ -10,6 +10,9 @@ const SITE = "https://www.itasuper.com.br";
 const STATIC_PATHS = [
   "/",
   "/pdv",
+  "/sistema-pdv-para-loja-de-roupa",
+  "/sistema-pdv-para-marmitaria",
+  "/sistema-pdv-para-varejo",
   "/planos",
   "/cadastro-lojista",
   "/cadastro-entregador",

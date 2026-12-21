@@ -1,0 +1,99 @@
+/*
+ * Páginas públicas de segmento (SEO) como páginas de vendas, no
+ * estilo da home nova do PDV: a base visual vem de pdv-home.css
+ * (branco e laranja #FF6A00, Manrope + Poppins, fonte mobile
+ * menor) e este arquivo só acrescenta o que é do segmento.
+ * Conteúdo nasce visível: nenhuma regra daqui esconde card —
+ * animação só roda com .in, e o fallback de revelação da página
+ * garante que tudo que entrou na tela aparece.
+ */
+
+/* ---------- topo e demonstração do hero ---------- */
+.seo-segmento .top-actions .btn{white-space:nowrap}
+@media(max-width:480px){
+  .seo-segmento .top-actions .btn{padding:10px 12px;font-size:12.5px}
+}
+.seo-segmento .pdv-bar .live{white-space:nowrap}
+.seo-segmento .demo-figure{margin:0;min-width:0}
+.seo-segmento .demo-note{
+  margin-top:12px;text-align:center;font-size:12.5px;font-weight:600;color:var(--faint);
+}
+.seo-segmento .demo-troco{
+  margin-top:12px;background:var(--neutral);border-radius:12px;padding:10px 14px;
+  font-size:13.5px;font-weight:600;color:var(--muted);text-align:center;
+}
+.seo-segmento .demo-troco b{color:var(--orange)}
+
+/* ---------- passos: carrossel no celular, grade no PC ---------- */
+.seo-segmento .passos-track{
+  list-style:none;margin:0 -20px;padding:4px 20px 14px;
+  display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.seo-segmento .passos-track::-webkit-scrollbar{display:none}
+.seo-segmento .passo-card{
+  flex:0 0 76%;scroll-snap-align:start;background:#fff;border:1px solid var(--line);
+  border-radius:var(--radius);padding:22px 20px;
+}
+.seo-segmento .passo-num{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;border-radius:11px;background:var(--orange);color:#fff;
+  font-family:"Poppins",sans-serif;font-size:15px;font-weight:700;margin-bottom:14px;
+}
+.seo-segmento .passo-card h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.seo-segmento .passo-card p{font-size:13.5px;color:var(--muted);line-height:1.55}
+@media(min-width:860px){
+  .seo-segmento .passos-track{
+    margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);
+    overflow:visible;scroll-snap-type:none;
+  }
+  .seo-segmento .passo-card{flex:none}
+}
+
+/* ---------- preço: incluído em 1 coluna no celular ---------- */
+@media(max-width:559px){
+  .seo-segmento .price-includes{grid-template-columns:1fr}
+}
+
+/* ---------- bloco honesto ---------- */
+.seo-segmento .honest-card{
+  max-width:560px;margin:34px auto 0;background:#fff;border:1px solid var(--line);
+  border-radius:20px;padding:26px;text-align:left;
+}
+.seo-segmento .honest-card h3{font-size:19px;font-weight:600;margin-bottom:6px}
+.seo-segmento .honest-card > p{color:var(--muted);font-size:14px;margin-bottom:14px}
+.seo-segmento .honest-card ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.seo-segmento .honest-card li{
+  position:relative;padding-left:20px;font-size:13.5px;line-height:1.55;color:var(--muted);
+}
+.seo-segmento .honest-card li::before{
+  content:"";position:absolute;left:2px;top:8px;width:7px;height:7px;
+  border-radius:50%;background:var(--orange);
+}
+
+/* ---------- FAQ do segmento: coluna única ---------- */
+.seo-segmento .faq{max-width:760px;grid-template-columns:1fr}
+
+/* ---------- fechamento: CTAs e outros segmentos ---------- */
+.seo-segmento .closing-ctas{
+  display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:26px;
+}
+.seo-segmento .closing-ctas .btn{margin-top:0;min-height:56px;padding:16px 28px;font-size:15.5px}
+.seo-segmento .outros{margin-top:44px}
+.seo-segmento .outros > p{
+  font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--faint);margin-bottom:12px;
+}
+.seo-segmento .outros ul{
+  list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:9px;justify-content:center;
+}
+.seo-segmento .outros a{
+  display:inline-flex;align-items:center;min-height:42px;padding:9px 16px;
+  border:1.5px solid var(--line);border-radius:999px;background:#fff;
+  font-size:13.5px;font-weight:700;color:var(--ink);
+}
+.seo-segmento .outros a:hover{border-color:var(--orange);color:var(--orange-dark)}
+
+@media(prefers-reduced-motion:reduce){
+  .seo-segmento .passos-track{scroll-snap-type:none}
+}

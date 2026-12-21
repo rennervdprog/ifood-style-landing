@@ -43,6 +43,9 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "download",
   "kds",
   "blog",
+  "sistema-pdv-para-loja-de-roupa",
+  "sistema-pdv-para-marmitaria",
+  "sistema-pdv-para-varejo",
   "vaga",
   // aliases/redirects legados
   "admin2",
