@@ -316,7 +316,7 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
     queryKey: ["store-settings-for-category", storeId],
     enabled: !!storeId,
     queryFn: async () => {
-      const { data } = await supabase.from("stores").select("settings, category, categories, store_type, plan_type").eq("id", storeId!).single();
+      const { data } = await (supabase as any).from("stores").select("settings, category, categories, store_type, plan_type").eq("id", storeId!).single();
       return data;
     },
   });
