@@ -120,7 +120,7 @@ export function PdvCancelSaleDialog({
           <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-xs">
             <p className="font-bold text-red-600">Valor: {formatBRL(orderTotal)}</p>
             <p className="text-muted-foreground mt-1">
-              Ação registrada na auditoria com operador e motivo.{operatorName ? ` Operador: ${operatorName}.` : ""} Gerente que autoriza também fica registrado. Estoque retorna como retorno de cancelamento.
+              {`Ação registrada na auditoria com operador e motivo.${operatorName ? ` Operador: ${operatorName}.` : ""} Gerente que autoriza também fica registrado. Estoque retorna como retorno de cancelamento.`}
             </p>
           </div>
           <div className="space-y-2">
