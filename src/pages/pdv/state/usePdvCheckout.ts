@@ -276,7 +276,10 @@ export function usePdvCheckout() {
       // espelhando stock_effective_sale_qty no banco. O finalize é a
       // autoridade final (aborta sem saldo); isto é a pré-checagem.
       const stockCheckItems = cart.filter(
-        (i: any) => !(i.metadata as any)?.apparel_variant_id && i.id
+        (i: any) =>
+          !(i.metadata as any)?.apparel_variant_id &&
+          !(i.metadata as any)?.combo_id &&
+          i.id
       );
       if (stockCheckItems.length > 0) {
         const productIds = [...new Set(stockCheckItems.map((i: any) => i.id))];
@@ -746,7 +749,12 @@ export function usePdvCheckout() {
                 supabase
                   .from("products")
                   .select("id, metadata")
-                  .in("id", cart.map((i) => i.id)))(),
+                  .in(
+                  "id",
+                  cart
+                    .filter((i: any) => !(i.metadata as any)?.combo_id)
+                    .map((i) => i.id),
+                ))(),
               RPC_TIMEOUT_MS,
             ) as any;
             const hasReturnable = (prods || []).some(

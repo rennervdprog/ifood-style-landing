@@ -866,6 +866,8 @@ const PdvPageTeste = () => {
     const action = resolvePdvAddAction({
       product: p,
       addonProductIds,
+      storeSettings: (store as any)?.settings || {},
+      segment: pdvSegment.segment,
     });
     if (action === "weight") {
       setWeightProduct(p);
@@ -2852,6 +2854,9 @@ const PdvPageTeste = () => {
       <ProductDetailModal
         product={productModal}
         storeName={store?.name || ""}
+        storeCategory={isPizzeria ? "pizzas" : isSnackBar ? "lanches" : isPastelaria ? "pasteis" : isRestaurant ? "restaurante" : store?.category}
+        singleSize={!!storeSettings.pizza_single_size}
+        pdvMode
         storeSettings={storeSettings}
         open={!!productModal}
         onClose={() => setProductModal(null)}
@@ -2935,6 +2940,7 @@ const PdvPageTeste = () => {
             products={pizzaProducts as any}
             sections={sections}
             priceMode={storeSettings.pizza_price_mode || "maior"}
+            showPriceRule
             maxFlavors={(storeSettings.pizza_config?.max_flavors as 2 | 3 | 4) || 4}
             singleSize={!!storeSettings.pizza_single_size}
             onAdd={handleModalAdd}

@@ -14,7 +14,7 @@ interface Combo {
 /** Modal de montagem: pede uma escolha por etapa e devolve o combo pronto pro carrinho. */
 export default function SnackBarComboBuilderDialog({ combo, storeId, onClose, onConfirm }: {
   combo: Combo; storeId: string; onClose: () => void;
-  onConfirm: (item: Product, chosen: { slot: string; product: string }[]) => void;
+  onConfirm: (item: Product, chosen: { slot: string; product: string; product_id: string }[]) => void;
 }) {
   const slots = (combo.slots ?? []) as Slot[];
   const [choices, setChoices] = useState<Record<number, string>>({});
@@ -40,7 +40,7 @@ export default function SnackBarComboBuilderDialog({ combo, storeId, onClose, on
       onConfirm(
         { id: `combo:${combo.id}:${Date.now()}`, name: combo.name, price: Number(combo.price),
           image_url: combo.image_url ?? null, is_available: true, section_id: null,
-          metadata: { combo_id: combo.id } } as any,
+          metadata: { combo_id: combo.id, combo_name: combo.name, combo_choices: [] } } as any,
         [],
       );
     }
@@ -50,7 +50,7 @@ export default function SnackBarComboBuilderDialog({ combo, storeId, onClose, on
   const confirm = () => {
     const chosen = slots.map((s, i) => {
       const p = byId.get(choices[i]);
-      return { slot: s.name, product: p?.name ?? "" };
+      return { slot: s.name, product: p?.name ?? "", product_id: choices[i], quantity: 1 };
     });
     const desc = chosen.map((c) => `${c.slot}: ${c.product}`).join(" · ");
     onConfirm(
@@ -62,7 +62,7 @@ export default function SnackBarComboBuilderDialog({ combo, storeId, onClose, on
         is_available: true,
         section_id: null,
         description: desc,
-        metadata: { combo_id: combo.id, combo_choices: chosen },
+        metadata: { combo_id: combo.id, combo_name: combo.name, combo_choices: chosen },
       } as any,
       chosen,
     );

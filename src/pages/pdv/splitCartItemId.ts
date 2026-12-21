@@ -24,8 +24,8 @@
  */
 
 export interface SplitCartItemResult {
-  /** uuid do produto pai — o único valor válido para colunas/args `uuid`. */
-  productId: string;
+  /** uuid do produto pai; null só no combo (order_items.product_id é nullable). */
+  productId: string | null;
   /** uuid da variante, ou `null` quando o item não é variante boutique. */
   variantId: string | null;
   /**
@@ -63,6 +63,29 @@ export function extractApparelMetadata(
 
 export function splitCartItemId(item: CartItemIdentity): SplitCartItemResult {
   const metadata = item.metadata ?? null;
+  // Combo (21/12): id sintético `combo:<uuid>:<ts>` quebrava o cast
+  // ::uuid do finalize. Payload manda product_id null + metadata
+  // combo_id/combo_choices; o servidor valida o combo, grava a
+  // linha sem produto e baixa os componentes escolhidos uma vez.
+  const comboId =
+    typeof metadata?.combo_id === "string" && metadata.combo_id
+      ? metadata.combo_id
+      : item.id.startsWith("combo:")
+        ? item.id.split(":")[1] || null
+        : null;
+  if (comboId) {
+    return {
+      productId: null,
+      variantId: null,
+      metadata: {
+        ...(metadata ?? {}),
+        combo_id: comboId,
+        combo_choices: Array.isArray(metadata?.combo_choices)
+          ? metadata.combo_choices
+          : [],
+      },
+    };
+  }
   const parentFromMeta =
     typeof metadata?.apparel_parent_product_id === "string" &&
     metadata.apparel_parent_product_id
