@@ -56,7 +56,7 @@ export default function SnackBarCombosBar({ storeId, addItem }: Props) {
         image_url: c.image_url ?? undefined,
         is_available: true,
         section_id: null,
-        metadata: { combo_id: c.id },
+        metadata: { combo_id: c.id, combo_name: c.name, combo_choices: [] },
       } as any);
       return;
     }

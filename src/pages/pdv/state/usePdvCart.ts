@@ -92,6 +92,20 @@ export function usePdvCart() {
       totalUnitPrice: number,
       metadata?: Record<string, any>,
     ) => {
+      // Montador/combo: o metadata pode vir no produto (PizzaHalfHalf
+      // antigo) e não no 6º parâmetro — preservar as chaves da
+      // montagem, senão sabores/borda/combo se perdem no carrinho.
+      const productMeta: any = (product as any)?.metadata || {};
+      const montadorMeta: Record<string, any> = {};
+      for (const key of [
+        "combo_id", "combo_name", "combo_choices",
+        "is_half_half", "is_multi_flavor", "flavor_count",
+        "flavor_ids", "flavor_names", "border", "size", "price_mode",
+      ]) {
+        if (productMeta[key] !== undefined) montadorMeta[key] = productMeta[key];
+      }
+      metadata = { ...montadorMeta, ...(metadata || {}) };
+      if (Object.keys(metadata).length === 0) metadata = undefined;
       const newKey = addonKeyOf(addons);
       const isWeightItem = !!metadata?.weight_grams;
       setCart((prev) => {
@@ -176,7 +190,15 @@ export function usePdvCart() {
             apparel_size: apparelMeta.apparel_size ?? null,
             apparel_color: apparelMeta.apparel_color ?? null,
           }
-        : undefined;
+        : apparelMeta?.combo_id
+          ? {
+              combo_id: apparelMeta.combo_id,
+              combo_name: apparelMeta.combo_name ?? product.name,
+              combo_choices: Array.isArray(apparelMeta.combo_choices)
+                ? apparelMeta.combo_choices
+                : [],
+            }
+          : undefined;
       return [
         ...prev,
         {

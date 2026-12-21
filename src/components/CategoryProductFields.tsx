@@ -4,6 +4,8 @@ import { useBRLInput, formatBRLDisplay, parseBRLCentsInput } from "@/hooks/useBR
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { readPizzaCatalogConfig, hasPizzaCatalog } from "@/types/pizza";
+import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
+import { effectiveFormCategory } from "@/pages/pdv/state/pdvSegmentForm";
 
 interface CategoryProductFieldsProps {
   category: string;
@@ -314,7 +316,7 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
     queryKey: ["store-settings-for-category", storeId],
     enabled: !!storeId,
     queryFn: async () => {
-      const { data } = await supabase.from("stores").select("settings, category, categories").eq("id", storeId!).single();
+      const { data } = await supabase.from("stores").select("settings, category, categories, store_type, plan_type").eq("id", storeId!).single();
       return data;
     },
   });
@@ -326,7 +328,21 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
     (storeSettingsRow as any)?.category,
     ...(((storeSettingsRow as any)?.categories || []) as string[]),
   ].filter(Boolean);
-  const storeHasPastel = storeCats.includes("pasteis");
+  // Ajuste 21/12: loja Somente PDV segue o SEGMENTO, não a
+  // categoria legada. Varejo com category='pasteis' não mostra
+  // Tamanhos do Pastel nem "É sabor de pastel" — nem no produto
+  // novo, nem editando produto antigo, nem após recarregar.
+  // Loja com delivery mantém a leitura antiga (vitrine intacta).
+  const isPdvOnlyStore = (storeSettingsRow as any)?.plan_type === "pdv_only";
+  const pdvSegment = isPdvOnlyStore
+    ? resolvePdvSegment(storeSettingsRow as any).segment
+    : null;
+  const effectiveCategory = pdvSegment
+    ? effectiveFormCategory(pdvSegment, category)
+    : category;
+  const storeHasPastel = pdvSegment
+    ? pdvSegment === "pastelaria"
+    : storeCats.includes("pasteis");
 
   const addToList = (key: string, value: string) => {
     if (!value.trim()) return;
@@ -414,7 +430,7 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
           </div>
         )}
       </div>
-      {storeHasPastel && category !== "pasteis" && !metadata.is_beverage && (
+      {storeHasPastel && effectiveCategory !== "pasteis" && !metadata.is_beverage && (
         <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 space-y-1">
           {renderToggle("🥟 É sabor de pastel? (aparece no modal Monte seu Pastel)", "is_pastel_flavor")}
           <p className="text-[10px] text-muted-foreground">
@@ -441,8 +457,97 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
     </div>
   );
 
+  const lancheFields = (
+    <FieldBox emoji="🍔" title="Detalhes do Lanche">
+      <div className="space-y-1.5">
+        <label className="text-xs font-bold text-foreground/70">Tipo do item</label>
+        <select
+          value={metadata.snack_item_type || "lanche"}
+          onChange={(e) =>
+            onChange({
+              ...metadata,
+              snack_item_type: e.target.value,
+              is_combo: e.target.value === "combo" ? true : metadata.is_combo,
+            })
+          }
+          className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
+        >
+          <option value="lanche">Lanche</option>
+          <option value="combo">Combo</option>
+          <option value="adicional">Adicional</option>
+          <option value="bebida">Bebida</option>
+          <option value="acompanhamento">Acompanhamento</option>
+          <option value="sobremesa">Sobremesa</option>
+        </select>
+      </div>
+      {renderTextField("Observações padrão", "snack_default_observations", "Ex: sem cebola, ponto da carne...")}
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Adicionais (ex.: queijo extra) são cadastrados e vinculados na aba{" "}
+        <b>Adicionais</b> de Produtos — o preço soma na venda, sem duplicar
+        produto. Combo com preço fechado e itens que baixam do estoque é
+        montado na aba <b>Combos</b>; aqui o tipo só classifica o item.
+      </p>
+    </FieldBox>
+  );
+
+  const pizzaFields = (
+    <FieldBox emoji="🍕" title="Detalhes da Pizza">
+      {/* Sabor antigo (com tamanhos/catálogo) já nasce ligado; simples não é forçado. */}
+      <div className="flex items-center justify-between">
+        <label className="text-xs font-bold text-foreground/70">É sabor de pizza?</label>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!!(metadata.is_pizza_flavor ?? ((Array.isArray(metadata.sizes) && metadata.sizes.length > 0) || metadata.pizza_category_id))}
+          aria-label="É sabor de pizza?"
+          onClick={() =>
+            set(
+              "is_pizza_flavor",
+              !(metadata.is_pizza_flavor ?? ((Array.isArray(metadata.sizes) && metadata.sizes.length > 0) || metadata.pizza_category_id)),
+            )
+          }
+          className={`w-10 h-5 rounded-full transition-colors relative ${(metadata.is_pizza_flavor ?? ((Array.isArray(metadata.sizes) && metadata.sizes.length > 0) || metadata.pizza_category_id)) ? "bg-primary" : "bg-muted-foreground/30"}`}
+        >
+          <div className={`w-4 h-4 bg-white rounded-full absolute top-0.5 transition-transform ${(metadata.is_pizza_flavor ?? ((Array.isArray(metadata.sizes) && metadata.sizes.length > 0) || metadata.pizza_category_id)) ? "translate-x-5" : "translate-x-0.5"}`} />
+        </button>
+      </div>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Desligado, é produto simples da pizzaria (refrigerante, sobremesa) e
+        vende pelo preço base. Ligado, informe o preço de cada tamanho —
+        sabor sem preço num tamanho fica indisponível naquele tamanho,
+        nunca vende por R$ 0,00. Bordas e a regra do meio a meio ficam na
+        aba <b>Pizza</b> de Produtos.
+      </p>
+      {!!(metadata.is_pizza_flavor ?? ((Array.isArray(metadata.sizes) && metadata.sizes.length > 0) || metadata.pizza_category_id)) &&
+        (pizzaSingleSize ? (
+          <p className="text-[11px] text-muted-foreground">
+            Sua pizzaria está configurada para <b>um único tamanho</b>: vale o
+            preço base do produto. Para vender em vários tamanhos, desative
+            essa opção na aba <b>Pizza → Regras</b>.
+          </p>
+        ) : pizzaCatalogActive ? (
+          <PizzaCatalogField metadata={metadata} onChange={onChange} catalog={pizzaCatalog} />
+        ) : (
+          <PizzaSizesField metadata={metadata} onChange={onChange} />
+        ))}
+    </FieldBox>
+  );
+
+  const varejoFields = (
+    <FieldBox emoji="🛒" title="Detalhes do Varejo">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Unidade de venda, código/EAN, código interno, estoque e estoque
+        mínimo ficam nos campos acima deste formulário. Produto por peso
+        usa unidade <b>kg/g</b> e o preço por kg; a busca da venda encontra
+        pelo código de barras e pelo código interno.
+      </p>
+      {renderTextField("Marca / fabricante", "brand", "Ex: marca do produto...")}
+      {renderTextField("Local na loja (opcional)", "shelf_location", "Ex: corredor 2, prateleira B...")}
+    </FieldBox>
+  );
+
   const categoryFieldsMap: Record<string, React.ReactNode> = {
-    pizzas: null,
+    pizzas: pizzaFields,
     pasteis: (
       <FieldBox emoji="🥟" title="Tamanhos do Pastel">
         {pastelSingleSize ? (
@@ -484,7 +589,7 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
         {metadata.is_combo && renderListField("Itens do Combo", "combo_items", "Ex: 10 esfihas + Refri...")}
       </FieldBox>
     ),
-    lanches: null,
+    lanches: lancheFields,
     farmacias: (
       <FieldBox emoji="💊" title="Classificação e detalhes de farmácia">
         <p className="-mt-1 text-[11px] leading-relaxed text-muted-foreground">
@@ -816,6 +921,12 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
         {renderToggle("Low carb?", "is_low_carb")}
       </FieldBox>
     ),
+    mercado: varejoFields,
+    padaria: varejoFields,
+    hortifruti: varejoFields,
+    petshop: varejoFields,
+    bebidas: null,
+    acompanhamentos: lancheFields,
     restaurante: (
       <FieldBox emoji="🍽️" title="Detalhes do Prato">
         {renderTextField("Porção / Tamanho", "portion_size", "Ex: Individual, Família, 500g...")}
@@ -830,11 +941,19 @@ const CategoryProductFields = ({ category, metadata, onChange, onNameChange, sto
   };
 
   // docerias usa os mesmos campos de sobremesas
-  const normalizedCategory = category === "docerias" ? "sobremesas" : category;
-  const categoryFields = categoryFieldsMap[normalizedCategory];
+  const normalizedCategory =
+    effectiveCategory === "docerias" ? "sobremesas" : effectiveCategory;
+  // No varejo, farmácia/adega são prateleira, não campo de comida:
+  // Detalhes do Varejo, sem template de bebida nem classificação
+  // farmacêutica (que segue valendo na loja com delivery).
+  const categoryFields =
+    pdvSegment === "varejo" &&
+    ["farmacias", "adegas"].includes(normalizedCategory)
+      ? varejoFields
+      : categoryFieldsMap[normalizedCategory];
 
   // Adegas: tudo já é bebida — não exibir o toggle redundante
-  if (category === "adegas") {
+  if (effectiveCategory === "adegas" && pdvSegment !== "varejo") {
     return <>{categoryFields}</>;
   }
 

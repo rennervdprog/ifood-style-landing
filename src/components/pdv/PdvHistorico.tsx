@@ -205,7 +205,7 @@ export const PdvHistorico = ({
     queryFn: async () => {
       if (!orderIds.length) return {};
       const { data } = await (supabase as any).from("orders")
-        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,order_items(quantity,unit_price,metadata,variant_id,products(name),product_variants(size,color,sku))")
+        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,order_items(quantity,unit_price,addons,observations,metadata,variant_id,products(name),product_variants(size,color,sku))")
         .in("id", orderIds);
       const map: Record<string, any> = {};
       (data || []).forEach((o: any) => { map[o.id] = o; });
@@ -707,7 +707,33 @@ const MovementRow = ({
                 <li key={i} className="flex items-center gap-2 text-xs">
                   <span className="font-bold text-muted-foreground min-w-6 tabular-nums">{itemQtyLabel(it)}</span>
                   <span className="flex-1 min-w-0 break-words text-foreground">
-                    {it.products?.name || "Item"}
+                    {it.products?.name || it.metadata?.combo_name || "Item"}
+                    {Array.isArray(it.addons) && it.addons.length > 0 && (
+                      <span className="block text-[11px] font-normal text-muted-foreground">
+                        {it.addons
+                          .map((a: any) =>
+                            Number(a?.price) > 0
+                              ? `${a.name} (+${formatBRL(Number(a.price))})`
+                              : a?.name,
+                          )
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
+                    {Array.isArray(it.metadata?.combo_choices) &&
+                      it.metadata.combo_choices.length > 0 && (
+                        <span className="block text-[11px] font-normal text-muted-foreground">
+                          {it.metadata.combo_choices
+                            .map((c: any) => c?.product)
+                            .filter(Boolean)
+                            .join(" + ")}
+                        </span>
+                      )}
+                    {it.observations && (
+                      <span className="block text-[11px] font-normal italic text-muted-foreground">
+                        Obs.: {it.observations}
+                      </span>
+                    )}
                     {apparelVariantLabel(apparelVariantFromLine(it)) && (
                       <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1 font-bold [overflow-wrap:anywhere]">
                         {apparelVariantFromLine(it)?.color && (
@@ -805,7 +831,7 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
     queryKey: ["pdv-session-orders", session.id],
     queryFn: async () => {
        const { data } = await (supabase as any).from("orders")
-        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, order_items(quantity, unit_price, metadata, variant_id, products(name), product_variants(size,color,sku))")
+        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, order_items(quantity, unit_price, addons, observations, metadata, variant_id, products(name), product_variants(size,color,sku))")
         .eq("pdv_session_id" as any, session.id).in("status", ["finalizado", "cancelado"])
         .order("created_at", { ascending: false });
       return (data || []) as any[];

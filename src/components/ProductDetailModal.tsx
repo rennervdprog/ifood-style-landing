@@ -30,6 +30,8 @@ interface Props {
   storeName: string;
   storeCategory?: string;
   singleSize?: boolean;
+  /** PDV: sabor sem preço no tamanho não vende (nem pelo preço base). */
+  pdvMode?: boolean;
   storeSettings?: Record<string, any> | null;
   /** Quando a loja está fechada, motivo exibido num banner no topo do modal
    *  (ex.: "Abre às 18:00"). Não bloqueia a montagem do pedido. */
@@ -52,7 +54,7 @@ const categoryEmoji: Record<string, string> = {
   saudavel: "🥗",
 };
 
-const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = false, storeSettings, closedNotice, open, onClose, onAdd }: Props) => {
+const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = false, pdvMode = false, storeSettings, closedNotice, open, onClose, onAdd }: Props) => {
   // itemId → quantidade (0 = não selecionado)
   const [selectedAddons, setSelectedAddons] = useState<Record<string, Record<string, number>>>({});
   const [observations, setObservations] = useState("");
@@ -101,8 +103,28 @@ const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = fa
     const flavor = { id: product?.id || "", price: Number(product?.price) || 0, metadata: meta };
     return pizzaCatalogConfig.sizes
       .filter((s) => s.active && isFlavorAvailableInSize(flavor as any, s.id))
-      .map((s) => ({ name: s.name, price: priceForFlavorInSize(flavor as any, s, pizzaCatalogConfig) }));
-  }, [isPizza, singleSize, pizzaCatalogConfig, product?.id, product?.price, meta]);
+      .map((s) => {
+        const price = priceForFlavorInSize(flavor as any, s, pizzaCatalogConfig);
+        if (!pdvMode) return { name: s.name, price };
+        // No PDV, fallback p/ preço base esconderia sabor sem preço
+        // neste tamanho: só vale override/matriz/legado > 0.
+        const metaAny: any = meta;
+        const own =
+          Number(metaAny.pizza_size_overrides?.[s.id]) ||
+          Number(
+            metaAny.pizza_category_id
+              ? pizzaCatalogConfig.priceMatrix[metaAny.pizza_category_id]?.[s.id]
+              : 0,
+          ) ||
+          Number(
+            (Array.isArray(metaAny.sizes) ? metaAny.sizes : []).find(
+              (x: any) => x?.name === s.name,
+            )?.price,
+          ) ||
+          0;
+        return { name: s.name, price: own > 0 ? price : 0 };
+      });
+  }, [isPizza, singleSize, pdvMode, pizzaCatalogConfig, product?.id, product?.price, meta]);
   const legacySizes: Array<{ name: string; price: number }> = meta.sizes || [];
   const sizes: Array<{ name: string; price: number }> = catalogSizes.length > 0 ? catalogSizes : legacySizes;
   const hasSizes = isPizza && !singleSize && sizes.some((s) => Number(s.price) > 0);
@@ -897,6 +919,14 @@ const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = fa
 
       {requiredAddonGroups.map((group) => renderAddonGroup(group))}
 
+      {pdvMode && isZeroPrice && (
+        <div className="flex items-center gap-2 rounded-2xl border border-destructive/30 bg-destructive/10 p-3" role="alert">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+          <span className="text-xs font-bold text-destructive">
+            Sem preço para este tamanho — cadastre o preço do sabor em Produtos antes de vender. Nada é vendido por R$ 0,00.
+          </span>
+        </div>
+      )}
       {showRequiredWarning && !allRequiredMet && (
         <div className="flex items-center gap-2 rounded-2xl border border-destructive/30 bg-destructive/10 p-3 animate-in fade-in slide-in-from-bottom-2">
           <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
@@ -928,13 +958,25 @@ const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = fa
     const tempNote = (storeCategory === "adegas" && selectedTemp)
       ? `[${selectedTemp === "cold" ? "❄️ Gelado" : "🔥 Quente"}]`
       : "";
-    const fullObservations = [tempNote, observations.trim()].filter(Boolean).join(" ");
+    const fullObservations = [
+      tempNote,
+      observations.trim() ||
+        String((product as any)?.metadata?.snack_default_observations || "").trim(),
+    ]
+      .filter(Boolean)
+      .join(" ");
     // N1 (F2): o modal é o caminho vivo da matriz boutique (o `fetchProductAddons`
     // com id composto falha e o `catch` do `addItem` abre o modal). Sem o 6º
     // argumento, o item chegava ao carrinho com `metadata: undefined` e a
     // variante se perdia — a venda concluiria sem baixar nada e sem alerta.
     // Só as 4 chaves apparel viajam; alimentos seguem com `undefined`.
-    onAdd(product, buildCartAddons(), fullObservations, quantity, unitPrice, extractApparelMetadata(product?.metadata));
+    onAdd(product, buildCartAddons(), fullObservations, quantity, unitPrice, {
+      ...(extractApparelMetadata(product?.metadata) || {}),
+      ...(selectedSize ? { size: selectedSize } : {}),
+      ...((product as any)?.metadata?.snack_item_type
+        ? { snack_item_type: (product as any).metadata.snack_item_type }
+        : {}),
+    });
     closeAndReset();
   };
 

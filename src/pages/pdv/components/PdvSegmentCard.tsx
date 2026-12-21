@@ -522,8 +522,10 @@ export function PdvSegmentCard({
                           <>
                             continua{" "}
                             <strong>{storeCategoryLabel(effectiveStore.category)}</strong>{" "}
-                            (varejo mantém a categoria atual; ajuste depois
-                            em Categorias da Loja se o ramo for outro).
+                            (o varejo não reescreve a vitrine; no
+                            formulário de produtos do PDV, produto novo
+                            nasce em <strong>Mercado</strong> e nenhum
+                            campo de outro segmento aparece).
                           </>
                         )}
                         {removedCategories.length > 0 && (
