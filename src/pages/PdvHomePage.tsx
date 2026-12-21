@@ -1,31 +1,30 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import "./pdv-home.css";
 
 /**
- * Nova home do PDV, aprovada pelo Renner em 17/12/2026 a partir do
- * preview-nova-home-itasuper: estrutura e UI/UX da home antiga do
- * delivery (StoreDirectory, guardada e intacta para quando o delivery
- * voltar) com as escritas do Somente PDV, branco e laranja, Inter
- * única, animações e carrossel mobile de recursos.
+ * Home nova do PDV, aprovada pelo Renner em 21/12/2026 a partir do
+ * preview-home-pdv-itasuper: branco e laranja, Manrope + Poppins,
+ * fonte mobile menor, frente de caixa que vende sozinha em ritmo
+ * lento (toque assume), segmentos andando, 5 recursos com mocks
+ * animados, números verdadeiros, preço único e FAQ em 5 grupos.
+ * Conteúdo nasce visível: animação nenhuma esconde card.
  *
  * A página pública renderiza imediatamente, sem esperar auth/banco
  * (lição de 14/12/2026: o portão antigo prendia a home num spinner
  * eterno com sessão salva e banco inacessível).
  *
- * Home logada (aprovada pelo Renner em 20/12/2026 a partir do
- * preview-menu-home-logado): ninguém é mais redirecionado ao abrir
- * a home — nem lojista, nem cliente, nem motoboy aprovado (antes
- * caía na visão de parceiro), nem admin. Quem está logado vê a
- * mesma home com "Acessar painel" (laranja) + "Sair" no topo do
- * PC, no menu mobile e no CTA do hero, sem botão de cadastro nem
- * "Entrar". O destino do painel resolve em segundo plano pelo
- * papel: lojista/admin→/admin, cliente/sem papel→/cliente,
- * motoboy→/entregador. Visitante não muda: "Testar 7 dias grátis"
- * + "Entrar". "Sair" desloga e a home volta a ser a do visitante,
- * sem sair da página.
+ * Home logada (aprovada pelo Renner em 20/12/2026): ninguém é
+ * redirecionado ao abrir a home — nem lojista, nem cliente, nem
+ * motoboy, nem admin. Quem está logado vê a mesma home com
+ * "Acessar painel" (laranja) + "Sair" no topo, no menu mobile, no
+ * hero, no preço, no fechamento e na barra fixa, sem botão de
+ * cadastro nem "Entrar". O destino do painel resolve em segundo
+ * plano pelo papel. Visitante vê "Testar 7 dias grátis" + "Entrar".
+ * "Sair" desloga e a home volta a ser a do visitante, sem sair da
+ * página.
  */
 
 const WHATSAPP_URL =
@@ -35,6 +34,49 @@ const WHATSAPP_URL =
 const WAITLIST_WHATSAPP_URL =
   "https://wa.me/5522992796291?text=" +
   encodeURIComponent("Olá! Quero entrar na lista de espera do plano Essencial (delivery) do ItaSuper. Me avisa quando liberar?");
+
+const fmt = (v: number) =>
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function Ico({
+  children,
+  size = 22,
+  width = 2,
+}: {
+  children: ReactNode;
+  size?: number;
+  width?: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const CheckIco = ({ size = 16 }: { size?: number }) => (
+  <Ico size={size} width={2.8}>
+    <path d="M20 6 9 17l-5-5" />
+  </Ico>
+);
 
 /**
  * Botão "Acessar painel" da home logada. Enquanto o destino por
@@ -64,12 +106,715 @@ function AcessarPainelButton({
   );
 }
 
+function SairButton({
+  className,
+  signingOut,
+  onSignOut,
+}: {
+  className: string;
+  signingOut: boolean;
+  onSignOut: () => void;
+}) {
+  return (
+    <button type="button" className={className} onClick={onSignOut} disabled={signingOut}>
+      {signingOut ? "Saindo…" : "Sair"}
+    </button>
+  );
+}
+
+/* ---------- frente de caixa que vende sozinha ---------- */
+
+const PRODUCTS = [
+  { name: "Arroz 5 kg", price: 24.9 },
+  { name: "Leite 1 L", price: 5.49 },
+  { name: "Café 500 g", price: 18.9 },
+  { name: "Refrigerante 2 L", price: 9.99 },
+  { name: "Pão de forma", price: 8.5 },
+  { name: "Açúcar 1 kg", price: 4.79 },
+];
+const PAYMENTS = ["Dinheiro", "Pix", "Cartão"] as const;
+type Payment = (typeof PAYMENTS)[number];
+
+function FrenteDeCaixa() {
+  const [reduced] = useState(prefersReducedMotion);
+  // Sem animação (prefers-reduced-motion), a venda já nasce montada.
+  const [cart, setCart] = useState<Record<number, number>>(() =>
+    reduced ? { 0: 1, 3: 2 } : {},
+  );
+  const [pay, setPay] = useState<Payment>(() => (reduced ? "Pix" : "Dinheiro"));
+  const [done, setDone] = useState(false);
+  const [doneText, setDoneText] = useState(
+    "Cupom não fiscal pronto e estoque já baixado.",
+  );
+  const [hint, setHint] = useState(() =>
+    reduced
+      ? "Toque nos produtos pra montar uma venda"
+      : "Olha ele vendendo sozinho — toque pra testar você",
+  );
+  const [ready, setReady] = useState(false);
+  const [tapIdx, setTapIdx] = useState<number | null>(null);
+  const [payTap, setPayTap] = useState<Payment | null>(null);
+  const [lastChanged, setLastChanged] = useState<number | null>(null);
+  const [shownTotal, setShownTotal] = useState(() =>
+    reduced ? PRODUCTS[0].price + PRODUCTS[3].price * 2 : 0,
+  );
+
+  const cartRef = useRef(cart);
+  const payRef = useRef(pay);
+  const autoRef = useRef(!reduced);
+  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const shownRef = useRef(shownTotal);
+
+  const total = Object.keys(cart).reduce(
+    (acc, k) => acc + PRODUCTS[Number(k)].price * cart[Number(k)],
+    0,
+  );
+  const cartKeys = Object.keys(cart)
+    .map(Number)
+    .filter((k) => cart[k] > 0);
+
+  const updateCart = (next: Record<number, number>) => {
+    cartRef.current = next;
+    setCart(next);
+  };
+  const updatePay = (next: Payment) => {
+    payRef.current = next;
+    setPay(next);
+  };
+
+  // Total contando até o valor, sem pular.
+  useEffect(() => {
+    if (reduced) {
+      shownRef.current = total;
+      setShownTotal(total);
+      return;
+    }
+    const from = shownRef.current;
+    let raf = 0;
+    let start: number | null = null;
+    const frame = (ts: number) => {
+      if (!start) start = ts;
+      const p = Math.min(1, (ts - start) / 700);
+      const v = from + (total - from) * (1 - Math.pow(1 - p, 3));
+      shownRef.current = v;
+      setShownTotal(v);
+      if (p < 1) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [total, reduced]);
+
+  const stopAuto = () => {
+    if (!autoRef.current) return;
+    autoRef.current = false;
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    setReady(false);
+    setHint("Sua vez: toque nos produtos");
+  };
+
+  const tapProduct = (i: number) => {
+    setTapIdx(i);
+    timersRef.current.push(setTimeout(() => setTapIdx(null), 450));
+    setLastChanged(i);
+    updateCart({ ...cartRef.current, [i]: (cartRef.current[i] || 0) + 1 });
+  };
+
+  const finishSale = () => {
+    const current = cartRef.current;
+    const saleTotal = Object.keys(current).reduce(
+      (acc, k) => acc + PRODUCTS[Number(k)].price * current[Number(k)],
+      0,
+    );
+    const items = Object.keys(current).reduce((acc, k) => acc + current[Number(k)], 0);
+    setDoneText(
+      items +
+        (items === 1 ? " item" : " itens") +
+        " · " +
+        fmt(saleTotal) +
+        " em " +
+        payRef.current.toLowerCase() +
+        ". Estoque já baixado.",
+    );
+    setReady(false);
+    setDone(true);
+  };
+
+  const resetSale = () => {
+    updateCart({});
+    updatePay("Dinheiro");
+    setLastChanged(null);
+    setReady(false);
+    setDone(false);
+  };
+
+  // Modo automático lento: ~1,35s por item, pausa no total e no
+  // cupom, ciclo de 13,8s. Qualquer toque assume o caixa.
+  useEffect(() => {
+    if (reduced) return;
+    const later = (fn: () => void, ms: number) => {
+      timersRef.current.push(setTimeout(fn, ms));
+    };
+    const autoLoop = () => {
+      if (!autoRef.current) return;
+      resetSale();
+      later(() => tapProduct(0), 1250);
+      later(() => tapProduct(3), 2600);
+      later(() => tapProduct(3), 3950);
+      later(() => {
+        setPayTap("Pix");
+        timersRef.current.push(setTimeout(() => setPayTap(null), 450));
+        updatePay("Pix");
+      }, 5300);
+      later(() => setReady(true), 6450);
+      later(() => {
+        if (autoRef.current) finishSale();
+      }, 7750);
+      later(() => {
+        if (autoRef.current) autoLoop();
+      }, 13800);
+    };
+    later(autoLoop, 700);
+    const timers = timersRef.current;
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced]);
+
+  return (
+    <div className="pdv-shell reveal in" style={{ "--d": ".2s" } as CSSProperties} aria-label="Demonstração da frente de caixa">
+      <div className="pdv-bar">
+        <span className="b-dot"></span>
+        <span className="b-dot"></span>
+        <span className="b-dot"></span>
+        <span>Frente de Caixa</span>
+        <span className="live">
+          <i></i> Caixa aberto
+        </span>
+      </div>
+      <div className="pdv-body">
+        {!done && (
+          <div>
+            <p className="pdv-hint">
+              <Ico size={15} width={2.2}>
+                <path d="M9 11.5V6a2 2 0 1 1 4 0v5" />
+                <path d="M13 10a2 2 0 1 1 4 0v1" />
+                <path d="M17 11a2 2 0 1 1 4 0v3a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.3L4.6 13a2 2 0 0 1 3.4-2L9 12.5" />
+              </Ico>{" "}
+              <span>{hint}</span>
+            </p>
+            <div className="prod-grid">
+              {PRODUCTS.map((p, i) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  className={"prod" + (tapIdx === i ? " tap" : "")}
+                  onClick={() => {
+                    stopAuto();
+                    tapProduct(i);
+                  }}
+                >
+                  <span className="p-name">{p.name}</span>
+                  <span className="p-price">{fmt(p.price)}</span>
+                </button>
+              ))}
+            </div>
+            <div className="cart">
+              {cartKeys.length === 0 ? (
+                <p className="cart-empty">Nenhum item ainda.</p>
+              ) : (
+                cartKeys.map((k) => {
+                  const p = PRODUCTS[k];
+                  const q = cart[k];
+                  const isNew = k === lastChanged;
+                  return (
+                    <div
+                      key={k}
+                      className={"cart-row" + (isNew && q === 1 ? " new" : "")}
+                    >
+                      <span className={"qty" + (isNew && q > 1 ? " bump" : "")}>
+                        {q}×
+                      </span>
+                      <span className="c-name">{p.name}</span>
+                      <span className="c-val">{fmt(p.price * q)}</span>
+                      <button
+                        type="button"
+                        className="rm"
+                        aria-label={"Tirar um " + p.name}
+                        onClick={() => {
+                          stopAuto();
+                          updateCart({
+                            ...cartRef.current,
+                            [k]: Math.max(0, (cartRef.current[k] || 0) - 1),
+                          });
+                        }}
+                      >
+                        −
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <div className="pay-row" role="group" aria-label="Forma de pagamento">
+              {PAYMENTS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={"pay-chip" + (payTap === name ? " tap" : "")}
+                  aria-pressed={pay === name}
+                  onClick={() => {
+                    stopAuto();
+                    updatePay(name);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="pdv-total">
+              <span className="t-label">Total da venda</span>
+              <span className="t-val">{fmt(shownTotal)}</span>
+            </div>
+            <button
+              type="button"
+              className={"btn btn-primary pdv-finish" + (ready ? " ready" : "")}
+              disabled={cartKeys.length === 0}
+              onClick={() => {
+                stopAuto();
+                finishSale();
+              }}
+            >
+              {cartKeys.length ? "Finalizar venda · " + fmt(total) : "Finalizar venda"}
+            </button>
+          </div>
+        )}
+        {done && (
+          <div className="pdv-done show">
+            <svg className="check-draw" viewBox="0 0 52 52" aria-hidden="true">
+              <circle cx="26" cy="26" r="24" />
+              <path d="M15 27l7.5 7.5L37 19" />
+            </svg>
+            <h3>Venda registrada</h3>
+            <p>{doneText}</p>
+            <div className="receipt-slot" aria-hidden="true">
+              <div className="receipt">
+                <div className="r-head">
+                  ItaSuper PDV
+                  <br />
+                  cupom não fiscal
+                </div>
+                {cartKeys.map((k) => (
+                  <div className="r-row" key={k}>
+                    <span>
+                      {cart[k]}× {PRODUCTS[k].name}
+                    </span>
+                    <span>{fmt(PRODUCTS[k].price * cart[k])}</span>
+                  </div>
+                ))}
+                <div className="r-row r-total">
+                  <span>Total · {pay}</span>
+                  <span>{fmt(total)}</span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                stopAuto();
+                resetSale();
+              }}
+            >
+              Fazer outra venda
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- busca digitando sozinha (mock da frente de caixa) ---------- */
+
+function TypedSearch() {
+  const [reduced] = useState(prefersReducedMotion);
+  const [text, setText] = useState("refrigerante 2L");
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (reduced) return;
+    const words = ["refrigerante 2L", "7891000100103", "queijo muçarela 350g", "x-bacon + cheddar"];
+    let wi = 0;
+    let ci = words[0].length;
+    let deleting = false;
+    let visible = typeof IntersectionObserver === "undefined";
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let io: IntersectionObserver | null = null;
+    if (!visible && ref.current) {
+      io = new IntersectionObserver((entries) => {
+        visible = entries[0].isIntersecting;
+      });
+      io.observe(ref.current);
+    }
+    const loop = () => {
+      let delay = deleting ? 34 : 72;
+      if (visible) {
+        const word = words[wi];
+        if (!deleting && ci === word.length) {
+          deleting = true;
+          delay = 1500;
+        } else if (deleting && ci === 0) {
+          deleting = false;
+          wi = (wi + 1) % words.length;
+          delay = 350;
+        } else {
+          ci += deleting ? -1 : 1;
+          setText(words[wi].slice(0, ci) || " ");
+        }
+      }
+      timer = setTimeout(loop, delay);
+    };
+    timer = setTimeout(loop, 72);
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (io) io.disconnect();
+    };
+  }, [reduced]);
+
+  return (
+    <span className="typed" ref={ref}>
+      {text}
+    </span>
+  );
+}
+
+/* ---------- segmentos ---------- */
+
+const SEGMENTS: Array<{ name: string; desc: string; icon: ReactNode }> = [
+  {
+    name: "Mercado e varejo",
+    desc: "Código de barras e peso",
+    icon: (
+      <>
+        <path d="M3 9l1.7-5h14.6L21 9" />
+        <path d="M4 9v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9" />
+        <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+        <path d="M9.5 21v-6h5v6" />
+      </>
+    ),
+  },
+  {
+    name: "Padaria",
+    desc: "Por peso, fila rápida",
+    icon: (
+      <>
+        <path d="M4 10a4 4 0 0 1 3-3.9A5 5 0 0 1 12 4a5 5 0 0 1 5 2.1A4 4 0 0 1 20 10c0 1.7-1 2.6-2 3.4V19a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-5.6C5 12.6 4 11.7 4 10Z" />
+        <path d="m9 9 1.5 2M13.5 9 15 11" />
+      </>
+    ),
+  },
+  {
+    name: "Farmácia",
+    desc: "Estoque item a item",
+    icon: (
+      <>
+        <path d="M12 3v18M3 12h18" />
+        <rect x="3" y="3" width="18" height="18" rx="4" />
+      </>
+    ),
+  },
+  {
+    name: "Pet shop",
+    desc: "Ração por peso",
+    icon: (
+      <>
+        <circle cx="5.5" cy="10" r="2" />
+        <circle cx="10" cy="5.5" r="2" />
+        <circle cx="15.5" cy="5.5" r="2" />
+        <circle cx="19.5" cy="10.5" r="2" />
+        <path d="M12 11c3.2 0 6 2.7 6 5.4 0 1.9-1.4 3.1-3.2 3.1-1 0-1.7-.4-2.8-.4s-1.8.4-2.8.4C7.4 19.5 6 18.3 6 16.4 6 13.7 8.8 11 12 11Z" />
+      </>
+    ),
+  },
+  {
+    name: "Oficina",
+    desc: "Peça e serviço juntos",
+    icon: <path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z" />,
+  },
+  {
+    name: "Boutique e roupas",
+    desc: "Tamanhos e vale-crédito",
+    icon: <path d="M8 3 3 7l2.5 3L8 8.5V21h8V8.5L18.5 10 21 7l-5-4a4 4 0 0 1-8 0Z" />,
+  },
+  {
+    name: "Lanches",
+    desc: "Adicional e combo",
+    icon: (
+      <>
+        <path d="M4 10a8 8 0 0 1 16 0Z" />
+        <path d="M3 14h18" />
+        <path d="M4 18a8 3.5 0 0 0 16 0Z" />
+      </>
+    ),
+  },
+  {
+    name: "Pizzaria",
+    desc: "Meio a meio e borda",
+    icon: (
+      <>
+        <path d="M12 21 3.5 5.5a15 15 0 0 1 17 0L12 21Z" />
+        <circle cx="9.5" cy="9" r="1.4" />
+        <circle cx="14.5" cy="11" r="1.4" />
+        <circle cx="12" cy="14.5" r="1.4" />
+      </>
+    ),
+  },
+  {
+    name: "Pastelaria",
+    desc: "Sabor e adicional",
+    icon: (
+      <>
+        <path d="M3 15a9 6.5 0 0 1 18 0Z" />
+        <path d="M3 15c1.5 1.6 3 1.6 4.5 0s3-1.6 4.5 0 3 1.6 4.5 0 3-1.6 4.5 0" />
+        <path d="M6 20h12" />
+      </>
+    ),
+  },
+  {
+    name: "Depósito de bebidas",
+    desc: "Grade e engradado",
+    icon: (
+      <>
+        <path d="M10 2h4M10.5 2v5L8 10v11a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V10l-2.5-3V2" />
+        <path d="M8 15h8" />
+      </>
+    ),
+  },
+];
+
+const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 1, 3, 2, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 1, 2, 1, 3, 2, 1, 1, 4, 2, 1, 3, 1, 2, 1, 1, 3, 1, 4, 1, 2, 2, 1, 3];
+
+/* ---------- FAQ: 19 perguntas em 5 grupos ---------- */
+
+const FAQ_GROUPS: Array<{
+  title: string;
+  items: Array<{ q: string; a: ReactNode }>;
+}> = [
+  {
+    title: "Começar sem medo",
+    items: [
+      {
+        q: "Como funcionam os 7 dias grátis?",
+        a: (
+          <>
+            Você cadastra a loja e vende de verdade por <b>7 dias, sem pedir cartão</b>. Não
+            gostou, é só não assinar: nada é cobrado sozinho.
+          </>
+        ),
+      },
+      {
+        q: "Preciso instalar alguma coisa?",
+        a: (
+          <>
+            Não. Abre no navegador e já vende — <b>sem baixar programa</b> e sem técnico pra
+            configurar.
+          </>
+        ),
+      },
+      {
+        q: "Funciona no celular ou só no PC?",
+        a: (
+          <>
+            Nos dois — e no tablet também. Começa no <b>celular do balcão</b> e, se quiser, passa
+            pro PC depois, com tudo no mesmo lugar.
+          </>
+        ),
+      },
+      {
+        q: "Não sou bom de tecnologia. Vou travar?",
+        a: "A tela vem pronta pro seu tipo de loja: tocou no produto, fechou a venda. E se travar, você chama a gente no WhatsApp.",
+      },
+    ],
+  },
+  {
+    title: "Dinheiro",
+    items: [
+      {
+        q: "Quanto custa depois do teste?",
+        a: (
+          <>
+            <b>R$ 120 por mês, fixo, sem taxa por venda.</b> Vendeu R$ 10 ou R$ 10 mil no mês, o
+            preço é o mesmo.
+          </>
+        ),
+      },
+      {
+        q: "Pix e cartão entram onde?",
+        a: (
+          <>
+            Direto pra sua loja, na <b>sua maquininha ou no seu Pix</b>. É Pix manual e cartão
+            manual, sem conciliação automática: você confere o recebimento lá e o ItaSuper só
+            registra a forma de pagamento — o dinheiro não passa pela gente.
+          </>
+        ),
+      },
+      {
+        q: "Emite nota fiscal?",
+        a: (
+          <>
+            <b>Não.</b> Sai cupom não fiscal — o ItaSuper não emite nota fiscal nem NFC-e. Se a sua
+            loja é obrigada a emitir NFC-e, confirma com seu contador antes de assinar.
+          </>
+        ),
+      },
+      {
+        q: "Dá pra vender fiado?",
+        a: (
+          <>
+            <b>Ainda não tem fiado na tela.</b> Hoje a venda fecha com dinheiro, Pix ou cartão
+            recebido na hora.
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Caixa e estoque",
+    items: [
+      {
+        q: "Lê código de barras?",
+        a: (
+          <>
+            Lê pela <b>câmera do celular</b> e também com leitor USB ou Bluetooth. Código novo?
+            Você vincula ao produto uma vez e depois é só bipar.
+          </>
+        ),
+      },
+      {
+        q: "Vendo por peso. Funciona?",
+        a: (
+          <>
+            Funciona: cadastra o <b>preço do quilo</b>, digita o peso na venda e o valor sai
+            calculado, com o estoque baixando em kg.
+          </>
+        ),
+      },
+      {
+        q: "Meu funcionário pode mexer em tudo?",
+        a: (
+          <>
+            Não. <b>Operador vende;</b> sangria, desconto alto e outras liberações pedem o PIN do
+            gerente — e fica registrado quem autorizou.
+          </>
+        ),
+      },
+      {
+        q: "Como fecha o caixa no fim do dia?",
+        a: (
+          <>
+            Você conta a gaveta <b>sem ver o esperado</b> (fechamento cego). Bateu, fechou; faltou
+            centavo, ele mostra a diferença e pede a justificativa.
+          </>
+        ),
+      },
+      {
+        q: "E se a internet cair?",
+        a: (
+          <>
+            Pra fechar a venda precisa de internet, Wi-Fi ou dados do celular —{" "}
+            <b>venda 100% offline ainda não tem</b>. Se a conexão cair no meio, a venda pode ficar
+            numa fila no aparelho e tenta sincronizar quando ela volta — é uma ajuda, não uma garantia. O que já vendeu fica guardado na nuvem: quebrou o aparelho, entra de outro.
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Seu segmento",
+    items: [
+      {
+        q: "Boutique: controla tamanho e vale?",
+        a: (
+          <>
+            Controla a <b>grade (P, M, G…)</b> com estoque por tamanho, e o vale-crédito da troca
+            fica registrado pra resgatar na próxima compra.
+          </>
+        ),
+      },
+      {
+        q: "Pizzaria: meio a meio calcula sozinho?",
+        a: (
+          <>
+            Calcula: <b>dois sabores, tamanho e borda</b> entram na conta na hora, sem você fazer
+            preço de cabeça.
+          </>
+        ),
+      },
+      {
+        q: "Lanche e pastel: adicional e combo?",
+        a: (
+          <>
+            Tem os dois. O adicional soma na hora e o <b>combo vende pelo preço fechado</b>,
+            baixando cada item do estoque.
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Suporte e cancelar",
+    items: [
+      {
+        q: "Travei no meio do movimento. E aí?",
+        a: (
+          <>
+            Chama no WhatsApp e <b>fala com gente, não com robô</b>. A ideia é você voltar pro
+            balcão rápido.
+          </>
+        ),
+      },
+      {
+        q: "Posso cancelar quando quiser?",
+        a: (
+          <>
+            Pode, <b>sem fidelidade, sem multa e sem dívida acumulando</b>. Parou de pagar, o caixa
+            bloqueia — mas seus dados ficam guardados.
+          </>
+        ),
+      },
+      {
+        q: "E se eu só testar e não assinar?",
+        a: (
+          <>
+            Nada acontece: <b>sem cartão cadastrado, sem cobrança</b>. Se um dia quiser voltar,
+            seus dados continuam lá.
+          </>
+        ),
+      },
+    ],
+  },
+];
+
+const PRICE_INCLUDES = [
+  "Frente de caixa completa",
+  "Dashboard do dia",
+  "Estoque automático",
+  "Fechamento e auditoria",
+  "Operadores com PIN",
+  "Reembolso e vale-crédito",
+];
+
 export default function PdvHomePage() {
   const { user, loading: authLoading, signOut } = useAuth();
   // Destino do "Acessar painel" pelo papel; null enquanto resolve
   // (ou deslogado). A home nunca redireciona sozinha.
   const [panelPath, setPanelPath] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [stickyShow, setStickyShow] = useState(false);
+  const [openFaq, setOpenFaq] = useState<Record<number, number | null>>({ 0: 0 });
+  const [printOpen, setPrintOpen] = useState(false);
+  const printOpenRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const isLoggedIn = !!user;
 
@@ -89,6 +834,18 @@ export default function PdvHomePage() {
   }, []);
 
   useEffect(() => { import("@/lib/pageView").then((module) => module.trackPageView("pdv_home")); }, []);
+
+  // Manrope já vem do index.html; Poppins (títulos do preview) entra
+  // por aqui, na mesma origem de fontes que a CSP já libera.
+  useEffect(() => {
+    if (document.getElementById("pdv-home-fonts")) return;
+    const link = document.createElement("link");
+    link.id = "pdv-home-fonts";
+    link.rel = "stylesheet";
+    link.href =
+      "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&display=swap";
+    document.head.appendChild(link);
+  }, []);
 
   // Home logada (20/12/2026): sem redirecionamento automático.
   // Só resolve, em segundo plano, o destino do "Acessar painel"
@@ -152,6 +909,7 @@ export default function PdvHomePage() {
     const menuBtn = root?.querySelector("#menuBtn");
     menuBtn?.setAttribute("aria-expanded", "false");
     menuBtn?.setAttribute("aria-label", "Abrir menu");
+    setMenuOpen(false);
     try {
       await signOut();
       setPanelPath(null);
@@ -162,925 +920,676 @@ export default function PdvHomePage() {
     }
   };
 
-  // Interações e animações do preview aprovado, escopadas na raiz da
-  // página, com cleanup completo. Sem JS/observer ou com
-  // prefers-reduced-motion, o conteúdo nasce visível e parado.
+  // Entrada suave ao rolar + contadores, com conteúdo visível por
+  // padrão: nada nasce escondido — a animação só roda quando o
+  // bloco se aproxima da tela, e se qualquer mecanismo falhar o
+  // card continua cheio.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const cleanups: Array<() => void> = [];
-    const on = (
-      target: Window | HTMLElement,
-      type: string,
-      handler: EventListener,
-      options?: AddEventListenerOptions,
-    ) => {
-      target.addEventListener(type, handler, options);
-      cleanups.push(() => target.removeEventListener(type, handler, options));
-    };
+    const reduced = prefersReducedMotion();
+    const counted = new WeakSet<HTMLElement>();
+    const rafs: number[] = [];
 
-    // Barra de progresso de scroll
-    const progress = root.querySelector<HTMLElement>("#progress");
-    const updateProgress = () => {
-      if (!progress) return;
-      const h = document.documentElement;
-      const max = h.scrollHeight - h.clientHeight;
-      progress.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
-    };
-    on(window, "scroll", updateProgress, { passive: true });
-    updateProgress();
-
-    // Menu mobile
-    const menuBtn = root.querySelector<HTMLButtonElement>("#menuBtn");
-    const mobileMenu = root.querySelector<HTMLElement>("#mobileMenu");
-    if (menuBtn && mobileMenu) {
-      on(menuBtn, "click", () => {
-        const open = mobileMenu.classList.toggle("open");
-        menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
-        menuBtn.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
-      });
-      on(mobileMenu, "click", (e) => {
-        if ((e.target as HTMLElement).closest("a")) {
-          mobileMenu.classList.remove("open");
-          menuBtn.setAttribute("aria-expanded", "false");
-          menuBtn.setAttribute("aria-label", "Abrir menu");
-        }
-      });
-    }
-
-    // Mock do PDV: formas de pagamento
-    const notes: Record<string, string> = {
-      dinheiro: "<strong>Dinheiro no caixa:</strong> o troco é calculado sozinho e o valor entra no fechamento do dia, no nome de quem operou.",
-      cartao: "<strong>Cartão manual, na sua maquininha:</strong> você recebe direto nela, do jeito que já recebe hoje, e confere a aprovação nela. O PDV só registra a venda e fecha a conta — sem conciliação automática.",
-      pix: "<strong>Pix manual, no seu Pix:</strong> o dinheiro cai direto na sua conta e você confere no banco. O PDV só registra a venda — sem gerar QR Code, sem taxa por venda e sem conciliação automática.",
-    };
-    const payNote = root.querySelector<HTMLElement>("#payNote");
-    const mock = root.querySelector<HTMLElement>(".mock");
-    const setNote = (html: string) => {
-      if (!payNote) return;
-      // Seguro: `html` vem só do literal `notes` acima, sem dado de
-      // usuário, banco ou URL.
-      payNote.innerHTML = html;
-      payNote.classList.remove("pop");
-      void payNote.offsetWidth;
-      payNote.classList.add("pop");
-    };
-    const payBtns = Array.from(root.querySelectorAll<HTMLButtonElement>(".pay-btn"));
-    payBtns.forEach((btn) => {
-      on(btn, "click", () => {
-        payBtns.forEach((b) => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        const note = notes[btn.getAttribute("data-pay") || ""];
-        if (note) setNote(note);
-      });
-    });
-
-    const receiveBtn = root.querySelector<HTMLButtonElement>("#receiveBtn");
-    let receiveTimer: ReturnType<typeof setTimeout> | null = null;
-    if (receiveBtn && mock) {
-      on(receiveBtn, "click", () => {
-        if (receiveBtn.classList.contains("done")) return;
-        receiveBtn.classList.add("done");
-        mock.classList.add("paid");
-        receiveBtn.textContent = "Venda registrada ✓";
-        setNote("<strong>Pronto:</strong> venda lançada, estoque baixado e valor no fechamento. É assim, em segundos, a cada cliente.");
-        if (receiveTimer) clearTimeout(receiveTimer);
-        receiveTimer = setTimeout(() => {
-          receiveBtn.classList.remove("done");
-          mock.classList.remove("paid");
-          receiveBtn.textContent = "Receber R$ 24,70";
-        }, 3200);
-      });
-      cleanups.push(() => { if (receiveTimer) clearTimeout(receiveTimer); });
-    }
-
-    // Slider: perda de 1,5% × R$ 120
-    const revenue = root.querySelector<HTMLInputElement>("#revenue");
-    const revenueOut = root.querySelector<HTMLElement>("#revenueOut");
-    const lossOut = root.querySelector<HTMLElement>("#lossOut");
-    const verdict = root.querySelector<HTMLElement>("#sliderVerdict");
-    if (revenue && revenueOut && lossOut && verdict) {
-      const fmt = (n: number) => n.toLocaleString("pt-BR");
-      const shown = { rev: 20000, loss: 300 };
-      const target = { rev: 20000, loss: 300 };
-      let sliderRaf: number | null = null;
-      const renderSlider = () => {
-        revenueOut.innerHTML = "R$ <span>" + fmt(Math.round(shown.rev / 100) * 100) + "</span>";
-        lossOut.textContent = "−R$ " + fmt(Math.round(shown.loss)) + "/mês";
-        const pct = ((shown.rev - 5000) / 95000) * 100;
-        revenue.style.background =
-          "linear-gradient(90deg, var(--orange) " + pct + "%, #E0E0E0 " + pct + "%)";
-      };
-      const sliderTick = () => {
-        shown.rev += (target.rev - shown.rev) * 0.22;
-        shown.loss += (target.loss - shown.loss) * 0.22;
-        if (Math.abs(target.rev - shown.rev) < 60 && Math.abs(target.loss - shown.loss) < 1) {
-          shown.rev = target.rev;
-          shown.loss = target.loss;
-          sliderRaf = null;
-        } else {
-          sliderRaf = requestAnimationFrame(sliderTick);
-        }
-        renderSlider();
-      };
-      const updateSlider = () => {
-        const v = parseInt(revenue.value, 10);
-        const loss = Math.round(v * 0.015);
-        target.rev = v;
-        target.loss = loss;
-        if (loss > 120) {
-          const times = (loss / 120).toFixed(1).replace(".", ",").replace(",0", "");
-          verdict.textContent = "O que some é " + times + "x o preço do PDV.";
-        } else if (loss === 120) {
-          verdict.textContent = "O que some já paga o PDV inteiro.";
-        } else {
-          verdict.textContent = "Mesmo assim, o PDV sai por menos de R$ 4 por dia — e o preço não muda quando você crescer.";
-        }
-        if (reducedMotion) {
-          shown.rev = target.rev;
-          shown.loss = target.loss;
-          renderSlider();
-        } else if (!sliderRaf) {
-          sliderRaf = requestAnimationFrame(sliderTick);
-        }
-      };
-      on(revenue, "input", updateSlider);
-      renderSlider();
-      updateSlider();
-      cleanups.push(() => { if (sliderRaf) cancelAnimationFrame(sliderRaf); });
-    }
-
-    // Dica de rolagem some assim que a pessoa desce
-    const scrollCue = root.querySelector<HTMLElement>("#scrollCue");
-    if (scrollCue) {
-      const cueVisibility = () => {
-        scrollCue.classList.toggle("hide", window.scrollY > 70);
-      };
-      on(window, "scroll", cueVisibility, { passive: true });
-      cueVisibility();
-      const cueTimer = setTimeout(() => scrollCue.classList.add("settled"), 1800);
-      cleanups.push(() => clearTimeout(cueTimer));
-    }
-
-    // Revelação ao rolar: só prepara quem está abaixo da dobra.
-    const revealTargets = Array.from(
-      root.querySelectorAll<HTMLElement>(
-        ".metrics-card, .segment, .sec-head, .pillar, .practice, .versus-row," +
-          ".big-card, .bento > li, .steps li, .steps-final, .cost, .compare," +
-          ".plans-head, .plan-main, .plan-soon, .faq-card, .final-card," +
-          ".footer-top, .footer-legal",
-      ),
-    );
-    if (!reducedMotion && "IntersectionObserver" in window) {
-      const matched = new Set(revealTargets);
-      let pending: HTMLElement[] = [];
-      revealTargets.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= window.innerHeight * 0.92) return;
-        const siblings = Array.from(el.parentElement?.children || []).filter((c) =>
-          matched.has(c as HTMLElement),
-        );
-        const delay = Math.min(siblings.indexOf(el) * 70, 350);
-        el.style.setProperty("--rd", delay + "ms");
-        el.dataset.rd = String(delay);
-        el.classList.add("reveal");
-        pending.push(el);
-      });
-      const showReveal = (el: HTMLElement) => {
-        const i = pending.indexOf(el);
-        if (i === -1) return;
-        pending.splice(i, 1);
-        revealIO.unobserve(el);
-        el.classList.add("in");
-        setTimeout(() => {
-          el.classList.remove("reveal", "in");
-          el.style.removeProperty("--rd");
-        }, 1050 + parseInt(el.dataset.rd || "0", 10));
-      };
-      const revealIO = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) showReveal(entry.target as HTMLElement);
-          });
-        },
-        { threshold: 0.1, rootMargin: "0px 0px -4% 0px" },
-      );
-      pending.forEach((el) => revealIO.observe(el));
-      let checkQueued = false;
-      on(window, "scroll", () => {
-        if (checkQueued || !pending.length) return;
-        checkQueued = true;
-        requestAnimationFrame(() => {
-          checkQueued = false;
-          pending.slice().forEach((el) => {
-            if (el.getBoundingClientRect().top < window.innerHeight * 0.96) showReveal(el);
-          });
-        });
-      }, { passive: true });
-      cleanups.push(() => {
-        revealIO.disconnect();
-        pending.forEach((el) => {
-          el.classList.remove("reveal", "in");
-          el.style.removeProperty("--rd");
-        });
-        pending = [];
-      });
-    }
-
-    // Contadores da faixa de números, uma vez só, terminando no valor certo
-    const metricsCard = root.querySelector<HTMLElement>(".metrics-card");
-    const counters = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"));
-    let counted = false;
-    let counterRaf: number | null = null;
-    const runCounters = () => {
-      if (counted) return;
-      counted = true;
-      if (reducedMotion) return;
-      const duration = 1150;
+    const animateCount = (el: HTMLElement) => {
+      const target = parseFloat(el.getAttribute("data-count") || "0");
+      const dec = parseInt(el.getAttribute("data-dec") || "0", 10);
+      const prefix = el.getAttribute("data-prefix") || "";
+      if (reduced) return; // texto final já está no HTML
       let start: number | null = null;
-      const frame = (now: number) => {
-        if (!start) start = now;
-        const t = Math.min((now - start) / duration, 1);
-        const eased = 1 - Math.pow(1 - t, 3);
-        counters.forEach((el) => {
-          const end = parseInt(el.getAttribute("data-count") || "0", 10);
-          el.textContent = String(Math.round(end * eased));
-        });
-        if (t < 1) {
-          counterRaf = requestAnimationFrame(frame);
-        } else {
-          counters.forEach((el) => {
-            el.textContent = el.getAttribute("data-count");
-            if (el.getAttribute("data-count") === "0") {
-              el.closest(".big")?.classList.add("pop");
-            }
+      const frame = (ts: number) => {
+        if (!start) start = ts;
+        const p = Math.min(1, (ts - start) / 1300);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent =
+          prefix +
+          (target * eased).toLocaleString("pt-BR", {
+            minimumFractionDigits: dec,
+            maximumFractionDigits: dec,
           });
-        }
+        if (p < 1) rafs.push(requestAnimationFrame(frame));
       };
-      counterRaf = requestAnimationFrame(frame);
+      rafs.push(requestAnimationFrame(frame));
     };
-    if (metricsCard && "IntersectionObserver" in window) {
-      const countIO = new IntersectionObserver(
+
+    const revealIn = (el: HTMLElement) => {
+      el.classList.add("in");
+      el.querySelectorAll<HTMLElement>("[data-count]").forEach((c) => {
+        if (!counted.has(c)) {
+          counted.add(c);
+          animateCount(c);
+        }
+      });
+      if (el.hasAttribute("data-count") && !counted.has(el)) {
+        counted.add(el);
+        animateCount(el);
+      }
+    };
+
+    const revealEls = Array.from(root.querySelectorAll<HTMLElement>(".reveal:not(.in)"));
+    let io: IntersectionObserver | null = null;
+    if (!reduced && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
         (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              runCounters();
-              countIO.disconnect();
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              revealIn(e.target as HTMLElement);
+              io?.unobserve(e.target);
             }
           });
         },
-        { threshold: 0.35 },
+        { threshold: 0, rootMargin: "0px 0px 12% 0px" },
       );
-      countIO.observe(metricsCard);
-      cleanups.push(() => countIO.disconnect());
+      revealEls.forEach((el) => io?.observe(el));
     } else {
-      runCounters();
-    }
-    cleanups.push(() => { if (counterRaf) cancelAnimationFrame(counterRaf); });
-
-    // Carrossel mobile: destaca o card em foco conforme arrasta
-    const bento = root.querySelector<HTMLElement>("#bento");
-    if (bento) {
-      const bentoCards = Array.from(bento.querySelectorAll<HTMLElement>(":scope > li"));
-      let focusQueued = false;
-      const focusCard = () => {
-        focusQueued = false;
-        if (reducedMotion || window.innerWidth > 680) {
-          bentoCards.forEach((c) => c.classList.remove("in-focus"));
-          return;
-        }
-        const box = bento.getBoundingClientRect();
-        let best: HTMLElement | null = null;
-        let bestDist = Infinity;
-        bentoCards.forEach((card) => {
-          const pos = card.getBoundingClientRect().left - box.left + bento.scrollLeft - 20;
-          const dist = Math.abs(pos - bento.scrollLeft);
-          if (dist < bestDist) { bestDist = dist; best = card; }
-        });
-        bentoCards.forEach((c) => c.classList.toggle("in-focus", c === best));
-      };
-      on(bento, "scroll", () => {
-        if (!focusQueued) {
-          focusQueued = true;
-          requestAnimationFrame(focusCard);
-        }
-      }, { passive: true });
-      on(window, "resize", focusCard);
-      focusCard();
+      revealEls.forEach(revealIn);
     }
 
-    // FAQ abrindo e fechando suave (sem JS, o details nativo continua valendo)
-    root.querySelectorAll<HTMLDetailsElement>(".faq-card details").forEach((item) => {
-      const summary = item.querySelector("summary");
-      const answer = item.querySelector<HTMLElement>(".answer");
-      if (!summary || !answer) return;
-      let animating = false;
-      on(summary, "click", (e) => {
-        if (reducedMotion || animating) {
-          if (animating) e.preventDefault();
-          return;
-        }
-        e.preventDefault();
-        animating = true;
-        if (item.open) {
-          item.classList.add("closing");
-          const fromH = answer.getBoundingClientRect().height;
-          answer.style.height = fromH + "px";
-          answer.style.overflow = "hidden";
-          requestAnimationFrame(() => {
-            answer.style.transition = "height .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease";
-            answer.style.height = "0px";
-            answer.style.opacity = "0";
-          });
-          setTimeout(() => {
-            item.open = false;
-            item.classList.remove("closing");
-            answer.removeAttribute("style");
-            animating = false;
-          }, 340);
-        } else {
-          item.open = true;
-          const toH = answer.getBoundingClientRect().height;
-          answer.style.height = "0px";
-          answer.style.overflow = "hidden";
-          answer.style.opacity = "0";
-          requestAnimationFrame(() => {
-            answer.style.transition = "height .36s cubic-bezier(.2,.7,.2,1), opacity .3s ease";
-            answer.style.height = toH + "px";
-            answer.style.opacity = "1";
-          });
-          setTimeout(() => {
-            answer.removeAttribute("style");
-            animating = false;
-          }, 380);
-        }
+    // Garantia anti-card-vazio: além do IntersectionObserver, a
+    // rolagem e uma verificação periódica revelam tudo que já
+    // entrou na tela.
+    let tickQueued = false;
+    const checkReveals = () => {
+      tickQueued = false;
+      let pending = 0;
+      revealEls.forEach((el) => {
+        if (el.classList.contains("in")) return;
+        const r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight * 1.12 && r.bottom > 0) revealIn(el);
+        else pending++;
       });
-    });
+      return pending;
+    };
+    const queueCheck = () => {
+      if (!tickQueued) {
+        tickQueued = true;
+        rafs.push(requestAnimationFrame(checkReveals));
+      }
+    };
+    window.addEventListener("scroll", queueCheck, { passive: true });
+    window.addEventListener("resize", queueCheck);
+    document.addEventListener("visibilitychange", queueCheck);
+    checkReveals();
+    const revealTimer = setInterval(() => {
+      if (checkReveals() === 0) clearInterval(revealTimer);
+    }, 500);
 
-    return () => cleanups.forEach((fn) => fn());
+    return () => {
+      io?.disconnect();
+      clearInterval(revealTimer);
+      rafs.forEach(cancelAnimationFrame);
+      window.removeEventListener("scroll", queueCheck);
+      window.removeEventListener("resize", queueCheck);
+      document.removeEventListener("visibilitychange", queueCheck);
+    };
   }, []);
+
+  // Menu mobile: Esc fecha e tela larga fecha.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    const onResize = () => {
+      if (window.innerWidth >= 860) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  // Barra fixa mobile só depois do hero.
+  useEffect(() => {
+    const root = rootRef.current;
+    const onScroll = () => {
+      const hero = root?.querySelector<HTMLElement>(".hero");
+      setStickyShow(window.scrollY > (hero ? hero.offsetHeight * 0.8 : 480));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Imprimir: abre todas as respostas e devolve como estava.
+  useEffect(() => {
+    const before = () => {
+      printOpenRef.current = true;
+      setPrintOpen(true);
+    };
+    const after = () => {
+      printOpenRef.current = false;
+      setPrintOpen(false);
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+
+  const handleFaqToggle = (group: number, idx: number, open: boolean) => {
+    if (printOpenRef.current) return;
+    setOpenFaq((prev) => {
+      // Fechamento do irmão pelo estado não fecha quem acabou de abrir.
+      if (!open && prev[group] !== idx) return prev;
+      return { ...prev, [group]: open ? idx : null };
+    });
+  };
 
   return (
     <div className="pdv-home" ref={rootRef}>
-      <div id="progress" aria-hidden="true"></div>
-
-      <header className="nav">
-        <div className="nav-inner">
-          <Link className="nav-logo" to="/" aria-label="ItaSuper — início">
-            <img src="/itasuper-logo-horizontal.webp?v=2" alt="ItaSuper" />
+      <header className={"top" + (menuOpen ? " open" : "")}>
+        <div className="wrap top-inner">
+          <Link to="/" aria-label="ItaSuper — início">
+            <img className="logo" src="/itasuper-logo-horizontal.webp?v=2" alt="ItaSuper" />
           </Link>
-          <nav className="nav-links" aria-label="Seções da página">
-            <a href="#recursos">Recursos</a>
-            <a href="#planos">Planos</a>
-            <a href="#como-funciona">Como funciona</a>
-            <a href="#duvidas">Dúvidas</a>
+          <nav className="main" aria-label="Navegação da página">
+            <a href="#segmentos">Pra quem é</a>
+            <a href="#recursos">Como funciona</a>
+            <a href="#preco">Preço</a>
+            <a href="#perguntas">Perguntas</a>
           </nav>
-          {isLoggedIn ? (
-            <>
-              <AcessarPainelButton panelPath={panelPath} className="btn btn-orange btn-pill" />
-              <button type="button" className="btn btn-outline btn-pill" onClick={handleSignOut} disabled={signingOut}>
-                {signingOut ? "Saindo…" : "Sair"}
-              </button>
-            </>
-          ) : (
-            <Link className="btn btn-orange btn-pill" to="/cadastro-lojista">Testar 7 dias grátis</Link>
-          )}
-          <button className="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded={false} aria-controls="mobileMenu">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          </button>
+          <div className="top-actions">
+            {isLoggedIn ? (
+              <>
+                <SairButton
+                  className="btn-link auth-secondary"
+                  signingOut={signingOut}
+                  onSignOut={handleSignOut}
+                />
+                <AcessarPainelButton panelPath={panelPath} className="btn btn-primary btn-sm" />
+              </>
+            ) : (
+              <>
+                <Link className="btn-link auth-secondary" to="/auth">
+                  Entrar
+                </Link>
+                <Link className="btn btn-primary btn-sm" to="/cadastro-lojista">
+                  Testar 7 dias grátis
+                </Link>
+              </>
+            )}
+            <button
+              type="button"
+              className="menu-btn"
+              id="menuBtn"
+              aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={menuOpen}
+              aria-controls="mobileMenu"
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <svg className="ico-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+              <svg className="ico-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
         </div>
-        <nav className="mobile-menu" id="mobileMenu" aria-label="Menu">
-          <a href="#recursos">Recursos</a>
-          <a href="#planos">Planos</a>
-          <a href="#como-funciona">Como funciona</a>
-          <a href="#duvidas">Dúvidas</a>
-          {isLoggedIn ? (
-            <>
-              <AcessarPainelButton panelPath={panelPath} className="btn btn-orange" />
-              <button type="button" className="btn btn-outline" onClick={handleSignOut} disabled={signingOut}>
-                {signingOut ? "Saindo…" : "Sair"}
-              </button>
-            </>
-          ) : (
-            <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis</Link>
-          )}
-        </nav>
+        <div className="mobile-menu" id="mobileMenu">
+          <div className="wrap">
+            <a className="mm-link" href="#segmentos" onClick={() => setMenuOpen(false)}>Pra quem é</a>
+            <a className="mm-link" href="#recursos" onClick={() => setMenuOpen(false)}>Como funciona</a>
+            <a className="mm-link" href="#preco" onClick={() => setMenuOpen(false)}>Preço</a>
+            <a className="mm-link" href="#perguntas" onClick={() => setMenuOpen(false)}>Perguntas</a>
+            <div className="mm-auth">
+              {isLoggedIn ? (
+                <>
+                  <AcessarPainelButton panelPath={panelPath} className="btn btn-primary" />
+                  <SairButton className="btn btn-ghost" signingOut={signingOut} onSignOut={handleSignOut} />
+                </>
+              ) : (
+                <>
+                  <Link className="btn btn-primary" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+                  <Link className="btn btn-ghost" to="/auth">Entrar</Link>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       </header>
 
-      <main>
-        {/* Hero */}
+      <main id="inicio">
+        {/* HERO */}
         <div className="hero">
-          <div className="hero-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <div className="wrap hero-grid">
-            <div className="hero-copy">
-              <span className="hero-badge"><i aria-hidden="true"></i> PDV para restaurante e lanchonete</span>
-              <h1>Seu caixa.<br />Sua loja.<br /><span className="hl">Seu controle.</span></h1>
-              <p className="lead">Frente de caixa no navegador, estoque que baixa sozinho a cada venda e fechamento que aponta sobra e falta. Por R$ 120/mês fixos, sem taxa por venda.</p>
-              <div className="hero-ctas">
-                {isLoggedIn ? (
-                  <AcessarPainelButton panelPath={panelPath} className="btn btn-orange btn-shine">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                  </AcessarPainelButton>
-                ) : (
-                  <Link className="btn btn-orange btn-shine" to="/cadastro-lojista">Testar 7 dias grátis
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                  </Link>
-                )}
-                <a className="btn btn-outline" href={WHATSAPP_URL} target="_blank" rel="noreferrer">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                  Falar no WhatsApp</a>
-              </div>
-              {!isLoggedIn && (
-                <p className="hero-login">Já tem uma conta? <Link to="/auth">Entrar</Link></p>
-              )}
-              <ul className="hero-seals">
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Sem cartão</li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Pronto em 10 min</li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Cancele quando quiser</li>
-              </ul>
-            </div>
-
-            <div className="mock" aria-label="Exemplo da frente de caixa do ItaSuper">
-              <div className="mock-head">
-                <span className="title">
-                  <span className="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
-                  Frente de caixa
-                </span>
-                <span className="status"><i aria-hidden="true"></i>Caixa aberto</span>
-              </div>
-              <div className="mock-items">
-                <div className="mock-item">
-                  <span className="thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span>
-                  <span><span className="name">Marmita P — Frango</span><br /><span className="qty">1 unidade</span></span>
-                  <span className="price">R$ 18,00</span>
-                </div>
-                <div className="mock-item">
-                  <span className="thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg></span>
-                  <span><span className="name">Suco natural 500ml</span><br /><span className="qty">1 unidade</span></span>
-                  <span className="price">R$ 8,00</span>
-                </div>
-              </div>
-              <div className="mock-line"><span>Subtotal</span><span>R$ 26,00</span></div>
-              <div className="mock-line"><span>Desconto 5%</span><span className="disc">−R$ 1,30</span></div>
-              <div className="mock-total"><span className="label">Total</span><span className="value">R$ 24,70</span></div>
-              <div className="pay-btns" role="group" aria-label="Forma de pagamento">
-                <button type="button" className="pay-btn" data-pay="dinheiro">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>
-                  Dinheiro</button>
-                <button type="button" className="pay-btn" data-pay="cartao">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-                  Cartão</button>
-                <button type="button" className="pay-btn" data-pay="pix">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
-                  Pix</button>
-              </div>
-              <button type="button" className="receive-btn" id="receiveBtn">Receber R$ 24,70</button>
-              <p className="pay-note" id="payNote">Toque numa forma de pagamento: <strong>você recebe na sua maquininha ou no seu Pix</strong> — o PDV só registra a venda e fecha a conta do dia.</p>
-            </div>
-          </div>
-          <a className="scroll-cue" id="scrollCue" href="#numeros">Continue descendo
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-          </a>
-        </div>
-
-        {/* Métricas */}
-        <div className="wrap metrics" id="numeros">
-          <div className="metrics-card">
-            <div className="metric">
-              <div className="big">R$ <span data-count="120">120</span><span className="unit">/mês</span></div>
-              <div className="cap">fixos, sem surpresa no boleto</div>
-            </div>
-            <div className="metric">
-              <div className="big"><span data-count="7">7</span> dias <span className="unit">grátis</span></div>
-              <div className="cap">sem cartão, sem compromisso</div>
-            </div>
-            <div className="metric">
-              <div className="big">R$ <span data-count="0">0</span> <span className="unit">por venda</span></div>
-              <div className="cap">vendeu mais, paga o mesmo</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Segmentos */}
-        <div className="wrap segments">
-          <div className="segments-card">
-            <div className="segment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 11h.01M11 15h.01M16 16h.01M2 16.6A20 20 0 0 1 18 2.2"/><path d="M5.7 5.7a20 20 0 0 0 12.6 12.6L22 22 2 2l3.7 3.7z"/></svg>
-              <span>Pizzarias</span>
-            </div>
-            <div className="segment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5a9 9 0 0 1 9 5H3a9 9 0 0 1 9-5z"/><path d="M3 14h18"/><path d="M5 18a7 7 0 0 0 14 0H5z"/></svg>
-              <span>Lanches</span>
-            </div>
-            <div className="segment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m2 7 4.4-4h11.2L22 7"/><path d="M2 7v3a3 3 0 0 0 6 0 3 3 0 0 0 8 0 3 3 0 0 0 6 0V7"/><path d="M4 12v9h16v-9"/><path d="M9 21v-6h6v6"/></svg>
-              <span>Mercados</span>
-            </div>
-            <div className="segment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v2M12 8v2M17 8v2M7 4h.01M12 4h.01M17 4h.01"/></svg>
-              <span>Docerias</span>
-            </div>
-            <div className="segment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6"/><path d="M13 12v6"/><path d="M5 3v18h12V3"/><path d="M5 7h12"/></svg>
-              <span>Bares</span>
-            </div>
-            <div className="segment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-              <span>Loja física</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Dois pilares */}
-        <section className="white">
-          <div className="wrap">
-            <div className="sec-head">
-              <p className="eyebrow">Dois problemas, um sistema</p>
-              <h2>Vender rápido. <span className="hl">Fechar sem desvio.</span></h2>
-              <p>É no balcão que a fila anda — e é no fechamento que o dinheiro some. O PDV cuida dos dois lados do dia.</p>
-            </div>
-            <div className="pillars">
-              <article className="pillar">
-                <img className="photo photo-atendente" src="/home/atendente-balcao.webp" width={1200} height={800} loading="lazy" decoding="async" alt="Atendente sorrindo enquanto registra uma venda no balcão de uma lanchonete" />
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>
-                <h3>Venda no balcão</h3>
-                <p>Frente de caixa no navegador, sem instalar nada. Busca o produto, lança, recebe — com troco calculado sozinho e conta dividida por pessoa quando a mesa pede.</p>
-                <span className="seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Mesas e comandas incluídas</span>
-              </article>
-              <article className="pillar featured">
-                <img className="photo photo-casal" src="/home/casal-pizzaria-caixa.webp" width={1200} height={800} loading="lazy" decoding="async" alt="Casal dono de pizzaria sorrindo no balcão ao fechar o caixa no fim do dia" />
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 13c0 5-3.5 7.5-7.7 9a.6.6 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
-                <h3>Fechamento sem desvio</h3>
-                <p>Cada operador entra com seu PIN e cada venda fica registrada no nome dele. No fim do dia, o fechamento cego mostra o que deveria ter no caixa — sobra ou falta, aparece.</p>
-                <span className="seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Auditoria de cancelamentos e descontos</span>
-              </article>
-            </div>
-            <p className="practice"><strong>Exemplo:</strong> se some 1,5% do faturamento entre erro, desconto sem registro e venda não lançada, uma loja que fatura R$ 20 mil/mês perde <span className="hl">R$ 300 todo mês</span> — quase 3x o preço do PDV.</p>
-          </div>
-        </section>
-
-        {/* A diferença */}
-        <section>
-          <div className="wrap">
-            <div className="sec-head">
-              <p className="eyebrow">A diferença</p>
-              <h2>Do caderno pro <span className="hl">controle de verdade</span></h2>
-              <p>O caderno deu conta até aqui. O problema é o que ele não mostra: quem vendeu, o que saiu do estoque e quanto deveria ter no caixa.</p>
-            </div>
-            <div className="versus">
-              <div className="versus-head">
-                <div className="before">Antes, no caderno</div>
-                <div className="after">Depois, no ItaSuper</div>
-              </div>
-              <div className="versus-row">
-                <div><svg className="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Não dá pra saber quem vendeu o quê</div>
-                <div className="after-cell"><svg className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Cada venda registrada com operador e PIN</div>
-              </div>
-              <div className="versus-row">
-                <div><svg className="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>O dinheiro não bate no fim do dia — e ninguém sabe por quê</div>
-                <div className="after-cell"><svg className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Fechamento cego que aponta sobra e falta na hora</div>
-              </div>
-              <div className="versus-row">
-                <div><svg className="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Estoque controlado no olho, falta descobre na hora do pedido</div>
-                <div className="after-cell"><svg className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Baixa automática dos ingredientes pela ficha técnica</div>
-              </div>
-              <div className="versus-row">
-                <div><svg className="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Sem saber o que mais vende nem o horário de pico</div>
-                <div className="after-cell"><svg className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Relatórios de horário de pico e curva ABC dos produtos</div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Recursos */}
-        <section className="band" id="recursos">
-          <div className="wrap">
-            <div className="sec-head">
-              <p className="eyebrow">Recursos</p>
-              <h2>Tudo que o caixa precisa, <span className="hl">num lugar só</span></h2>
-              <p>Sem módulo pago à parte e sem função escondida atrás de plano maior. O que está aqui vem nos R$ 120.</p>
-            </div>
-            <div className="bento-layout">
-              <article className="big-card">
-                <div className="big-top">
-                  <h3>Resumo da sua loja</h3>
-                  <span className="open-badge"><i aria-hidden="true"></i>Caixa aberto</span>
-                </div>
-                <p>Acompanhe o dia acontecendo: cada venda entra no resumo na hora, com itens, forma de pagamento e quem operou.</p>
-                <div className="mini-sale">
-                  <div className="ms-head"><span>Venda nova</span><span className="when">agora</span></div>
-                  <p className="ms-items">1× Marmita P — Frango<br />1× Suco natural 500ml</p>
-                  <div className="ms-foot"><span className="pay">Pago no Pix da loja</span><span className="total">R$ 24,70</span></div>
-                </div>
-                <div className="chips">
-                  <span className="chip">Estoque <b>baixou sozinho</b></span>
-                  <span className="chip">Operador <b>registrado</b></span>
-                  <span className="chip">Taxa por venda <b>R$ 0</b></span>
-                </div>
-              </article>
-              <ul className="bento" id="bento">
-              <li>
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>
-                <h3>Venda em segundos</h3>
-                <p>Troco automático, desconto com registro e conta dividida por pessoa.</p>
-              </li>
-              <li>
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
-                <h3>Ficha técnica vira estoque</h3>
-                <p>Vendeu a marmita, baixa o arroz, o frango e a embalagem. Sem contar na mão.</p>
-              </li>
-              <li>
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 13c0 5-3.5 7.5-7.7 9a.6.6 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
-                <h3>Fechamento anti-desvio</h3>
-                <p>Fechamento cego: o operador declara, o sistema confere e aponta a diferença.</p>
-              </li>
-              <li>
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m2 2 20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="M12 20h.01"/></svg></span>
-                <h3>Se a internet cair, tem fila</h3>
-                <p>A venda pode ficar numa fila no aparelho e tenta sincronizar quando a conexão volta. É uma ajuda, não uma garantia: se o aparelho desligar ou a fila encher, a venda pode não chegar.</p>
-              </li>
-              <li className="wide">
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-                <h3>Operadores com PIN</h3>
-                <p>Cada funcionário com seu acesso e suas permissões. Cancelou ou deu desconto, fica registrado quem foi.</p>
-              </li>
-              <li className="wide">
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span>
-                <h3>Relatórios que decidem</h3>
-                <p>Horário de pico, curva ABC e o que realmente dá lucro — pra montar escala e cardápio com número, não com achismo.</p>
-              </li>
-              </ul>
-            </div>
-            <p className="drag-hint">Arraste pro lado pra ver todos <span className="arrow" aria-hidden="true">→</span></p>
-          </div>
-        </section>
-
-        {/* Como funciona */}
-        <section className="white" id="como-funciona">
-          <div className="wrap">
-            <div className="sec-head">
-              <p className="eyebrow">Como funciona</p>
-              <h2>Do cadastro ao primeiro fechamento <span className="hl">em um dia</span></h2>
-              <p>Sem visita de técnico, sem equipamento novo. Se o computador abre o navegador, ele vira seu caixa.</p>
-            </div>
-            <div className="steps-card">
-              <ol className="steps">
-                <li>
-                  <span className="num">1</span>
-                  <h3>Crie a conta e teste grátis</h3>
-                  <p>7 dias de PDV completo, sem pedir cartão. Se não servir, é só não continuar.</p>
-                </li>
-                <li>
-                  <span className="num">2</span>
-                  <h3>Cadastre os produtos</h3>
-                  <p>Você cadastra em minutos — ou manda o cardápio no WhatsApp que a gente ajuda a montar.</p>
-                </li>
-                <li>
-                  <span className="num">3</span>
-                  <h3>Abra o caixa e venda</h3>
-                  <p>Cada operador entra com seu PIN e a venda já nasce registrada, com estoque baixando.</p>
-                </li>
-                <li>
-                  <span className="num">4</span>
-                  <h3>Feche o dia batendo</h3>
-                  <p>O fechamento mostra o que entrou em dinheiro, cartão e Pix. Sobra ou falta, você vê na hora.</p>
-                </li>
-              </ol>
-              <p className="steps-final">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                No 8º dia, só continua se você quiser: R$ 120/mês fixos, sem cobrança surpresa e sem fidelidade.
+            <div>
+              <span className="badge reveal in">
+                <span className="dot"></span> PDV pro balcão da sua loja
+              </span>
+              <h1 className="reveal in" style={{ "--d": ".08s" } as CSSProperties}>
+                Vendeu. Registrou.
+                <br />O caixa <span className="hl">bateu</span>.
+              </h1>
+              <p className="sub reveal in" style={{ "--d": ".16s" } as CSSProperties}>
+                Venda rápida no balcão e fechamento certo no fim do dia — sem caderninho, sem conta
+                de cabeça.
               </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Transparência */}
-        <section>
-          <div className="wrap">
-            <div className="sec-head">
-              <p className="eyebrow">Transparência</p>
-              <h2>Quanto custa, <span className="hl">sem letra miúda</span></h2>
-              <p>Três coisas que você precisa saber antes de testar. O resto é conversa.</p>
-            </div>
-            <div className="costs">
-              <article className="cost">
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-                <h3>Seu plano</h3>
-                <p>7 dias grátis sem cartão. Depois, R$ 120/mês fixos — e cancele quando quiser, sem multa e sem fidelidade.</p>
-                <p className="example">Testou, não serviu? <span className="hl">Não paga nada.</span> Seus dados ficam guardados se um dia voltar.</p>
-              </article>
-              <article className="cost">
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg></span>
-                <h3>Sem taxa por venda</h3>
-                <p>Você recebe na sua maquininha ou no seu Pix, direto. O PDV registra a forma de pagamento e fecha o caixa — não fica com um centavo da venda. Pix e cartão são manuais, sem conciliação automática, e o cupom é não fiscal: não emitimos nota fiscal nem NFC-e.</p>
-                <p className="example">Vendeu R$ 100, <span className="green">fica R$ 100</span> na sua conta.</p>
-              </article>
-              <article className="cost">
-                <span className="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></svg></span>
-                <h3>A conta</h3>
-                <p>Menos de R$ 4 por dia. Venda R$ 10 mil ou R$ 100 mil no mês: a mensalidade é a mesma. Faça a conta com o seu faturamento:</p>
-                <div className="slider-box">
-                  <label htmlFor="revenue">Sua loja fatura por mês</label>
-                  <div className="readout" id="revenueOut">R$ <span>20.000</span></div>
-                  <input type="range" id="revenue" min="5000" max="100000" step="1000" defaultValue={20000} aria-describedby="sliderVerdict" />
-                  <div className="slider-result">
-                    <div className="row"><span>Se some 1,5% no caixa (exemplo)</span><span className="v loss" id="lossOut">−R$ 300/mês</span></div>
-                    <div className="row"><span>ItaSuper PDV</span><span className="v pdv">R$ 120/mês</span></div>
-                  </div>
-                  <p className="slider-verdict" id="sliderVerdict">O que some é 2,5x o preço do PDV.</p>
-                </div>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* Comparativo */}
-        <section className="band">
-          <div className="wrap">
-            <div className="sec-head">
-              <p className="eyebrow">Comparativo</p>
-              <h2>ItaSuper, caderno <span className="hl">ou planilha?</span></h2>
-              <p>Sem rodeio: o que cada um faz — e o que não faz — pelo seu caixa.</p>
-            </div>
-            <div className="compare">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Recurso</th>
-                    <th scope="col" className="brand">ItaSuper</th>
-                    <th scope="col" className="dim">Caderno</th>
-                    <th scope="col" className="dim">Planilha</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Registro de quem vendeu</td>
-                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Com PIN</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Não</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Manual</span></td>
-                  </tr>
-                  <tr>
-                    <td>Baixa de estoque</td>
-                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Automática</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>No olho</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Manual</span></td>
-                  </tr>
-                  <tr>
-                    <td>Fechamento de caixa</td>
-                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Cego, com diferença</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Na calculadora</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Se preencher</span></td>
-                  </tr>
-                  <tr>
-                    <td>Relatórios</td>
-                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Pico e curva ABC</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Não</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Você monta</span></td>
-                  </tr>
-                  <tr>
-                    <td>Sem internet</td>
-                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Fila no aparelho, sem garantia</span></td>
-                    <td><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Sim</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Depende</span></td>
-                  </tr>
-                  <tr>
-                    <td>Custo por venda</td>
-                    <td className="brand"><span className="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>R$ 0</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>O que some</span></td>
-                    <td><span className="cell"><svg className="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Seu tempo</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* Planos */}
-        <section className="white" id="planos">
-          <div className="wrap">
-            <div className="plans-head">
-              <div className="sec-head">
-                <p className="eyebrow">Planos</p>
-                <h2>Um preço. <span className="hl">Sem pegadinha.</span></h2>
-                <p>Comece pelo PDV hoje. O delivery entra quando estiver pronto — sem você pagar por promessa.</p>
-              </div>
-              <Link className="btn btn-outline btn-pill" to="/planos">Ver todos os planos</Link>
-            </div>
-            <div className="plans">
-              <article className="plan-main">
-                <span className="plan-badge">7 dias grátis</span>
-                <h3>Somente PDV</h3>
-                <p className="plan-sub">Pra quem vende no balcão e quer o caixa sob controle.</p>
-                <div className="plan-price"><span className="value">R$ 120</span><span className="per">/mês fixos</span></div>
-                <ul className="plan-list">
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Frente de caixa completa no navegador</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Estoque com baixa automática</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Ficha técnica dos produtos</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Fechamento anti-fraude, com sobra e falta</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Operadores com PIN e auditoria</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Relatórios de pico e curva ABC</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Mesas e comandas</li>
-                </ul>
+              <div className="hero-ctas reveal in" style={{ "--d": ".24s" } as CSSProperties}>
                 {isLoggedIn ? (
-                  <AcessarPainelButton panelPath={panelPath} className="btn btn-orange" />
+                  <>
+                    <AcessarPainelButton panelPath={panelPath} className="btn btn-primary" />
+                    <SairButton className="btn btn-ghost" signingOut={signingOut} onSignOut={handleSignOut} />
+                  </>
                 ) : (
-                  <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+                  <>
+                    <Link className="btn btn-primary" to="/cadastro-lojista">Testar 7 dias grátis</Link>
+                    <Link className="btn btn-ghost" to="/auth">Entrar</Link>
+                  </>
                 )}
-                <p className="plan-micro">Sem cartão · Sem taxa por venda · Cancele quando quiser</p>
-              </article>
-              <article className="plan-soon">
-                <span className="soon-tag">Em breve</span>
-                <h3>Essencial — delivery</h3>
-                <p>Delivery com a sua entrega, sem pagar por promessa. Ainda estamos preparando — quando abrir, quem está na lista fica sabendo primeiro.</p>
-                <ul className="soon-list">
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Cardápio online e link da sua loja</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Pedidos com entregador próprio</li>
-                  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Pix Direto: 100% na conta da loja</li>
-                </ul>
-                <p className="soon-price">R$ 89,90/mês <span>+ R$ 0,99 por entrega</span>, paga pelo cliente.</p>
-                <div className="btn-wrap">
-                  <a className="btn btn-outline" href={WAITLIST_WHATSAPP_URL} target="_blank" rel="noreferrer">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                    Entrar na lista de espera</a>
+              </div>
+              {isLoggedIn ? (
+                <p className="hero-note reveal in" style={{ "--d": ".3s" } as CSSProperties}>
+                  Você já está logado — seu caixa está te esperando
+                </p>
+              ) : (
+                <p className="hero-note reveal in" style={{ "--d": ".3s" } as CSSProperties}>
+                  Sem cartão · depois R$ 120/mês fixos · sem fidelidade
+                </p>
+              )}
+              <div className="seals reveal in" style={{ "--d": ".38s" } as CSSProperties}>
+                <span className="seal">
+                  <Ico size={18} width={2.4}><path d="M20 6 9 17l-5-5" /></Ico> Sem taxa por venda
+                </span>
+                <span className="seal">
+                  <Ico size={18} width={2.2}>
+                    <rect x="7" y="2" width="10" height="20" rx="2" />
+                    <path d="M12 18h.01" />
+                  </Ico>{" "}
+                  Celular, tablet ou PC
+                </span>
+                <span className="seal">
+                  <Ico size={18} width={2.2}>
+                    <path d="M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12" />
+                  </Ico>{" "}
+                  Código de barras pela câmera
+                </span>
+              </div>
+            </div>
+
+            <FrenteDeCaixa />
+          </div>
+        </div>
+
+        {/* SEGMENTOS */}
+        <section id="segmentos" className="alt">
+          <div className="wrap">
+            <div className="sec-head center reveal">
+              <p className="kicker">Pra quem é</p>
+              <h2>Pra sua loja, do seu jeito</h2>
+              <p>Escolhe o segmento e a tela já vem pronta pro seu balcão.</p>
+            </div>
+          </div>
+          <div className="marquee reveal" aria-label="Tipos de loja atendidos">
+            <div className="marquee-track">
+              {[0, 1].map((copy) => (
+                <div
+                  key={copy}
+                  style={{ display: "contents" }}
+                  aria-hidden={copy === 1 ? true : undefined}
+                >
+                  {SEGMENTS.map((s) => (
+                    <div className="seg-card" key={s.name}>
+                      <span className="seg-ico">
+                        <Ico size={22}>{s.icon}</Ico>
+                      </span>
+                      <h3>{s.name}</h3>
+                      <p>{s.desc}</p>
+                    </div>
+                  ))}
                 </div>
-              </article>
+              ))}
+            </div>
+          </div>
+          <div className="wrap">
+            <p className="seg-note reveal">
+              Não achou o seu? <b>O modo varejo atende qualquer loja de balcão.</b>
+            </p>
+          </div>
+        </section>
+
+        {/* RECURSOS */}
+        <section id="recursos" style={{ paddingTop: 24, paddingBottom: 24 }}>
+          <div className="wrap">
+            <article className="feature reveal">
+              <div className="f-text">
+                <p className="kicker">Dashboard</p>
+                <h2>O dia inteiro numa olhada</h2>
+                <p>Total, vendas e horário de pico — atualizando a cada venda.</p>
+              </div>
+              <div className="f-visual" aria-hidden="true">
+                <div className="mock-title"><b>Vendas de hoje</b><span>atualizado agora</span></div>
+                <div className="kpi-row">
+                  <div className="kpi"><small>Total</small><b className="orange" data-count="1284" data-prefix="R$ ">R$ 1.284</b></div>
+                  <div className="kpi"><small>Vendas</small><b data-count="47">47</b></div>
+                  <div className="kpi"><small>Ticket médio</small><b data-count="27.32" data-prefix="R$ " data-dec="2">R$ 27,32</b></div>
+                </div>
+                <div className="bars">
+                  {[32, 45, 58, 42, 66, 82, 100, 54].map((h, i) => (
+                    <i
+                      key={i}
+                      className={h === 100 ? "hot" : undefined}
+                      style={{ height: h + "%", animationDelay: i * 0.07 + "s" }}
+                    ></i>
+                  ))}
+                </div>
+                <div className="bars-labels">
+                  <span>8h</span><span>10h</span><span>12h</span><span>14h</span>
+                  <span>16h</span><span>18h</span><span>20h</span><span>22h</span>
+                </div>
+                <div className="mock-foot">
+                  <Ico size={16} width={2.2}>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" />
+                  </Ico>
+                  <span><b>Pico às 20h.</b> Hora de reforçar o caixa.</span>
+                </div>
+              </div>
+            </article>
+
+            <article className="feature flip reveal">
+              <div className="f-text">
+                <p className="kicker">Frente de Caixa</p>
+                <h2>Fila andando, sem travar</h2>
+                <p>Busca, bipe ou toque — adicional, combo e pizza meio a meio calculados na hora.</p>
+              </div>
+              <div className="f-visual seq" aria-hidden="true">
+                <div className="search-mock">
+                  <Ico size={17} width={2.2}>
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m21 21-4.3-4.3" />
+                  </Ico>
+                  <TypedSearch />
+                  <span className="caret"></span>
+                  <span className="scan">Ler código</span>
+                </div>
+                <div className="barcode">
+                  {BARCODE_WIDTHS.map((w, i) => (
+                    <i key={i} style={{ width: w + "px" }}></i>
+                  ))}
+                  <span className="scanline"></span>
+                </div>
+                <div className="mock-row">
+                  <span className="m-ico">
+                    <Ico size={18}><path d="M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12" /></Ico>
+                  </span>
+                  <div className="m-main"><b>Refrigerante 2L</b><span>código lido pela câmera</span></div>
+                  <span className="m-val">R$ 9,99</span>
+                </div>
+                <div className="mock-row">
+                  <span className="m-ico">
+                    <Ico size={18}><path d="M12 5v14M5 12h14" /></Ico>
+                  </span>
+                  <div className="m-main"><b>X-Bacon + cheddar</b><span>adicional somado na hora</span></div>
+                  <span className="m-val">R$ 23,00</span>
+                </div>
+              </div>
+            </article>
+
+            <article className="feature reveal">
+              <div className="f-text">
+                <p className="kicker">Pagamento</p>
+                <h2>O dinheiro é todo seu</h2>
+                <p>Dinheiro, Pix e cartão entram direto pra loja. A gente só registra.</p>
+              </div>
+              <div className="f-visual seq" aria-hidden="true">
+                <div className="mock-title"><b>Como entrou hoje</b><span>47 vendas</span></div>
+                <div className="split-bar"><i className="s1"></i><i className="s2"></i><i className="s3"></i></div>
+                <div className="mock-row">
+                  <span className="m-ico">
+                    <Ico size={18}>
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <circle cx="12" cy="12" r="2.6" />
+                      <path d="M6 12h.01M18 12h.01" />
+                    </Ico>
+                  </span>
+                  <div className="m-main"><b>Dinheiro</b><span>troco calculado</span></div>
+                  <span className="m-val" data-count="512.40" data-prefix="R$ " data-dec="2">R$ 512,40</span>
+                </div>
+                <div className="mock-row">
+                  <span className="m-ico">
+                    <Ico size={18}>
+                      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                      <path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z" />
+                    </Ico>
+                  </span>
+                  <div className="m-main"><b>Pix</b><span>direto na sua conta</span></div>
+                  <span className="m-val" data-count="438.10" data-prefix="R$ " data-dec="2">R$ 438,10</span>
+                </div>
+                <div className="mock-row">
+                  <span className="m-ico">
+                    <Ico size={18}>
+                      <rect x="2" y="5" width="20" height="14" rx="2" />
+                      <path d="M2 10h20" />
+                    </Ico>
+                  </span>
+                  <div className="m-main"><b>Cartão</b><span>na sua maquininha</span></div>
+                  <span className="m-val" data-count="333.50" data-prefix="R$ " data-dec="2">R$ 333,50</span>
+                </div>
+              </div>
+            </article>
+
+            <article className="feature flip reveal">
+              <div className="f-text">
+                <p className="kicker">Financeiro</p>
+                <h2>Fecha e bate. Sem discussão</h2>
+                <p>Sangria com PIN, contagem cega e cada movimento registrado.</p>
+              </div>
+              <div className="f-visual seq" aria-hidden="true">
+                <div className="mock-title"><b>Fechamento do caixa</b><span>hoje · 22h14</span></div>
+                <div className="mock-row"><div className="m-main"><b>Abertura</b><span>fundo de troco</span></div><span className="m-val">R$ 150,00</span></div>
+                <div className="mock-row"><div className="m-main"><b>Vendas em dinheiro</b><span>19 vendas</span></div><span className="m-val">+ R$ 512,40</span></div>
+                <div className="mock-row"><div className="m-main"><b>Sangria</b><span>autorizada com PIN</span></div><span className="m-val">− R$ 400,00</span></div>
+                <div className="mock-row"><div className="m-main"><b>Esperado na gaveta</b><span>contagem conferida ✓</span></div><span className="m-val orange" data-count="262.40" data-prefix="R$ " data-dec="2">R$ 262,40</span></div>
+              </div>
+            </article>
+
+            <article className="feature reveal">
+              <div className="f-text">
+                <p className="kicker">Estoque</p>
+                <h2>Vendeu, baixou</h2>
+                <p>O estoque se atualiza sozinho — combo baixa item por item.</p>
+              </div>
+              <div className="f-visual seq" aria-hidden="true">
+                <div className="mock-title"><b>Estoque agora</b><span>a cada venda</span></div>
+                <div className="mock-row">
+                  <div className="m-main">
+                    <b>Refrigerante 2L</b><span>38 unidades</span>
+                    <div className="stock-bar"><i style={{ "--w": "76%" } as CSSProperties}></i></div>
+                  </div>
+                  <span className="m-val" data-count="38">38</span>
+                </div>
+                <div className="mock-row">
+                  <div className="m-main">
+                    <b>Café torrado 500g</b><span>6 unidades — hora de pedir</span>
+                    <div className="stock-bar"><i className="low" style={{ "--w": "16%" } as CSSProperties}></i></div>
+                  </div>
+                  <span className="m-val" data-count="6">6</span>
+                </div>
+                <div className="mock-row">
+                  <div className="m-main">
+                    <b>Camiseta básica</b><span>por tamanho</span>
+                    <div className="size-chips">
+                      <span>P · 4</span><span className="on">M · 9</span><span>G · 7</span>
+                      <span className="out">GG · 0</span>
+                    </div>
+                  </div>
+                  <span className="m-val" data-count="20">20</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        {/* NÚMEROS */}
+        <section className="alt">
+          <div className="wrap">
+            <div className="sec-head center reveal">
+              <p className="kicker">Sem número inventado</p>
+              <h2>Só o que dá pra conferir no teste</h2>
+            </div>
+            <div className="stats">
+              <div className="stat reveal"><div className="n" data-count="7">7</div><div className="d">dias grátis</div><div className="s">sem pedir cartão</div></div>
+              <div className="stat reveal" style={{ "--d": ".1s" } as CSSProperties}><div className="n" data-count="120" data-prefix="R$ ">R$ 120</div><div className="d">por mês, fixo</div><div className="s">um preço só</div></div>
+              <div className="stat reveal" style={{ "--d": ".2s" } as CSSProperties}><div className="n">R$ 0</div><div className="d">de taxa por venda</div><div className="s">vendeu, é seu</div></div>
+              <div className="stat reveal" style={{ "--d": ".3s" } as CSSProperties}><div className="n" data-count="10">10</div><div className="d">tipos de loja</div><div className="s">a tela muda com você</div></div>
+            </div>
+          </div>
+        </section>
+
+        {/* PREÇO */}
+        <section id="preco">
+          <div className="wrap">
+            <div className="sec-head center reveal">
+              <p className="kicker">Preço</p>
+              <h2>Um preço. Tudo dentro.</h2>
+              <p>Sem versão capada pra te empurrar pra outra mais cara.</p>
+            </div>
+
+            <div className="price-card reveal">
+              <span className="price-tag">Somente PDV</span>
+              <div className="price-big">
+                <span className="cur">R$</span>
+                <span className="val" data-count="120">120</span>
+                <span className="per">/mês</span>
+              </div>
+              {isLoggedIn ? (
+                <p className="price-trial">Preço fixo, sem taxa por venda</p>
+              ) : (
+                <p className="price-trial">Primeiros 7 dias grátis, sem cartão</p>
+              )}
+              <ul className="price-includes">
+                {PRICE_INCLUDES.map((item) => (
+                  <li key={item}>
+                    <CheckIco />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              {isLoggedIn ? (
+                <AcessarPainelButton panelPath={panelPath} className="btn btn-primary" />
+              ) : (
+                <Link className="btn btn-primary" to="/cadastro-lojista">
+                  Começar os 7 dias grátis
+                </Link>
+              )}
+              {isLoggedIn ? (
+                <p className="price-fine">
+                  Você já tem conta. O preço segue fixo: R$ 120/mês, sem taxa por venda.
+                </p>
+              ) : (
+                <p className="price-fine">
+                  Não quer continuar? É só não assinar. Nada é cobrado sozinho.
+                </p>
+              )}
+            </div>
+
+            <p className="honest-line reveal">
+              <Ico size={17}>
+                <path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z" />
+                <path d="M9 7h6M9 11h6" />
+              </Ico>
+              <span>
+                <b>Sem nota fiscal:</b> só cupom não fiscal. Você recebe na sua maquininha ou no seu Pix, direto.
+                Pix manual e cartão manual, sem conciliação automática — e o ItaSuper não emite nota fiscal nem NFC-e.
+              </span>
+            </p>
+
+            <div className="essencial-strip reveal">
+              <span className="soon-tag">Em breve</span>
+              <h3>Essencial — delivery</h3>
+              <p>
+                Delivery com a sua entrega, sem pagar por promessa. Ainda estamos preparando —
+                quando abrir, quem está na lista fica sabendo primeiro.
+              </p>
+              <ul>
+                <li><CheckIco />Cardápio online e link da sua loja</li>
+                <li><CheckIco />Pedidos com entregador próprio</li>
+                <li><CheckIco />Pix Direto: 100% na conta da loja</li>
+              </ul>
+              <p className="soon-price">
+                R$ 89,90/mês <span>+ R$ 0,99 por entrega</span>, paga pelo cliente.
+              </p>
+              <a className="btn btn-ghost btn-sm" href={WAITLIST_WHATSAPP_URL} target="_blank" rel="noreferrer">
+                Entrar na lista de espera
+              </a>
             </div>
           </div>
         </section>
 
         {/* FAQ */}
-        <section id="duvidas">
+        <section id="perguntas" className="alt">
           <div className="wrap">
-            <div className="sec-head">
-              <p className="eyebrow">Dúvidas</p>
-              <h2>Perguntaram, <span className="hl">a gente responde</span></h2>
-              <p>As dúvidas de quem está saindo do caderno — respondidas direto, sem enrolação.</p>
+            <div className="sec-head center reveal">
+              <p className="kicker">Perguntas</p>
+              <h2>Pergunta de quem tá no balcão</h2>
+              <p>Resposta curta e direta — inclusive o que ele ainda não faz.</p>
             </div>
-            <div className="faq-card">
-              <details>
-                <summary>Como funciona o teste grátis?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Você cria a conta e usa o <strong>PDV completo por 7 dias, sem cadastrar cartão</strong>. No 8º dia, só continua se quiser assinar os R$ 120/mês. Se não assinar, o acesso pausa e seus dados ficam guardados — nada é cobrado sem você decidir.</p>
-              </details>
-              <details>
-                <summary>Sou ruim com tecnologia. Vou conseguir usar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Se você usa WhatsApp, usa o PDV. A tela de venda foi feita pra ser rápida e óbvia: busca o produto, lança, recebe. E no cadastro dos produtos, você pode <strong>mandar o cardápio no WhatsApp</strong> que a gente ajuda a montar.</p>
-              </details>
-              <details>
-                <summary>Meu caderno já funciona. Pra que mudar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Se o caixa sempre bate, o estoque nunca falta e você sabe exatamente o que mais vende, o caderno está dando conta. O PDV entra quando uma dessas respostas é "não sei": <strong>quem vendeu, quanto deveria ter no caixa e o que saiu do estoque</strong> passam a ter resposta todo dia.</p>
-              </details>
-              <details>
-                <summary>E se a internet cair no meio do movimento?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">A venda pode ficar numa <strong>fila no aparelho</strong> e tenta sincronizar quando a conexão volta. Sendo direto: é uma ajuda, <strong>não uma garantia</strong> — se o aparelho desligar, a fila encher ou o app fechar, a venda pode não chegar. Pra movimento forte, o certo é ter internet estável no caixa.</p>
-              </details>
-              <details>
-                <summary>O que é ficha técnica? Preciso montar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">É a receita do produto: marmita leva tanto de arroz, tanto de frango, uma embalagem. Montando uma vez, <strong>cada venda baixa os ingredientes do estoque sozinha</strong>. É opcional — sem ficha, o PDV controla o produto pronto do mesmo jeito.</p>
-              </details>
-              <details>
-                <summary>O Pix e o cartão são automáticos? E a nota fiscal?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Não — e é melhor saber antes de assinar. <strong>Pix manual e cartão manual:</strong> o cliente paga no seu Pix ou na sua maquininha, você confere o recebimento lá e o PDV só registra a venda, <strong>sem conciliação automática</strong> e sem gerar QR Code de Pix. O cupom é <strong>não fiscal</strong>: o ItaSuper <strong>não emite nota fiscal nem NFC-e</strong>. Se a sua loja precisa emitir nota, isso continua por fora do ItaSuper.</p>
-              </details>
-              <details>
-                <summary>Tem fidelidade ou multa pra cancelar?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Não. <strong>Sem fidelidade, sem multa, sem taxa de cancelamento.</strong> Você cancela quando quiser e seus dados ficam guardados caso um dia queira voltar.</p>
-              </details>
-              <details>
-                <summary>Funciona com mais de um caixa?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Sendo direto: hoje o PDV é pensado pra <strong>um caixa por loja</strong>, com vários operadores se revezando nele, cada um com seu PIN. Se a sua operação precisa de dois caixas ao mesmo tempo, fale com a gente antes de assinar pra não comprar errado.</p>
-              </details>
-              <details>
-                <summary>Meus dados ficam seguros?<span className="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-                <p className="answer">Sim. Cada operador entra com seu PIN, você controla quem pode cancelar venda ou dar desconto, e <strong>tudo fica registrado na auditoria</strong>. Os dados da loja são seus — o ItaSuper não vende nem compartilha.</p>
-              </details>
+            <div className="faq">
+              {FAQ_GROUPS.map((group, gi) => (
+                <div
+                  className="faq-group reveal"
+                  key={group.title}
+                  style={gi % 2 === 1 ? ({ "--d": ".08s" } as CSSProperties) : undefined}
+                >
+                  <div className="faq-group-head">
+                    <span className="g-num">{gi + 1}</span>
+                    <h3>{group.title}</h3>
+                    <span>{group.items.length} perguntas</span>
+                  </div>
+                  {group.items.map((item, ii) => (
+                    <details
+                      key={item.q}
+                      open={printOpen || openFaq[gi] === ii}
+                      onToggle={(e) => handleFaqToggle(gi, ii, e.currentTarget.open)}
+                    >
+                      <summary>
+                        {item.q}
+                        <span className="plus">
+                          <Ico size={14} width={2.6}><path d="M12 5v14M5 12h14" /></Ico>
+                        </span>
+                      </summary>
+                      <p className="a">{item.a}</p>
+                    </details>
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* CTA final */}
-        <section className="white final-section" id="cta-final">
+        {/* FECHAMENTO */}
+        <section>
           <div className="wrap">
-            <div className="final-card">
-              <img className="final-photo" src="/home/lojista-lanchonete.webp" width={1200} height={800} loading="lazy" decoding="async" alt="Dona de lanchonete sorrindo atrás do balcão, com o celular na mão e a vitrine de salgados ao lado" />
-              <p className="eyebrow">Comece hoje</p>
-              <h2>Teste 7 dias. <span className="hl">O caixa decide.</span></h2>
-              <p>Sem cartão, sem instalar nada e sem compromisso. Se em uma semana o fechamento não ficar mais claro, você não paga nada.</p>
-              <div className="final-btns">
-                {isLoggedIn ? (
-                  <AcessarPainelButton panelPath={panelPath} className="btn btn-orange">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                  </AcessarPainelButton>
-                ) : (
-                  <Link className="btn btn-orange" to="/cadastro-lojista">Testar 7 dias grátis
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <div className="closing reveal">
+              <img className="logo-big" src="/itasuper-logo-horizontal.webp?v=2" alt="ItaSuper" />
+              {isLoggedIn ? (
+                <>
+                  <h2>
+                    Seu caixa está
+                    <br />
+                    te esperando
+                  </h2>
+                  <p>Sua loja já está dentro. Abre o painel e volta pro balcão.</p>
+                  <AcessarPainelButton panelPath={panelPath} className="btn btn-primary" />
+                  <p className="hero-note">Você já está logado · é só abrir o painel e vender</p>
+                </>
+              ) : (
+                <>
+                  <h2>
+                    Sete dias pra ver
+                    <br />
+                    seu caixa fechar certo
+                  </h2>
+                  <p>Vende de verdade por uma semana. Se não convencer, você não pagou nada.</p>
+                  <Link className="btn btn-primary" to="/cadastro-lojista">
+                    Começar os 7 dias grátis
                   </Link>
-                )}
-                <a className="btn btn-outline" href={WHATSAPP_URL} target="_blank" rel="noreferrer">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                  Falar no WhatsApp</a>
-              </div>
-              <p className="final-micro">Sem cartão · Sem taxa por venda · Cancele quando quiser</p>
+                  <p className="hero-note">Sem cartão · sem fidelidade · depois R$ 120/mês</p>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -1088,23 +1597,46 @@ export default function PdvHomePage() {
 
       <footer>
         <div className="wrap">
-          <div className="footer-top">
-            <div className="footer-brand">
-              <img src="/itasuper-logo-horizontal.webp?v=2" alt="ItaSuper" />
-              <p>PDV para restaurante e lanchonete</p>
-            </div>
-            <nav className="footer-links" aria-label="Links do rodapé">
+          <div className="foot-inner">
+            <img className="logo" src="/itasuper-logo-horizontal.webp?v=2" alt="ItaSuper" />
+            <nav className="foot-links" aria-label="Links do rodapé">
               <Link to="/planos">Planos</Link>
               <Link to="/termos-de-uso">Termos</Link>
               <Link to="/politica-de-privacidade">Privacidade</Link>
               <Link to="/cookies">Cookies</Link>
               <a href={WHATSAPP_URL} target="_blank" rel="noreferrer">Contato</a>
             </nav>
+            <p>ItaSuper PDV · feito no Brasil</p>
           </div>
-          <div className="footer-legal"><span>ItaSuper © 2026</span><span>RENNER VINICIUS DIAS (MEI) — CNPJ 66.155.289/0001-26 — Itatinga/SP</span><span>R$ 120/mês fixos, sem taxa por venda</span></div>
+          <div className="foot-legal">
+            <span>ItaSuper © 2026</span>
+            <span>RENNER VINICIUS DIAS (MEI) — CNPJ 66.155.289/0001-26 — Itatinga/SP</span>
+            <span>R$ 120/mês fixos, sem taxa por venda</span>
+          </div>
         </div>
       </footer>
 
+      <div className={"sticky-cta" + (stickyShow ? " show" : "")}>
+        {isLoggedIn ? (
+          <>
+            <div className="sc-text">
+              <b>Você está logado</b>
+              <span>seu caixa te espera no painel</span>
+            </div>
+            <AcessarPainelButton panelPath={panelPath} className="btn btn-primary" />
+          </>
+        ) : (
+          <>
+            <div className="sc-text">
+              <b>7 dias grátis</b>
+              <span>sem cartão · depois R$ 120/mês</span>
+            </div>
+            <Link className="btn btn-primary" to="/cadastro-lojista">
+              Testar agora
+            </Link>
+          </>
+        )}
+      </div>
     </div>
   );
 }
