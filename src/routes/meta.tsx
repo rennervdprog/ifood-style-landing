@@ -89,6 +89,23 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
     description:
       "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque automático e fechamento de caixa em 1 clique. R$ 120/mês fixos, sem taxa por venda. 7 dias grátis, sem cartão.",
   },
+  // Paginas de segmento (SEO 21/12/2026). Title/description espelham
+  // src/pages/seo/segmentosSeo.ts — o teste-guarda confere os dois lados.
+  [ROUTES.public.pdvLojaDeRoupa]: {
+    title: "Sistema PDV para loja de roupa | ItaSuper",
+    description:
+      "PDV para boutique no navegador: grade tamanho e cor, etiqueta, troca, vale-crédito e fechamento de caixa. R$ 120/mês, sem taxa por venda.",
+  },
+  [ROUTES.public.pdvMarmitaria]: {
+    title: "Sistema PDV para marmitaria | ItaSuper",
+    description:
+      "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês fixos.",
+  },
+  [ROUTES.public.pdvVarejo]: {
+    title: "Sistema PDV para loja pequena | ItaSuper",
+    description:
+      "PDV para varejo no navegador: venda, estoque e fechamento de caixa num lugar só, sem instalar programa. R$ 120/mês, sem taxa por venda.",
+  },
 };
 
 interface Props {
