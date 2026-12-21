@@ -417,6 +417,18 @@ export const PdvFechamentoScreen = ({
                     ? [["Saldo devolvido ao vale", voucherSummary.voucher_refunded_cents]]
                     : []),
                   ["Vale em aberto (passivo)", voucherSummary.voucher_open_cents],
+                  ...(voucherSummary.refund_cents
+                    ? [["Reembolsos no turno", -voucherSummary.refund_cents]]
+                    : []),
+                  ...Object.entries(voucherSummary.refund_by_method || {}).map(
+                    ([method, cents]: any) => [
+                      `Reembolso ${method === "dinheiro" ? "Dinheiro (sai da gaveta)" : method === "pix_manual" ? "Pix manual" : method === "vale_credito" ? "Vale-crédito" : "Cartão (estorno manual)"}`,
+                      -Number(cents || 0),
+                    ],
+                  ),
+                  ...(voucherSummary.net_cents != null
+                    ? [["Faturamento líquido", voucherSummary.net_cents]]
+                    : []),
                 ].map(([label, cents]: any) => (
                   <div key={label} className="flex justify-between items-center gap-2">
                     <span className="text-sm text-muted-foreground">{label}</span>
@@ -435,7 +447,8 @@ export const PdvFechamentoScreen = ({
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Esperado = troco inicial + vendas em dinheiro +
-                  suprimentos − sangrias. Vale, Pix e cartão ficam fora
+                  suprimentos − sangrias − reembolsos em dinheiro.
+                  Vale, Pix e cartão ficam fora
                   dele. Vale em aberto é compromisso com o cliente, não
                   dinheiro em caixa.
                 </p>
