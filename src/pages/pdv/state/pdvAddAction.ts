@@ -21,7 +21,7 @@
 //
 // Este módulo é a regra pura + a fila do fallback (testável sem rede).
 
-import { hasPizzaCatalog } from "@/types/pizza";
+import { hasPizzaCatalog, readPizzaCatalogConfig } from "@/types/pizza";
 import { splitCartItemId } from "../splitCartItemId";
 
 export type PdvAddAction = "weight" | "modal" | "add" | "fetch-addons";
@@ -50,12 +50,30 @@ export function resolvePdvAddAction(input: {
   product: PdvAddProductLike;
   /** Produtos da loja com adicionais; null = ainda não sabe. */
   addonProductIds: ReadonlySet<string> | null;
+  /** Settings da LOJA (catálogo de tamanhos mora aqui, não no produto). */
+  storeSettings?: Record<string, any> | null;
+  /** Segmento resolvido da loja (pdvSegment). */
+  segment?: string | null;
 }): PdvAddAction {
   const { product, addonProductIds } = input;
   if (product.sold_by_weight) return "weight";
   const meta: any = product.metadata || {};
+  // Combo: preço fechado, entra direto (metadata preservado no carrinho).
+  if (meta.combo_id || String(product.id).startsWith("combo:")) return "add";
   const hasSizes = Array.isArray(meta.sizes) && meta.sizes.length > 0;
-  const hasPizza = hasPizzaCatalog(meta);
+  // Ajuste 21/12: o catálogo profissional (tamanhos/matriz) vive em
+  // stores.settings — detectar no metadata do produto (código
+  // antigo) nunca achava e a pizza avulsa vendia sem tamanho.
+  const catalogActive = hasPizzaCatalog(
+    readPizzaCatalogConfig(input.storeSettings || {}),
+  );
+  const isPizzaFlavor =
+    !meta.is_beverage &&
+    (meta.is_pizza_flavor === true ||
+      meta.product_category === "pizzas" ||
+      (input.segment === "pizzaria" && meta.is_pizza_flavor !== false && hasSizes));
+  const hasPizza =
+    catalogActive && isPizzaFlavor && !input.storeSettings?.pizza_single_size;
   const hasPastel = !!meta.pastel_builder || meta.builder_type === "pastel";
   if (hasSizes || hasPizza || hasPastel) return "modal";
   if (addonProductIds === null) return "fetch-addons";
