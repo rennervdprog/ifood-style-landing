@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import { formatBRL } from "@/lib/utils";
 import { paymentMethodLabel } from "@/lib/orderLabels";
+import { filterBillableOrders } from "@/lib/superAdminBillable";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 // ─── Cores padrão ────────────────────────────────────────────────────────────
@@ -160,106 +161,116 @@ export const CommissionSummary = ({
 
 // ─── Hook de dados unificado ─────────────────────────────────────────────────
 
+export function computeFinanceChartData(allOrders: any[], pdvMovements?: any[]) {
+  // Fonte única: cancelado/aguardando pagamento não fatura — mesma
+  // definição do card de vendas (superAdminBillable). Sem este filtro os
+  // gráficos somavam canceladas e divergiam do card (20/12/2026:
+  // card R$ 800,91 × gráficos R$ 994,57, diferença = 6 canceladas).
+  const orders = filterBillableOrders(allOrders || []);
+  const deliveryOrders = orders.filter(o => (o.order_source || "delivery") !== "pdv");
+  const pdvOrders = orders.filter(o => o.order_source === "pdv");
+
+  const dailyMap: Record<string, DailyData> = {};
+  [...deliveryOrders, ...pdvOrders].forEach(o => {
+    const d = new Date(o.created_at);
+    const key = `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+    if (!dailyMap[key]) dailyMap[key] = { day: key, delivery: 0, pdv: 0, total: 0, orders_delivery: 0, orders_pdv: 0 };
+    const isPdv = o.order_source === "pdv";
+    const val = Number(o.total_price || 0);
+    if (isPdv) { dailyMap[key].pdv += val; dailyMap[key].orders_pdv += 1; }
+    else { dailyMap[key].delivery += val; dailyMap[key].orders_delivery += 1; }
+    dailyMap[key].total += val;
+  });
+  const dailyData = Object.values(dailyMap).sort((a, b) => {
+    const [da, ma] = a.day.split("/").map(Number);
+    const [db, mb] = b.day.split("/").map(Number);
+    return ma !== mb ? ma - mb : da - db;
+  });
+
+  const paymentLabels: Record<string, string> = {
+    pix: "PIX Online", dinheiro: "Dinheiro",
+    cartao: "Cartão Entrega", card_delivery: "Cartão Entrega",
+    money: "Dinheiro",
+    maquininha_credito: "Crédito (PDV)", maquininha_debito: "Débito (PDV)",
+    maquininha_pix: "PIX Maquininha",
+    vale_credito: "Vale-crédito",
+  };
+  const paymentColors: Record<string, string> = {
+    pix: "#f97316", dinheiro: "#10b981", cartao: "#3b82f6",
+    card_delivery: "#3b82f6", money: "#10b981",
+    maquininha_credito: "#6366f1", maquininha_debito: "#8b5cf6",
+    maquininha_pix: "#f59e0b", vale_credito: "#6b7280",
+  };
+  // Agrupa pelo RÓTULO: valores crus com o mesmo nome ('dinheiro', 'cash' e
+  // 'money' → "Dinheiro") viram uma fatia só — senão o gráfico mostra o
+  // mesmo método duas vezes. A cor é a do primeiro valor com cor conhecida.
+  const paymentByLabel: Record<string, { value: number; color: string }> = {};
+  orders.forEach(o => {
+    const m = o.payment_method || "outros";
+    const name = paymentLabels[m] || paymentMethodLabel(m);
+    const cur = paymentByLabel[name] || { value: 0, color: "" };
+    cur.value += Number(o.total_price || 0);
+    if (!cur.color || cur.color === CHART_COLORS.neutral) {
+      cur.color = paymentColors[m] || cur.color || CHART_COLORS.neutral;
+    }
+    paymentByLabel[name] = cur;
+  });
+  const paymentData: PaymentData[] = Object.entries(paymentByLabel)
+    .filter(([, v]) => v.value > 0)
+    .map(([name, v]) => ({ name, value: v.value, color: v.color }))
+    .sort((a, b) => b.value - a.value);
+
+  const hourMap: Record<number, { count: number; revenue: number }> = {};
+  const allItems = [...orders, ...(pdvMovements || [])];
+  allItems.forEach(o => {
+    const h = new Date(o.created_at).getHours();
+    if (!hourMap[h]) hourMap[h] = { count: 0, revenue: 0 };
+    hourMap[h].count += 1;
+    hourMap[h].revenue += Number(o.total_price || o.amount || 0);
+  });
+  const hourlyData = Object.entries(hourMap).map(([h, v]) => ({
+    hour: Number(h), ...v
+  }));
+
+  const totalDelivery = deliveryOrders.reduce((s, o) => s + Number(o.total_price || 0), 0);
+  const totalPdv = pdvOrders.reduce((s, o) => s + Number(o.total_price || 0), 0);
+  const totalRevenue = totalDelivery + totalPdv;
+  const ticketMedio = orders.length > 0 ? totalRevenue / orders.length : 0;
+  const avgDelivery = deliveryOrders.length > 0 ? totalDelivery / deliveryOrders.length : 0;
+  const avgPdv = pdvOrders.length > 0 ? totalPdv / pdvOrders.length : 0;
+
+  const deliveryCommission = deliveryOrders.reduce((s, o) => {
+    const saved = Number(o.commission_rate || 0);
+    return s + (saved > 0 ? Number(o.subtotal || 0) * saved / 100 : 0);
+  }, 0);
+  const pdvCommission = pdvOrders.reduce((s, o) => {
+    const saved = Number(o.commission_rate || 0);
+    return s + (saved > 0 ? Number(o.subtotal || 0) * saved / 100 : 0);
+  }, 0);
+
+  const productMap: Record<string, { name: string; qty: number; revenue: number }> = {};
+  pdvOrders.forEach(o => {
+    (o.order_items || []).forEach((item: any) => {
+      const name = item.products?.name || "Item";
+      if (!productMap[name]) productMap[name] = { name, qty: 0, revenue: 0 };
+      productMap[name].qty += Number(item.quantity || 1);
+      productMap[name].revenue += Number(item.unit_price || 0) * Number(item.quantity || 1);
+    });
+  });
+  const topProducts = Object.values(productMap).sort((a, b) => b.revenue - a.revenue).slice(0, 8);
+
+  return {
+    dailyData, paymentData, hourlyData,
+    totalRevenue, totalDelivery, totalPdv,
+    ticketMedio, avgDelivery, avgPdv,
+    deliveryOrders, pdvOrders,
+    deliveryCommission, pdvCommission,
+    topProducts,
+    billableOrders: orders,
+    billableCount: orders.length,
+  };
+}
+
 export function useFinanceChartData(orders: any[], pdvMovements?: any[]) {
-  return useMemo(() => {
-    const deliveryOrders = orders.filter(o => (o.order_source || "delivery") !== "pdv");
-    const pdvOrders = orders.filter(o => o.order_source === "pdv");
-
-    const dailyMap: Record<string, DailyData> = {};
-    [...deliveryOrders, ...pdvOrders].forEach(o => {
-      const d = new Date(o.created_at);
-      const key = `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
-      if (!dailyMap[key]) dailyMap[key] = { day: key, delivery: 0, pdv: 0, total: 0, orders_delivery: 0, orders_pdv: 0 };
-      const isPdv = o.order_source === "pdv";
-      const val = Number(o.total_price || 0);
-      if (isPdv) { dailyMap[key].pdv += val; dailyMap[key].orders_pdv += 1; }
-      else { dailyMap[key].delivery += val; dailyMap[key].orders_delivery += 1; }
-      dailyMap[key].total += val;
-    });
-    const dailyData = Object.values(dailyMap).sort((a, b) => {
-      const [da, ma] = a.day.split("/").map(Number);
-      const [db, mb] = b.day.split("/").map(Number);
-      return ma !== mb ? ma - mb : da - db;
-    });
-
-    const paymentLabels: Record<string, string> = {
-      pix: "PIX Online", dinheiro: "Dinheiro",
-      cartao: "Cartão Entrega", card_delivery: "Cartão Entrega",
-      money: "Dinheiro",
-      maquininha_credito: "Crédito (PDV)", maquininha_debito: "Débito (PDV)",
-      maquininha_pix: "PIX Maquininha",
-    };
-    const paymentColors: Record<string, string> = {
-      pix: "#f97316", dinheiro: "#10b981", cartao: "#3b82f6",
-      card_delivery: "#3b82f6", money: "#10b981",
-      maquininha_credito: "#6366f1", maquininha_debito: "#8b5cf6",
-      maquininha_pix: "#f59e0b",
-    };
-    // Agrupa pelo RÓTULO: valores crus com o mesmo nome ('dinheiro', 'cash' e
-    // 'money' → "Dinheiro") viram uma fatia só — senão o gráfico mostra o
-    // mesmo método duas vezes. A cor é a do primeiro valor com cor conhecida.
-    const paymentByLabel: Record<string, { value: number; color: string }> = {};
-    orders.forEach(o => {
-      const m = o.payment_method || "outros";
-      const name = paymentLabels[m] || paymentMethodLabel(m);
-      const cur = paymentByLabel[name] || { value: 0, color: "" };
-      cur.value += Number(o.total_price || 0);
-      if (!cur.color || cur.color === CHART_COLORS.neutral) {
-        cur.color = paymentColors[m] || cur.color || CHART_COLORS.neutral;
-      }
-      paymentByLabel[name] = cur;
-    });
-    const paymentData: PaymentData[] = Object.entries(paymentByLabel)
-      .filter(([, v]) => v.value > 0)
-      .map(([name, v]) => ({ name, value: v.value, color: v.color }))
-      .sort((a, b) => b.value - a.value);
-
-    const hourMap: Record<number, { count: number; revenue: number }> = {};
-    const allItems = [...orders, ...(pdvMovements || [])];
-    allItems.forEach(o => {
-      const h = new Date(o.created_at).getHours();
-      if (!hourMap[h]) hourMap[h] = { count: 0, revenue: 0 };
-      hourMap[h].count += 1;
-      hourMap[h].revenue += Number(o.total_price || o.amount || 0);
-    });
-    const hourlyData = Object.entries(hourMap).map(([h, v]) => ({
-      hour: Number(h), ...v
-    }));
-
-    const totalDelivery = deliveryOrders.reduce((s, o) => s + Number(o.total_price || 0), 0);
-    const totalPdv = pdvOrders.reduce((s, o) => s + Number(o.total_price || 0), 0);
-    const totalRevenue = totalDelivery + totalPdv;
-    const ticketMedio = orders.length > 0 ? totalRevenue / orders.length : 0;
-    const avgDelivery = deliveryOrders.length > 0 ? totalDelivery / deliveryOrders.length : 0;
-    const avgPdv = pdvOrders.length > 0 ? totalPdv / pdvOrders.length : 0;
-
-    const deliveryCommission = deliveryOrders.reduce((s, o) => {
-      const saved = Number(o.commission_rate || 0);
-      return s + (saved > 0 ? Number(o.subtotal || 0) * saved / 100 : 0);
-    }, 0);
-    const pdvCommission = pdvOrders.reduce((s, o) => {
-      const saved = Number(o.commission_rate || 0);
-      return s + (saved > 0 ? Number(o.subtotal || 0) * saved / 100 : 0);
-    }, 0);
-
-    const productMap: Record<string, { name: string; qty: number; revenue: number }> = {};
-    pdvOrders.forEach(o => {
-      (o.order_items || []).forEach((item: any) => {
-        const name = item.products?.name || "Item";
-        if (!productMap[name]) productMap[name] = { name, qty: 0, revenue: 0 };
-        productMap[name].qty += Number(item.quantity || 1);
-        productMap[name].revenue += Number(item.unit_price || 0) * Number(item.quantity || 1);
-      });
-    });
-    const topProducts = Object.values(productMap).sort((a, b) => b.revenue - a.revenue).slice(0, 8);
-
-    return {
-      dailyData, paymentData, hourlyData,
-      totalRevenue, totalDelivery, totalPdv,
-      ticketMedio, avgDelivery, avgPdv,
-      deliveryOrders, pdvOrders,
-      deliveryCommission, pdvCommission,
-      topProducts,
-    };
-  }, [orders, pdvMovements]);
+  return useMemo(() => computeFinanceChartData(orders, pdvMovements), [orders, pdvMovements]);
 }

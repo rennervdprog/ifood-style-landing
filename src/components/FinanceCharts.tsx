@@ -7,6 +7,7 @@
 import { useMemo } from "react";
 import { formatBRL } from "@/lib/utils";
 import { paymentMethodLabel } from "@/lib/orderLabels";
+import { filterBillableOrders } from "@/lib/superAdminBillable";
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,
   XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -350,8 +351,11 @@ export const CommissionSummary = ({
  * Processa uma lista de pedidos e retorna dados normalizados
  * para todos os gráficos. Usado por StoreFinancePanel e SuperAdminDashboard.
  */
-export function useFinanceChartData(orders: any[], pdvMovements?: any[]) {
+export function useFinanceChartData(allOrders: any[], pdvMovements?: any[]) {
   return useMemo(() => {
+    // Fonte única (igual FinanceChartsCore): cancelado/aguardando pagamento
+    // não fatura — gráficos reconciliam com o card de vendas.
+    const orders = filterBillableOrders(allOrders || []);
     const deliveryOrders = orders.filter(o => (o.order_source || "delivery") !== "pdv");
     const pdvOrders = orders.filter(o => o.order_source === "pdv");
 
@@ -380,12 +384,13 @@ export function useFinanceChartData(orders: any[], pdvMovements?: any[]) {
       money: "Dinheiro",
       maquininha_credito: "Crédito (PDV)", maquininha_debito: "Débito (PDV)",
       maquininha_pix: "PIX Maquininha",
+      vale_credito: "Vale-crédito",
     };
     const paymentColors: Record<string, string> = {
       pix: "#f97316", dinheiro: "#10b981", cartao: "#3b82f6",
       card_delivery: "#3b82f6", money: "#10b981",
       maquininha_credito: "#6366f1", maquininha_debito: "#8b5cf6",
-      maquininha_pix: "#f59e0b",
+      maquininha_pix: "#f59e0b", vale_credito: "#6b7280",
     };
     // Agrupa pelo RÓTULO: valores crus com o mesmo nome ('dinheiro', 'cash' e
     // 'money' → "Dinheiro") viram uma fatia só — senão o gráfico mostra o
@@ -457,5 +462,5 @@ export function useFinanceChartData(orders: any[], pdvMovements?: any[]) {
       deliveryCommission, pdvCommission,
       topProducts,
     };
-  }, [orders, pdvMovements]);
+  }, [allOrders, pdvMovements]);
 }
