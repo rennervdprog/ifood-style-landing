@@ -92,6 +92,14 @@ const BOUTIQUE_LABELS: PdvSegmentLabels = {
 
 const VAREJO_LABELS: PdvSegmentLabels = {
   ...FOOD_LABELS,
+  // Ajuste 21/12: varejo não herda as categorias de comida
+  // (lanches/pizzas/pastéis/restaurante/roupas). Só valores que já
+  // existem no enum da vitrine e fazem sentido no varejo; a
+  // principal do formulário do PDV é 'mercado' (pdvSegmentForm),
+  // que não é valor do enum e não reescreve a vitrine.
+  categoryValues: ["farmacias", "adegas", "cafeteria", "docerias", "sobremesas", "saudavel"],
+  categoriesNote:
+    "No formulário de produtos do PDV, o varejo nasce em Mercado. A categoria principal da vitrine continua a atual — trocar de segmento não reescreve a vitrine.", 
   storeNamePlaceholder: "Ex: Mercado Central",
   addressHint: "Endereço físico da loja, para o cliente encontrar você.",
   reviewHint: BOUTIQUE_LABELS.reviewHint.split("a cliente").join("o cliente"),

@@ -11,6 +11,11 @@ import { PdvQuickGridEditor } from "@/pages/pdv/components/PdvQuickGridEditor";
 import { usePdvOperator } from "@/hooks/usePdvOperator";
 import { PdvManagerGate } from "@/pages/pdv/components/PdvManagerGate";
 import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
+import {
+  segmentFormCategories,
+  segmentPrimaryFormCategory,
+  segmentProductSubTabs,
+} from "@/pages/pdv/state/pdvSegmentForm";
 import { nextProductsSubTab } from "@/pages/pdv/apparel/boutiqueTabs";
 
 // Sub-tabs pesadas — lazy para não pesar no primeiro paint do PDV.
@@ -101,10 +106,19 @@ const PdvCardapioPage = () => {
   // só decide no legado food — mesma leitura da tela de venda.
   const segment = useMemo(() => resolvePdvSegment(store as any), [store]);
   const cats = segment.storeCats;
-  const showPizzaPastel = segment.isPizzeria || segment.isPastelaria;
+  // Ajuste 21/12: loja Somente PDV recebe as categorias do SEGMENTO
+  // no formulário (principal primeiro, sem resíduo de outro
+  // segmento — varejo herdando 'pasteis' não abre Tamanhos do
+  // Pastel). Loja com delivery mantém categoria/secundárias como
+  // estão: vitrine e cardápio não são reescritos por esta tela.
+  const formPrimaryCategory = isPdvOnlyStore
+    ? segmentPrimaryFormCategory(segment.segment)
+    : store?.category;
+  const formCategories = isPdvOnlyStore
+    ? segmentFormCategories(segment.segment, cats)
+    : cats;
+  const allowedSubTabs = segmentProductSubTabs(segment.segment);
   const isApparel = segment.isApparel;
-  const isSnackBar = segment.isSnackBar;
-  const isRestaurant = segment.isRestaurant;
 
   const [sub, setSub] = useState<SubTab>("cardapio");
   // Item 5 (resíduo 20/12): a aba padrão só vale quando o SEGMENTO
@@ -213,18 +227,23 @@ const PdvCardapioPage = () => {
               ]
             : ([
                 { key: "cardapio", label: isPdvOnlyStore ? "Produtos" : "Cardápio", icon: BookOpen },
-                // Somente PDV (varejo): sem abas de restaurante/delivery.
-                ...(isPdvOnlyStore
-                  ? []
-                  : [{ key: "adicionais" as SubTab, label: "Adicionais", icon: Layers }]),
-                ...(isSnackBar && !isPdvOnlyStore
+                // Ajuste 21/12: as abas já existiam (Adicionais,
+                // Combos, Pizza/Pastel) e só estavam escondidas da
+                // loja Somente PDV. Agora quem manda é o segmento:
+                // Lanches = Adicionais + Combos; Pizzaria = Pizza;
+                // Pastelaria = Pastel; Varejo = só Produtos. O gate
+                // de gerente (PdvManagerGate) continua valendo.
+                ...(allowedSubTabs.includes("adicionais")
+                  ? [{ key: "adicionais" as SubTab, label: "Adicionais", icon: Layers }]
+                  : []),
+                ...(allowedSubTabs.includes("combos")
                   ? [{ key: "combos" as SubTab, label: "Combos", icon: Package2 }]
                   : []),
-                ...(isRestaurant && !isPdvOnlyStore
+                ...(allowedSubTabs.includes("daily_menu")
                   ? [{ key: "daily_menu" as SubTab, label: "Prato do Dia", icon: UtensilsCrossed }]
                   : []),
-                ...(showPizzaPastel && !isPdvOnlyStore
-                  ? [{ key: "pizza_pastel" as SubTab, label: cats.includes("pizzas") ? "Pizza / Pastel" : "Pastel", icon: Pizza }]
+                ...(allowedSubTabs.includes("pizza_pastel")
+                  ? [{ key: "pizza_pastel" as SubTab, label: segment.isPizzeria ? "Pizza" : "Pastel", icon: Pizza }]
                   : []),
               ] as { key: SubTab; label: string; icon: typeof BookOpen }[])
           ).map(({ key, label, icon: Icon }) => (
@@ -294,30 +313,30 @@ const PdvCardapioPage = () => {
             )}
             <MenuBuilder
               storeId={store.id}
-              storeCategory={store.category}
-              storeCategories={cats}
+              storeCategory={formPrimaryCategory}
+              storeCategories={formCategories}
               guardedBoutique={isApparel}
             />
           </div>
         ) : null}
-        {sub === "adicionais" && !isPdvOnlyStore && (
+        {sub === "adicionais" && allowedSubTabs.includes("adicionais") && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <AddonManager storeId={store.id} />
           </Suspense>
         )}
-        {sub === "combos" && isSnackBar && !isPdvOnlyStore && (
+        {sub === "combos" && allowedSubTabs.includes("combos") && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <SnackBarCombosManager storeId={store.id} />
           </Suspense>
         )}
-        {sub === "daily_menu" && isRestaurant && !isPdvOnlyStore && (
+        {sub === "daily_menu" && allowedSubTabs.includes("daily_menu") && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
             <RestaurantDailyMenuManager storeId={store.id} />
           </Suspense>
         )}
-        {sub === "pizza_pastel" && showPizzaPastel && !isPdvOnlyStore && (
+        {sub === "pizza_pastel" && allowedSubTabs.includes("pizza_pastel") && (
           <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-6" />}>
-            <BordasTab storeId={store.id} category={store.category} categories={(store as any).categories} />
+            <BordasTab storeId={store.id} category={formPrimaryCategory} categories={[formPrimaryCategory]} />
           </Suspense>
         )}
       </div>

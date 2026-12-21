@@ -52,7 +52,9 @@ interface Props {
   storeId: string;
   products: Product[];
   sections?: MenuSection[];
-  priceMode: "maior" | "media";
+  priceMode: "maior" | "media" | "soma";
+  /** PDV: mostra a regra do meio a meio antes de confirmar. */
+  showPriceRule?: boolean;
   maxFlavors?: FlavorCount;
   singleSize?: boolean;
   onAdd: (product: {
@@ -63,13 +65,13 @@ interface Props {
     price: number;
     image_url: string | null;
     metadata?: Record<string, any>;
-  }, addons: CartAddon[], observations: string, quantity: number, unitPrice: number) => void;
+  }, addons: CartAddon[], observations: string, quantity: number, unitPrice: number, metadata?: Record<string, any>) => void;
 }
 
 // Step 0 = choose flavor count. Steps 1..flavorCount = pick each flavor. Last step = borders/observations.
 type Step = number;
 
-const PizzaHalfHalfModal = ({ open, onClose, storeName, storeId, products, sections, priceMode, maxFlavors = 4, singleSize = false, onAdd }: Props) => {
+const PizzaHalfHalfModal = ({ open, onClose, storeName, storeId, products, sections, priceMode, showPriceRule = false, maxFlavors = 4, singleSize = false, onAdd }: Props) => {
   const [flavorCount, setFlavorCount] = useState<FlavorCount>(2);
   // If lojista only allows meio a meio (max=2), skip the count picker entirely.
   const [step, setStep] = useState<Step>(maxFlavors === 2 ? 1 : 0);
@@ -307,7 +309,17 @@ const PizzaHalfHalfModal = ({ open, onClose, storeName, storeId, products, secti
       addons,
       observations,
       quantity,
-      unitPrice
+      unitPrice,
+      {
+        is_half_half: flavorCount === 2,
+        is_multi_flavor: flavorCount > 2,
+        flavor_count: flavorCount,
+        flavor_ids: flavors.map(f => f.id),
+        flavor_names: flavors.map(f => f.name),
+        border: selectedBorder?.name || null,
+        size: selectedSize || null,
+        price_mode: priceMode,
+      }
     );
     handleClose();
   };
@@ -508,6 +520,15 @@ const PizzaHalfHalfModal = ({ open, onClose, storeName, storeId, products, secti
                   {borderPrice > 0 && ` + Borda ${formatBRL(borderPrice)}`}
                   {" = " + formatBRL(unitPrice)}
                 </span>
+              )}
+              {showPriceRule && (
+                <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                  {priceMode === "media"
+                    ? "Meio a meio: média dos dois sabores."
+                    : priceMode === "soma"
+                      ? "Meio a meio: soma dividida (fração de cada sabor)."
+                      : "Meio a meio: vale o sabor mais caro."}
+                </p>
               )}
               {flavorsMissingSize.length > 0 && (
                 <div className="mt-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 px-2 py-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
