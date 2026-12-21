@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { planLabel } from "@/lib/plansInfo";
+import { filterBillableOrders } from "@/lib/superAdminBillable";
 import {
   ArrowLeft, DollarSign, ShoppingBag, TrendingUp, Clock,
   Store, Copy, AlertTriangle, Users, Bike, Wallet, CheckCircle2, Banknote, XCircle, Bell, Trash2, QrCode, Loader2, ArrowUpRight, ArrowDownRight, Settings,
@@ -533,7 +534,7 @@ const TAB_SUBTITLE: Record<string, (ctx: {
 
   const metrics = useMemo(() => {
     if (!orders) return { totalSales: 0, commission: 0, commissionDelivery: 0, commissionPdv: 0, activeOrders: 0, totalOrders: 0 };
-    const billableOrders = orders.filter(o => !["cancelado", "aguardando_pagamento"].includes(o.status));
+    const billableOrders = filterBillableOrders(orders);
     const totalSales = sumMoney(billableOrders.map((order) => order.total_price));
 
     // Separar pedidos por canal
@@ -654,7 +655,7 @@ const TAB_SUBTITLE: Record<string, (ctx: {
   const storeConciliation = useMemo(() => {
     if (!orders || !stores) return [];
     // Exclude cancelled and waiting-payment orders
-    const billableOrders = orders.filter(o => !["cancelado", "aguardando_pagamento"].includes(o.status));
+    const billableOrders = filterBillableOrders(orders);
     const map = new Map<string, { name: string; totalSold: number; commission: number; orders: number }>();
     stores.forEach(s => map.set(s.id, { name: s.name, totalSold: 0, commission: 0, orders: 0 }));
     billableOrders.forEach(o => {
