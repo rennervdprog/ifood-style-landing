@@ -7,6 +7,11 @@ import {
   saleRefundStatus,
 } from "@/pages/pdv/refundItems";
 import { auditEventLabel } from "@/pages/pdv/auditLog";
+import {
+  suggestRefundLegs,
+  validateRefundLegs,
+  refundCashCents,
+} from "@/pages/pdv/apparel/refund";
 import { findForbiddenBoutiqueTerms, pdvSegmentLabels } from "@/pages/pdv/state/pdvSegmentLabels";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
@@ -113,5 +118,61 @@ describe("linguagem boutique (item 4)", () => {
   it("diálogo de reembolso sem texto de alimentação", () => {
     const src = read("src/components/pdv/PdvRefundItemsDialog.tsx");
     expect(findForbiddenBoutiqueTerms(src)).toEqual([]);
+  });
+});
+
+describe("lacunas da auditoria do PR (20/12, itens 1/2/7)", () => {
+  it("dividido com desconto: sugestão na forma original soma exata, soma errada bloqueia", () => {
+    // Venda dividida dinheiro 30 + Pix 20, devolve R$ 3,25 (com desconto).
+    const legs = suggestRefundLegs({
+      returnTotalCents: 325,
+      originalLegs: [
+        { method: "dinheiro", amount: 30 },
+        { method: "pix_manual", amount: 20 },
+      ],
+      primaryMethod: "dinheiro",
+    });
+    expect(legs.reduce((sum, l) => sum + l.amount_cents, 0)).toBe(325);
+    expect(validateRefundLegs(legs, 325)).toBeNull();
+    expect(refundCashCents(legs)).toBe(195); // 60% dinheiro sai da gaveta
+    // Um centavo a menos bloqueia.
+    const wrong = legs.map((l, i) =>
+      i === 0 ? { ...l, amount_cents: l.amount_cents - 1 } : l);
+    expect(validateRefundLegs(wrong, 325)).not.toBeNull();
+    // Pix puro não mexe na gaveta.
+    expect(refundCashCents([{ method: "pix_manual", amount_cents: 325 }])).toBe(0);
+  });
+
+  it("rateio determinístico no empate de resto (mesma entrada, mesma saída)", () => {
+    const input = [
+      { id: "a", quantity: 1, unitPrice: 10 },
+      { id: "b", quantity: 1, unitPrice: 10 },
+      { id: "c", quantity: 1, unitPrice: 10 },
+    ];
+    const first = allocatePaidCents(input, 1000).map((l) => l.paidCents);
+    const second = allocatePaidCents(input, 1000).map((l) => l.paidCents);
+    expect(first).toEqual(second);
+    expect(first.reduce((x, y) => x + y, 0)).toBe(1000);
+  });
+
+  it("migration: coluna refund_status, item duplicado recusado, autorizador nunca em branco", () => {
+    const sql = read("supabase/migrations/20261220230000_pdv_reembolso_parcial_itens.sql");
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS refund_status");
+    expect(sql).toContain("item repetido no reembolso");
+    expect(sql).toContain("Dono da loja (sem gerente cadastrado)");
+    // Auditoria com estoque e gaveta antes/depois, forma no cancelamento.
+    expect(sql).toContain("estoque %s → %s");
+    expect(sql).toContain("gaveta R$ %s → R$ %s");
+    expect(sql).toContain("forma: %s");
+    // Concorrência: venda travada FOR UPDATE + chave única.
+    expect(sql).toContain("FROM public.orders WHERE id = v_order_id FOR UPDATE");
+  });
+
+  it("diálogo: bruto/líquido/restante visíveis e sem depender de coluna pré-migration", () => {
+    const src = read("src/components/pdv/PdvRefundItemsDialog.tsx");
+    expect(src).toContain("Bruto da venda");
+    expect(src).toContain("Líquido atual");
+    expect(src).toContain("Restante reembolsável");
+    expect(src).not.toContain("payments, refund_status");
   });
 });

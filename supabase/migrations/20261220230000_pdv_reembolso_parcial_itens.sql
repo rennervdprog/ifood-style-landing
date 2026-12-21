@@ -18,10 +18,41 @@
 -- bloqueia antes. Retorno de estoque é 'return' com reason
 -- 'reembolso'/'cancelamento' — nunca suprimento.
 --
+-- ORDEM: aplicar DEPOIS da 20261220190000 (reembolso boutique),
+-- de onde vêm apparel_returns.cancelled_at/mode e o movimento
+-- type='refund'. Os trechos abaixo repetem o mínimo em forma
+-- idempotente para a função não nascer quebrada fora de ordem.
+--
 -- Não altera núcleo provado: troca/vale boutique, fechamento e
 -- gaveta seguem as mesmas contas. Cancelar integral depois de
 -- reembolso parcial é recusado (reembolse o restante) para não
 -- repor estoque nem tirar dinheiro duas vezes.
+
+-- Status de reembolso da venda (a coluna não existia no esquema:
+-- sem isto o UPDATE de refund_status quebra em runtime).
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS refund_status text;
+
+-- Movimento de reembolso em dinheiro precisa caber no CHECK vivo.
+DO $do$
+DECLARE
+  v_con text;
+BEGIN
+  FOR v_con IN
+    SELECT conname FROM pg_constraint
+     WHERE conrelid = 'public.pdv_movements'::regclass
+       AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%sangria%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.pdv_movements DROP CONSTRAINT %I', v_con);
+  END LOOP;
+END
+$do$;
+ALTER TABLE public.pdv_movements
+  ADD CONSTRAINT pdv_movements_type_check CHECK (type IN (
+    'sale', 'sangria', 'suprimento', 'cancellation',
+    'refund', 'refund_cancel'
+  ));
 
 CREATE TABLE IF NOT EXISTS public.pdv_sale_refunds (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -182,6 +213,14 @@ BEGIN
   IF jsonb_typeof(v_items) <> 'array' OR jsonb_array_length(v_items) = 0 THEN
     RAISE EXCEPTION 'invalid_refund: selecione ao menos 1 item';
   END IF;
+  -- Mesmo item duas vezes no payload reporia estoque 2× (o já
+  -- reembolsado exclui o reembolso corrente): recusa a duplicidade.
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_items) e
+     GROUP BY e->>'order_item_id' HAVING COUNT(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'invalid_refund_item: item repetido no reembolso';
+  END IF;
   IF v_reason IS NULL OR length(v_reason) < 3 THEN
     RAISE EXCEPTION 'refund_reason_required: informe o motivo do reembolso';
   END IF;
@@ -218,6 +257,8 @@ BEGIN
   END IF;
 
   -- Gerente autorizador: PIN conferido contra o selecionado.
+  -- Sem gerente cadastrado o dono confirma sem PIN, mas o
+  -- autorizador NUNCA fica em branco na Auditoria (item 2).
   v_manager := CASE
     WHEN COALESCE(auth.role(), '') = 'service_role'
       THEN jsonb_build_object('operator_id', NULL, 'name', NULL)
@@ -228,6 +269,10 @@ BEGIN
     ELSE public.apparel_assert_manager(
       v_order.store_id, NULLIF(_payload->>'manager_pin', ''))
   END;
+  IF NULLIF(v_manager->>'name', '') IS NULL THEN
+    v_manager := v_manager || jsonb_build_object(
+      'name', 'Dono da loja (sem gerente cadastrado)');
+  END IF;
 
   -- Pernas em centavos: forma obrigatória, soma exata conferida
   -- contra o valor calculado no servidor (abaixo).
@@ -368,13 +413,6 @@ BEGIN
         - v_already_cents);
     IF v_amount_cents < 0 THEN v_amount_cents := 0; END IF;
     v_refund_total := v_refund_total + v_amount_cents;
-    v_detail := v_detail || CASE WHEN v_detail = '' THEN '' ELSE '; ' END
-      || format('%s × %s%s (R$ %s)', v_qty,
-           COALESCE(v_line.product_name, 'Item'),
-           CASE WHEN v_line.variant_id IS NOT NULL
-             THEN ' ' || public.apparel_variant_label(v_line.variant_id)
-             ELSE '' END,
-           replace(to_char(v_amount_cents::numeric / 100, 'FM999999990.00'), '.', ','));
 
     -- Estoque: repõe uma vez, na variante ou no produto/insumo.
     v_stock_before := NULL;
@@ -424,6 +462,18 @@ BEGIN
         v_stock_after := v_new_qty;
       END LOOP;
     END IF;
+
+    -- Auditoria: item + estoque antes → depois (item 2).
+    v_detail := v_detail || CASE WHEN v_detail = '' THEN '' ELSE '; ' END
+      || format('%s × %s%s (R$ %s%s)', v_qty,
+           COALESCE(v_line.product_name, 'Item'),
+           CASE WHEN v_line.variant_id IS NOT NULL
+             THEN ' ' || public.apparel_variant_label(v_line.variant_id)
+             ELSE '' END,
+           replace(to_char(v_amount_cents::numeric / 100, 'FM999999990.00'), '.', ','),
+           CASE WHEN v_stock_before IS NOT NULL AND v_stock_after IS NOT NULL
+             THEN format(', estoque %s → %s', v_stock_before, v_stock_after)
+             ELSE '' END);
 
     INSERT INTO public.pdv_sale_refund_items (
       refund_id, store_id, order_id, order_item_id, product_id,
@@ -588,9 +638,17 @@ DECLARE
   _cash_amount numeric := 0;
   _new_difference numeric;
   _items_detail text;
+  _payment_method text;
+  _payments jsonb;
+  _drawer_before numeric;
+  _drawer_after numeric;
+  _cash_leg numeric := 0;
 BEGIN
-  SELECT o.id, o.store_id, o.pdv_session_id, o.total_price, o.status
+  SELECT o.id, o.store_id, o.pdv_session_id, o.total_price, o.status,
+         o.payment_method, o.payments
     INTO _order FROM public.orders o WHERE o.id = _order_id;
+  _payment_method := _order.payment_method;
+  _payments := _order.payments;
   IF _order.id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'order_not_found');
   END IF;
@@ -637,6 +695,22 @@ BEGIN
     LEFT JOIN public.products p ON p.id = oi.product_id
    WHERE oi.order_id = _order_id;
 
+  -- Auditoria item 2: forma/valor e gaveta antes → depois.
+  IF jsonb_typeof(COALESCE(_payments, '[]'::jsonb)) = 'array' THEN
+    SELECT COALESCE(SUM(COALESCE((leg->>'amount')::numeric,
+             (leg->>'amount_cents')::numeric / 100)), 0) INTO _cash_leg
+      FROM jsonb_array_elements(_payments) leg
+     WHERE leg->>'method' = 'dinheiro';
+  END IF;
+  IF _cash_leg = 0 AND _payment_method = 'dinheiro' THEN
+    _cash_leg := COALESCE(_order.total_price, 0);
+  END IF;
+  IF _order.pdv_session_id IS NOT NULL THEN
+    _drawer_before := public.pdv_drawer_balance(
+      _order.pdv_session_id, _order.store_id);
+    _drawer_after := _drawer_before - _cash_leg;
+  END IF;
+
   UPDATE public.orders
     SET status = 'cancelado',
         metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
@@ -679,14 +753,32 @@ BEGIN
     _order.store_id, 'cancelar_venda',
     _operator_id, _operator_name, _manager_id, _manager_name,
     COALESCE(_order.total_price, 0), _reason,
-    left(format('Venda cancelada: %s · R$ %s · motivo: %s · estoque retornou (retorno de cancelamento)',
+    left(format('Venda cancelada: %s · R$ %s · forma: %s · motivo: %s · estoque retornou (retorno de cancelamento)%s',
       COALESCE(_items_detail, 'sem itens'),
       replace(to_char(COALESCE(_order.total_price, 0), 'FM999999990.00'), '.', ','),
-      _reason), 500),
+      CASE _payment_method
+        WHEN 'dinheiro' THEN 'Dinheiro'
+        WHEN 'pix_manual' THEN 'Pix manual'
+        WHEN 'pix' THEN 'Pix manual'
+        WHEN 'maquininha_pix' THEN 'Pix manual'
+        WHEN 'maquininha_credito' THEN 'Cartão crédito (manual)'
+        WHEN 'maquininha_debito' THEN 'Cartão débito (manual)'
+        WHEN 'vale_credito' THEN 'Vale-crédito'
+        WHEN 'fiado' THEN 'Fiado'
+        ELSE COALESCE(_payment_method, 'não registrada') END,
+      _reason,
+      CASE WHEN _drawer_before IS NOT NULL
+        THEN format(' · gaveta R$ %s → R$ %s',
+               replace(to_char(_drawer_before, 'FM999999990.00'), '.', ','),
+               replace(to_char(_drawer_after, 'FM999999990.00'), '.', ','))
+        ELSE '' END), 500),
     _order_id, _order.pdv_session_id,
     jsonb_build_object(
       'operator_id', _operator_id, 'manager_id', _manager_id,
-      'amount', _order.total_price),
+      'amount', _order.total_price,
+      'payment_method', _payment_method,
+      'drawer_before', _drawer_before,
+      'drawer_after', _drawer_after),
     auth.uid()
   );
 
@@ -747,7 +839,17 @@ DECLARE
   v_rest numeric;
   v_before numeric;
   v_after numeric;
+  v_operator_id uuid;
+  v_operator_name text;
+  v_manager_id uuid;
+  v_manager_name text;
 BEGIN
+  SELECT NULLIF(metadata->>'canceled_by_operator_id', '')::uuid,
+         metadata->>'canceled_by_operator',
+         NULLIF(metadata->>'canceled_authorized_by_id', '')::uuid,
+         metadata->>'canceled_authorized_by'
+    INTO v_operator_id, v_operator_name, v_manager_id, v_manager_name
+    FROM public.orders WHERE id = _order_id;
   FOR v_item IN
     SELECT oi.id, oi.product_id,
            COALESCE(oi.variant_id,
@@ -796,9 +898,12 @@ BEGIN
          _order_id, 'cancel:' || v_item.id::text, v_item.id,
          v_before, v_after, 'cancel:' || v_item.id::text);
       INSERT INTO public.pdv_audit_events (
-        store_id, event_type, amount, detail, reference_id, metadata, created_by
+        store_id, event_type, operator_id, operator_name,
+        authorized_by_operator_id, authorized_by_name,
+        amount, detail, reference_id, metadata, created_by
       ) VALUES (
-        v_item.store_id, 'cancelar_venda', v_rest,
+        v_item.store_id, 'cancelar_venda', v_operator_id, v_operator_name,
+        v_manager_id, v_manager_name, v_rest,
         format('%s: estoque %s → %s (retorno de cancelamento repôs a variante)',
           public.apparel_variant_label(v_item.variant_id), v_before, v_after),
         _order_id,

@@ -101,7 +101,7 @@ export function PdvRefundItemsDialog({
       try {
         const { data: orderRow } = await (supabase as any)
           .from("orders")
-          .select("id, store_id, status, subtotal, pdv_discount, total_price, payment_method, payments, refund_status")
+          .select("id, store_id, status, subtotal, pdv_discount, total_price, payment_method, payments")
           .eq("id", orderId)
           .maybeSingle();
         if (!orderRow) { setOrder(null); return; }
@@ -298,8 +298,10 @@ export function PdvRefundItemsDialog({
         ) : (
           <div className="space-y-3">
             <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs space-y-1">
+              <div className="flex justify-between"><span>Bruto da venda</span><b className="tabular-nums">{formatBRL(calc.reduce((s, l) => s + l.grossCents, 0) / 100)}</b></div>
               <div className="flex justify-between"><span>Venda (valor pago)</span><b className="tabular-nums">{formatBRL(totalPaidCents / 100)}</b></div>
               <div className="flex justify-between"><span>Já reembolsado</span><b className="tabular-nums">{formatBRL(alreadyCents / 100)}</b></div>
+              <div className="flex justify-between"><span>Líquido atual</span><b className="tabular-nums">{formatBRL((totalPaidCents - alreadyCents) / 100)}</b></div>
               <div className="flex justify-between"><span>Restante reembolsável</span><b className="tabular-nums">{formatBRL(status.remainingCents / 100)}</b></div>
               <p className="font-bold">{status.label}</p>
             </div>
