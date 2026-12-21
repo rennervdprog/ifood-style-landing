@@ -1,0 +1,64 @@
+/* Páginas públicas de segmento (SEO) — animações leves, sem travar a rolagem. */
+.seo-segmento {
+  font-family: Manrope, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@keyframes seo-sobe {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.seo-segmento .seo-sobe {
+  animation: seo-sobe 0.55s ease-out both;
+}
+
+.seo-segmento .seo-atraso {
+  animation-delay: 0.12s;
+}
+
+.seo-segmento .seo-card {
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+@media (hover: hover) {
+  .seo-segmento .seo-card:hover {
+    transform: translateY(-2px);
+    border-color: hsl(var(--primary) / 0.45);
+  }
+}
+
+.seo-segmento .seo-foco:focus-visible {
+  outline: 3px solid hsl(var(--primary));
+  outline-offset: 3px;
+}
+
+.seo-segmento .seo-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.seo-segmento .seo-faq summary::after {
+  content: "+";
+  float: right;
+  color: hsl(var(--primary));
+  font-weight: 900;
+}
+
+.seo-segmento .seo-faq[open] summary::after {
+  content: "−";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seo-segmento .seo-sobe {
+    animation: none;
+  }
+
+  .seo-segmento .seo-card {
+    transition: none;
+  }
+}

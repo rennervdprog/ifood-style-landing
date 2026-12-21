@@ -66,6 +66,7 @@ export const BlogPost = lazy(() => import("@/pages/blog/BlogPost"));
 export const BlogAdmin = lazy(() => import("@/pages/admin/BlogAdmin"));
 export const BlogAdminEditor = lazy(() => import("@/pages/admin/BlogAdminEditor"));
 export const PdvLandingPage = lazy(() => import("@/pages/PdvLandingPage"));
+export const SegmentoSeoPage = lazy(() => import("@/pages/SegmentoSeoPage"));
 // Home dedicada do PDV (14/12/2026). A home anterior segue guardada em
 // StoreDirectory (export acima) para voltar quando o Essencial liberar.
 export const PdvHomePage = lazy(() => import("@/pages/PdvHomePage"));
