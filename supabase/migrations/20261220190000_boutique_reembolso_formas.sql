@@ -41,15 +41,21 @@
 -- Corpos de apparel_return_items (20261220173000), pdv_close_session
 -- (20261219220000) e pdv_closing_voucher_summary (20261220140000)
 -- copiados VERBATIM com os trechos do reembolso marcados.
--- pdv_drawer_balance é recriada pela conta canônica do fechamento:
--- ANTES de aplicar, conferir o corpo vivo (pg_get_functiondef) —
--- se o vivo tiver regra extra, reaplicar só os termos de reembolso
--- sobre o vivo. Ensaio com rollback + provas antes da palavra.
+-- pdv_drawer_balance: corpo vivo conferido em 20/12/2026
+-- (pg_get_functiondef) — mesma conta canônica, sem regra extra;
+-- mantida a forma plpgsql viva, só com os termos de reembolso
+-- (sessão inexistente segue devolvendo 0, como no vivo).
+-- Ensaio com rollback em 20/12/2026 pegou o defeito que o CI não
+-- vê: pdv_movements_type_check vivo só aceitava
+-- sale/sangria/suprimento/cancellation e recusava o movimento
+-- type='refund' do reembolso em dinheiro (23514). A expansão do
+-- CHECK para refund/refund_cancel entra nesta migration.
 -- NÃO aplicada pelo merge.
 --
 -- Rollback: dropar apparel_cancel_refund e apparel_refunds, tirar
 -- refund_id/cancelled_at de apparel_returns, recriar as 4 funções
--- das migrations citadas; event_types novos podem ficar no CHECK.
+-- das migrations citadas; event_types novos e os tipos novos de
+-- movimento podem ficar nos CHECKs.
 -- Rollback não desfaz reembolso já pago.
 -- =====================================================================
 
@@ -101,6 +107,30 @@ ALTER TABLE public.apparel_returns
     REFERENCES public.apparel_refunds(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
 
+-- Movimentos do reembolso: o CHECK vivo de pdv_movements.type só
+-- aceita sale/sangria/suprimento/cancellation. Sem expandir, o
+-- reembolso em dinheiro morre no INSERT do movimento (ensaio
+-- 20/12/2026, 23514 pdv_movements_type_check).
+DO $do$
+DECLARE
+  v_con text;
+BEGIN
+  FOR v_con IN
+    SELECT conname FROM pg_constraint
+     WHERE conrelid = 'public.pdv_movements'::regclass
+       AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%sangria%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.pdv_movements DROP CONSTRAINT %I', v_con);
+  END LOOP;
+END
+$do$;
+ALTER TABLE public.pdv_movements
+  ADD CONSTRAINT pdv_movements_type_check CHECK (type IN (
+    'sale', 'sangria', 'suprimento', 'cancellation',
+    'refund', 'refund_cancel'
+  ));
+
 -- Auditoria: superconjunto do CHECK vivo + eventos do reembolso.
 DO $do$
 DECLARE
@@ -133,38 +163,44 @@ ALTER TABLE public.pdv_audit_events
     'reembolso_boutique', 'reembolso_cancelado'
   ));
 
--- Saldo da gaveta: mesma conta do fechamento, agora com reembolso.
+-- Saldo da gaveta: corpo vivo plpgsql preservado, com reembolso.
 CREATE OR REPLACE FUNCTION public.pdv_drawer_balance(
   _session_id uuid, _store_id uuid)
 RETURNS numeric
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path TO 'public'
 AS $function$
-  SELECT COALESCE(s.opening_amount, 0)
-       + COALESCE(SUM(m.amount) FILTER (
-           WHERE m.type = 'sale' AND m.payment_method = 'dinheiro'
+DECLARE
+  v_opening numeric;
+  v_balance numeric;
+BEGIN
+  SELECT opening_amount INTO v_opening FROM public.pdv_sessions
+   WHERE id = _session_id AND store_id = _store_id;
+  SELECT COALESCE(v_opening, 0)
+       + COALESCE(SUM(amount) FILTER (
+           WHERE type = 'sale' AND payment_method = 'dinheiro'
              AND NOT EXISTS (
                SELECT 1 FROM public.orders o
-                WHERE o.id = m.order_id AND o.status = 'cancelado')
+               WHERE o.id = m.order_id AND o.status = 'cancelado')
              AND NOT EXISTS (
                SELECT 1 FROM public.pdv_movements c
-                WHERE c.session_id = _session_id
-                  AND c.type = 'cancellation'
-                  AND c.order_id = m.order_id)), 0)
-       + COALESCE(SUM(m.amount) FILTER (WHERE m.type = 'suprimento'), 0)
-       - COALESCE(SUM(m.amount) FILTER (WHERE m.type = 'sangria'), 0)
-       - COALESCE(SUM(m.amount) FILTER (
-           WHERE m.type = 'refund' AND m.payment_method = 'dinheiro'), 0)
-       + COALESCE(SUM(m.amount) FILTER (
-           WHERE m.type = 'refund_cancel'
-             AND m.payment_method = 'dinheiro'), 0)
-    FROM public.pdv_sessions s
-    LEFT JOIN public.pdv_movements m
-      ON m.session_id = s.id AND m.store_id = _store_id
-   WHERE s.id = _session_id AND s.store_id = _store_id
-   GROUP BY s.opening_amount;
+               WHERE c.session_id = _session_id
+                 AND c.type = 'cancellation'
+                 AND c.order_id = m.order_id)), 0)
+       + COALESCE(SUM(amount) FILTER (WHERE type = 'suprimento'), 0)
+       - COALESCE(SUM(amount) FILTER (WHERE type = 'sangria'), 0)
+       - COALESCE(SUM(amount) FILTER (
+           WHERE type = 'refund' AND payment_method = 'dinheiro'), 0)
+       + COALESCE(SUM(amount) FILTER (
+           WHERE type = 'refund_cancel'
+             AND payment_method = 'dinheiro'), 0)
+    INTO v_balance
+    FROM public.pdv_movements m
+   WHERE m.session_id = _session_id AND m.store_id = _store_id;
+  RETURN COALESCE(v_balance, 0);
+END;
 $function$;
 REVOKE ALL ON FUNCTION public.pdv_drawer_balance(uuid, uuid)
   FROM PUBLIC, anon, authenticated;
