@@ -1,5 +1,8 @@
 # ItaSuper — robots.txt
-# Permite indexação por buscadores tradicionais e crawlers de IA generativa.
+# Permite indexação por buscadores tradicionais e crawlers de IA generativa
+# nas páginas públicas. Área logada e interna fica fora para todo mundo:
+# grupo específico de robô NÃO herda o Disallow do grupo * (regra do
+# robots.txt), por isso cada grupo repete os bloqueios abaixo.
 
 User-agent: *
 Allow: /
@@ -21,88 +24,457 @@ Disallow: /portal-parceiro
 Disallow: /kds/
 
 # ===== Buscadores tradicionais =====
+
+# Google
 User-agent: Googlebot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Google Imagens
 User-agent: Googlebot-Image
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Bing
 User-agent: Bingbot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# DuckDuckGo
 User-agent: DuckDuckBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Yandex
 User-agent: Yandex
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Baidu
 User-agent: Baiduspider
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
 # ===== Crawlers de IA generativa (treino + busca em tempo real) =====
-# OpenAI / ChatGPT
+
+# OpenAI / ChatGPT (treino)
 User-agent: GPTBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# OpenAI / ChatGPT (busca)
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# ChatGPT (visita a pedido do usuário)
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
 # Google AI (Gemini, AI Overviews)
 User-agent: Google-Extended
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
 # Anthropic / Claude
 User-agent: ClaudeBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Claude (web)
 User-agent: Claude-Web
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Anthropic
 User-agent: anthropic-ai
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
 # Perplexity
 User-agent: PerplexityBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Perplexity (visita a pedido do usuário)
 User-agent: Perplexity-User
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
-# Apple Intelligence
+# Apple
 User-agent: Applebot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Apple Intelligence
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
 # Meta AI
 User-agent: Meta-ExternalAgent
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Meta / Facebook
 User-agent: FacebookBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
 # Common Crawl (usado por vários LLMs)
 User-agent: CCBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
-# Outros
+# Amazon
 User-agent: Amazonbot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# ByteDance
 User-agent: Bytespider
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# DuckAssist
 User-agent: DuckAssistBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# Cohere
 User-agent: cohere-ai
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
+# You.com
 User-agent: YouBot
 Allow: /
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /entregador
+Disallow: /painel
+Disallow: /checkout
+Disallow: /carrinho
+Disallow: /perfil
+Disallow: /auth
+Disallow: /matriz
+Disallow: /moderador
+Disallow: /suporte
+Disallow: /parceiro
+Disallow: /portal-parceiro
+Disallow: /kds/
 
 Sitemap: https://www.itasuper.com.br/sitemap.xml
