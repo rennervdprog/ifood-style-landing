@@ -172,3 +172,41 @@ describe("PdvHomePage — home logada sem redirecionamento", () => {
     expect(screen.queryByText("Acessar painel")).not.toBeInTheDocument();
   });
 });
+
+describe("PdvHomePage — links internos para os segmentos", () => {
+  it("cards equivalentes e rodapé linkam para as páginas de segmento", () => {
+    const { container } = renderHome();
+
+    // Cards da seção #segmentos: só os equivalentes têm página própria
+    // (marmitaria não tem card) e só na 1ª cópia do marquee — a 2ª é
+    // aria-hidden para o loop, sem link focável escondido.
+    const segmentos = container.querySelector("#segmentos") as HTMLElement;
+    expect(
+      within(segmentos).getByRole("link", { name: /Mercado e varejo/ }),
+    ).toHaveAttribute("href", "/sistema-pdv-para-varejo");
+    expect(
+      within(segmentos).getByRole("link", { name: /Boutique e roupas/ }),
+    ).toHaveAttribute("href", "/sistema-pdv-para-loja-de-roupa");
+    expect(
+      segmentos.querySelectorAll('a[href="/sistema-pdv-para-varejo"]'),
+    ).toHaveLength(1);
+    expect(
+      segmentos.querySelectorAll('a[href="/sistema-pdv-para-loja-de-roupa"]'),
+    ).toHaveLength(1);
+    expect(
+      segmentos.querySelectorAll('a[href="/sistema-pdv-para-marmitaria"]'),
+    ).toHaveLength(0);
+
+    // Rodapé: os 3 segmentos nomeados, um link cada.
+    const rodape = container.querySelector("footer") as HTMLElement;
+    expect(
+      within(rodape).getByRole("link", { name: "PDV para loja de roupa" }),
+    ).toHaveAttribute("href", "/sistema-pdv-para-loja-de-roupa");
+    expect(
+      within(rodape).getByRole("link", { name: "PDV para marmitaria" }),
+    ).toHaveAttribute("href", "/sistema-pdv-para-marmitaria");
+    expect(
+      within(rodape).getByRole("link", { name: "PDV para varejo" }),
+    ).toHaveAttribute("href", "/sistema-pdv-para-varejo");
+  });
+});
