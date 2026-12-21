@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { PdvCancelSaleDialog } from "./PdvCancelSaleDialog";
+import { PdvRefundItemsDialog } from "./PdvRefundItemsDialog";
 import { ApparelReturnDialog } from "@/pages/pdv/apparel/ApparelReturnDialog";
 import { apparelLineLabel, apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
 import {
@@ -105,7 +106,7 @@ const formatDateTime = (iso: string) =>
 
 // ─── Histórico de movimentações ──────────────────────────────────────────────
 
-type FilterType = "all" | "sale" | "sangria" | "suprimento" | "canceladas";
+type FilterType = "all" | "sale" | "sangria" | "suprimento" | "canceladas" | "vales";
 
 interface HistoricoProps {
   storeId?: string;
@@ -131,6 +132,8 @@ export const PdvHistorico = ({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ id: string; total: number } | null>(null);
   const [returnOrderId, setReturnOrderId] = useState<string | null>(null);
+  const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
+  const [voucherOpen, setVoucherOpen] = useState(true);
 
   const movementsQuery = useQuery({
     queryKey: ["pdv-historico", storeId, sessionId, limit],
@@ -168,6 +171,29 @@ export const PdvHistorico = ({
     },
   });
   const voucherEvents = voucherHistoryQuery.data?.rows ?? [];
+
+  // Reembolsos do turno (parcial por item + boutique): líquido do
+  // cabeçalho = vendas − reembolsos. Pré-migration: zero, sem quebrar.
+  const refundsQuery = useQuery({
+    queryKey: ["pdv-historico-refunds", storeId, sessionId],
+    enabled: !!storeId,
+    ...PDV_FRESH_QUERY_OPTIONS,
+    queryFn: async () => {
+      let totalCents = 0;
+      for (const table of ["pdv_sale_refunds", "apparel_refunds"]) {
+        let q = (supabase as any).from(table)
+          .select("total_cents").eq("store_id", storeId).eq("status", "active");
+        if (sessionId) q = q.eq("session_id", sessionId);
+        const { data, error } = await q;
+        if (!error) {
+          totalCents += (data || []).reduce(
+            (sum: number, r: any) => sum + Number(r.total_cents || 0), 0);
+        }
+      }
+      return totalCents / 100;
+    },
+  });
+  const refundsTotal = refundsQuery.data ?? 0;
 
   const orderIds = useMemo(
     () => movements.filter((m: any) => m.order_id).map((m: any) => m.order_id),
@@ -243,6 +269,7 @@ export const PdvHistorico = ({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return movements.filter((m: any) => {
+      if (filter === "vales") return false;
       if (filter === "sale" && m.type !== "sale") return false;
       if (filter === "sangria" && m.type !== "sangria") return false;
       if (filter === "suprimento" && m.type !== "suprimento") return false;
@@ -321,6 +348,8 @@ export const PdvHistorico = ({
                 {kpis.discount > 0 && <Kpi label="Desconto" value={`−${formatBRL(kpis.discount)}`} tone="red" />}
                 {kpis.voucherRedeemed > 0 && <Kpi label="Vale resgatado" value={formatBRL(kpis.voucherRedeemed)} />}
                 {kpis.nonCash > 0 && <Kpi label="Pix/cartão/vale" value={formatBRL(kpis.nonCash)} />}
+                {refundsTotal > 0 && <Kpi label="Reembolsos" value={`−${formatBRL(refundsTotal)}`} tone="red" />}
+                {refundsTotal > 0 && <Kpi label="Líquido" value={formatBRL(kpis.total - refundsTotal)} tone="emerald" />}
                 {kpis.sangria > 0 && <Kpi label="Sangria" value={`−${formatBRL(kpis.sangria)}`} tone="red" />}
                 {kpis.suprimento > 0 && <Kpi label="Supr." value={`+${formatBRL(kpis.suprimento)}`} tone="blue" />}
               </>
@@ -356,6 +385,7 @@ export const PdvHistorico = ({
               { id: "sangria", label: "Sangrias" },
               { id: "suprimento", label: "Suprimentos" },
               { id: "canceladas", label: "Canceladas" },
+              { id: "vales", label: "Vales" },
             ] as { id: FilterType; label: string }[]).map(f => (
               <button key={f.id} onClick={() => { setFilter(f.id); if (f.id !== "all" && f.id !== "sale") setMethodFilter(null); }}
                 className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-full border transition-colors ${
@@ -396,12 +426,22 @@ export const PdvHistorico = ({
             <p className="text-sm font-medium">Nenhuma movimentação</p>
             <p className="text-xs mt-1">Vendas, sangrias e suprimentos aparecem aqui</p>
           </div>
+        ) : filter === "vales" ? (
+          <p className="text-xs text-muted-foreground px-1">
+            Eventos de vale-crédito abaixo. Vendas ficam nas outras abas.
+          </p>
         ) : filtered.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <p className="text-xs">Nenhum resultado para os filtros aplicados.</p>
           </div>
         ) : (
-          groups.map(([hour, items]) => {
+          <>
+          {filter === "canceladas" && (
+            <p className="text-xs font-bold text-muted-foreground px-1" role="status">
+              {countSales(filtered)} venda{countSales(filtered) !== 1 ? "s" : ""} cancelada{countSales(filtered) !== 1 ? "s" : ""} · {formatBRL(filtered.reduce((sum: number, m: any) => sum + Number(m.amount || 0), 0))}
+            </p>
+          )}
+          {groups.map(([hour, items]) => {
             const hourSales = items.filter((m: any) => m.type === "sale");
             const hourTotal = hourSales.reduce((s: number, m: any) => s + Number(m.amount), 0);
             const hourCount = countSales(hourSales);
@@ -426,25 +466,34 @@ export const PdvHistorico = ({
                     onToggle={() => setExpandedId(expandedId === m.id ? null : m.id)}
                     onCancel={(id: string, total: number) => setCancelTarget({ id, total })}
                     onReturn={isApparel ? (id: string) => setReturnOrderId(id) : undefined}
+                    onRefund={(id: string) => setRefundOrderId(id)}
                   />
                 ))}
               </div>
             );
-          })
+          })}
+          </>
         )}
       </div>
 
-      {(voucherEvents.length > 0 || voucherHistoryQuery.data?.pendingMigration) && (
-        <div className="border-t border-border/50 p-3 space-y-2">
-          <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">
-            <Ticket className="h-3.5 w-3.5 text-primary" /> Vale-crédito
-          </p>
+      {filter === "vales" && (voucherEvents.length > 0 || voucherHistoryQuery.data?.pendingMigration) && (
+        <div className="border-t border-border/50 p-3 space-y-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setVoucherOpen((v) => !v)}
+            aria-expanded={voucherOpen}
+            className="flex min-h-11 w-full items-center gap-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground"
+          >
+            <Ticket className="h-3.5 w-3.5 text-primary" /> Vale-crédito ({voucherEvents.length})
+            <ChevronDown className={`ml-auto h-4 w-4 transition-transform ${voucherOpen ? "rotate-180" : ""}`} />
+          </button>
+          {voucherOpen && (<>
           {voucherHistoryQuery.data?.pendingMigration ? (
             <p className="text-xs text-muted-foreground">
               Histórico do vale aguarda a atualização do banco.
             </p>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 max-h-[38dvh] overflow-y-auto pr-0.5">
               {voucherEvents.map((e: any) => (
                 <div
                   key={e.id}
@@ -468,6 +517,7 @@ export const PdvHistorico = ({
               ))}
             </div>
           )}
+          </>)}
         </div>
       )}
 
@@ -475,10 +525,26 @@ export const PdvHistorico = ({
         open={!!cancelTarget}
         orderId={cancelTarget?.id ?? null}
         orderTotal={cancelTarget?.total ?? 0}
+        operatorId={operatorId ?? null}
+        operatorName={operatorName ?? null}
         onClose={() => setCancelTarget(null)}
         onDone={() => {
           queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });
           queryClient.invalidateQueries({ queryKey: ["pdv-historico-orders"] });
+          queryClient.invalidateQueries({ queryKey: ["pdv-movements"] });
+          invalidatePdvFreshData(queryClient);
+        }}
+      />
+      <PdvRefundItemsDialog
+        open={!!refundOrderId}
+        orderId={refundOrderId}
+        operatorId={operatorId ?? null}
+        operatorName={operatorId ? operatorName ?? null : null}
+        onClose={() => setRefundOrderId(null)}
+        onDone={() => {
+          queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });
+          queryClient.invalidateQueries({ queryKey: ["pdv-historico-orders"] });
+          queryClient.invalidateQueries({ queryKey: ["pdv-historico-refunds"] });
           queryClient.invalidateQueries({ queryKey: ["pdv-movements"] });
           invalidatePdvFreshData(queryClient);
         }}
@@ -523,15 +589,24 @@ const Kpi = ({
 // ─── Linha de movimentação ──────────────────────────────────────────────────
 
 const MovementRow = ({
-  m, order, expanded, onToggle, onCancel, onReturn, operatorName,
+  m, order, expanded, onToggle, onCancel, onReturn, onRefund, operatorName,
 }: {
   m: any; order: any; expanded: boolean; onToggle: () => void;
   onCancel: (id: string, total: number) => void;
   onReturn?: (id: string) => void;
+  onRefund?: (id: string) => void;
   operatorName?: string;
 }) => {
   const isSale = m.type === "sale";
   const isSangria = m.type === "sangria";
+  // Retorno de dinheiro NUNCA é suprimento: reembolso e cancelamento
+  // têm rótulo próprio (item 2, 20/12).
+  const movementLabel =
+    m.type === "refund" ? "Reembolso"
+    : m.type === "refund_cancel" ? "Cancelamento de reembolso"
+    : m.type === "cancellation" ? "Cancelamento de venda"
+    : isSangria ? "Sangria"
+    : "Suprimento";
   const canceled = isSale && order?.status === "cancelado";
   const legs: { method: string; amount: number }[] =
     Array.isArray(m.legs) && m.legs.length > 0
@@ -546,7 +621,7 @@ const MovementRow = ({
       : (PAYMENT_LABELS[m.payment_method] || { label: m.payment_method || "—", icon: Receipt, color: "text-muted-foreground" })
     : null;
   const MethodIcon = pm?.icon;
-  const LeftIcon = isSale ? Receipt : isSangria ? ArrowDownCircle : ArrowUpCircle;
+  const LeftIcon = isSale ? Receipt : m.type === "refund" || m.type === "cancellation" ? Undo2 : isSangria ? ArrowDownCircle : ArrowUpCircle;
   const borderColor = canceled
     ? "border-l-muted-foreground/40"
     : isSale ? "border-l-emerald-500"
@@ -567,7 +642,7 @@ const MovementRow = ({
     : isSale ? "text-emerald-500"
     : isSangria ? "text-red-500"
     : "text-blue-500";
-  const amountPrefix = isSangria ? "−" : isSale ? "" : "+";
+  const amountPrefix = isSangria || m.type === "refund" ? "−" : isSale || m.type === "cancellation" ? "" : "+";
 
   const itemQtyLabel = (it: any) => {
     const grams = Number(it.metadata?.weight_grams) || 0;
@@ -591,7 +666,7 @@ const MovementRow = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <p className="text-sm font-bold text-foreground">
-              {isSale ? "Venda" : isSangria ? "Sangria" : "Suprimento"}
+              {isSale ? "Venda" : movementLabel}
             </p>
             {canceled && (
               <span className="inline-flex items-center gap-1 text-xs font-black text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded">
@@ -695,6 +770,14 @@ const MovementRow = ({
                   <Undo2 className="h-3 w-3" /> Trocar/Devolver
                 </button>
               )}
+              {onRefund && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); onRefund(m.order_id); }}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/15 px-2 py-1 rounded-lg"
+                >
+                  <Undo2 className="h-3 w-3" /> Reembolsar itens
+                </button>
+              )}
               <button
                 onClick={(e) => { e.stopPropagation(); onCancel(m.order_id, Number(m.amount)); }}
                 className="inline-flex items-center gap-1 text-xs font-bold text-red-500 bg-red-500/10 hover:bg-red-500/15 px-2 py-1 rounded-lg"
@@ -711,7 +794,7 @@ const MovementRow = ({
 
 // ─── Detalhe completo de um turno ────────────────────────────────────────────
 
-const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string }) => {
+const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { session: any; storeId: string; operatorId?: string | null; operatorName?: string | null }) => {
   const queryClient = useQueryClient();
   const [cancelTarget, setCancelTarget] = useState<{ id: string; total: number } | null>(null);
 
@@ -896,6 +979,8 @@ const PdvSessionDetail = ({ session, storeId }: { session: any; storeId: string 
         open={!!cancelTarget}
         orderId={cancelTarget?.id ?? null}
         orderTotal={cancelTarget?.total ?? 0}
+        operatorId={operatorId ?? null}
+        operatorName={operatorName ?? null}
         onClose={() => setCancelTarget(null)}
         onDone={() => {
           queryClient.invalidateQueries({ queryKey: ["pdv-session-orders", session.id] });
@@ -915,10 +1000,14 @@ export const PdvSessionsList = ({
   storeId,
   limit = SESSIONS_LIST_DEFAULT_LIMIT,
   onViewRelatorio,
+  operatorId,
+  operatorName,
 }: {
   storeId: string;
   limit?: number;
   onViewRelatorio?: (sessionId: string) => void;
+  operatorId?: string | null;
+  operatorName?: string | null;
 }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const operatorNames = useOperatorNames(storeId);
@@ -995,7 +1084,7 @@ export const PdvSessionsList = ({
             </div>
             {isExpanded && (
               <div className="px-3.5 pb-4 border-t border-border/30">
-                <PdvSessionDetail session={s} storeId={storeId} />
+                <PdvSessionDetail session={s} storeId={storeId} operatorId={operatorId} operatorName={operatorName} />
               </div>
             )}
           </div>

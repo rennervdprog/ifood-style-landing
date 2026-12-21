@@ -95,6 +95,10 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   vale_credito_estornado: "Vale-crédito estornado",
   vale_credito_cancelado: "Vale-crédito cancelado",
   vale_credito_expirado: "Vale-crédito expirado",
+  reembolso_boutique: "Reembolso boutique",
+  reembolso_itens: "Reembolso de itens",
+  reembolso_cancelado: "Reembolso cancelado",
+  retorno_estoque: "Retorno ao estoque",
 };
 
 /**
@@ -126,6 +130,11 @@ export const AUDIT_AUTHORIZER_KINDS = new Set([
   "recebido_acima_limite",
   "segmento_alterado",
   "gaveta_liberacao_gerente",
+  "reembolso_boutique",
+  "reembolso_itens",
+  "reembolso_cancelado",
+  "troca_boutique",
+  "devolucao_boutique",
 ]);
 
 // Códigos crus que já foram gravados em detail/reason e precisam virar
@@ -153,6 +162,7 @@ const AUDIT_CODE_LABELS: Record<string, string> = {
   adjust: "correção do saldo",
   adjustment: "ajuste",
   sale: "venda",
+  return: "retorno cancelamento/reembolso",
   // Papéis legados em inglês
   manager: "gerente",
   operator: "operador",
@@ -240,6 +250,9 @@ const AUDIT_MONEY_DETAIL_KINDS = new Set([
   "vale_credito_estornado",
   "vale_credito_cancelado",
   "vale_credito_expirado",
+  "reembolso_boutique",
+  "reembolso_itens",
+  "reembolso_cancelado",
 ]);
 
 function humanizeRawMoney(kind: string, text: string): string {

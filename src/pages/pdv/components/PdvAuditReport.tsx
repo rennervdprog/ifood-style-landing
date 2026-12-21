@@ -44,7 +44,8 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
   venda: ["desconto_acima_limite", "limite_desconto_alterado", "remover_item", "limpar_venda", "cancelar_venda",
     "troca_boutique", "devolucao_boutique", "vale_credito_gerado",
     "vale_credito_resgatado", "vale_credito_estornado",
-    "vale_credito_cancelado", "vale_credito_expirado"],
+    "vale_credito_cancelado", "vale_credito_expirado",
+    "reembolso_boutique", "reembolso_itens", "reembolso_cancelado"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
