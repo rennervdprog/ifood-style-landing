@@ -2409,6 +2409,8 @@ const PdvPageTeste = () => {
             <PdvSessionsList
               storeId={store.id}
               onViewRelatorio={openSessionRelatorio}
+              operatorId={pdvOperator?.id ?? null}
+              operatorName={pdvOperator?.name || operatorName}
             />
           </PdvManagerGate>
         </div>

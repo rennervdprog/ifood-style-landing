@@ -128,6 +128,10 @@ describe("itens 3-5 — servidor, auditoria e modal", () => {
     expect(migration).toContain("reembolso_boutique");
     expect(migration).toContain("refund_by_method");
     expect(migration).toContain("FOR UPDATE");
+    // Ensaio 20/12: CHECK vivo de pdv_movements.type recusava
+    // o movimento refund; a migration expande o CHECK.
+    expect(migration).toContain("pdv_movements_type_check");
+    expect(migration).toContain("'refund', 'refund_cancel'");
     // Sem PIN em detalhe/metadata da auditoria do reembolso.
     const audit = migration.slice(migration.indexOf("reembolso_boutique'"));
     expect(audit.slice(0, 2500)).not.toContain("manager_pin");
