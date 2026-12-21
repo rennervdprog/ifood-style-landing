@@ -12,6 +12,9 @@ O Somente PDV oferece frente de caixa no navegador, operadores com PIN, sangria/
 
 - [Início](/): Página do Somente PDV e lista de espera do Essencial.
 - [Planos e preços](/planos): Somente PDV disponível agora; Essencial (delivery) em breve.
+- [PDV para loja de roupa e boutique](/sistema-pdv-para-loja-de-roupa): Grade tamanho × cor, etiqueta, troca e vale-crédito.
+- [PDV para marmitaria](/sistema-pdv-para-marmitaria): Venda rápida no balcão, troco automático e fechamento por forma de pagamento.
+- [PDV para varejo e loja pequena](/sistema-pdv-para-varejo): Venda, estoque e fechamento de caixa num lugar só, sem instalar programa.
 - [Cadastrar minha loja](/cadastro-lojista): Cadastro gratuito de lojista (18+).
 - [Cadastrar como entregador](/cadastro-motoboy-loja): Cadastro de motoboy vinculado a uma loja (18+).
 - [Portal do parceiro](/portal-parceiro): Login para lojistas e entregadores.
@@ -26,6 +29,14 @@ O Somente PDV oferece frente de caixa no navegador, operadores com PIN, sangria/
 - **PDV Restaurante/Marmitaria**: Cardápio do dia (executivo) com atalho na tela de venda.
 - **PDV Lanches**: Combos configuráveis (lanche + bebida + acompanhamento) com preço promocional.
 - **KDS de cozinha**: Tela de pedidos em andamento com split cliente/cozinha na impressão térmica.
+
+## Limites honestos (não prometer além disto)
+
+- Não emite nota fiscal nem NFC-e: o cupom é não fiscal.
+- No balcão, Pix e cartão são manuais, na conta e na maquininha da loja; o PDV registra a forma de pagamento, sem conciliação automática.
+- Fiado ainda não tem na tela e a venda 100% offline ainda não existe.
+- O ItaSuper não traz cliente novo nem motoboy: a entrega é sempre própria da loja.
+- Delivery (plano Essencial) está em breve, com lista de espera; não é vendido como disponível.
 
 ## Blog (SEO + conteúdo de apoio)
 

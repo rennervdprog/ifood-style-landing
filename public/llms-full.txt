@@ -58,6 +58,14 @@ Detalhes atualizados: https://www.itasuper.com.br/planos
 
 ---
 
+## Páginas por segmento do PDV
+
+- [PDV para loja de roupa e boutique](https://www.itasuper.com.br/sistema-pdv-para-loja-de-roupa): grade tamanho × cor com estoque por variante, etiqueta, troca, vale-crédito, reembolso parcial e fechamento de caixa. R$ 120/mês fixos, 7 dias grátis sem cartão.
+- [PDV para marmitaria](https://www.itasuper.com.br/sistema-pdv-para-marmitaria): venda rápida no balcão no pico do almoço, troco automático e fechamento separado por dinheiro, Pix e cartão. É operação de balcão/encomenda, sem comanda de mesa e sem delivery nesta oferta.
+- [PDV para varejo e loja pequena](https://www.itasuper.com.br/sistema-pdv-para-varejo): venda, estoque e fechamento de caixa num lugar só, no navegador, sem instalar programa.
+
+Limites que valem para todos os segmentos: não emite nota fiscal nem NFC-e (cupom não fiscal); Pix e cartão no balcão são manuais, na conta e na maquininha da loja, sem conciliação automática; fiado ainda não tem na tela; venda 100% offline ainda não existe.
+
 ## Como funciona o entregador (motoboy)
 
 - Cadastro vinculado a uma loja específica (motoboy de loja)
