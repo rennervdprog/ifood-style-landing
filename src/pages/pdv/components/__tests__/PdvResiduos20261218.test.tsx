@@ -68,11 +68,15 @@ describe("Resíduos 18/12 noite — varejo sem restaurante no Somente PDV", () =
   const path = require("path") as typeof import("path");
   const src = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
 
-  it("Produtos (/admin/cardapio): pdv_only sem Adicionais/Combos/Prato do Dia/Pizza", () => {
+  it("Produtos (/admin/cardapio): abas por segmento (21/12), varejo sem restaurante", () => {
+    // Ajuste 21/12 substitui a regra de 18/12: Adicionais/Combos/
+    // Pizza não somem mais do pdv_only — quem manda é o segmento
+    // (Lanches/Pizzaria/Pastelaria têm as abas; varejo, só Produtos).
     const s = src("src/pages/PdvCardapioPage.tsx");
-    expect(s).toContain("isSnackBar && !isPdvOnlyStore");
-    expect(s).toContain('sub === "adicionais" && !isPdvOnlyStore');
-    expect(s).toContain('sub === "combos" && isSnackBar && !isPdvOnlyStore');
+    expect(s).toContain("segmentProductSubTabs(segment.segment)");
+    expect(s).toContain('allowedSubTabs.includes("adicionais")');
+    expect(s).toContain('allowedSubTabs.includes("combos")');
+    expect(s).not.toContain("isSnackBar && !isPdvOnlyStore");
   });
 
   it("Builders: sem Fichas técnicas e com Categoria no pdv_only", () => {
