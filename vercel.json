@@ -8,8 +8,17 @@
       "destination": "https://www.itasuper.com.br/:path*",
       "permanent": true
     }
+,
+    { "source": "/planos/", "destination": "/planos", "permanent": true },
+    { "source": "/sistema-pdv-para-loja-de-roupa/", "destination": "/sistema-pdv-para-loja-de-roupa", "permanent": true },
+    { "source": "/sistema-pdv-para-marmitaria/", "destination": "/sistema-pdv-para-marmitaria", "permanent": true },
+    { "source": "/sistema-pdv-para-varejo/", "destination": "/sistema-pdv-para-varejo", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/planos", "destination": "/planos/index.html" },
+    { "source": "/sistema-pdv-para-loja-de-roupa", "destination": "/sistema-pdv-para-loja-de-roupa/index.html" },
+    { "source": "/sistema-pdv-para-marmitaria", "destination": "/sistema-pdv-para-marmitaria/index.html" },
+    { "source": "/sistema-pdv-para-varejo", "destination": "/sistema-pdv-para-varejo/index.html" },
     { "source": "/api/store/:slug", "destination": "/api/store?slug=:slug" },
     {
       "source": "/:slug((?!api/|assets/|icon-|favicon|robots|sitemap|manifest|sw\\.js|registerSW\\.js|firebase-messaging-sw\\.js)[a-z0-9-]+)",
@@ -103,6 +112,39 @@
     },
     {
       "source": "/",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    }
+,
+    {
+      "source": "/planos",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/sistema-pdv-para-loja-de-roupa",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/sistema-pdv-para-marmitaria",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/sistema-pdv-para-varejo",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
         { "key": "Pragma", "value": "no-cache" },
