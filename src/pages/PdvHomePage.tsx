@@ -490,10 +490,11 @@ function TypedSearch() {
 
 /* ---------- segmentos ---------- */
 
-const SEGMENTS: Array<{ name: string; desc: string; icon: ReactNode }> = [
+const SEGMENTS: Array<{ name: string; desc: string; icon: ReactNode; href?: string }> = [
   {
     name: "Mercado e varejo",
     desc: "Código de barras e peso",
+    href: "/sistema-pdv-para-varejo",
     icon: (
       <>
         <path d="M3 9l1.7-5h14.6L21 9" />
@@ -544,6 +545,7 @@ const SEGMENTS: Array<{ name: string; desc: string; icon: ReactNode }> = [
   {
     name: "Boutique e roupas",
     desc: "Tamanhos e vale-crédito",
+    href: "/sistema-pdv-para-loja-de-roupa",
     icon: <path d="M8 3 3 7l2.5 3L8 8.5V21h8V8.5L18.5 10 21 7l-5-4a4 4 0 0 1-8 0Z" />,
   },
   {
@@ -1228,15 +1230,26 @@ export default function PdvHomePage() {
                   style={{ display: "contents" }}
                   aria-hidden={copy === 1 ? true : undefined}
                 >
-                  {SEGMENTS.map((s) => (
-                    <div className="seg-card" key={s.name}>
-                      <span className="seg-ico">
-                        <Ico size={22}>{s.icon}</Ico>
-                      </span>
-                      <h3>{s.name}</h3>
-                      <p>{s.desc}</p>
-                    </div>
-                  ))}
+                  {SEGMENTS.map((s) => {
+                    const card = (
+                      <>
+                        <span className="seg-ico">
+                          <Ico size={22}>{s.icon}</Ico>
+                        </span>
+                        <h3>{s.name}</h3>
+                        <p>{s.desc}</p>
+                      </>
+                    );
+                    return s.href && copy === 0 ? (
+                      <Link className="seg-card" key={s.name} to={s.href}>
+                        {card}
+                      </Link>
+                    ) : (
+                      <div className="seg-card" key={s.name}>
+                        {card}
+                      </div>
+                    );
+                  })}
                 </div>
               ))}
             </div>
@@ -1601,6 +1614,9 @@ export default function PdvHomePage() {
             <img className="logo" src="/itasuper-logo-horizontal.webp?v=2" alt="ItaSuper" />
             <nav className="foot-links" aria-label="Links do rodapé">
               <Link to="/planos">Planos</Link>
+              <Link to="/sistema-pdv-para-loja-de-roupa">PDV para loja de roupa</Link>
+              <Link to="/sistema-pdv-para-marmitaria">PDV para marmitaria</Link>
+              <Link to="/sistema-pdv-para-varejo">PDV para varejo</Link>
               <Link to="/termos-de-uso">Termos</Link>
               <Link to="/politica-de-privacidade">Privacidade</Link>
               <Link to="/cookies">Cookies</Link>
