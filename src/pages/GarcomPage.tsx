@@ -429,8 +429,12 @@ export default function GarcomPage() {
                         : "Livre"}
                     </span>
                     {tab && (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
+                        {formatBRL(tab.items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0))}
+                        {" · "}
                         {tab.items.length} {tab.items.length === 1 ? "item" : "itens"}
+                        {" · aberta há "}
+                        {Math.max(0, Math.floor((Date.now() - new Date(tab.opened_at).getTime()) / 60000))} min
                       </span>
                     )}
                   </button>
@@ -439,7 +443,7 @@ export default function GarcomPage() {
             </div>
             {(snapshot?.tables.length ?? 0) === 0 && (
               <p className="py-12 text-center text-sm text-muted-foreground">
-                Nenhuma mesa cadastrada. Peça ao gerente para cadastrar no PDV.
+                Nenhuma mesa cadastrada. Peça ao gerente para cadastrar no PDV, em Mesas, no botão “+”, em “Nova mesa”.
               </p>
             )}
           </>

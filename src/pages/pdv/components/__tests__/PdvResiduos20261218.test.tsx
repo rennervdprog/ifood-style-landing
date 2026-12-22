@@ -8,13 +8,13 @@ import { VariationBadge } from "@/components/pdv/PdvRelatorios";
 import { formatBRL } from "@/lib/utils";
 
 describe("Resíduos 18/12 — Somente PDV sem linguagem de restaurante", () => {
-  it("abas desktop: pdv_only esconde Mesas e Cozinha (KDS)", () => {
+  it("abas desktop: pdv_only mostra Mesas (garçom) e esconde Cozinha (KDS)", () => {
     render(
       <MemoryRouter>
         <PdvTabs tab="venda" onChange={() => {}} showMeuPlano isPdvOnlyStore />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole("tab", { name: "Mesas" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Mesas" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cozinha (KDS)" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Vender" })).toBeInTheDocument();
   });
@@ -29,17 +29,18 @@ describe("Resíduos 18/12 — Somente PDV sem linguagem de restaurante", () => {
     expect(screen.getByRole("button", { name: "Cozinha (KDS)" })).toBeInTheDocument();
   });
 
-  it("mobile pdv_only: sem Mesas, com Estoque; Mais sem Cozinha (KDS), com Produtos", async () => {
+  it("mobile pdv_only: Mesas na barra, Estoque no Mais; Mais sem Cozinha (KDS), com Produtos", async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
         <PdvMobileBottomNav tab="venda" onChange={() => {}} showMeuPlano isPdvOnlyStore />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole("tab", { name: "Mesas" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Estoque" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Mesas" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Estoque" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Mais opções" }));
     expect(await screen.findByRole("button", { name: "Produtos" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Estoque" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cozinha (KDS)" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cardápio" })).not.toBeInTheDocument();
   });

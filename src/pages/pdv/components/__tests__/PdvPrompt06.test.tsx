@@ -6,7 +6,7 @@ import { PdvProductCard } from "../PdvCatalogSection";
 import { SortableProductGrid } from "@/components/menu/SortableProductGrid";
 
 describe("Prompt 0–6 (19/12) — parciais fechados", () => {
-  it("PC: aba Produtos visível no Somente PDV, sem Mesas/KDS", () => {
+  it("PC: aba Produtos e Mesas visíveis no Somente PDV, sem KDS", () => {
     render(
       <MemoryRouter>
         <PdvTabs tab="venda" onChange={() => {}} showMeuPlano isPdvOnlyStore />
@@ -17,7 +17,7 @@ describe("Prompt 0–6 (19/12) — parciais fechados", () => {
     expect(screen.getByRole("tab", { name: "Financeiro" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Relatórios" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Meu Plano" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Mesas" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Mesas" })).toBeInTheDocument();
   });
 
   it("PC: delivery mantém Cardápio, Mesas e Cozinha", () => {
