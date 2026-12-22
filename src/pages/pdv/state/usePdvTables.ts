@@ -351,7 +351,12 @@ export function usePdvTabsTotals(tabIds: string[]) {
       return totals;
     },
   });
-  return q.data ?? new Map<string, { total: number; count: number }>();
+  return {
+    totals: q.data ?? new Map<string, { total: number; count: number }>(),
+    // Sem dado ainda (primeira carga/troca de comanda) a tela mostra
+    // carregando — nunca R$ 0,00 / 0 itens como se fosse o valor real.
+    loading: q.isLoading || (q.isFetching && !q.data),
+  };
 }
 
 export interface KitchenPrintJob {

@@ -151,7 +151,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
   }, [storeId, storeName, storeSettings?.print_paper_width]);
 
   const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
-  const totals = usePdvTabsTotals(tabIds);
+  const { totals, loading: totalsLoading } = usePdvTabsTotals(tabIds);
 
   const tabByTable = useMemo(() => {
     const m = new Map<string, PdvTabRow>();
@@ -201,9 +201,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
       {/* KPI strip */}
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border">
         <div className="grid grid-cols-3 gap-2 p-3">
-          <KpiChip label="Livres" value={String(freeCount)} tone="emerald" />
-          <KpiChip label="Ocupadas" value={String(occupiedCount)} tone="primary" />
-          <KpiChip label="Aberto" value={formatBRL(totalOpenValue)} tone="primary" />
+          <KpiChip label="Livres" value={loading ? "…" : String(freeCount)} tone="emerald" />
+          <KpiChip label="Ocupadas" value={loading ? "…" : String(occupiedCount)} tone="primary" />
+          <KpiChip label="Aberto" value={loading || totalsLoading ? "…" : formatBRL(totalOpenValue)} tone="primary" />
         </div>
       </div>
 
@@ -268,8 +268,10 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                     onClick={() => onTableClick(t)}
                     className={`relative text-left rounded-xl border-2 border-l-[6px] transition-all active:scale-[0.98] ${meta.border} ${meta.bg} p-3 min-h-28 flex flex-col justify-between`}
                   >
-                    <div className="flex items-start justify-between gap-1">
-                      <span className="font-black text-lg leading-none truncate">{t.label}</span>
+                    <div className="flex flex-col items-start gap-1.5">
+                      {/* Nome inteiro em 390px: quebra em linhas, nunca
+                          trunca (Mesa 91 QA x Mesa 92 QA indistinguíveis). */}
+                      <span className="font-black text-base leading-tight break-words [overflow-wrap:anywhere]">{t.label}</span>
                       <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-bold uppercase ${meta.chip}`}>
                         <meta.icon className="h-2.5 w-2.5" /> {meta.label}
                       </span>
@@ -278,17 +280,17 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                     {tab ? (
                       <div className="space-y-0.5">
                         <div className="text-base font-black tabular-nums leading-tight">
-                          {formatBRL(tot?.total ?? 0)}
+                          {totalsLoading && !tot ? "…" : formatBRL(tot?.total ?? 0)}
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-0.5">
                             <Clock className="h-2.5 w-2.5" /> {timeAgo(tab.opened_at)}
                           </span>
                           <span>·</span>
-                          <span>{tot?.count ?? 0} itens</span>
+                          <span>{totalsLoading && !tot ? "carregando itens" : `${tot?.count ?? 0} ${tot?.count === 1 ? "item" : "itens"}`}</span>
                         </div>
                         {tab.customer_name && (
-                          <div className="text-xs font-semibold truncate">{tab.customer_name}</div>
+                          <div className="text-xs font-semibold break-words">{tab.customer_name}</div>
                         )}
                       </div>
                     ) : (
@@ -327,20 +329,20 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                     className="snap-start shrink-0 w-40 text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-card p-3"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-black text-sm truncate">
+                      <span className="font-black text-sm break-words [overflow-wrap:anywhere]">
                         {tab.customer_name || "Comanda no nome"}
                       </span>
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     </div>
                     <div className="text-base font-black tabular-nums mt-1">
-                      {formatBRL(tot?.total ?? 0)}
+                      {totalsLoading && !tot ? "…" : formatBRL(tot?.total ?? 0)}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
                       {tab.code ? `#${tab.code} · ` : ""}
-                      {timeAgo(tab.opened_at)} · {tot?.count ?? 0} itens
+                      {timeAgo(tab.opened_at)} · {totalsLoading && !tot ? "carregando itens" : `${tot?.count ?? 0} ${tot?.count === 1 ? "item" : "itens"}`}
                     </div>
                     {tab.opened_by_operator_name && (
-                      <div className="text-xs text-muted-foreground truncate mt-0.5">
+                      <div className="text-xs text-muted-foreground break-words mt-0.5">
                         aberta por {tab.opened_by_operator_name}
                       </div>
                     )}
@@ -718,7 +720,7 @@ function TabDrawer({
   onAfterAction: () => void;
 }) {
   const tab = allTabs.find((t) => t.id === tabId);
-  const { items, refetch: refetchItems } = usePdvTabItems(tabId);
+  const { items, loading: itemsLoading, refetch: refetchItems } = usePdvTabItems(tabId);
   const [query, setQuery] = useState("");
   const [showClose, setShowClose] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -820,7 +822,14 @@ function TabDrawer({
   const ItemsList = (
     <div className="flex flex-col overflow-hidden h-full">
       <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
-        {items.length === 0 && (
+        {itemsLoading && items.length === 0 ? (
+          <div className="space-y-2 p-1" aria-label="Carregando itens da comanda">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-14 rounded-md bg-muted/40 animate-pulse" />
+            ))}
+            <p className="text-xs text-muted-foreground text-center">Carregando itens…</p>
+          </div>
+        ) : items.length === 0 && (
           <div className="text-center py-10 px-4">
             <Receipt className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
             <p className="text-xs text-muted-foreground">
@@ -876,7 +885,7 @@ function TabDrawer({
         <div className="flex items-center justify-between p-3 border-b border-border shrink-0">
           <div className="mx-auto sm:hidden absolute top-1.5 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-muted" />
           <div className="min-w-0">
-            <h3 className="font-black text-base truncate">{tableLabel}</h3>
+            <h3 className="font-black text-base break-words [overflow-wrap:anywhere]">{tableLabel}</h3>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {tab && <span>Aberta há {timeAgo(tab.opened_at)}</span>}
               <span>
@@ -944,7 +953,7 @@ function TabDrawer({
               mobileView === "itens" ? "border-primary text-primary" : "border-transparent text-muted-foreground"
             }`}
           >
-            Itens ({itemCount})
+            Itens ({itemsLoading && items.length === 0 ? "…" : itemCount})
           </button>
           <button
             onClick={() => setMobileView("add")}
@@ -975,7 +984,9 @@ function TabDrawer({
             <div>
               <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total</div>
               <div className="text-2xl font-black tabular-nums leading-none">
-                {formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
+                {itemsLoading && items.length === 0
+                  ? "…"
+                  : formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
               </div>
               {waiterServiceFee(total, storeSettings?.pdv_service_fee) > 0 && (
                 <div className="text-xs text-muted-foreground">
@@ -984,7 +995,9 @@ function TabDrawer({
               )}
             </div>
             <div className="text-right text-xs text-muted-foreground">
-              {itemCount} {itemCount === 1 ? "item" : "itens"}
+              {itemsLoading && items.length === 0
+                ? "carregando itens"
+                : `${itemCount} ${itemCount === 1 ? "item" : "itens"}`}
             </div>
           </div>
           <div className="grid grid-cols-5 gap-1.5">
@@ -1004,10 +1017,10 @@ function TabDrawer({
             </button>
             <button
               onClick={() => setShowClose(true)}
-              disabled={items.length === 0 || !session}
+              disabled={itemsLoading || items.length === 0 || !session}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
-              <Receipt className="h-4 w-4" /> Fechar comanda {formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
+              <Receipt className="h-4 w-4" /> Fechar comanda {itemsLoading && items.length === 0 ? "…" : formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
             </button>
           </div>
           {!session && (
