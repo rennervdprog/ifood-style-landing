@@ -233,6 +233,10 @@ const AddonManagerTeste = ({ storeId }: AddonManagerTesteProps) => {
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["store-addon-groups", storeId] });
     queryClient.invalidateQueries({ queryKey: ["addon-group-links"] });
+    // 22/12/2026: o PDV decide o clique pelo conjunto
+    // pdv-addon-products; criar/vincular grupo sem invalidar aqui
+    // fazia o produto entrar direto, sem seleção de adicionais.
+    queryClient.invalidateQueries({ queryKey: ["pdv-addon-products", storeId] });
   };
 
   const moveItem = async (group: any, itemId: string, direction: -1 | 1) => {
