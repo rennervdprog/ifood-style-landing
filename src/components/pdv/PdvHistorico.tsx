@@ -30,6 +30,7 @@ import {
   pdvFreshGateAll,
 } from "@/lib/pdvFreshData";
 import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
+import { tabSaleContextLabel } from "@/lib/pdvOperatorAttribution";
 
 const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }> = {
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500" },
@@ -215,7 +216,7 @@ export const PdvHistorico = ({
     queryFn: async () => {
       if (!orderIds.length) return {};
       const { data } = await (supabase as any).from("orders")
-        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,order_items(quantity,unit_price,addons,observations,metadata,variant_id,products(name),product_variants(size,color,sku))")
+        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,table_identifier,pdv_tab_id,order_items(quantity,unit_price,addons,observations,metadata,variant_id,products(name),product_variants(size,color,sku))")
         .in("id", orderIds);
       const map: Record<string, any> = {};
       (data || []).forEach((o: any) => { map[o.id] = o; });
@@ -292,7 +293,8 @@ export const PdvHistorico = ({
       if (q) {
         const items = (ordersMap[m.order_id]?.order_items || [])
           .map((it: any) => it.products?.name || "").join(" ");
-        const hay = [String(m.amount ?? ""), m.description || "", m.payment_method || "", items]
+        const hay = [String(m.amount ?? ""), m.description || "", m.payment_method || "", items,
+          tabSaleContextLabel(ordersMap[m.order_id]) || ""]
           .join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -660,6 +662,7 @@ const MovementRow = ({
     const grams = Number(it.metadata?.weight_grams) || 0;
     return grams > 0 ? formatKg((grams / 1000) * Number(it.quantity || 1)) : `${it.quantity}x`;
   };
+  const tabContext = isSale ? tabSaleContextLabel(order) : null;
   const itemsPreview = order?.order_items?.length
     ? order.order_items.slice(0, 3)
         .map((it: any) => `${itemQtyLabel(it)} ${apparelLineLabel(it)}`).join(", ")
@@ -695,7 +698,7 @@ const MovementRow = ({
             <Clock className="h-3 w-3 shrink-0 mt-0.5" />
             <span className="break-words">
               {formatTime(m.created_at)}
-              {operatorName ? ` · Operador: ${operatorName}` : ""}
+              {tabContext ? ` · ${tabContext}` : operatorName ? ` · Operador: ${operatorName}` : ""}
               {itemsPreview ? ` · ${itemsPreview}` : ""}
               {!itemsPreview && movementDetail(m) ? ` · ${movementDetail(m)}` : ""}
             </span>
@@ -746,6 +749,11 @@ const MovementRow = ({
                         Obs.: {it.observations}
                       </span>
                     )}
+                    {it.metadata?.operator_name && (
+                      <span className="block text-[11px] font-normal text-muted-foreground">
+                        lançado por {it.metadata.operator_name}
+                      </span>
+                    )}
                     {apparelVariantLabel(apparelVariantFromLine(it)) && (
                       <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1 font-bold [overflow-wrap:anywhere]">
                         {apparelVariantFromLine(it)?.color && (
@@ -778,6 +786,17 @@ const MovementRow = ({
                 <div className="flex justify-between text-emerald-600">
                   <span>Desconto</span>
                   <span className="tabular-nums">−{formatBRL(Number(order.pdv_discount))}</span>
+                </div>
+              )}
+              {Number(order.metadata?.service_fee) > 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>
+                    Taxa de serviço
+                    {order.metadata?.service_fee_percent
+                      ? ` (${Number(order.metadata.service_fee_percent)}%)`
+                      : ""}
+                  </span>
+                  <span className="tabular-nums">{formatBRL(Number(order.metadata.service_fee))}</span>
                 </div>
               )}
               <div className="flex justify-between font-black">
@@ -843,7 +862,7 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
     queryKey: ["pdv-session-orders", session.id],
     queryFn: async () => {
        const { data } = await (supabase as any).from("orders")
-        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, order_items(quantity, unit_price, addons, observations, metadata, variant_id, products(name), product_variants(size,color,sku))")
+        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, table_identifier, pdv_tab_id, order_items(quantity, unit_price, addons, observations, metadata, variant_id, products(name), product_variants(size,color,sku))")
         .eq("pdv_session_id" as any, session.id).in("status", ["finalizado", "cancelado"])
         .order("created_at", { ascending: false });
       return (data || []) as any[];
@@ -992,10 +1011,18 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
                     </button>
                   )}
                 </div>
+                {tabSaleContextLabel(o) && (
+                  <p className="text-xs font-semibold text-foreground mt-0.5 ml-5 break-words">
+                    {tabSaleContextLabel(o)}
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground mt-0.5 ml-5">
                   Subtotal {formatBRL(Number(o.subtotal ?? o.total_price ?? 0))}
                   {Number(o.pdv_discount) > 0 && (
                     <span className="text-emerald-600"> · Desconto −{formatBRL(Number(o.pdv_discount))}</span>
+                  )}
+                  {Number(o.metadata?.service_fee) > 0 && (
+                    <span> · Taxa de serviço {formatBRL(Number(o.metadata.service_fee))}</span>
                   )}
                   {" "}· Total {formatBRL(Number(o.total_price ?? 0))}
                   {" "}· {(Array.isArray(o.payments) && o.payments.length > 0

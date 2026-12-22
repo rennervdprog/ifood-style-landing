@@ -21,6 +21,7 @@ import {
 // (varredura de desempenho 2026-11-09, item 2). Os tipos seguem import
 // type (apagados na compilação, custo zero).
 import type { PdvReportStats, PdvReportOperator } from "@/lib/pdvReportPdf";
+import { allocateOperatorSale } from "@/lib/pdvOperatorAttribution";
 import PdvTurnoConferenciaCard from "@/components/pdv/PdvTurnoConferenciaCard";
 import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 import {
@@ -226,7 +227,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryKey: ["pdv-relatorio-operators", storeId, sessionId, dateRange.start, dateRange.end],
     queryFn: async () => {
       let q = (supabase.from("pdv_movements" as any) as any)
-        .select("amount, created_by, operator_id, order_id, orders(status)")
+        .select("amount, created_by, operator_id, order_id, orders(status, metadata)")
         .eq("store_id", storeId)
         .eq("type", "sale");
       // No drill-down de turno a sessão delimita os dados — sem filtro de data.
@@ -239,21 +240,26 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       const rows = ((data || []) as any[]).filter(
         (m) => m.orders?.status !== "cancelado",
       );
-      const map: Record<string, { key: string; operator_id: string | null; user_id: string | null; total: number; orderIds: Set<string>; semPedido: number }> = {};
+      const map: Record<string, { key: string; operator_id: string | null; user_id: string | null; name: string | null; total: number; orderIds: Set<string>; semPedido: number }> = {};
       rows.forEach((m) => {
-        const key = m.operator_id || m.created_by || "sem-operador";
-        if (!map[key]) map[key] = {
-          key,
-          operator_id: m.operator_id || null,
-          user_id: m.operator_id ? null : (m.created_by || null),
-          total: 0, orderIds: new Set<string>(), semPedido: 0,
-        };
-        map[key].total += Number(m.amount || 0);
-        // D8 (Fase 4): o ranking conta PEDIDOS, não pernas de pagamento —
-        // venda dividida gera um movimento por método, mas é uma venda só.
-        // Mesmo critério do `stats.count` e do comparativo anterior.
-        if (m.order_id) map[key].orderIds.add(m.order_id);
-        else map[key].semPedido += 1;
+        // P0 garçom (22/12): venda de mesa/comanda rateia entre os
+        // garçons que lançaram (waiter_breakdown do fechamento) em vez
+        // de cair em "Sem operador". Balcão segue pelo operador do
+        // movimento. D8: conta PEDIDOS, não pernas de pagamento.
+        for (const share of allocateOperatorSale(m)) {
+          const key = share.key;
+          if (!map[key]) map[key] = {
+            key,
+            operator_id: share.operatorId,
+            user_id: share.userId,
+            name: share.name,
+            total: 0, orderIds: new Set<string>(), semPedido: 0,
+          };
+          if (!map[key].name && share.name) map[key].name = share.name;
+          map[key].total += share.amount;
+          if (m.order_id) map[key].orderIds.add(m.order_id);
+          else map[key].semPedido += 1;
+        }
       });
       const opIds = Object.values(map).map((o) => o.operator_id).filter(Boolean) as string[];
       const userIds = Object.values(map).map((o) => o.user_id).filter(Boolean) as string[];
@@ -273,7 +279,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
           user_id: o.key,
           total: o.total,
           count: o.orderIds.size + o.semPedido,
-          name: names[o.operator_id || o.user_id || ""] || "Sem operador",
+          name: o.name || names[o.operator_id || o.user_id || ""] || "Sem operador",
         }))
         .sort((a, b) => b.total - a.total);
     },

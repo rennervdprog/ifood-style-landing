@@ -549,7 +549,7 @@ export default function GarcomPage() {
       </header>
 
       <div className="mx-auto w-full max-w-3xl px-4 py-4 pb-32">
-        {loading && !snapshot ? (
+        {!snapshot ? (
           <div className="flex justify-center py-16">
             <Loader2 className="h-7 w-7 animate-spin text-primary" />
           </div>
@@ -599,7 +599,7 @@ export default function GarcomPage() {
                             : "border-border bg-card"
                         }`}
                       >
-                        <span className="block text-base font-black">{table.label}</span>
+                        <span className="block text-base font-black break-words [overflow-wrap:anywhere]">{table.label}</span>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {table.seats} lugares
                         </span>
@@ -653,7 +653,7 @@ export default function GarcomPage() {
                       className="w-full rounded-2xl border border-primary/40 bg-primary/5 p-3 text-left"
                     >
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-base font-black">
+                        <span className="min-w-0 break-words [overflow-wrap:anywhere] text-base font-black">
                           {tab.customer_name || "Comanda no nome"}
                         </span>
                         <span className="shrink-0 text-sm font-black tabular-nums">
