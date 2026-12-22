@@ -44,6 +44,8 @@ interface Props {
   ) => void;
   loading: boolean;
   storeId?: string;
+  /** Aba do gerente: fechar com diferença pede PIN (padrão: não). */
+  managerPinForDifference?: boolean;
 }
 
 export const PdvFechamentoScreen = ({
@@ -54,7 +56,7 @@ export const PdvFechamentoScreen = ({
   // conferência é cega por padrão e o esperado só aparece depois que o
   // operador confirma a contagem.
   setDenominationCounts,
-  onBack, onConfirm, loading, storeId: propStoreId,
+  onBack, onConfirm, loading, storeId: propStoreId, managerPinForDifference = false,
 }: Props) => {
   const byPayment: Record<string, number> = sessionSummary?.by_payment || {};
   // Item 3: zero = conferido; qualquer centavo de diferença é
@@ -97,8 +99,14 @@ export const PdvFechamentoScreen = ({
       variant: "destructive",
     });
     if (!ok) return;
-    // Fase 2: exige PIN do gerente antes de fechar.
-    setManagerGateOpen(true);
+    // Aba do gerente: PIN só quando há diferença E o interruptor está
+    // ligado. Fechamento que bate fecha direto; diferença sem PIN
+    // continua exigindo justificativa escrita (acima).
+    if (managerPinForDifference && !closing.isOk) {
+      setManagerGateOpen(true);
+      return;
+    }
+    onConfirm("", justification.trim() || undefined, undefined);
   };
 
   // Vendas por peso — agrega gramas/valor a partir de order_items.metadata

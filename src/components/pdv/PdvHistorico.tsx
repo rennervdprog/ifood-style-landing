@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { PdvCancelSaleDialog } from "./PdvCancelSaleDialog";
+import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
 import { PdvRefundItemsDialog } from "./PdvRefundItemsDialog";
 import { ApparelReturnDialog } from "@/pages/pdv/apparel/ApparelReturnDialog";
 import { apparelLineLabel, apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
@@ -126,6 +127,15 @@ export const PdvHistorico = ({
 }: HistoricoProps) => {
   const queryClient = useQueryClient();
   const operatorNames = useOperatorNames(storeId);
+  // Aba do gerente: cancelar/reembolsar pedem PIN conforme a loja.
+  const { data: managerPinSettings } = useQuery({
+    queryKey: ["pdv-manager-pin-settings", storeId],
+    enabled: !!storeId,
+    queryFn: async () => {
+      const { data } = await supabase.from("stores").select("settings").eq("id", storeId!).maybeSingle();
+      return (data as any)?.settings || null;
+    },
+  });
   const [filter, setFilter] = useState<FilterType>("all");
   const [methodFilter, setMethodFilter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -527,6 +537,7 @@ export const PdvHistorico = ({
         orderTotal={cancelTarget?.total ?? 0}
         operatorId={operatorId ?? null}
         operatorName={operatorName ?? null}
+        managerPinRequired={managerPinRequired(managerPinSettings, "cancelar_venda")}
         onClose={() => setCancelTarget(null)}
         onDone={() => {
           queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });
@@ -540,6 +551,7 @@ export const PdvHistorico = ({
         orderId={refundOrderId}
         operatorId={operatorId ?? null}
         operatorName={operatorId ? operatorName ?? null : null}
+        managerPinRequired={managerPinRequired(managerPinSettings, "reembolso")}
         onClose={() => setRefundOrderId(null)}
         onDone={() => {
           queryClient.invalidateQueries({ queryKey: ["pdv-historico"] });

@@ -20,6 +20,8 @@ import { SectionManageSheet } from "@/components/menu/SectionManageSheet";
 import { BulkActionBar } from "@/components/menu/BulkActionBar";
 import { SortableProductGrid } from "@/components/menu/SortableProductGrid";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
+import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
 
 interface MenuBuilderProps {
   storeId: string;
@@ -63,6 +65,17 @@ const MenuBuilder = ({ storeId, storeCategory, storeCategories }: MenuBuilderPro
   const [dailyMenuOpen, setDailyMenuOpen] = useState(false);
   const [moveBulkOpen, setMoveBulkOpen] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  // Aba do gerente: criar/editar produto (preço) pede PIN conforme a
+  // loja. Pausar/reativar item e prato do dia nunca pedem.
+  const [productPinGate, setProductPinGate] = useState<null | (() => Promise<void>)>(null);
+  const { data: managerPinSettings } = useQuery({
+    queryKey: ["pdv-manager-pin-settings", storeId],
+    queryFn: async () => {
+      const { data } = await supabase.from("stores").select("settings").eq("id", storeId).maybeSingle();
+      return (data as any)?.settings || null;
+    },
+  });
+  const productPinRequired = managerPinRequired(managerPinSettings, "criar_editar_produto");
 
   // ---------- Queries ----------
   const { data: sections, isLoading: loadingSections } = useQuery({
@@ -390,7 +403,11 @@ const MenuBuilder = ({ storeId, storeCategory, storeCategories }: MenuBuilderPro
     return { finalPrice, soldByWeight, pricePerKg };
   };
 
-  const addProduct = async (sectionId: string | null, formData: ProductFormData) => {
+  const addProduct = async (sectionId: string | null, formData: ProductFormData, pinAuthorized = false) => {
+    if (productPinRequired && !pinAuthorized) {
+      setProductPinGate(() => () => addProduct(sectionId, formData, true));
+      return;
+    }
     const validated = validateProductForm(formData);
     if (!validated) return;
     const { finalPrice, soldByWeight, pricePerKg } = validated;
@@ -445,7 +462,11 @@ const MenuBuilder = ({ storeId, storeCategory, storeCategories }: MenuBuilderPro
     invalidateProducts();
   };
 
-  const updateProduct = async (id: string, formData: ProductFormData) => {
+  const updateProduct = async (id: string, formData: ProductFormData, pinAuthorized = false) => {
+    if (productPinRequired && !pinAuthorized) {
+      setProductPinGate(() => () => updateProduct(id, formData, true));
+      return;
+    }
     const validated = validateProductForm(formData);
     if (!validated) return;
     const { finalPrice, soldByWeight, pricePerKg } = validated;
@@ -1292,6 +1313,20 @@ const MenuBuilder = ({ storeId, storeCategory, storeCategories }: MenuBuilderPro
           destructive={confirmState.destructive}
           confirmText={confirmState.confirmText}
           onConfirm={confirmState.onConfirm}
+        />
+      )}
+      {productPinGate && (
+        <PdvOperatorLoginDialog
+          open
+          storeId={storeId}
+          requiredRole="gerente"
+          title="Gerente: salvar produto"
+          onClose={() => setProductPinGate(null)}
+          onLogin={() => {
+            const fn = productPinGate;
+            setProductPinGate(null);
+            void fn();
+          }}
         />
       )}
       {/* Ficha técnica do produto */}

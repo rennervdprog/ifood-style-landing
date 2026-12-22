@@ -33,6 +33,8 @@ interface Props {
   operatorId?: string | null;
   operatorName?: string | null;
   onDone?: () => void;
+  /** Aba do gerente: reembolso pede PIN (padrão sim). */
+  managerPinRequired?: boolean;
 }
 
 interface Line {
@@ -62,7 +64,7 @@ const METHODS: RefundMethod[] = [
  * idempotência e Auditoria com operador + gerente.
  */
 export function PdvRefundItemsDialog({
-  open, onClose, orderId, operatorId, operatorName, onDone,
+  open, onClose, orderId, operatorId, operatorName, onDone, managerPinRequired = true,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -237,7 +239,7 @@ export function PdvRefundItemsDialog({
     if (reason.trim().length < 3) { toast.error("Informe o motivo do reembolso."); return; }
     const legsError = validateRefundLegs(legs, selectedCents);
     if (legsError) { toast.error(legsError); return; }
-    const managerValidation = validateManagerPinSelection({
+    const managerValidation = !managerPinRequired ? null : validateManagerPinSelection({
       managers: managers ?? [],
       managerId,
       pin: managerPin,
@@ -253,8 +255,8 @@ export function PdvRefundItemsDialog({
           refund_legs: legs,
           reason: reason.trim(),
           operator_id: operatorId,
-          manager_id: managerId,
-          manager_pin: managerPin || null,
+          manager_id: managerPinRequired ? managerId : null,
+          manager_pin: managerPinRequired ? managerPin || null : null,
           session_id: openSessionId,
           idempotency_key: keyRef.current,
           form_changed: !refundMatchesOriginal(legs, suggested),
