@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Loader2, Plus, X, Trash2, ArrowRightLeft, XCircle, Receipt, CheckCircle2,
-  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight, AlertTriangle,
+  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight, AlertTriangle, Pencil,
 } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
@@ -19,6 +19,7 @@ import {
   rpcTransferTab,
   rpcCancelTab,
   rpcCloseTab,
+  rpcSetTabCustomerName,
   rpcClaimKitchenPrintJob,
   rpcFinishKitchenPrintJob,
   type PdvTableRow,
@@ -109,6 +110,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
   const [showQuickTab, setShowQuickTab] = useState(false);
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [confirmOpenTable, setConfirmOpenTable] = useState<PdvTableRow | null>(null);
+  const [confirmCustomerName, setConfirmCustomerName] = useState("");
+  const [editTable, setEditTable] = useState<PdvTableRow | null>(null);
+  const [tableSearch, setTableSearch] = useState("");
   // tick a cada 60s pra atualizar "tempo aberta"
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -156,15 +160,20 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
   }, [tabs]);
 
   const looseTabs = tabs.filter((t) => !t.table_id);
+  const searchNorm = tableSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const matchesSearch = (...values: Array<string | null | undefined>) =>
+    !searchNorm || values.some((v) => (v ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(searchNorm));
+  const visibleTables = tables.filter((t) => matchesSearch(t.label, tabByTable.get(t.id)?.customer_name));
+  const visibleLooseTabs = looseTabs.filter((t) => matchesSearch(t.code, t.customer_name));
 
-  const openTableNow = async (t: PdvTableRow) => {
+  const openTableNow = async (t: PdvTableRow, customerName?: string) => {
     const existing = tabByTable.get(t.id);
     if (existing) {
       setSelectedTabId(existing.id);
       return;
     }
     try {
-      const tabId = await rpcOpenTab({ storeId, tableId: t.id });
+      const tabId = await rpcOpenTab({ storeId, tableId: t.id, customerName: customerName?.trim() || null });
       haptic.success();
       refresh();
       setSelectedTabId(tabId);
@@ -198,6 +207,19 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
         </div>
       </div>
 
+      <div className="px-3 pt-3">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <input
+            value={tableSearch}
+            onChange={(e) => setTableSearch(e.target.value)}
+            placeholder="Buscar mesa por número ou nome do cliente..."
+            aria-label="Buscar mesa por número ou nome do cliente"
+            className="w-full border border-input rounded-md pl-9 pr-3 py-2.5 text-sm bg-background"
+          />
+        </div>
+      </div>
+
       <div className="p-3 space-y-4">
         {loading && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -225,11 +247,17 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
           </div>
         )}
 
-        {tables.length > 0 && (
+        {!loading && searchNorm && visibleTables.length === 0 && visibleLooseTabs.length === 0 && (
+          <p className="text-center text-sm text-muted-foreground py-10">
+            Nenhuma mesa ou comanda encontrada para “{tableSearch.trim()}”.
+          </p>
+        )}
+
+        {visibleTables.length > 0 && (
           <section>
-            <SectionHeader title="Mesas" count={tables.length} />
+            <SectionHeader title="Mesas" count={visibleTables.length} />
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              {tables.map((t) => {
+              {visibleTables.map((t) => {
                 const tab = tabByTable.get(t.id);
                 const status: StatusKey = tab ? "occupied" : (t.status as StatusKey);
                 const meta = STATUS_META[status];
@@ -264,8 +292,19 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                         )}
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Users className="h-3 w-3" /> {t.seats} lugares
+                      <div className="flex items-center justify-between gap-1 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {t.seats} lugares</span>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Editar ${t.label}`}
+                          title="Editar ou excluir mesa vazia"
+                          onClick={(e) => { e.stopPropagation(); setEditTable(t); }}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setEditTable(t); } }}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </span>
                       </div>
                     )}
                   </button>
@@ -275,11 +314,11 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
           </section>
         )}
 
-        {looseTabs.length > 0 && (
+        {visibleLooseTabs.length > 0 && (
           <section>
-            <SectionHeader title="Comandas avulsas" count={looseTabs.length} />
+            <SectionHeader title="Comandas avulsas" count={visibleLooseTabs.length} />
             <div className="flex gap-2 overflow-x-auto pb-1 -mx-3 px-3 snap-x">
-              {looseTabs.map((tab) => {
+              {visibleLooseTabs.map((tab) => {
                 const tot = totals.get(tab.id);
                 return (
                   <button
@@ -348,9 +387,16 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
 
       {confirmOpenTable && (
         <ModalShell title={`Abrir ${confirmOpenTable.label}?`} onClose={() => setConfirmOpenTable(null)}>
-          <p className="text-xs text-muted-foreground mb-4">
+          <p className="text-xs text-muted-foreground mb-3">
             {confirmOpenTable.seats} lugares · A mesa será marcada como ocupada.
           </p>
+          <label className="block text-xs font-bold mb-1">Nome do cliente (opcional)</label>
+          <input
+            value={confirmCustomerName}
+            onChange={(e) => setConfirmCustomerName(e.target.value)}
+            placeholder="João"
+            className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background"
+          />
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => setConfirmOpenTable(null)}
@@ -359,13 +405,22 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
               Cancelar
             </button>
             <button
-              onClick={() => { const t = confirmOpenTable; setConfirmOpenTable(null); openTableNow(t); }}
+              onClick={() => { const t = confirmOpenTable; const n = confirmCustomerName; setConfirmOpenTable(null); setConfirmCustomerName(""); openTableNow(t, n); }}
               className="text-sm font-bold py-2.5 rounded-md bg-primary text-primary-foreground"
             >
               Abrir mesa
             </button>
           </div>
         </ModalShell>
+      )}
+
+      {editTable && (
+        <EditTableDialog
+          storeId={storeId}
+          table={editTable}
+          onClose={() => setEditTable(null)}
+          onDone={() => { setEditTable(null); refresh(); }}
+        />
       )}
 
       {showNewTable && (
@@ -498,6 +553,87 @@ function NewTableDialog({ storeId, onClose, onCreated }: { storeId: string; onCl
   );
 }
 
+function EditTableDialog({ storeId, table, onClose, onDone }: { storeId: string; table: PdvTableRow; onClose: () => void; onDone: () => void }) {
+  const [label, setLabel] = useState(table.label);
+  const [seats, setSeats] = useState(String(table.seats));
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const assertEmpty = async () => {
+    const { data: openTabs, error } = await (supabase as any).from("pdv_tabs")
+      .select("id").eq("table_id", table.id).eq("status", "open").limit(1);
+    if (error) throw error;
+    if (openTabs && openTabs.length > 0) throw new Error("Mesa com comanda aberta não pode ser editada nem excluída.");
+  };
+
+  const save = async () => {
+    if (!label.trim()) return toast.error("Informe o nome da mesa");
+    const seatsNum = Number(seats);
+    if (!seats || seatsNum <= 0) return toast.error("Informe a quantidade de lugares (maior que 0)");
+    setSaving(true);
+    try {
+      await assertEmpty();
+      const { data: existing } = await (supabase as any).from("pdv_tables")
+        .select("id").eq("store_id", storeId).ilike("label", label.trim()).neq("id", table.id).limit(1);
+      if (existing && existing.length > 0) {
+        toast.error(`Já existe uma mesa com o nome "${label.trim()}"`);
+        return;
+      }
+      const { error } = await (supabase as any).from("pdv_tables")
+        .update({ label: label.trim(), seats: seatsNum, updated_at: new Date().toISOString() })
+        .eq("id", table.id).eq("store_id", storeId);
+      if (error) throw error;
+      toast.success("Mesa atualizada");
+      onDone();
+    } catch (e: any) {
+      toast.error(pdvErrorMessage(e, "Falha ao editar mesa"));
+    } finally { setSaving(false); }
+  };
+
+  const remove = async () => {
+    setSaving(true);
+    try {
+      await assertEmpty();
+      const { error } = await (supabase as any).from("pdv_tables")
+        .delete().eq("id", table.id).eq("store_id", storeId);
+      if (error) throw error;
+      toast.success("Mesa excluída");
+      onDone();
+    } catch (e: any) {
+      toast.error(pdvErrorMessage(e, "Falha ao excluir mesa"));
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <ModalShell title={`Editar ${table.label}`} onClose={onClose}>
+      <label className="block text-xs font-bold mb-1">Nome/Número</label>
+      <input autoFocus value={label} onChange={(e) => setLabel(e.target.value)}
+        className="w-full border border-input rounded-md px-3 py-2 text-sm mb-3 bg-background" />
+      <label className="block text-xs font-bold mb-1">Lugares</label>
+      <input value={seats} onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))}
+        className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background" />
+      <button onClick={save} disabled={saving}
+        className="w-full bg-primary text-primary-foreground rounded-md py-2 text-sm font-bold disabled:opacity-60">
+        {saving ? "Salvando..." : "Salvar mesa"}
+      </button>
+      {!confirmDelete ? (
+        <button onClick={() => setConfirmDelete(true)} disabled={saving}
+          className="w-full mt-2 border border-destructive/40 text-destructive rounded-md py-2 text-sm font-bold disabled:opacity-60">
+          Excluir mesa vazia
+        </button>
+      ) : (
+        <div className="mt-3 rounded-md border border-destructive/40 p-3">
+          <p className="text-xs mb-2">Excluir <b>{table.label}</b>? Só mesa vazia pode ser excluída.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setConfirmDelete(false)} className="border border-input rounded-md py-2 text-sm font-bold">Voltar</button>
+            <button onClick={remove} disabled={saving} className="bg-destructive text-destructive-foreground rounded-md py-2 text-sm font-bold disabled:opacity-60">Excluir</button>
+          </div>
+        </div>
+      )}
+    </ModalShell>
+  );
+}
+
 function QuickTabDialog({ storeId, onClose, onCreated }: { storeId: string; onClose: () => void; onCreated: (id: string) => void }) {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -567,6 +703,9 @@ function TabDrawer({
   const [confirmRemove, setConfirmRemove] = useState<{ id: string; name: string; sent: boolean } | null>(null);
   const [removeGateOpen, setRemoveGateOpen] = useState(false);
   const [mobileView, setMobileView] = useState<"itens" | "add">("itens");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savingName, setSavingName] = useState(false);
 
   const total = items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0);
   const itemCount = items.reduce((s, it) => s + Number(it.quantity), 0);
@@ -717,8 +856,51 @@ function TabDrawer({
             <h3 className="font-black text-base truncate">{tableLabel}</h3>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {tab && <span>Aberta há {timeAgo(tab.opened_at)}</span>}
-              {tab?.customer_name && <span>· {tab.customer_name}</span>}
+              <span>· {tab?.customer_name || "Sem nome"}</span>
+              <button
+                type="button"
+                aria-label="Editar nome do cliente"
+                title="Editar nome do cliente"
+                onClick={() => { setNameDraft(tab?.customer_name ?? ""); setEditingName(true); }}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border text-foreground"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
             </div>
+            {editingName && (
+              <div className="mt-2 flex gap-2">
+                <input
+                  autoFocus
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder="Nome do cliente"
+                  aria-label="Nome do cliente"
+                  className="min-w-0 flex-1 border border-input rounded-md px-2 py-1.5 text-sm bg-background"
+                />
+                <button
+                  type="button"
+                  disabled={savingName}
+                  onClick={async () => {
+                    setSavingName(true);
+                    try {
+                      await rpcSetTabCustomerName(tabId, nameDraft.trim() || null);
+                      toast.success("Nome do cliente atualizado");
+                      setEditingName(false);
+                      onAfterAction();
+                    } catch (e: any) {
+                      toast.error(pdvErrorMessage(e, "Falha ao atualizar nome do cliente"));
+                    } finally { setSavingName(false); }
+                  }}
+                  className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-60"
+                >
+                  Salvar
+                </button>
+                <button type="button" onClick={() => setEditingName(false)}
+                  className="rounded-md border border-input px-3 py-1.5 text-xs font-bold">
+                  Cancelar
+                </button>
+              </div>
+            )}
           </div>
           <button onClick={onClose} className="h-9 w-9 rounded-md hover:bg-muted flex items-center justify-center shrink-0">
             <X className="h-4 w-4" />

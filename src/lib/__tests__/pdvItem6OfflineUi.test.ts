@@ -40,12 +40,12 @@ describe("Item 6 — offline/UI", () => {
     expect(dialog).toContain('if (!all.some((o) => o.role === "gerente")) setNewRole("gerente");');
   });
 
-  it("varejo Somente PDV sem mesas/comandas no carrinho", () => {
+  it("Somente PDV com Mesas do garçom, carrinho segue venda no caixa", () => {
     const cart = read("src/pages/pdv/components/PdvCartSectionTeste.tsx");
     expect(cart).toContain("isPdvOnlyStore ? (");
     expect(cart).toContain("Venda no caixa");
     const page = read("src/pages/PdvPageTeste.tsx");
-    expect(page).toContain('tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only"');
+    expect(page).toContain('tab === "mesas" && store?.id && !isApparel');
   });
 
   it("operador visivel na venda, historico e turnos, sem quebrar a topbar", () => {

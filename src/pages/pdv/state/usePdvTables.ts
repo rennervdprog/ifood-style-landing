@@ -383,3 +383,11 @@ export async function rpcFinishKitchenPrintJob(
   );
   if (error) throw error;
 }
+
+export async function rpcSetTabCustomerName(tabId: string, customerName: string | null) {
+  const { error } = await (supabase as any).rpc("pdv_set_tab_customer_name", {
+    _tab_id: tabId,
+    _customer_name: customerName?.trim() || null,
+  });
+  if (error) throw error;
+}

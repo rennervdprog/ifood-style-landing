@@ -69,7 +69,7 @@ export const PdvMobileBottomNav = ({ tab, onChange, showMeuPlano, isPdvOnlyStore
         className="md:hidden shrink-0 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5">
-          {(isPdvOnlyStore || isBoutique ? PRIMARY.map((t) => t.id === "mesas" ? { id: "estoque" as PdvTab, label: "Estoque", icon: Package } : t) : PRIMARY).map(({ id, label, icon: Icon }) => {
+          {(isBoutique ? PRIMARY.map((t) => t.id === "mesas" ? { id: "estoque" as PdvTab, label: "Estoque", icon: Package } : t) : PRIMARY).map(({ id, label, icon: Icon }) => {
             const active = tab === id;
             return (
               <button
