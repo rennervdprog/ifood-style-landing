@@ -19,6 +19,8 @@ import {
   rpcTransferTab,
   rpcCancelTab,
   rpcCloseTab,
+  rpcClaimKitchenPrintJob,
+  rpcFinishKitchenPrintJob,
   type PdvTableRow,
   type PdvTabRow,
 } from "@/pages/pdv/state/usePdvTables";
@@ -36,12 +38,16 @@ import {
   cashReceivedGuard,
   cashReceivedWarning,
 } from "@/pages/pdv/state/pdvCashReceivedGuard";
+import { printKitchenTicket } from "@/lib/thermalPrint";
+import { waiterServiceFee } from "@/pages/pdv/waiter/waiterLogic";
 
 /** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
 const MESAS_TICK_MS = 60_000;
 
 interface Props {
   storeId: string;
+  storeName?: string;
+  storeSettings?: Record<string, any> | null;
   session: PdvSession | null;
   products: Product[];
   /** Limite de desconto sem PIN da loja (%) — fonte única (item 2). */
@@ -96,7 +102,7 @@ function timeAgo(iso: string): string {
   return rm ? `${h}h${rm}m` : `${h}h`;
 }
 
-export const PdvMesasView = ({ storeId, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT, cashReceivedLimit = DEFAULT_CASH_RECEIVED_LIMIT }: Props) => {
+export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT, cashReceivedLimit = DEFAULT_CASH_RECEIVED_LIMIT }: Props) => {
   const { tables, tabs, loading, refresh } = usePdvTables(storeId);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [showNewTable, setShowNewTable] = useState(false);
@@ -109,6 +115,36 @@ export const PdvMesasView = ({ storeId, session, products, discountLimitPct = DE
     const i = setInterval(() => setTick((n) => n + 1), MESAS_TICK_MS);
     return () => clearInterval(i);
   }, []);
+
+  const printingKitchenRef = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    const claimAndPrint = async () => {
+      if (printingKitchenRef.current) return;
+      printingKitchenRef.current = true;
+      try {
+        const job = await rpcClaimKitchenPrintJob(storeId);
+        if (!job || cancelled) return;
+        try {
+          printKitchenTicket(job.payload, storeName, {
+            paperWidth: storeSettings?.print_paper_width === 58 ? 58 : 80,
+          });
+          await rpcFinishKitchenPrintJob(job.id, true);
+          toast.success("Via da cozinha enviada para impressão.");
+        } catch {
+          await rpcFinishKitchenPrintJob(job.id, false).catch(() => {});
+          toast.error("Não foi possível imprimir a via da cozinha; ela volta para a fila.");
+        }
+      } catch {
+        // Sem a migration, a RPC ainda não existe: Mesas segue normal.
+      } finally {
+        printingKitchenRef.current = false;
+      }
+    };
+    void claimAndPrint();
+    const timer = window.setInterval(() => void claimAndPrint(), 5000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [storeId, storeName, storeSettings?.print_paper_width]);
 
   const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   const totals = usePdvTabsTotals(tabIds);
@@ -354,6 +390,7 @@ export const PdvMesasView = ({ storeId, session, products, discountLimitPct = DE
           storeId={storeId}
           discountLimitPct={discountLimitPct}
           cashReceivedLimit={cashReceivedLimit}
+          storeSettings={storeSettings}
           session={session}
           products={products}
           tables={tables}
@@ -507,12 +544,13 @@ function QuickTabDialog({ storeId, onClose, onCreated }: { storeId: string; onCl
 }
 
 function TabDrawer({
-  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct, cashReceivedLimit,
+  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct, cashReceivedLimit, storeSettings,
 }: {
   tabId: string;
   storeId: string;
   discountLimitPct: number;
   cashReceivedLimit: number;
+  storeSettings?: Record<string, any> | null;
   session: PdvSession | null;
   products: Product[];
   tables: PdvTableRow[];
@@ -526,7 +564,8 @@ function TabDrawer({
   const [showClose, setShowClose] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<{ id: string; name: string } | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<{ id: string; name: string; sent: boolean } | null>(null);
+  const [removeGateOpen, setRemoveGateOpen] = useState(false);
   const [mobileView, setMobileView] = useState<"itens" | "add">("itens");
 
   const total = items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0);
@@ -559,9 +598,9 @@ function TabDrawer({
     }
   };
 
-  const removeItem = async (id: string) => {
+  const removeItem = async (id: string, managerPin?: string | null) => {
     try {
-      await rpcRemoveTabItem(id);
+      await rpcRemoveTabItem(id, managerPin);
       refetchItems();
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao remover item"));
@@ -638,10 +677,22 @@ function TabDrawer({
                 <p className="text-xs text-muted-foreground tabular-nums">
                   {formatBRL(Number(it.unit_price))} · {formatBRL(Number(it.quantity) * Number(it.unit_price))}
                 </p>
+                {Array.isArray(it.addons) && it.addons.map((addon: any, index: number) => (
+                  <p key={index} className="text-xs text-muted-foreground">+ {addon.name}</p>
+                ))}
+                {it.observations && (
+                  <p className="text-xs font-bold">Obs.: {it.observations}</p>
+                )}
+                {(it.operator_name || it.sent_to_kitchen_at) && (
+                  <p className="text-xs text-muted-foreground">
+                    {it.operator_name ? `${it.operator_name} · ` : ""}
+                    {it.sent_to_kitchen_at ? "enviado à cozinha" : "na comanda"}
+                  </p>
+                )}
               </div>
             </div>
             <button
-              onClick={() => setConfirmRemove({ id: it.id, name: it.name })}
+              onClick={() => setConfirmRemove({ id: it.id, name: it.name, sent: !!it.sent_to_kitchen_at })}
               className="h-9 w-9 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 flex items-center justify-center shrink-0"
               aria-label="Remover"
             >
@@ -712,7 +763,14 @@ function TabDrawer({
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total</div>
-              <div className="text-2xl font-black tabular-nums leading-none">{formatBRL(total)}</div>
+              <div className="text-2xl font-black tabular-nums leading-none">
+                {formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
+              </div>
+              {waiterServiceFee(total, storeSettings?.pdv_service_fee) > 0 && (
+                <div className="text-xs text-muted-foreground">
+                  inclui taxa de serviço de {formatBRL(waiterServiceFee(total, storeSettings?.pdv_service_fee))}
+                </div>
+              )}
             </div>
             <div className="text-right text-xs text-muted-foreground">
               {itemCount} {itemCount === 1 ? "item" : "itens"}
@@ -738,7 +796,7 @@ function TabDrawer({
               disabled={items.length === 0 || !session}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
-              <Receipt className="h-4 w-4" /> Fechar comanda {formatBRL(total)}
+              <Receipt className="h-4 w-4" /> Fechar comanda {formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
             </button>
           </div>
           {!session && (
@@ -756,6 +814,7 @@ function TabDrawer({
             cashReceivedLimit={cashReceivedLimit}
             sessionId={session.id}
             total={total}
+            serviceFeeConfig={storeSettings?.pdv_service_fee}
             onClose={() => setShowClose(false)}
             onDone={() => { setShowClose(false); onAfterAction(); onClose(); }}
           />
@@ -777,10 +836,27 @@ function TabDrawer({
             onDone={() => { setShowCancel(false); onAfterAction(); onClose(); }}
           />
         )}
+        {removeGateOpen && confirmRemove && (
+          <PdvOperatorLoginDialog
+            open
+            storeId={storeId}
+            requiredRole="gerente"
+            title="Gerente: cancelar item enviado"
+            onClose={() => setRemoveGateOpen(false)}
+            onLogin={(_mgr, pin) => {
+              setRemoveGateOpen(false);
+              void removeItem(confirmRemove.id, pin ?? null);
+              setConfirmRemove(null);
+            }}
+          />
+        )}
         {confirmRemove && (
           <ModalShell title="Remover item" onClose={() => setConfirmRemove(null)}>
             <p className="text-sm mb-4">
               Remover <b>{confirmRemove.name}</b> da comanda?
+              {confirmRemove.sent
+                ? " Ele já foi enviado à cozinha: pede PIN do gerente e a cozinha recebe o aviso de cancelamento."
+                : ""}
             </p>
             <div className="flex gap-2">
               <button
@@ -790,7 +866,10 @@ function TabDrawer({
                 Cancelar
               </button>
               <button
-                onClick={() => { removeItem(confirmRemove.id); setConfirmRemove(null); }}
+                onClick={() => {
+                  if (confirmRemove.sent) setRemoveGateOpen(true);
+                  else { void removeItem(confirmRemove.id); setConfirmRemove(null); }
+                }}
                 className="flex-1 bg-destructive text-destructive-foreground rounded-md py-2 text-sm font-bold"
               >
                 Remover
@@ -803,10 +882,11 @@ function TabDrawer({
   );
 }
 
-function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, discountLimitPct, cashReceivedLimit }: {
+function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, discountLimitPct, cashReceivedLimit, serviceFeeConfig }: {
   tabId: string; storeId: string; sessionId: string; total: number; onClose: () => void; onDone: () => void;
   discountLimitPct: number;
   cashReceivedLimit: number;
+  serviceFeeConfig?: { enabled?: boolean; percent?: number } | null;
 }) {
   // Mesmo enum do balcão (PDV_METHODS) — unificado para filtros/relatórios casarem.
   const [method, setMethod] = useState<"dinheiro" | "maquininha_credito" | "maquininha_debito" | "maquininha_pix">("dinheiro");
@@ -853,7 +933,11 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
     if (discountType === "%") return Math.min(total, total * (v / 100));
     return Math.min(total, v);
   })();
-  const finalTotal = Math.max(0, total - discountAmount);
+  const serviceFeeAmount = waiterServiceFee(
+    Math.max(0, total - discountAmount),
+    serviceFeeConfig,
+  );
+  const finalTotal = Math.max(0, total - discountAmount) + serviceFeeAmount;
   const cashVal = parseBRL(cashReceived);
   const troco = cashVal - finalTotal;
   const cashGuard =
@@ -982,6 +1066,11 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
       </p>
       {discountAmount > 0 && (
         <p className="text-xs text-emerald-500 font-bold mb-4 -mt-2">Desconto: −{formatBRL(discountAmount)}</p>
+      )}
+      {serviceFeeAmount > 0 && (
+        <p className="text-xs text-muted-foreground font-bold mb-4 -mt-2">
+          Taxa de serviço ({serviceFeeConfig?.percent ?? 10}%): +{formatBRL(serviceFeeAmount)}
+        </p>
       )}
 
       {method === "dinheiro" && (

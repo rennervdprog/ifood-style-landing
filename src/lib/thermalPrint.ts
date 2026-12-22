@@ -813,3 +813,47 @@ ${generalObsHtml}
 
   safePrint();
 }
+export interface KitchenTicketPayload {
+  kind?: "waiter_items" | "waiter_cancel" | string;
+  table_label?: string | null;
+  customer_name?: string | null;
+  operator_name?: string | null;
+  items?: Array<{
+    name: string;
+    quantity: number;
+    addons?: Array<{ name: string; groupName?: string }> | null;
+    observations?: string | null;
+  }>;
+}
+
+/** Via da cozinha do modo garçom: sem preço, só o que preparar. */
+export function printKitchenTicket(
+  payload: KitchenTicketPayload,
+  storeName: string,
+  options: PrintOptions = {},
+) {
+  applyPaperWidth(options.paperWidth ?? 80);
+  const cancel = payload.kind === "waiter_cancel";
+  const title = cancel ? "CANCELAR NA COZINHA" : "COZINHA — PREPARAR";
+  const table = payload.table_label || "Comanda";
+  const items = payload.items ?? [];
+  const body = `
+${storeHeader(storeName, options)}
+${originBanner(title)}
+<div class="tp-order-id" style="text-align:center;font-size:26px;font-weight:bold">${esc(String(table).toUpperCase())}</div>
+${payload.customer_name ? `<div class="tp-info" style="text-align:center"><b>Cliente:</b> ${esc(payload.customer_name)}</div>` : ""}
+${payload.operator_name ? `<div class="tp-info" style="text-align:center"><b>Garçom:</b> ${esc(payload.operator_name)}</div>` : ""}
+<div class="tp-info" style="text-align:center">${fmtDate(new Date().toISOString())}</div>
+<div class="tp-divider"></div>
+${items.map((item) => `
+<div style="font-size:17px;font-weight:bold;margin:5px 0"><b>${esc(item.quantity)}x</b> ${esc(item.name)}</div>
+${(item.addons ?? []).map((addon) => `<div style="font-size:14px;margin-left:14px">+ ${esc(addon.name)}</div>`).join("")}
+${item.observations ? `<div style="font-size:14px;font-weight:bold;border:1px dashed #000;padding:3px 5px;margin:2px 0 6px">⚠ OBS: ${esc(item.observations)}</div>` : ""}
+`).join("")}
+<div class="tp-divider"></div>
+<div style="text-align:center;font-size:11px;font-weight:bold">VIA COZINHA · SEM VALOR FISCAL</div>
+`;
+  const container = getOrCreatePrintContainer();
+  container.innerHTML = body;
+  safePrint();
+}

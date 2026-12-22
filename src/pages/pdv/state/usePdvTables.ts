@@ -28,6 +28,8 @@ export interface PdvTabRow {
   status: "open" | "closed" | "canceled";
   opened_at: string;
   closed_at: string | null;
+  opened_by_operator_id?: string | null;
+  opened_by_operator_name?: string | null;
 }
 
 export interface PdvTabItemRow {
@@ -41,6 +43,9 @@ export interface PdvTabItemRow {
   observations: string | null;
   metadata: any;
   created_at: string;
+  operator_id?: string | null;
+  operator_name?: string | null;
+  sent_to_kitchen_at?: string | null;
 }
 
 /** Lista mesas + comandas abertas da loja. */
@@ -71,7 +76,7 @@ export function usePdvTables(storeId: string | undefined | null) {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tabs")
-        .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at")
+        .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name")
         .eq("store_id", storeId)
         .eq("status", "open")
         .order("opened_at", { ascending: true });
@@ -178,8 +183,11 @@ export async function rpcAddTabItem(args: {
   return data as string;
 }
 
-export async function rpcRemoveTabItem(itemId: string) {
-  const { error } = await (supabase as any).rpc("pdv_remove_tab_item", { _item_id: itemId });
+export async function rpcRemoveTabItem(itemId: string, managerPin?: string | null) {
+  const { error } = await (supabase as any).rpc("pdv_remove_tab_item", {
+    _item_id: itemId,
+    _manager_pin: managerPin ?? null,
+  });
   if (error) throw error;
 }
 
@@ -344,4 +352,34 @@ export function usePdvTabsTotals(tabIds: string[]) {
     },
   });
   return q.data ?? new Map<string, { total: number; count: number }>();
+}
+
+export interface KitchenPrintJob {
+  id: string;
+  tab_id: string;
+  payload: any;
+  created_at: string;
+  attempts: number;
+}
+
+export async function rpcClaimKitchenPrintJob(
+  storeId: string,
+): Promise<KitchenPrintJob | null> {
+  const { data, error } = await (supabase as any).rpc(
+    "pdv_claim_kitchen_print_job",
+    { _store_id: storeId },
+  );
+  if (error) throw error;
+  return (data as KitchenPrintJob | null) ?? null;
+}
+
+export async function rpcFinishKitchenPrintJob(
+  jobId: string,
+  printed: boolean,
+) {
+  const { error } = await (supabase as any).rpc(
+    "pdv_finish_kitchen_print_job",
+    { _job_id: jobId, _printed: printed },
+  );
+  if (error) throw error;
 }

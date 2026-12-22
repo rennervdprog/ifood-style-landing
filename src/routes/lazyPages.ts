@@ -60,6 +60,7 @@ export const LinksPage = lazy(() => import("@/pages/LinksPage"));
 export const DownloadApp = lazy(() => import("@/pages/DownloadApp"));
 export const NotFound = lazy(() => import("@/pages/NotFound"));
 export const KdsPage = lazy(() => import("@/pages/KdsPage"));
+export const GarcomPage = lazy(() => import("@/pages/GarcomPage"));
 export const SandboxTestsPage = lazy(() => import("@/pages/SandboxTestsPage"));
 export const BlogIndex = lazy(() => import("@/pages/blog/BlogIndex"));
 export const BlogPost = lazy(() => import("@/pages/blog/BlogPost"));
