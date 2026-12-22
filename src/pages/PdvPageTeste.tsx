@@ -475,13 +475,13 @@ const PdvPageTeste = () => {
       // Super admin com loja escolhida → busca direto por id (qualquer status)
       if (isAdmin && adminStoreId) {
         const { data } = await supabase
-          .from("stores").select("id, name, category, categories, settings, store_type")
+          .from("stores").select("id, name, slug, category, categories, settings, store_type")
           .eq("id", adminStoreId).maybeSingle();
         try { if (data) localStorage.setItem("pdv_store_v1", JSON.stringify(data)); } catch {}
         return data;
       }
       const { data } = await supabase
-        .from("stores").select("id, name, category, categories, settings, store_type")
+        .from("stores").select("id, name, slug, category, categories, settings, store_type")
         .eq("owner_id", user.id).eq("status", "ativo").maybeSingle();
       try { if (data) localStorage.setItem("pdv_store_v1", JSON.stringify(data)); } catch {}
       return data;
@@ -2433,6 +2433,8 @@ const PdvPageTeste = () => {
       {tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only" && !isApparel && (
         <PdvMesasView
           storeId={store.id}
+          storeName={store.name || ""}
+          storeSettings={storeSettings}
           session={currentSession ?? null}
           products={products as any}
           discountLimitPct={discountLimitPct}
@@ -2508,6 +2510,8 @@ const PdvPageTeste = () => {
         <div className="flex-1 overflow-y-auto">
           <PdvOperatorsManager
             storeId={store.id}
+            storeSlug={(store as any).slug ?? null}
+            storeSettings={storeSettings}
             operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name, role: pdvOperator.role } : null}
           />
         </div>

@@ -10,6 +10,7 @@ import { pdvErrorMessage } from "@/lib/pdvError";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 import { useManagerSession } from "@/pages/pdv/managerSession";
 import { PdvManagerSessionBanner } from "@/pages/pdv/components/PdvManagerSessionBanner";
+import { PdvWaiterSettingsCard } from "@/pages/pdv/components/PdvWaiterSettingsCard";
 import {
   operatorAdminErrorMessage,
   saveOperatorWithManagerPin,
@@ -27,11 +28,13 @@ interface Operator {
 
 interface Props {
   storeId: string;
+  storeSlug?: string | null;
+  storeSettings?: Record<string, any> | null;
   /** Operador ativo no terminal — autoria do evento de liberação (item 5). */
   operator?: { id: string; name: string; role?: string } | null;
 }
 
-export function PdvOperatorsManager({ storeId, operator }: Props) {
+export function PdvOperatorsManager({ storeId, storeSlug, storeSettings, operator }: Props) {
   const [operators, setOperators] = useState<Operator[]>([]);
   const [loading, setLoading] = useState(true);
   const [showGate, setShowGate] = useState(true);
@@ -53,7 +56,7 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [formName, setFormName] = useState("");
   const [formPin, setFormPin] = useState("");
-  const [formRole, setFormRole] = useState<"gerente" | "operador">("operador");
+  const [formRole, setFormRole] = useState<"gerente" | "operador" | "garcom">("operador");
   const [saving, setSaving] = useState(false);
   const [changingPinFor, setChangingPinFor] = useState<Operator | null>(null);
   const [newPin, setNewPin] = useState("");
@@ -118,7 +121,7 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
     setEditing(op);
     setFormName(op.name);
     setFormPin("");
-    setFormRole(op.role as "gerente" | "operador");
+    setFormRole(op.role as "gerente" | "operador" | "garcom");
     setShowForm(true);
   };
 
@@ -237,7 +240,7 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
         id: changingPinFor.id,
         name: changingPinFor.name,
         pin: newPin,
-        role: changingPinFor.role as "gerente" | "operador",
+        role: changingPinFor.role as "gerente" | "operador" | "garcom",
         currentRole: changingPinFor.role,
         operator: operator ? { id: operator.id, name: operator.name } : null,
         authorizedBy,
@@ -339,6 +342,12 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
         </p>
       </div>
 
+      <PdvWaiterSettingsCard
+        storeId={storeId}
+        storeSlug={storeSlug}
+        storeSettings={storeSettings}
+      />
+
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -374,7 +383,11 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm truncate">{op.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {op.role === "gerente" ? "Gerente" : "Operador"}
+                  {op.role === "gerente"
+                    ? "Gerente"
+                    : op.role === "garcom"
+                      ? "Garçom"
+                      : "Operador"}
                   {!op.active && " · Desativado"}
                 </p>
               </div>
@@ -461,7 +474,7 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
                   Cargo
                 </label>
                 <div className="flex gap-2 mt-1">
-                  {(["operador", "gerente"] as const).map((r) => (
+                  {(["operador", "garcom", "gerente"] as const).map((r) => (
                     <button
                       key={r}
                       onClick={() => setFormRole(r)}
@@ -471,7 +484,7 @@ export function PdvOperatorsManager({ storeId, operator }: Props) {
                           : "bg-muted/30 border-transparent"
                       }`}
                     >
-                      {r === "gerente" ? "Gerente" : "Operador"}
+                      {r === "gerente" ? "Gerente" : r === "garcom" ? "Garçom" : "Operador"}
                     </button>
                   ))}
                 </div>

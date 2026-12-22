@@ -18,6 +18,7 @@ import {
   BlogIndex,
   BlogPost,
   KdsPage,
+  GarcomPage,
 } from "@/routes/lazyPages";
 
 /**
@@ -109,5 +110,6 @@ export const publicRoutes = (
     <Route path="/blog" element={<><RouteMeta path={ROUTES.public.blog} /><BlogIndex /></>} />
     <Route path="/blog/:slug" element={<BlogPost />} />
     <Route path="/kds/:token" element={<KdsPage />} />
+    <Route path="/garcom/:storeKey" element={<GarcomPage />} />
   </>
 );

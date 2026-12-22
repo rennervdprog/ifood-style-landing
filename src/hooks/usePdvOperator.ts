@@ -11,7 +11,7 @@ export interface PdvOperator {
    * ausência como "sem operador" (fail-closed no backoffice) até o
    * operador selecionar de novo com PIN.
    */
-  role?: "operador" | "gerente";
+  role?: "operador" | "gerente" | "garcom";
 }
 
 const key = (storeId?: string | null) => `pdv:operator:${storeId ?? "none"}`;
@@ -31,6 +31,11 @@ function readStoredOperator(storeId?: string | null): PdvOperator | null {
     const raw = localStorage.getItem(key(storeId));
     if (!raw) return null;
     const op = JSON.parse(raw) as PdvOperator;
+    // Garçom não opera o caixa: sessão dele é só no modo garçom.
+    if (op.role === "garcom") {
+      localStorage.removeItem(key(storeId));
+      return null;
+    }
     // Fase 3: expira a sessão após 8 horas do login.
     if (!op.loggedAt || Date.now() - op.loggedAt > PDV_OPERATOR_SESSION_TTL_MS) {
       localStorage.removeItem(key(storeId));

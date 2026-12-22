@@ -42,6 +42,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "links",
   "download",
   "kds",
+  "garcom",
   "blog",
   "sistema-pdv-para-loja-de-roupa",
   "sistema-pdv-para-marmitaria",
