@@ -8,7 +8,7 @@ interface Props {
   /** Mostra as abas "Meu Plano" e "Configurações" (apenas lojas PDV Only,
    *  que não têm acesso ao painel `/admin` completo). */
   showMeuPlano?: boolean;
-  /** Somente PDV: sem Mesas nem Cozinha (KDS) — linguagem de restaurante. */
+  /** Somente PDV: sem Cozinha (KDS); Mesas aparece (modo garçom é do Somente PDV). */
   isPdvOnlyStore?: boolean;
   /** Boutique: Modelos com camiseta, sem Mesas/Cozinha/talheres. */
   isBoutique?: boolean;
@@ -28,7 +28,7 @@ const BASE_TABS: { id: PdvTab; label: string; icon: any }[] = [
 
 export const PdvTabs = ({ tab, onChange, showMeuPlano, isPdvOnlyStore, isBoutique }: Props) => {
   const navigate = useNavigate();
-  const baseTabs = isPdvOnlyStore || isBoutique ? BASE_TABS.filter((t) => t.id !== "mesas") : BASE_TABS;
+  const baseTabs = isBoutique ? BASE_TABS.filter((t) => t.id !== "mesas") : BASE_TABS;
   const tabs = showMeuPlano
     ? [
         ...baseTabs,

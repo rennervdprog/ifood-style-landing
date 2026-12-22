@@ -2430,7 +2430,7 @@ const PdvPageTeste = () => {
       )}
 
       {/* ── MESAS / COMANDAS (Fase B) ── */}
-      {tab === "mesas" && store?.id && pdvAccess.source !== "pdv_only" && !isApparel && (
+      {tab === "mesas" && store?.id && !isApparel && (
         <PdvMesasView
           storeId={store.id}
           storeName={store.name || ""}

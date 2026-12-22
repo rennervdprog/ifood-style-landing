@@ -75,3 +75,16 @@ describe("PdvMobileBottomNav — Somente PDV", () => {
     expect(await screen.findByTestId("location")).toHaveTextContent("/admin/cardapio");
   });
 });
+
+describe("PdvMobileBottomNav — Mesas no Somente PDV (modo garçom)", () => {
+  it("mostra Mesas na barra inferior e mantém Estoque no sheet Mais", async () => {
+    const user = userEvent.setup();
+    renderNav(true);
+    expect(screen.getByRole("tab", { name: "Mesas" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Vender" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Estoque" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Mais opções" }));
+    expect(await screen.findByRole("button", { name: "Estoque" })).toBeInTheDocument();
+  });
+});

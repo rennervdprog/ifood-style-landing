@@ -82,9 +82,10 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
         <h3 className="text-sm font-black">Modo garçom</h3>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-        Cadastre cada garçom em Operadores com o cargo Garçom. Ele abre
-        este link no celular, digita o PIN dele e lança direto na mesa.
-        Não vê caixa, relatório nem fechamento.
+        Cadastre as mesas em Mesas, no botão “+”, em “Nova mesa”, e cada
+        garçom em Operadores com o cargo Garçom. Ele abre este link no
+        celular, digita o PIN dele e lança direto na mesa. Não vê caixa,
+        relatório nem fechamento.
       </p>
 
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
