@@ -452,23 +452,6 @@ const PdvPageTeste = () => {
     initialDataUpdatedAt: 0,
   });
 
-  // Tutorial da aba do gerente no primeiro acesso desta loja.
-  useEffect(() => {
-    if (!store?.id) return;
-    try {
-      if (!localStorage.getItem(`pdv_manager_tutorial_v1_${store.id}`)) {
-        setManagerTutorialOpen(true);
-      }
-    } catch {}
-  }, [store?.id]);
-  const closeManagerTutorial = (openSettings: boolean) => {
-    try {
-      if (store?.id) localStorage.setItem(`pdv_manager_tutorial_v1_${store.id}`, "1");
-    } catch {}
-    setManagerTutorialOpen(false);
-    if (openSettings) setTab("configuracoes");
-  };
-
   const ADMIN_STORE_KEY = "pdv_admin_selected_store";
   const [adminStoreId, setAdminStoreId] = useState<string | null>(() => {
     try { return urlStoreId || localStorage.getItem(ADMIN_STORE_KEY); } catch { return urlStoreId || null; }
@@ -521,6 +504,23 @@ const PdvPageTeste = () => {
   // pastéis continuam ligando combos/prato/builders), sem segmento
   // fantasma na boutique com categoria legada. Mesma leitura em
   // Produtos (PdvCardapioPage).
+  // Tutorial da aba do gerente no primeiro acesso desta loja.
+  useEffect(() => {
+    if (!store?.id) return;
+    try {
+      if (!localStorage.getItem(`pdv_manager_tutorial_v1_${store.id}`)) {
+        setManagerTutorialOpen(true);
+      }
+    } catch {}
+  }, [store?.id]);
+  const closeManagerTutorial = (openSettings: boolean) => {
+    try {
+      if (store?.id) localStorage.setItem(`pdv_manager_tutorial_v1_${store.id}`, "1");
+    } catch {}
+    setManagerTutorialOpen(false);
+    if (openSettings) setTab("configuracoes");
+  };
+
   const pdvSegment = useMemo(() => resolvePdvSegment(store as any), [store]);
   const storeCats = pdvSegment.storeCats;
   const isApparel = pdvSegment.isApparel;
