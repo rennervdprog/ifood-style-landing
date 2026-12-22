@@ -649,6 +649,9 @@ DECLARE
   _row record;
   _verify jsonb;
   _table_label text;
+  _manager record;
+  _lock integer;
+  _fail jsonb;
 BEGIN
   SELECT * INTO _session FROM public.pdv_waiter_session(_token);
   SELECT i.*, t.store_id, t.status AS tab_status, t.customer_name,
@@ -671,11 +674,29 @@ BEGIN
     IF _manager_pin IS NULL OR btrim(_manager_pin) = '' THEN
       RAISE EXCEPTION 'manager_pin_required: item já enviado à cozinha pede PIN do gerente';
     END IF;
-    _verify := public.pdv_verify_manager_pin(
-      _session.store_id, btrim(_manager_pin));
-    IF NOT COALESCE((_verify->>'ok')::boolean, false) THEN
+    -- Conferência direta: pdv_verify_manager_pin exige login do dono
+    -- e o garçom não tem esse login. Mesma trava de tentativas.
+    _lock := COALESCE(public.pdv_pin_lock_seconds(_session.store_id, 'manager'), 0);
+    IF _lock > 0 THEN
+      RAISE EXCEPTION 'manager_pin_locked: PIN bloqueado, tente em % segundos', _lock;
+    END IF;
+    SELECT id, name INTO _manager
+      FROM public.pdv_operators
+     WHERE store_id = _session.store_id AND active = true
+       AND role = 'gerente'
+       AND pin_hash = extensions.crypt(btrim(_manager_pin), pin_hash)
+     LIMIT 1;
+    IF _manager.id IS NULL THEN
+      _fail := public.pdv_pin_register_fail(_session.store_id, 'manager');
+      IF COALESCE((_fail->>'locked')::boolean, false) THEN
+        RAISE EXCEPTION 'manager_pin_locked: PIN bloqueado, tente em % segundos',
+          (_fail->>'retry_after_seconds')::integer;
+      END IF;
       RAISE EXCEPTION 'manager_pin_invalid: PIN do gerente incorreto';
     END IF;
+    PERFORM public.pdv_pin_register_success(_session.store_id, 'manager');
+    _verify := jsonb_build_object('ok', true,
+      'operator_id', _manager.id, 'operator_name', _manager.name);
   END IF;
 
   SELECT label INTO _table_label
