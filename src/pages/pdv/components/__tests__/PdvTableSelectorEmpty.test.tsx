@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { PdvTableSelector } from "../PdvTableSelector";
 
 // (j) Fase 3 — gap 5: sem mesas nem comandas, o popover do seletor
-// mostrava só "Balcão / Venda avulsa" + "Nova comanda avulsa", sem
+// mostrava só "Balcão / Venda avulsa" + "Nova comanda no nome", sem
 // dizer que não há mesa cadastrada (a mensagem já existia no
 // PdvMesasView). Agora o popover mostra "Nenhuma mesa cadastrada".
 
@@ -44,9 +44,9 @@ describe("PdvTableSelector — sem mesas nem comandas (gap 5)", () => {
     await user.click(screen.getByRole("button", { name: /Balcão/ }));
 
     expect(await screen.findByText("Nenhuma mesa cadastrada")).toBeInTheDocument();
-    // As outras opções seguem lá: balcão e nova comanda avulsa.
+    // As outras opções seguem lá: balcão e nova comanda no nome.
     expect(screen.getByText("Balcão / Venda avulsa")).toBeInTheDocument();
-    expect(screen.getByText("Nova comanda avulsa")).toBeInTheDocument();
+    expect(screen.getByText("Nova comanda no nome")).toBeInTheDocument();
   });
 
   it("com mesas cadastradas, a mensagem não aparece", async () => {

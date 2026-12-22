@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { printPdvReceipt, printThermalReceipt } from "../thermalPrint";
+import { printKitchenTicket, printPdvReceipt, printThermalReceipt } from "../thermalPrint";
 
 beforeEach(() => {
   document.body.innerHTML = "";
@@ -486,5 +486,44 @@ describe("printPdvReceipt — boutique", () => {
     expect(html).not.toContain("COZINHA");
     expect(html).not.toContain("BALCÃO");
     expect(html).not.toContain("vale_credito");
+  });
+});
+
+describe("printKitchenTicket — comanda no nome", () => {
+  it("cabeçalho COMANDA nome · código, sem preço", () => {
+    printKitchenTicket(
+      {
+        kind: "waiter_items",
+        table_label: null,
+        tab_code: "042",
+        tab_kind: "nome",
+        customer_name: "João",
+        operator_name: "Carlos",
+        items: [{ name: "Filé à parmegiana", quantity: 1, observations: "sem cebola" }],
+      },
+      "Restaurante Teste",
+    );
+    const html = getContainerHtml();
+    expect(html).toContain("COMANDA JOÃO · #042");
+    expect(html).toContain("Filé à parmegiana");
+    expect(html).not.toContain("R$");
+  });
+
+  it("mesa mantém MESA e cliente em linha própria", () => {
+    printKitchenTicket(
+      {
+        kind: "waiter_items",
+        table_label: "Mesa 5",
+        tab_code: null,
+        tab_kind: "mesa",
+        customer_name: "Maria Clara",
+        items: [{ name: "Salada", quantity: 2 }],
+      },
+      "Restaurante Teste",
+    );
+    const html = getContainerHtml();
+    expect(html).toContain("MESA 5");
+    expect(html).not.toContain("MESA MESA");
+    expect(html).toContain("Maria Clara");
   });
 });

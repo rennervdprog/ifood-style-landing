@@ -816,6 +816,8 @@ ${generalObsHtml}
 export interface KitchenTicketPayload {
   kind?: "waiter_items" | "waiter_cancel" | string;
   table_label?: string | null;
+  tab_code?: string | null;
+  tab_kind?: "mesa" | "nome" | string | null;
   customer_name?: string | null;
   operator_name?: string | null;
   items?: Array<{
@@ -835,13 +837,21 @@ export function printKitchenTicket(
   applyPaperWidth(options.paperWidth ?? 80);
   const cancel = payload.kind === "waiter_cancel";
   const title = cancel ? "CANCELAR NA COZINHA" : "COZINHA — PREPARAR";
-  const table = payload.table_label || "Comanda";
+  const table = payload.table_label
+    ? (/^mesa\b/i.test(payload.table_label.trim())
+        ? payload.table_label.trim()
+        : `Mesa ${payload.table_label.trim()}`)
+    : payload.customer_name
+      ? `Comanda ${payload.customer_name.trim()}${payload.tab_code ? ` · #${payload.tab_code}` : ""}`
+      : payload.tab_code
+        ? `Comanda · #${payload.tab_code}`
+        : "Comanda";
   const items = payload.items ?? [];
   const body = `
 ${storeHeader(storeName, options)}
 ${originBanner(title)}
 <div class="tp-order-id" style="text-align:center;font-size:26px;font-weight:bold">${esc(String(table).toUpperCase())}</div>
-${payload.customer_name ? `<div class="tp-info" style="text-align:center"><b>Cliente:</b> ${esc(payload.customer_name)}</div>` : ""}
+${payload.table_label && payload.customer_name ? `<div class="tp-info" style="text-align:center"><b>Cliente:</b> ${esc(payload.customer_name)}</div>` : ""}
 ${payload.operator_name ? `<div class="tp-info" style="text-align:center"><b>Garçom:</b> ${esc(payload.operator_name)}</div>` : ""}
 <div class="tp-info" style="text-align:center">${fmtDate(new Date().toISOString())}</div>
 <div class="tp-divider"></div>
