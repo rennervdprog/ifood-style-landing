@@ -108,3 +108,50 @@ export function newWaiterKey(prefix = "waiter"): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return `${prefix}:${random}`;
 }
+
+/** Busca sem acento, igual ao caixa: "joao" acha "João". */
+export function normalizeWaiterSearch(value: string | null | undefined): string {
+  return (value ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+export function waiterMatchesSearch(
+  query: string,
+  ...values: Array<string | null | undefined>
+): boolean {
+  const needle = normalizeWaiterSearch(query);
+  if (!needle) return true;
+  return values.some((value) => normalizeWaiterSearch(value).includes(needle));
+}
+
+export interface WaiterNamedTabRef {
+  id: string;
+  table_id: string | null;
+  code: string | null;
+  customer_name: string | null;
+}
+
+/** Comandas abertas com o mesmo nome: avisa, nunca junta sozinho. */
+export function waiterSameNameTabs<T extends WaiterNamedTabRef>(
+  tabs: T[],
+  customerName: string,
+): T[] {
+  const needle = normalizeWaiterSearch(customerName);
+  if (needle.length < 2) return [];
+  return tabs.filter(
+    (tab) => normalizeWaiterSearch(tab.customer_name) === needle,
+  );
+}
+
+/** Título único nas duas telas: "Mesa 5" ou "João · #042". */
+export function waiterTabTitle(
+  tab: WaiterNamedTabRef,
+  tableLabel: string | null | undefined,
+): string {
+  if (tab.table_id) return tableLabel || "Mesa";
+  const name = (tab.customer_name ?? "").trim() || "Comanda no nome";
+  return tab.code ? `${name} · #${tab.code}` : name;
+}

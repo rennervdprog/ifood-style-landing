@@ -213,8 +213,8 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
           <input
             value={tableSearch}
             onChange={(e) => setTableSearch(e.target.value)}
-            placeholder="Buscar mesa por número ou nome do cliente..."
-            aria-label="Buscar mesa por número ou nome do cliente"
+            placeholder="Buscar mesa, código ou nome do cliente..."
+            aria-label="Buscar mesa, código ou nome do cliente"
             className="w-full border border-input rounded-md pl-9 pr-3 py-2.5 text-sm bg-background"
           />
         </div>
@@ -236,7 +236,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
             </div>
             <p className="font-bold text-sm mb-1">Nenhuma mesa cadastrada</p>
             <p className="text-xs text-muted-foreground mb-4">
-              Crie mesas ou abra uma comanda avulsa pelo botão “+”.
+              Crie mesas ou abra uma comanda no nome do cliente pelo botão “+”.
             </p>
             <button
               onClick={() => setShowNewTable(true)}
@@ -316,7 +316,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
 
         {visibleLooseTabs.length > 0 && (
           <section>
-            <SectionHeader title="Comandas avulsas" count={visibleLooseTabs.length} />
+            <SectionHeader title="Comandas no nome" count={visibleLooseTabs.length} />
             <div className="flex gap-2 overflow-x-auto pb-1 -mx-3 px-3 snap-x">
               {visibleLooseTabs.map((tab) => {
                 const tot = totals.get(tab.id);
@@ -326,18 +326,23 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                     onClick={() => { haptic.light(); setSelectedTabId(tab.id); }}
                     className="snap-start shrink-0 w-40 text-left rounded-xl border-2 border-l-[6px] border-primary/40 border-l-primary bg-card p-3"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-black text-sm">{tab.code ? `#${tab.code}` : "Comanda"}</span>
-                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-black text-sm truncate">
+                        {tab.customer_name || "Comanda no nome"}
+                      </span>
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     </div>
                     <div className="text-base font-black tabular-nums mt-1">
                       {formatBRL(tot?.total ?? 0)}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
+                      {tab.code ? `#${tab.code} · ` : ""}
                       {timeAgo(tab.opened_at)} · {tot?.count ?? 0} itens
                     </div>
-                    {tab.customer_name && (
-                      <div className="text-xs font-semibold truncate mt-0.5">{tab.customer_name}</div>
+                    {tab.opened_by_operator_name && (
+                      <div className="text-xs text-muted-foreground truncate mt-0.5">
+                        aberta por {tab.opened_by_operator_name}
+                      </div>
                     )}
                   </button>
                 );
@@ -378,8 +383,8 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
               <Receipt className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <div className="font-bold text-sm">Comanda avulsa</div>
-              <div className="text-xs text-muted-foreground">Sem mesa vinculada</div>
+              <div className="font-bold text-sm">Comanda no nome</div>
+              <div className="text-xs text-muted-foreground">Direto no nome do cliente, sem mesa</div>
             </div>
           </button>
         </ActionSheet>
@@ -434,6 +439,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
       {showQuickTab && (
         <QuickTabDialog
           storeId={storeId}
+          existingNames={tabs.map((t) => t.customer_name)}
           onClose={() => setShowQuickTab(false)}
           onCreated={(tabId) => { setShowQuickTab(false); refresh(); setSelectedTabId(tabId); }}
         />
@@ -634,46 +640,63 @@ function EditTableDialog({ storeId, table, onClose, onDone }: { storeId: string;
   );
 }
 
-function QuickTabDialog({ storeId, onClose, onCreated }: { storeId: string; onClose: () => void; onCreated: (id: string) => void }) {
+function QuickTabDialog({ storeId, existingNames, onClose, onCreated }: {
+  storeId: string;
+  existingNames: Array<string | null>;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}) {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const nameOk = name.trim().length >= 2;
+  const normalize = (value: string | null) =>
+    (value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const sameNameOpen = nameOk &&
+    existingNames.some((existing) => normalize(existing) === normalize(name));
 
   const create = async () => {
+    if (!nameOk) return;
     setSaving(true);
     try {
-      const id = await rpcOpenTab({ storeId, code: code.trim() || null, customerName: name.trim() || null });
+      const id = await rpcOpenTab({ storeId, code: code.trim() || null, customerName: name.trim() });
       onCreated(id);
     } catch (e: any) {
-      toast.error(pdvErrorMessage(e, "Falha ao abrir comanda"));
+      toast.error(pdvErrorMessage(e, "Falha ao abrir comanda no nome"));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <ModalShell title="Nova comanda avulsa" onClose={onClose}>
-      <label className="block text-xs font-bold mb-1">Código (opcional)</label>
+    <ModalShell title="Comanda no nome" onClose={onClose}>
+      <label className="block text-xs font-bold mb-1">Nome do cliente</label>
       <input
         autoFocus
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        placeholder="12"
-        className="w-full border border-input rounded-md px-3 py-2 text-sm mb-3 bg-background"
-      />
-      <label className="block text-xs font-bold mb-1">Cliente (opcional)</label>
-      <input
         value={name}
         onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && void create()}
         placeholder="João"
+        className="w-full border border-input rounded-md px-3 py-2 text-sm mb-1 bg-background"
+      />
+      {sameNameOpen && (
+        <p className="text-xs text-muted-foreground mb-2">
+          Já tem comanda aberta para {name.trim()}. Criar outra é permitido; o código curto desempata as duas.
+        </p>
+      )}
+      <label className="block text-xs font-bold mb-1 mt-3">Código do papel (opcional)</label>
+      <input
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        placeholder="Vazio gera código curto automático"
         className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background"
       />
       <button
         onClick={create}
-        disabled={saving}
+        disabled={saving || !nameOk}
         className="w-full bg-primary text-primary-foreground rounded-md py-2 text-sm font-bold disabled:opacity-60"
       >
-        {saving ? "Abrindo..." : "Abrir comanda"}
+        {saving ? "Abrindo..." : "Abrir comanda no nome"}
       </button>
     </ModalShell>
   );
@@ -749,7 +772,7 @@ function TabDrawer({
 
   const tableLabel = tab?.table_id
     ? tables.find((t) => t.id === tab.table_id)?.label
-    : tab?.code ? `Comanda #${tab.code}` : "Comanda";
+    : `${tab?.customer_name || "Comanda no nome"}${tab?.code ? ` · #${tab.code}` : ""}`;
 
   const ProductsList = (
     <div className="flex flex-col overflow-hidden h-full">
@@ -856,7 +879,13 @@ function TabDrawer({
             <h3 className="font-black text-base truncate">{tableLabel}</h3>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {tab && <span>Aberta há {timeAgo(tab.opened_at)}</span>}
-              <span>· {tab?.customer_name || "Sem nome"}</span>
+              <span>
+                · {tab?.table_id
+                  ? tab?.customer_name || "Sem nome"
+                  : tab?.opened_by_operator_name
+                    ? `aberta por ${tab.opened_by_operator_name}`
+                    : "Comanda no nome"}
+              </span>
               <button
                 type="button"
                 aria-label="Editar nome do cliente"

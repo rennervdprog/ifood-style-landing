@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   waiterDraftUnitPrice,
   waiterGroupsForProduct,
+  waiterMatchesSearch,
   waiterMissingRequiredGroup,
+  waiterSameNameTabs,
+  waiterTabTitle,
   waiterServiceFee,
   waiterTabTotal,
   type WaiterAddonGroup,
@@ -69,5 +72,20 @@ describe("modo garçom", () => {
       [{ quantity: 1, unit_price: 55.9 }],
       { enabled: true, percent: 10 },
     )).toEqual({ subtotal: 55.9, serviceFee: 5.59, total: 61.49 });
+  });
+
+  it("comanda no nome: busca sem acento, nome repetido avisa e título desempata", () => {
+    const tabs = [
+      { id: "t1", table_id: null, code: "042", customer_name: "João" },
+      { id: "t2", table_id: null, code: "043", customer_name: "Maria" },
+      { id: "t3", table_id: "mesa5", code: null, customer_name: "João" },
+    ];
+    expect(waiterMatchesSearch("joao", tabs[0].customer_name, tabs[0].code)).toBe(true);
+    expect(waiterMatchesSearch("042", tabs[0].customer_name, tabs[0].code)).toBe(true);
+    expect(waiterMatchesSearch("maria", tabs[0].customer_name)).toBe(false);
+    expect(waiterSameNameTabs(tabs, "joão").map((t) => t.id)).toEqual(["t1", "t3"]);
+    expect(waiterSameNameTabs(tabs, "Ana")).toEqual([]);
+    expect(waiterTabTitle(tabs[0], null)).toBe("João · #042");
+    expect(waiterTabTitle(tabs[2], "Mesa 5")).toBe("Mesa 5");
   });
 });

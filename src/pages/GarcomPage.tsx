@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
-  ArrowLeft, Check, ChefHat, Loader2, LogOut, Minus, Plus,
+  ArrowLeft, Check, ChefHat, Loader2, LogOut, Minus, Pencil, Plus,
   Search, Send, Trash2, Utensils,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,9 @@ import { pdvErrorMessage } from "@/lib/pdvError";
 import {
   newWaiterKey,
   waiterDraftUnitPrice,
+  waiterMatchesSearch,
+  waiterSameNameTabs,
+  waiterTabTitle,
   waiterGroupsForProduct,
   waiterMissingRequiredGroup,
   waiterTabTotal,
@@ -45,6 +48,7 @@ interface WaiterTab {
   code: string | null;
   customer_name: string | null;
   opened_at: string;
+  opened_by_operator_id?: string | null;
   opened_by_operator_name: string | null;
   items: WaiterTabItem[];
 }
@@ -106,6 +110,14 @@ export default function GarcomPage() {
   const sendKeyRef = useRef<string | null>(null);
   const [removing, setRemoving] = useState<WaiterTabItem | null>(null);
   const [managerPin, setManagerPin] = useState("");
+  const [tabMode, setTabMode] = useState<"mesas" | "nome" | null>(null);
+  const [namedSearch, setNamedSearch] = useState("");
+  const [showNewNamed, setShowNewNamed] = useState(false);
+  const [newNamedName, setNewNamedName] = useState("");
+  const [namedDuplicateConfirmed, setNamedDuplicateConfirmed] = useState(false);
+  const namedOpenKeyRef = useRef<string | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
 
   const clearSession = useCallback(() => {
     localStorage.removeItem(sessionKey(storeKey));
@@ -214,6 +226,77 @@ export default function GarcomPage() {
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Não foi possível abrir a mesa"));
       await loadSnapshot(session.token, true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const namedTabs = (snapshot?.tabs ?? []).filter((tab) => !tab.table_id);
+  const effectiveMode =
+    tabMode ?? (snapshot && snapshot.tables.length === 0 ? "nome" : "mesas");
+  const visibleNamedTabs = namedTabs.filter((tab) =>
+    waiterMatchesSearch(namedSearch, tab.customer_name, tab.code),
+  );
+  const duplicateNamedTabs = waiterSameNameTabs(
+    snapshot?.tabs ?? [],
+    newNamedName,
+  );
+  const tabMinutes = (tab: WaiterTab) =>
+    Math.max(0, Math.floor((Date.now() - new Date(tab.opened_at).getTime()) / 60000));
+  const tabItemsTotal = (tab: WaiterTab) =>
+    tab.items.reduce((sum, it) => sum + Number(it.quantity) * Number(it.unit_price), 0);
+
+  const openNamedTab = async () => {
+    if (!session || newNamedName.trim().length < 2) return;
+    if (duplicateNamedTabs.length > 0 && !namedDuplicateConfirmed) {
+      setNamedDuplicateConfirmed(true);
+      return;
+    }
+    setLoading(true);
+    namedOpenKeyRef.current ??= newWaiterKey("open-named");
+    try {
+      const { data, error } = await supabase.rpc(
+        "pdv_waiter_open_named_tab" as any,
+        {
+          _token: session.token,
+          _customer_name: newNamedName.trim(),
+          _idempotency_key: namedOpenKeyRef.current,
+        } as any,
+      );
+      if (error) throw error;
+      const tabId = (data as any)?.tab_id as string | undefined;
+      setShowNewNamed(false);
+      setNewNamedName("");
+      setNamedDuplicateConfirmed(false);
+      namedOpenKeyRef.current = null;
+      await loadSnapshot(session.token, true);
+      if (tabId) setSelectedTabId(tabId);
+    } catch (e: any) {
+      toast.error(pdvErrorMessage(e, "Não foi possível abrir a comanda no nome"));
+      await loadSnapshot(session.token, true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveTabName = async () => {
+    if (!session || !selectedTab || nameDraft.trim().length < 2) return;
+    setLoading(true);
+    try {
+      const { error } = await supabase.rpc(
+        "pdv_waiter_set_tab_customer_name" as any,
+        {
+          _token: session.token,
+          _tab_id: selectedTab.id,
+          _customer_name: nameDraft.trim(),
+        } as any,
+      );
+      if (error) throw error;
+      toast.success("Nome do cliente atualizado.");
+      setEditingName(false);
+      await loadSnapshot(session.token, true);
+    } catch (e: any) {
+      toast.error(pdvErrorMessage(e, "Não foi possível editar o nome"));
     } finally {
       setLoading(false);
     }
@@ -352,7 +435,7 @@ export default function GarcomPage() {
   }
 
   const products = (snapshot?.products ?? []).filter((product) =>
-    product.name.toLowerCase().includes(query.trim().toLowerCase()),
+    waiterMatchesSearch(query, product.name),
   );
   const totals = selectedTab
     ? waiterTabTotal(selectedTab.items, snapshot?.service_fee)
@@ -399,67 +482,191 @@ export default function GarcomPage() {
           </div>
         ) : !selectedTab ? (
           <>
-            <h1 className="text-xl font-black">Mesas</h1>
+            <h1 className="text-xl font-black">Mesas e comandas</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Toque numa mesa livre para abrir ou numa ocupada para lançar.
+              Mesa do salão ou comanda direto no nome do cliente, sem número inventado.
             </p>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {(snapshot?.tables ?? []).map((table) => {
-                const tab = tabByTable.get(table.id);
-                return (
-                  <button
-                    key={table.id}
-                    onClick={() => {
-                      if (tab) setSelectedTabId(tab.id);
-                      else setOpeningTable(table);
-                    }}
-                    className={`min-h-28 rounded-2xl border p-3 text-left ${
-                      tab
-                        ? "border-primary/40 bg-primary/10"
-                        : "border-border bg-card"
-                    }`}
-                  >
-                    <span className="block text-base font-black">{table.label}</span>
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {table.seats} lugares
-                    </span>
-                    <span className="mt-3 block text-xs font-black text-primary">
-                      {tab
-                        ? tab.customer_name || "Comanda aberta"
-                        : "Livre"}
-                    </span>
-                    {tab && (
-                      <span className="block text-xs text-muted-foreground">
-                        {formatBRL(tab.items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0))}
-                        {" · "}
-                        {tab.items.length} {tab.items.length === 1 ? "item" : "itens"}
-                        {" · aberta há "}
-                        {Math.max(0, Math.floor((Date.now() - new Date(tab.opened_at).getTime()) / 60000))} min
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            <div className="mt-4 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1" role="tablist" aria-label="Mesas ou comanda no nome">
+              <button
+                role="tab"
+                aria-selected={effectiveMode === "mesas"}
+                onClick={() => setTabMode("mesas")}
+                className={`h-11 rounded-xl text-sm font-black ${effectiveMode === "mesas" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              >
+                Mesas
+              </button>
+              <button
+                role="tab"
+                aria-selected={effectiveMode === "nome"}
+                onClick={() => setTabMode("nome")}
+                className={`h-11 rounded-xl text-sm font-black ${effectiveMode === "nome" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              >
+                No nome{namedTabs.length > 0 ? ` (${namedTabs.length})` : ""}
+              </button>
             </div>
-            {(snapshot?.tables.length ?? 0) === 0 && (
-              <p className="py-12 text-center text-sm text-muted-foreground">
-                Nenhuma mesa cadastrada. Peça ao gerente para cadastrar no PDV, em Mesas, no botão “+”, em “Nova mesa”.
-              </p>
+
+            {effectiveMode === "mesas" ? (
+              <>
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Toque numa mesa livre para abrir ou numa ocupada para lançar.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {(snapshot?.tables ?? []).map((table) => {
+                    const tab = tabByTable.get(table.id);
+                    return (
+                      <button
+                        key={table.id}
+                        onClick={() => {
+                          if (tab) setSelectedTabId(tab.id);
+                          else setOpeningTable(table);
+                        }}
+                        className={`min-h-28 rounded-2xl border p-3 text-left ${
+                          tab
+                            ? "border-primary/40 bg-primary/10"
+                            : "border-border bg-card"
+                        }`}
+                      >
+                        <span className="block text-base font-black">{table.label}</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {table.seats} lugares
+                        </span>
+                        <span className="mt-3 block text-xs font-black text-primary">
+                          {tab ? tab.customer_name || "Comanda aberta" : "Livre"}
+                        </span>
+                        {tab && (
+                          <span className="block text-xs text-muted-foreground">
+                            {formatBRL(tabItemsTotal(tab))}
+                            {" · "}
+                            {tab.items.length} {tab.items.length === 1 ? "item" : "itens"}
+                            {" · aberta há "}
+                            {tabMinutes(tab)} min
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {(snapshot?.tables.length ?? 0) === 0 && (
+                  <div className="py-10 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      Nenhuma mesa cadastrada. Sem problema: abra a comanda direto no nome do cliente, ou peça ao gerente para cadastrar mesas no PDV, em Mesas, no botão “+”, em “Nova mesa”.
+                    </p>
+                    <button
+                      onClick={() => setTabMode("nome")}
+                      className="mt-4 h-11 rounded-xl bg-primary px-5 font-black text-primary-foreground"
+                    >
+                      Abrir comanda no nome
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="relative mt-4">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    value={namedSearch}
+                    onChange={(e) => setNamedSearch(e.target.value)}
+                    placeholder="Buscar por nome ou código"
+                    aria-label="Buscar comanda por nome ou código"
+                    className="h-11 w-full rounded-xl border border-input bg-card pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+                <div className="mt-3 space-y-2">
+                  {visibleNamedTabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setSelectedTabId(tab.id)}
+                      className="w-full rounded-2xl border border-primary/40 bg-primary/5 p-3 text-left"
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="min-w-0 truncate text-base font-black">
+                          {tab.customer_name || "Comanda no nome"}
+                        </span>
+                        <span className="shrink-0 text-sm font-black tabular-nums">
+                          {formatBRL(tabItemsTotal(tab))}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {tab.code ? `#${tab.code} · ` : ""}
+                        {tab.items.length} {tab.items.length === 1 ? "item" : "itens"}
+                        {" · aberta há "}{tabMinutes(tab)} min
+                        {tab.opened_by_operator_name ? ` · aberta por ${tab.opened_by_operator_name}` : ""}
+                      </span>
+                    </button>
+                  ))}
+                  {visibleNamedTabs.length === 0 && (
+                    <p className="py-10 text-center text-sm text-muted-foreground">
+                      {namedSearch.trim()
+                        ? `Nenhuma comanda no nome encontrada para “${namedSearch.trim()}”.`
+                        : "Nenhuma comanda no nome aberta. Toque em “+ Nova comanda” e digite o nome do cliente."}
+                    </p>
+                  )}
+                </div>
+              </>
             )}
           </>
         ) : (
           <>
             <h1 className="text-xl font-black">
-              {snapshot?.tables.find((t) => t.id === selectedTab.table_id)?.label
-                ?? selectedTab.code
-                ?? "Comanda"}
+              {waiterTabTitle(
+                selectedTab,
+                snapshot?.tables.find((t) => t.id === selectedTab.table_id)?.label,
+              )}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {selectedTab.customer_name || "Sem nome"}
-              {selectedTab.opened_by_operator_name
-                ? ` · aberta por ${selectedTab.opened_by_operator_name}`
-                : ""}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span>
+                {selectedTab.table_id
+                  ? selectedTab.customer_name || "Sem nome"
+                  : "Comanda no nome"}
+                {selectedTab.opened_by_operator_name
+                  ? ` · aberta por ${selectedTab.opened_by_operator_name}`
+                  : ""}
+                {` · aberta há ${tabMinutes(selectedTab)} min`}
+              </span>
+              {snapshot &&
+                selectedTab.opened_by_operator_id === snapshot.operator.id && (
+                  <button
+                    type="button"
+                    aria-label="Editar nome do cliente"
+                    title="Editar nome do cliente"
+                    onClick={() => {
+                      setNameDraft(selectedTab.customer_name ?? "");
+                      setEditingName(true);
+                    }}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-foreground"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
+            </div>
+            {editingName && (
+              <div className="mt-3 flex gap-2">
+                <input
+                  autoFocus
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder="Nome do cliente"
+                  aria-label="Nome do cliente"
+                  className="min-w-0 flex-1 rounded-xl border border-input bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/40"
+                />
+                <button
+                  type="button"
+                  disabled={loading || nameDraft.trim().length < 2}
+                  onClick={() => void saveTabName()}
+                  className="rounded-xl bg-primary px-4 text-sm font-black text-primary-foreground disabled:opacity-50"
+                >
+                  Salvar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingName(false)}
+                  className="rounded-xl border border-border px-3 text-sm font-bold"
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
 
             <section className="mt-4 rounded-2xl border border-border bg-card p-3">
               <h2 className="text-sm font-black">Já lançado</h2>
@@ -601,6 +808,96 @@ export default function GarcomPage() {
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Enviar para a cozinha · {formatBRL(draftTotal)}
           </button>
+        </div>
+      )}
+
+      {!selectedTab && snapshot && effectiveMode === "nome" && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 p-3 backdrop-blur">
+          <button
+            onClick={() => {
+              setNewNamedName("");
+              setNamedDuplicateConfirmed(false);
+              namedOpenKeyRef.current = newWaiterKey("open-named");
+              setShowNewNamed(true);
+            }}
+            className="mx-auto flex h-12 w-full max-w-3xl items-center justify-center gap-2 rounded-xl bg-primary font-black text-primary-foreground"
+          >
+            <Plus className="h-5 w-5" /> Nova comanda
+          </button>
+        </div>
+      )}
+
+      {showNewNamed && (
+        <div className="fixed inset-0 z-30 flex items-end bg-black/60 sm:items-center sm:justify-center">
+          <div className="w-full rounded-t-3xl bg-card p-5 sm:max-w-sm sm:rounded-3xl">
+            <h2 className="text-lg font-black">Comanda no nome</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Sem mesa e sem número inventado: a comanda fica no nome do cliente, com um código curto para desempatar.
+            </p>
+            <label className="mt-4 block text-xs font-bold uppercase text-muted-foreground">
+              Nome do cliente
+            </label>
+            <input
+              value={newNamedName}
+              onChange={(e) => {
+                setNewNamedName(e.target.value);
+                setNamedDuplicateConfirmed(false);
+              }}
+              onKeyDown={(e) => e.key === "Enter" && void openNamedTab()}
+              autoFocus
+              placeholder="Ex.: João"
+              className="mt-1 h-12 w-full rounded-xl border border-input bg-background px-3 outline-none focus:ring-2 focus:ring-primary/40"
+            />
+            {duplicateNamedTabs.length > 0 && namedDuplicateConfirmed && (
+              <div className="mt-3 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm">
+                <p className="font-bold">
+                  Já tem comanda aberta para {newNamedName.trim()}
+                  {duplicateNamedTabs[0].code ? ` · #${duplicateNamedTabs[0].code}` : ""}
+                  {duplicateNamedTabs[0].table_id ? " numa mesa" : ""}, há{" "}
+                  {tabMinutes(duplicateNamedTabs[0])} min,{" "}
+                  {formatBRL(tabItemsTotal(duplicateNamedTabs[0]))}.
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Abrir essa ou criar outra? Nunca juntamos sozinho.
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    onClick={() => {
+                      setShowNewNamed(false);
+                      setSelectedTabId(duplicateNamedTabs[0].id);
+                    }}
+                    className="h-10 flex-1 rounded-xl border border-border font-bold"
+                  >
+                    Abrir essa
+                  </button>
+                  <button
+                    onClick={() => void openNamedTab()}
+                    disabled={loading}
+                    className="h-10 flex-1 rounded-xl bg-primary font-black text-primary-foreground disabled:opacity-50"
+                  >
+                    Criar outra
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => setShowNewNamed(false)}
+                className="h-11 flex-1 rounded-xl border border-border font-bold"
+              >
+                Cancelar
+              </button>
+              {!(duplicateNamedTabs.length > 0 && namedDuplicateConfirmed) && (
+                <button
+                  onClick={() => void openNamedTab()}
+                  disabled={loading || newNamedName.trim().length < 2}
+                  className="h-11 flex-1 rounded-xl bg-primary font-black text-primary-foreground disabled:opacity-50"
+                >
+                  {duplicateNamedTabs.length > 0 ? "Conferir nome" : "Abrir e lançar"}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

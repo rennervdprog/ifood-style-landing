@@ -67,19 +67,19 @@ export const PdvTableSelector = ({
   const pickLooseTab = (t: { id: string; code: string | null; customer_name: string | null }) => {
     setSelectedTable(null);
     setSelectedTabId(t.id);
-    setTableId(t.code || t.customer_name || "Comanda");
+    setTableId(t.customer_name ? `${t.customer_name}${t.code ? ` · #${t.code}` : ""}` : t.code ? `#${t.code}` : "Comanda no nome");
     setOpen(false);
   };
 
   const createLooseTab = async () => {
     if (!storeId) return;
-    const code = freeCode.trim();
-    if (!code) { toast.error("Informe um código ou nome"); return; }
+    const customerName = freeCode.trim();
+    if (customerName.length < 2) { toast.error("Informe o nome do cliente"); return; }
     try {
-      const tabId = await rpcOpenTab({ storeId, code, customerName: null });
+      const tabId = await rpcOpenTab({ storeId, code: null, customerName });
       setSelectedTable(null);
       setSelectedTabId(tabId);
-      setTableId(code);
+      setTableId(customerName);
       setFreeCode("");
       refresh();
       setOpen(false);
@@ -160,7 +160,7 @@ export const PdvTableSelector = ({
         {looseTabs.length > 0 && (
           <div className="p-2 border-b">
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
-              Comandas avulsas abertas
+              Comandas no nome abertas
             </p>
             <div className="space-y-1">
               {looseTabs.map((t) => {
@@ -174,7 +174,7 @@ export const PdvTableSelector = ({
                     }`}
                   >
                     <Receipt className="h-3 w-3 opacity-70" />
-                    <span className="font-semibold truncate">{t.code || t.customer_name || "Sem nome"}</span>
+                    <span className="font-semibold truncate">{t.customer_name || "Comanda no nome"}{t.code ? ` · #${t.code}` : ""}</span>
                     {sel && <Check className="h-3 w-3 ml-auto text-primary" />}
                   </button>
                 );
@@ -185,13 +185,13 @@ export const PdvTableSelector = ({
 
         <div className="p-2">
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">
-            Nova comanda avulsa
+            Nova comanda no nome
           </p>
           <div className="flex gap-1.5">
             <input
               value={freeCode}
               onChange={(e) => setFreeCode(e.target.value)}
-              placeholder="Nome/código"
+              placeholder="Nome do cliente"
               className="flex-1 text-xs bg-muted/40 rounded-md px-2 py-1.5 border border-border/50 focus:outline-none focus:ring-1 focus:ring-primary/30"
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); createLooseTab(); } }}
             />
