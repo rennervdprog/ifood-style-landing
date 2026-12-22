@@ -246,6 +246,13 @@ export function usePdvCatalog(params: {
     },
     enabled: !!storeId,
     staleTime: PRODUCTS_STALE_MS,
+    // 22/12/2026: grupo criado/vinculado DEPOIS de o PDV carregar
+    // não aparecia no clique (conjunto velho dizia "sem adicionais"
+    // e o produto entrava direto). Voltar ao PDV ou focar a aba
+    // rebusca o conjunto sempre — 2 queries por retorno, não por
+    // clique. O realtime (GlobalRealtimeSync) cobre a aba aberta.
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
   });
 
   // Estoque dos produtos (para badges no catálogo)
