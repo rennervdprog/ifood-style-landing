@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// Item 2 (reteste 19/12/2026 22h): cadastrar operador com PIN já
-// usado era barrado só com "Erro ao cadastrar". Agora a mensagem é
-// a específica, sem revelar de quem é o PIN, nenhum operador é
-// criado e a tentativa entra na Auditoria sem gravar o PIN.
+// PIN repetido (22/12/2026): operador e garçom podem repetir PIN
+// (nome escolhido antes do PIN). Só gerente x gerente continua
+// único, com mensagem que explica o porquê sem revelar dono, e a
+// tentativa entra na Auditoria sem gravar o PIN.
 
 const rpcMock = vi.fn();
 const auditMock = vi.fn(async (_input: any) => {});
@@ -27,12 +27,12 @@ const input = {
   id: null,
   name: "Maria",
   pin: "4321",
-  role: "operador" as const,
+  role: "gerente" as const,
   currentRole: null,
   operator: { id: "op-ana", name: "Ana" },
   authorizedBy: { id: "op-joao", name: "João" },
   managerPin: "1234",
-  detail: "Maria (operador) · PIN definido",
+  detail: "Maria (gerente) · PIN definido",
 };
 
 beforeEach(() => {
@@ -47,9 +47,9 @@ describe("PIN repetido — mensagem exata e segura", () => {
         { ok: false, errorCode: "pin_already_in_use" },
         "Erro ao cadastrar",
       ),
-    ).toBe("Este PIN já está em uso por outro operador. Escolha outro PIN.");
+    ).toBe("PIN de gerente precisa ser diferente do de outro gerente, porque a autorização é só pelo PIN. Escolha outro PIN.");
     expect(PIN_ALREADY_IN_USE_MESSAGE).toBe(
-      "Este PIN já está em uso por outro operador. Escolha outro PIN.",
+      "PIN de gerente precisa ser diferente do de outro gerente, porque a autorização é só pelo PIN. Escolha outro PIN.",
     );
     // Exceção antiga do servidor também traduz.
     expect(

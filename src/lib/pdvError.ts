@@ -79,7 +79,7 @@ const CODE_MESSAGES: Record<string, string> = {
   item_not_found: "Item não encontrado.",
   invalid_tab_item: "A comanda tem item com quantidade ou preço inválido. Remova o item e tente de novo.",
   // Operadores / PIN (M10)
-  pin_already_in_use: "Este PIN já está em uso por outro operador. Escolha outro PIN.",
+  pin_already_in_use: "PIN de gerente precisa ser diferente do de outro gerente, porque a autorização é só pelo PIN. Escolha outro PIN.",
   pin_mismatch: "PIN incorreto.",
   refund_legs_required: "Escolha como o cliente recebe o reembolso.",
   refund_reason_required: "Informe o motivo do reembolso.",
