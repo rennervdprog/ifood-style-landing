@@ -7,6 +7,7 @@ import {
   waiterSameNameTabs,
   waiterTabTitle,
   waiterServiceFee,
+  pdvTabTotals,
   waiterTabTotal,
   type WaiterAddonGroup,
 } from "@/pages/pdv/waiter/waiterLogic";
@@ -72,6 +73,21 @@ describe("modo garçom", () => {
       [{ quantity: 1, unit_price: 55.9 }],
       { enabled: true, percent: 10 },
     )).toEqual({ subtotal: 55.9, serviceFee: 5.59, total: 61.49 });
+  });
+
+  it("conta única: 12,00 + taxa 10% = 13,20 em card, detalhe e fechamento", () => {
+    expect(pdvTabTotals(12, { enabled: true, percent: 10 })).toEqual({
+      subtotal: 12, discount: 0, serviceFeeEnabled: true,
+      serviceFeePercent: 10, serviceFee: 1.2, total: 13.2,
+    });
+    // Desconto sai antes da taxa, igual ao servidor.
+    expect(pdvTabTotals(100, { enabled: true, percent: 10 }, 10)).toEqual({
+      subtotal: 100, discount: 10, serviceFeeEnabled: true,
+      serviceFeePercent: 10, serviceFee: 9, total: 99,
+    });
+    // Desligada: próxima comanda fecha sem taxa.
+    expect(pdvTabTotals(12, { enabled: false, percent: 10 }).total).toBe(12);
+    expect(pdvTabTotals(12, null).serviceFee).toBe(0);
   });
 
   it("comanda no nome: busca sem acento, nome repetido avisa e título desempata", () => {

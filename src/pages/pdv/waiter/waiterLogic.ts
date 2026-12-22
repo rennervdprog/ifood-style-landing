@@ -79,27 +79,79 @@ export function waiterMissingRequiredGroup(
   return null;
 }
 
+export interface PdvServiceFeeConfig {
+  enabled?: boolean;
+  percent?: number;
+}
+
+export interface PdvTabTotals {
+  subtotal: number;
+  discount: number;
+  serviceFeeEnabled: boolean;
+  serviceFeePercent: number;
+  serviceFee: number;
+  total: number;
+}
+
+const roundCents = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * Fonte única da conta da comanda (caixa, garçom, fechamento):
+ * total = subtotal − desconto + taxa sobre (subtotal − desconto),
+ * idêntico ao servidor em pdv_close_tab_core_boutique. Ligar ou
+ * desligar a taxa vale na hora, inclusive comanda já aberta — e o
+ * total exibido é sempre o total cobrado, nunca invisível.
+ */
+export function pdvTabTotals(
+  subtotal: number,
+  config: PdvServiceFeeConfig | null | undefined,
+  discount = 0,
+): PdvTabTotals {
+  const cleanSubtotal = roundCents(Math.max(0, Number(subtotal) || 0));
+  const cleanDiscount = roundCents(
+    Math.min(cleanSubtotal, Math.max(0, Number(discount) || 0)),
+  );
+  const serviceFeeEnabled = config?.enabled === true;
+  const serviceFeePercent = Math.min(
+    30,
+    Math.max(0, Number(config?.percent ?? 10) || 0),
+  );
+  const serviceFee = serviceFeeEnabled
+    ? roundCents(
+        Math.max(0, cleanSubtotal - cleanDiscount) * serviceFeePercent / 100,
+      )
+    : 0;
+  return {
+    subtotal: cleanSubtotal,
+    discount: cleanDiscount,
+    serviceFeeEnabled,
+    serviceFeePercent,
+    serviceFee,
+    total: roundCents(cleanSubtotal - cleanDiscount + serviceFee),
+  };
+}
+
 export function waiterServiceFee(
   subtotal: number,
-  config: { enabled?: boolean; percent?: number } | null | undefined,
+  config: PdvServiceFeeConfig | null | undefined,
 ): number {
-  if (!config?.enabled) return 0;
-  const percent = Math.min(30, Math.max(0, Number(config.percent ?? 10)));
-  return Math.round(Math.max(0, subtotal) * percent) / 100;
+  return pdvTabTotals(subtotal, config).serviceFee;
 }
 
 export function waiterTabTotal(
   items: Array<{ quantity: number; unit_price: number }>,
-  config: { enabled?: boolean; percent?: number } | null | undefined,
+  config: PdvServiceFeeConfig | null | undefined,
 ): { subtotal: number; serviceFee: number; total: number } {
-  const subtotal = Math.round(
-    items.reduce(
-      (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
-      0,
-    ) * 100,
-  ) / 100;
-  const serviceFee = waiterServiceFee(subtotal, config);
-  return { subtotal, serviceFee, total: Math.round((subtotal + serviceFee) * 100) / 100 };
+  const subtotal = items.reduce(
+    (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
+    0,
+  );
+  const totals = pdvTabTotals(subtotal, config);
+  return {
+    subtotal: totals.subtotal,
+    serviceFee: totals.serviceFee,
+    total: totals.total,
+  };
 }
 
 export function newWaiterKey(prefix = "waiter"): string {

@@ -274,7 +274,7 @@ export default function GarcomPage() {
   const tabMinutes = (tab: WaiterTab) =>
     Math.max(0, Math.floor((Date.now() - new Date(tab.opened_at).getTime()) / 60000));
   const tabItemsTotal = (tab: WaiterTab) =>
-    tab.items.reduce((sum, it) => sum + Number(it.quantity) * Number(it.unit_price), 0);
+    waiterTabTotal(tab.items, snapshot?.service_fee).total;
 
   const openNamedTab = async () => {
     if (!session || newNamedName.trim().length < 2) return;

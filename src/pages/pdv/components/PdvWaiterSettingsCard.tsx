@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { Copy, Loader2, QrCode, Utensils } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +23,7 @@ export function waiterStoreUrl(storeId: string, storeSlug?: string | null): stri
 }
 
 export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Props) {
+  const queryClient = useQueryClient();
   const saved = storeSettings?.pdv_service_fee ?? {};
   const [enabled, setEnabled] = useState(saved.enabled === true);
   const [percent, setPercent] = useState(String(saved.percent ?? 10));
@@ -60,13 +62,39 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
     setGateOpen(false);
     setSaving(true);
     try {
-      const { error } = await supabase.rpc("pdv_set_service_fee" as any, {
+      const { data, error } = await supabase.rpc("pdv_set_service_fee" as any, {
         _store_id: storeId,
         _enabled: enabled,
         _percent: Number(percent.replace(",", ".")) || 0,
         _manager_pin: managerPin ?? null,
       } as any);
       if (error) throw error;
+      // P0 taxa invisível (22/12): sem atualizar a loja em cache, Mesas
+      // e Operadores seguiam lendo o estado velho — toggle voltava
+      // desligado e o fechamento mostrava sem taxa enquanto o
+      // servidor já cobrava. A RPC devolve a config salva: ela vira
+      // a verdade em todas as telas na hora.
+      const savedConfig = (data as any) ?? {
+        enabled,
+        percent: Number(percent.replace(",", ".")) || 0,
+      };
+      queryClient.setQueriesData({ queryKey: ["pdv-store"] }, (old: any) =>
+        old && old.id === storeId
+          ? { ...old, settings: { ...(old.settings ?? {}), pdv_service_fee: savedConfig } }
+          : old,
+      );
+      try {
+        const raw = localStorage.getItem("pdv_store_v1");
+        if (raw) {
+          const cached = JSON.parse(raw);
+          if (cached?.id === storeId) {
+            cached.settings = { ...(cached.settings ?? {}), pdv_service_fee: savedConfig };
+            localStorage.setItem("pdv_store_v1", JSON.stringify(cached));
+          }
+        }
+      } catch { /* cache local é só aceleração */ }
+      await queryClient.invalidateQueries({ queryKey: ["pdv-store"] });
+      await queryClient.invalidateQueries({ queryKey: ["pdv-store-full", storeId] });
       toast.success("Taxa de serviço salva.");
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Erro ao salvar a taxa de serviço"));
@@ -118,8 +146,9 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-black">Taxa de serviço</span>
             <span className="block text-[11px] text-muted-foreground">
-              Desligada por padrão. Ligada, entra no total da comanda no
-              fechamento e fica registrada na venda.
+              Desligada por padrão. Ligada, entra no total de todas as
+              comandas abertas na hora, visível no card, no detalhe e no
+              fechamento, e fica registrada na venda.
             </span>
           </span>
           <Switch
@@ -133,7 +162,6 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
             value={percent}
             onChange={(e) => setPercent(e.target.value.replace(/[^0-9.,]/g, ""))}
             inputMode="decimal"
-            disabled={!enabled}
             className="h-11 w-24 rounded-xl border border-input bg-background px-3 text-center font-black disabled:opacity-50"
             aria-label="Percentual da taxa de serviço"
           />
