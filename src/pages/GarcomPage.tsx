@@ -95,6 +95,12 @@ export default function GarcomPage() {
   );
   const [pin, setPin] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+  // Nome antes do PIN: a página lista os garçons ativos da loja, o
+  // garçom clica no nome dele e só então digita o PIN. Assim PIN
+  // repetido entre garçons não confunde quem lançou.
+  const [waiters, setWaiters] = useState<{ id: string; name: string }[] | null>(null);
+  const [waitersError, setWaitersError] = useState<string | null>(null);
+  const [selectedWaiter, setSelectedWaiter] = useState<{ id: string; name: string } | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
@@ -155,13 +161,37 @@ export default function GarcomPage() {
     return () => window.clearInterval(timer);
   }, [session, loadSnapshot]);
 
+  useEffect(() => {
+    if (session) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase.rpc("pdv_waiter_list" as any, {
+        _store_key: storeKey,
+      } as any);
+      if (cancelled) return;
+      const result = data as any;
+      if (error || !result?.ok) {
+        setWaitersError(
+          result?.error === "store_not_found"
+            ? "Loja não encontrada neste link."
+            : "Não foi possível carregar os garçons. Confira a internet e recarregue a página.",
+        );
+        setWaiters([]);
+        return;
+      }
+      setWaiters((result.waiters ?? []) as { id: string; name: string }[]);
+    })();
+    return () => { cancelled = true; };
+  }, [session, storeKey]);
+
   const login = async () => {
-    if (pin.length < 4) return;
+    if (pin.length < 4 || !selectedWaiter) return;
     setLoggingIn(true);
     try {
       const { data, error } = await supabase.rpc("pdv_waiter_login" as any, {
         _store_key: storeKey,
         _pin: pin,
+        _operator_id: selectedWaiter.id,
       } as any);
       if (error) throw error;
       const result = data as any;
@@ -408,27 +438,70 @@ export default function GarcomPage() {
             <Utensils className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-black">Modo garçom</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Digite seu PIN de garçom para ver as mesas e lançar pedidos.
-          </p>
-          <input
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            onKeyDown={(e) => e.key === "Enter" && void login()}
-            type="password"
-            inputMode="numeric"
-            autoFocus
-            placeholder="PIN"
-            className="mt-6 h-14 w-full rounded-xl border border-input bg-card px-4 text-center text-2xl font-black tracking-[0.4em] outline-none focus:ring-2 focus:ring-primary/40"
-          />
-          <button
-            onClick={() => void login()}
-            disabled={loggingIn || pin.length < 4}
-            className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-black text-primary-foreground disabled:opacity-50"
-          >
-            {loggingIn && <Loader2 className="h-4 w-4 animate-spin" />}
-            Entrar
-          </button>
+          {!selectedWaiter ? (
+            <>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Toque no seu nome para entrar.
+              </p>
+              {waiters === null ? (
+                <div className="mt-8 flex justify-center">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              ) : waitersError ? (
+                <p className="mt-6 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+                  {waitersError}
+                </p>
+              ) : waiters.length === 0 ? (
+                <p className="mt-6 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+                  Nenhum garçom cadastrado ainda. Peça ao gerente para cadastrar
+                  em PDV, Mais, Operadores, com cargo Garçom.
+                </p>
+              ) : (
+                <div className="mt-6 space-y-2">
+                  {waiters.map((waiter) => (
+                    <button
+                      key={waiter.id}
+                      onClick={() => { setSelectedWaiter(waiter); setPin(""); }}
+                      className="flex h-14 w-full items-center rounded-xl border border-border bg-card px-4 text-left text-base font-bold"
+                    >
+                      {waiter.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Olá, {selectedWaiter.name}. Digite seu PIN para ver as mesas e
+                lançar pedidos.
+              </p>
+              <input
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                onKeyDown={(e) => e.key === "Enter" && void login()}
+                type="password"
+                inputMode="numeric"
+                autoFocus
+                placeholder="PIN"
+                className="mt-6 h-14 w-full rounded-xl border border-input bg-card px-4 text-center text-2xl font-black tracking-[0.4em] outline-none focus:ring-2 focus:ring-primary/40"
+              />
+              <button
+                onClick={() => void login()}
+                disabled={loggingIn || pin.length < 4}
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-black text-primary-foreground disabled:opacity-50"
+              >
+                {loggingIn && <Loader2 className="h-4 w-4 animate-spin" />}
+                Entrar
+              </button>
+              <button
+                onClick={() => { setSelectedWaiter(null); setPin(""); }}
+                className="mt-3 h-11 w-full rounded-xl border border-border bg-card font-bold"
+              >
+                Não sou eu, voltar
+              </button>
+            </>
+          )}
         </div>
       </main>
     );

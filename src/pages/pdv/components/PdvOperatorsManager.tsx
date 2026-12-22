@@ -468,6 +468,11 @@ export function PdvOperatorsManager({ storeId, storeSlug, storeSettings, operato
                   placeholder="••••"
                   className="w-full mt-1 px-3 py-2.5 bg-muted/40 rounded-xl text-center tracking-[0.5em] font-black focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Operador e garçom podem repetir PIN: o nome é escolhido antes
+                  de digitar. Só gerente precisa de PIN diferente de outro
+                  gerente, porque a autorização é só pelo PIN.
+                </p>
               </div>
               <div>
                 <label className="text-xs font-bold uppercase text-muted-foreground">
