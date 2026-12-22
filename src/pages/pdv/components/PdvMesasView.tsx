@@ -40,7 +40,7 @@ import {
   cashReceivedWarning,
 } from "@/pages/pdv/state/pdvCashReceivedGuard";
 import { printKitchenTicket } from "@/lib/thermalPrint";
-import { waiterServiceFee } from "@/pages/pdv/waiter/waiterLogic";
+import { pdvTabTotals } from "@/pages/pdv/waiter/waiterLogic";
 
 /** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
 const MESAS_TICK_MS = 60_000;
@@ -194,7 +194,13 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
 
   const occupiedCount = tables.filter((t) => tabByTable.has(t.id)).length;
   const freeCount = tables.length - occupiedCount;
-  const totalOpenValue = Array.from(totals.values()).reduce((s, v) => s + v.total, 0);
+  // Conta única: card, KPI, detalhe e fechamento mostram o mesmo
+  // total que o servidor cobra (subtotal + taxa quando ligada).
+  const feeConfig = storeSettings?.pdv_service_fee;
+  const totalOpenValue = Array.from(totals.values()).reduce(
+    (sum, v) => sum + pdvTabTotals(v.total, feeConfig).total,
+    0,
+  );
 
   return (
     <div className="flex-1 overflow-y-auto pb-24 relative">
@@ -262,6 +268,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                 const status: StatusKey = tab ? "occupied" : (t.status as StatusKey);
                 const meta = STATUS_META[status];
                 const tot = tab ? totals.get(tab.id) : undefined;
+                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig) : null;
                 return (
                   <button
                     key={t.id}
@@ -280,8 +287,13 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                     {tab ? (
                       <div className="space-y-0.5">
                         <div className="text-base font-black tabular-nums leading-tight">
-                          {totalsLoading && !tot ? "…" : formatBRL(tot?.total ?? 0)}
+                          {totalsLoading && !tot ? "…" : formatBRL(cardTotals?.total ?? 0)}
                         </div>
+                        {cardTotals && cardTotals.serviceFee > 0 && (
+                          <div className="text-xs text-muted-foreground tabular-nums">
+                            {formatBRL(cardTotals.subtotal)} + taxa {formatBRL(cardTotals.serviceFee)}
+                          </div>
+                        )}
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-0.5">
                             <Clock className="h-2.5 w-2.5" /> {timeAgo(tab.opened_at)}
@@ -322,6 +334,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
             <div className="flex gap-2 overflow-x-auto pb-1 -mx-3 px-3 snap-x">
               {visibleLooseTabs.map((tab) => {
                 const tot = totals.get(tab.id);
+                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig) : null;
                 return (
                   <button
                     key={tab.id}
@@ -335,8 +348,13 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     </div>
                     <div className="text-base font-black tabular-nums mt-1">
-                      {totalsLoading && !tot ? "…" : formatBRL(tot?.total ?? 0)}
+                      {totalsLoading && !tot ? "…" : formatBRL(cardTotals?.total ?? 0)}
                     </div>
+                    {cardTotals && cardTotals.serviceFee > 0 && (
+                      <div className="text-xs text-muted-foreground tabular-nums">
+                        {formatBRL(cardTotals.subtotal)} + taxa {formatBRL(cardTotals.serviceFee)}
+                      </div>
+                    )}
                     <div className="text-xs text-muted-foreground mt-0.5">
                       {tab.code ? `#${tab.code} · ` : ""}
                       {timeAgo(tab.opened_at)} · {totalsLoading && !tot ? "carregando itens" : `${tot?.count ?? 0} ${tot?.count === 1 ? "item" : "itens"}`}
@@ -733,6 +751,7 @@ function TabDrawer({
   const [savingName, setSavingName] = useState(false);
 
   const total = items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0);
+  const drawerTotals = pdvTabTotals(total, storeSettings?.pdv_service_fee);
   const itemCount = items.reduce((s, it) => s + Number(it.quantity), 0);
 
   const filteredProducts = useMemo(() => {
@@ -986,11 +1005,11 @@ function TabDrawer({
               <div className="text-2xl font-black tabular-nums leading-none">
                 {itemsLoading && items.length === 0
                   ? "…"
-                  : formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
+                  : formatBRL(drawerTotals.total)}
               </div>
-              {waiterServiceFee(total, storeSettings?.pdv_service_fee) > 0 && (
-                <div className="text-xs text-muted-foreground">
-                  inclui taxa de serviço de {formatBRL(waiterServiceFee(total, storeSettings?.pdv_service_fee))}
+              {drawerTotals.serviceFee > 0 && (
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  Subtotal {formatBRL(drawerTotals.subtotal)} + taxa de serviço ({drawerTotals.serviceFeePercent}%) {formatBRL(drawerTotals.serviceFee)}
                 </div>
               )}
             </div>
@@ -1020,7 +1039,7 @@ function TabDrawer({
               disabled={itemsLoading || items.length === 0 || !session}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
-              <Receipt className="h-4 w-4" /> Fechar comanda {itemsLoading && items.length === 0 ? "…" : formatBRL(total + waiterServiceFee(total, storeSettings?.pdv_service_fee))}
+              <Receipt className="h-4 w-4" /> Fechar comanda {itemsLoading && items.length === 0 ? "…" : formatBRL(drawerTotals.total)}
             </button>
           </div>
           {!session && (
@@ -1157,11 +1176,9 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
     if (discountType === "%") return Math.min(total, total * (v / 100));
     return Math.min(total, v);
   })();
-  const serviceFeeAmount = waiterServiceFee(
-    Math.max(0, total - discountAmount),
-    serviceFeeConfig,
-  );
-  const finalTotal = Math.max(0, total - discountAmount) + serviceFeeAmount;
+  const closeTotals = pdvTabTotals(total, serviceFeeConfig, discountAmount);
+  const serviceFeeAmount = closeTotals.serviceFee;
+  const finalTotal = closeTotals.total;
   const cashVal = parseBRL(cashReceived);
   const troco = cashVal - finalTotal;
   const cashGuard =
@@ -1288,14 +1305,28 @@ function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, dis
       <p className="text-xs text-muted-foreground mb-4 -mt-2">
         Acima de {formatDiscountLimitPct(discountLimitPct)} de desconto, o PIN do gerente será pedido.
       </p>
-      {discountAmount > 0 && (
-        <p className="text-xs text-emerald-500 font-bold mb-4 -mt-2">Desconto: −{formatBRL(discountAmount)}</p>
-      )}
-      {serviceFeeAmount > 0 && (
-        <p className="text-xs text-muted-foreground font-bold mb-4 -mt-2">
-          Taxa de serviço ({serviceFeeConfig?.percent ?? 10}%): +{formatBRL(serviceFeeAmount)}
-        </p>
-      )}
+      <div className="mb-4 space-y-1 rounded-xl border border-border bg-card px-3 py-2 text-sm tabular-nums">
+        <div className="flex justify-between">
+          <span className="text-muted-foreground">Subtotal</span>
+          <span className="font-bold">{formatBRL(closeTotals.subtotal)}</span>
+        </div>
+        {closeTotals.serviceFeeEnabled && (
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Taxa de serviço ({closeTotals.serviceFeePercent}%)</span>
+            <span className="font-bold">+{formatBRL(serviceFeeAmount)}</span>
+          </div>
+        )}
+        {discountAmount > 0 && (
+          <div className="flex justify-between text-emerald-600">
+            <span>Desconto</span>
+            <span className="font-bold">−{formatBRL(discountAmount)}</span>
+          </div>
+        )}
+        <div className="flex justify-between border-t border-border pt-1 text-base font-black">
+          <span>Total a receber</span>
+          <span>{formatBRL(finalTotal)}</span>
+        </div>
+      </div>
 
       {method === "dinheiro" && (
         <>
