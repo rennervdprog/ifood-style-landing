@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useContext, useEffect, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { Copy, Loader2, QrCode, Utensils } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +23,9 @@ export function waiterStoreUrl(storeId: string, storeSlug?: string | null): stri
 }
 
 export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Props) {
-  const queryClient = useQueryClient();
+  // Testes renderizam Operadores sem provider: cache é opcional aqui,
+  // no PDV real o provider existe e a invalidação acontece.
+  const queryClient = useContext(QueryClientContext);
   const saved = storeSettings?.pdv_service_fee ?? {};
   const [enabled, setEnabled] = useState(saved.enabled === true);
   const [percent, setPercent] = useState(String(saved.percent ?? 10));
@@ -78,7 +80,7 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
         enabled,
         percent: Number(percent.replace(",", ".")) || 0,
       };
-      queryClient.setQueriesData({ queryKey: ["pdv-store"] }, (old: any) =>
+      queryClient?.setQueriesData({ queryKey: ["pdv-store"] }, (old: any) =>
         old && old.id === storeId
           ? { ...old, settings: { ...(old.settings ?? {}), pdv_service_fee: savedConfig } }
           : old,
@@ -93,8 +95,8 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
           }
         }
       } catch { /* cache local é só aceleração */ }
-      await queryClient.invalidateQueries({ queryKey: ["pdv-store"] });
-      await queryClient.invalidateQueries({ queryKey: ["pdv-store-full", storeId] });
+      await queryClient?.invalidateQueries({ queryKey: ["pdv-store"] });
+      await queryClient?.invalidateQueries({ queryKey: ["pdv-store-full", storeId] });
       toast.success("Taxa de serviço salva.");
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Erro ao salvar a taxa de serviço"));
