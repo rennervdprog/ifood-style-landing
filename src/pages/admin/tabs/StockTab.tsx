@@ -56,6 +56,7 @@ import { apparelColorDot, sortApparelVariants } from "@/pages/pdv/apparel/appare
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { Shirt } from "lucide-react";
 import { resolvePdvSegment, type PdvSegment } from "@/pages/pdv/state/pdvSegment";
+import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
 import {
   activeManagers,
   filterLowStockToCurrent,
@@ -228,6 +229,11 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   const segment: PdvSegment | null = resolvedSegment?.segment ?? null;
   const isApparel = !!resolvedSegment?.isApparel;
   const segmentReady = segment !== null;
+  // Aba do gerente: ajustar estoque pede PIN conforme a loja.
+  const stockPinRequired = managerPinRequired(
+    storeSegmentQuery.data?.settings,
+    "ajustar_estoque",
+  );
 
   // Sessão de gerente viva (navegação): o ajuste continua pedindo PIN
   // na hora, mas a tela diz quem liberou e quando expira — expiração
@@ -414,7 +420,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   const saveVariantAdjust = async () => {
     if (!variantAdjust || variantSaving) return;
     const delta = Number(variantDelta);
-    const validation = validateVariantAdjust({
+    const validation = !stockPinRequired ? null : validateVariantAdjust({
       delta,
       reason: variantReason,
       managers,
@@ -455,7 +461,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
           _variant_id: variantAdjust.id,
           _delta: delta,
           _reason: variantReason.trim(),
-          _manager_pin: managers.length > 0 ? variantPin : null,
+          _manager_pin: stockPinRequired && managers.length > 0 ? variantPin : null,
           _min_stock_qty: variantMin === "" ? null : Number(variantMin),
           // Novos (migration estoque/segmento): gerente selecionado,
           // operador autor e idempotência do gesto. Pré-migration a
@@ -474,7 +480,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
               _variant_id: variantAdjust.id,
               _delta: delta,
               _reason: variantReason.trim(),
-              _manager_pin: managers.length > 0 ? variantPin : null,
+              _manager_pin: stockPinRequired && managers.length > 0 ? variantPin : null,
               _min_stock_qty: variantMin === "" ? null : Number(variantMin),
             },
           );

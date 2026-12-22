@@ -7,6 +7,7 @@ import { PdvDiscountLimitCard } from "@/pages/pdv/components/PdvDiscountLimitCar
 import { PdvOpeningLimitCard } from "@/pages/pdv/components/PdvOpeningLimitCard";
 import { PdvCashReceivedLimitCard } from "@/pages/pdv/components/PdvCashReceivedLimitCard";
 import { PdvSegmentCard } from "@/pages/pdv/components/PdvSegmentCard";
+import { PdvManagerPinCard } from "@/pages/pdv/components/PdvManagerPinCard";
 import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
 
 /**
@@ -58,6 +59,8 @@ export function PdvStoreSettingsPanel({
           pizzaria/pastelaria/varejo, com PIN e categoria da vitrine
           acompanhando. Caixa fechado também chega aqui pela tela de
           abertura (atalho Configurações). */}
+      {/* Aba do gerente (22/12): quais ações pedem PIN nesta loja. */}
+      <PdvManagerPinCard storeId={store.id} storeSettings={store.settings || null} />
       <PdvSegmentCard
         storeId={store.id}
         store={store}

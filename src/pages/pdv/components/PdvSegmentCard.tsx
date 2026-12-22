@@ -15,6 +15,7 @@ import { formatBRL } from "@/lib/utils";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
+import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
 import {
   applySegmentResultToStore,
   PDV_SEGMENTS,
@@ -336,6 +337,11 @@ export function PdvSegmentCard({
 
   const handleConfirmClick = async () => {
     if (!target || !understood || blocked) return;
+    // Aba do gerente: interruptor desligado troca sem PIN.
+    if (!managerPinRequired((store as any)?.settings, "trocar_segmento")) {
+      void save();
+      return;
+    }
     // Mesmo bootstrap dos outros cards: com gerente cadastrado, PIN
     // fresco antes de gravar; sem gerente, o dono salva direto.
     // Falha ao listar = não salva (fail-closed).
