@@ -44,9 +44,12 @@ export interface SaveOperatorInput {
   detail: string;
 }
 
-/** Item 2 (reteste 22h): mensagem exata do PIN repetido, sem revelar o dono. */
+// PIN repetido é permitido entre operadores e garçons (o nome é
+// escolhido antes do PIN nos dois logins). Só gerente x gerente é
+// único, porque a autorização de gerente é só pelo PIN. A mensagem
+// explica isso sem revelar dono de PIN nenhum.
 export const PIN_ALREADY_IN_USE_MESSAGE =
-  "Este PIN já está em uso por outro operador. Escolha outro PIN.";
+  "PIN de gerente precisa ser diferente do de outro gerente, porque a autorização é só pelo PIN. Escolha outro PIN.";
 
 /** O erro é PIN repetido? (código novo, exceção antiga ou texto do servidor) */
 export function isPinAlreadyInUse(errorCode: string | null | undefined): boolean {
@@ -69,7 +72,7 @@ function auditPinAlreadyInUseAttempt(input: SaveOperatorInput): void {
     authorizedById: input.authorizedBy?.id ?? null,
     authorizedByName: input.authorizedBy?.name ?? null,
     detail:
-      `PIN já usado por outro operador na tentativa de ` +
+      `PIN de gerente repetido na tentativa de ` +
       `${input.id ? "editar" : "cadastrar"} ${input.name} (${input.role}) — ` +
       `nenhum operador criado ou alterado, PIN não registrado`,
     referenceId: input.id,
@@ -268,6 +271,8 @@ export function operatorAdminErrorMessage(
   if (code.includes("pin_mismatch") || code.includes("not_manager"))
     return "PIN do gerente incorreto";
   if (code.includes("invalid_pin")) return "PIN inválido (4 a 8 dígitos)";
+  if (code.includes("pin_required_for_manager"))
+    return "Para virar gerente, defina um PIN nesta edição (a autorização de gerente é só pelo PIN)";
   if (code.includes("pin_required")) return "Digite o PIN do novo operador";
   if (code.includes("manager_pin_required"))
     return "É preciso o PIN de um gerente para salvar";

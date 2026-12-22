@@ -13,7 +13,7 @@ describe("pdvErrorMessage", () => {
       .toBe("Venda fiado precisa do nome do cliente.");
     // Item 2 (reteste 22h): mensagem exata, sem revelar o dono.
     expect(pdvErrorMessage("pin_already_in_use: este PIN já é de outro operador"))
-      .toBe("Este PIN já está em uso por outro operador. Escolha outro PIN.");
+      .toBe("PIN de gerente precisa ser diferente do de outro gerente, porque a autorização é só pelo PIN. Escolha outro PIN.");
     expect(pdvErrorMessage("last_manager")).toContain("único gerente");
     expect(pdvErrorMessage("operator_not_found")).toContain("não encontrado");
     expect(pdvErrorMessage("tab_not_open: a comanda já foi fechada"))

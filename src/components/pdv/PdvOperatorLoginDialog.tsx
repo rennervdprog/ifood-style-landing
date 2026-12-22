@@ -192,7 +192,12 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
     setBusy(true);
     try {
       const rpc = requiredRole === "gerente" ? "pdv_verify_manager_pin" : "pdv_verify_operator_pin";
-      const { data, error } = await supabase.rpc(rpc as any, { _store_id: storeId, _pin: pin } as any);
+      // Operador escolhido antes do PIN: o servidor confere o PIN
+      // só dele, então PIN repetido entre operadores não confunde.
+      const args = requiredRole === "gerente"
+        ? { _store_id: storeId, _pin: pin }
+        : { _store_id: storeId, _pin: pin, _operator_id: selected.id };
+      const { data, error } = await supabase.rpc(rpc as any, args as any);
       if (error) throw error;
       const r = data as any;
       if (!r?.ok) {
