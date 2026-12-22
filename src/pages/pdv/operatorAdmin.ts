@@ -31,7 +31,7 @@ export interface SaveOperatorInput {
   name: string;
   /** PIN novo do operador (null = manter o atual). */
   pin: string | null;
-  role: "gerente" | "operador";
+  role: "gerente" | "operador" | "garcom";
   /** Função atual do alvo (null ao criar) — para barrar autopromoção. */
   currentRole: string | null;
   /** Operador ativo no terminal (autoria do evento). */

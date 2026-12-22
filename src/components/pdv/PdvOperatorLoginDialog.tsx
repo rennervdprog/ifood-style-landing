@@ -112,7 +112,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
       // Bootstrap: sem gerente na loja, o primeiro cadastro e gerente
       // (a tela explica). Com gerente existente, nasce Operador comum.
       if (!all.some((o) => o.role === "gerente")) setNewRole("gerente");
-      let list = all;
+      let list = all.filter((o) => o.role !== "garcom");
       if (requiredRole) list = list.filter((o) => o.role === requiredRole);
       setOps(list);
       if (list.length === 0) setStep(requiredRole ? "pick" : "create");
@@ -212,6 +212,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
         } else {
           const restantes = MAX_PIN_FAILS - st.fails;
           const msg = r?.error === "pin_mismatch" ? `PIN incorreto (${restantes} tentativa(s) restante(s))`
+            : r?.error === "waiter_role" ? "PIN de garçom só entra pelo link do modo garçom"
             : r?.error === "not_manager" ? "PIN não pertence a um gerente"
             : "Falha no login";
           toast.error(msg);
