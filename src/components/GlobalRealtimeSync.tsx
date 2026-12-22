@@ -128,6 +128,10 @@ const GlobalRealtimeSync = () => {
       else invalidatePrefix("addon-all");
 
       invalidateScoped("store-addon-groups", storeId);
+      // 22/12/2026: sem isto, grupo vinculado com o PDV aberto não
+      // entrava no conjunto do clique e o produto adicionava direto,
+      // sem abrir a seleção de adicionais.
+      invalidateScoped("pdv-addon-products", storeId);
       invalidatePrefix("addon-group-links");
       invalidateScoped("store-order-addon-groups", storeId);
       invalidateScoped("store-order-addon-links", storeId);

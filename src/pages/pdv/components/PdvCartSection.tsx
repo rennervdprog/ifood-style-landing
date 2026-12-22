@@ -48,6 +48,8 @@ interface Props {
   onDiscountManagerPin?: (pin: string | null) => void;
   /** Limite de desconto sem PIN da loja (%) — fonte única (item 2). */
   discountLimitPct?: number;
+  /** Aba do gerente: desconto acima do limite pede PIN (padrão sim). */
+  discountPinEnabled?: boolean;
 }
 
 export const PdvCartSection = ({
@@ -62,6 +64,7 @@ export const PdvCartSection = ({
   onGoToPayment,
   onDiscountManagerPin,
   discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
+  discountPinEnabled = true,
 }: Props) => {
   // Proteção de desconto: acima do limite da loja exige PIN do gerente
   const [showManagerGate, setShowManagerGate] = useState(false);
@@ -79,7 +82,7 @@ export const PdvCartSection = ({
     const v = parseFloat(clean.replace(",", "."));
     if (!isNaN(v)) {
       const pct = discountType === "%" ? v : subtotal > 0 ? (v / subtotal) * 100 : 0;
-      if (pct > discountLimitPct + 1e-9) {
+      if (discountPinEnabled && pct > discountLimitPct + 1e-9) {
         // Guarda o valor pendente, limpa o campo (não deixa desconto parcial
         // aplicado atrás do modal) e pede autorização do gerente
         setPendingDiscount(clean);

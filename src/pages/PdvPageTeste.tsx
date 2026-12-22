@@ -133,6 +133,8 @@ import { PdvNowCard } from "@/pages/pdv/components/PdvNowCard";
 import { PdvFavoritesBar } from "@/pages/pdv/components/PdvFavoritesBar";
 import { PdvAberturaScreen } from "@/pages/pdv/components/PdvAberturaScreen";
 import { PdvFechamentoScreen } from "@/pages/pdv/components/PdvFechamentoScreen";
+import { PdvManagerTutorial } from "@/pages/pdv/components/PdvManagerTutorial";
+import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
 import { usePdvOperator, pdvOperatorExpiresAt } from "@/hooks/usePdvOperator";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { PdvMovementDialog } from "@/pages/pdv/components/PdvMovementDialog";
@@ -310,6 +312,8 @@ const PdvPageTeste = () => {
   const [reportsNoSession, setReportsNoSession] = useState(false);
   const [planNoSession, setPlanNoSession] = useState(false);
   const [noSessionView, setNoSessionView] = useState<null | "estoque" | "financeiro" | "configuracoes">(null);
+  // Tutorial da aba do gerente: primeiro acesso por loja neste aparelho.
+  const [managerTutorialOpen, setManagerTutorialOpen] = useState(false);
   // Sessão recém-fechada: cartão de sucesso na tela de abertura com
   // atalhos para o relatório do turno e reimpressão do resumo (Z).
   const [lastClosedSession, setLastClosedSession] = useState<null | {
@@ -500,6 +504,23 @@ const PdvPageTeste = () => {
   // pastéis continuam ligando combos/prato/builders), sem segmento
   // fantasma na boutique com categoria legada. Mesma leitura em
   // Produtos (PdvCardapioPage).
+  // Tutorial da aba do gerente no primeiro acesso desta loja.
+  useEffect(() => {
+    if (!store?.id) return;
+    try {
+      if (!localStorage.getItem(`pdv_manager_tutorial_v1_${store.id}`)) {
+        setManagerTutorialOpen(true);
+      }
+    } catch {}
+  }, [store?.id]);
+  const closeManagerTutorial = (openSettings: boolean) => {
+    try {
+      if (store?.id) localStorage.setItem(`pdv_manager_tutorial_v1_${store.id}`, "1");
+    } catch {}
+    setManagerTutorialOpen(false);
+    if (openSettings) setTab("configuracoes");
+  };
+
   const pdvSegment = useMemo(() => resolvePdvSegment(store as any), [store]);
   const storeCats = pdvSegment.storeCats;
   const isApparel = pdvSegment.isApparel;
@@ -1135,6 +1156,7 @@ const PdvPageTeste = () => {
     }
     if (
       cashGuard?.needsManagerPin &&
+      managerPinRequired((store as any)?.settings, "recebido_alto") &&
       hasManager &&
       !cashManagerPinRef.current
     ) {
@@ -1147,6 +1169,7 @@ const PdvPageTeste = () => {
       voucherInfo &&
       voucherAmountCents > 0 &&
       voucherNeedsManagerPin(voucherAmountCents, (store as any)?.settings) &&
+      managerPinRequired((store as any)?.settings, "vale_acima_limite") &&
       hasManager &&
       !voucherManagerPinRef.current
     ) {
@@ -1426,6 +1449,12 @@ const PdvPageTeste = () => {
     // sangria acima do limite; a de R$ 30 passava só com motivo e sem
     // autorizador registrado). O PIN é reapresentado à RPC, que
     // verifica no servidor e grava o autorizador (migration nova).
+    // Aba do gerente: ação desligada na configuração entra direto,
+    // sem PIN (o servidor obedece à mesma configuração).
+    if (!managerPinRequired((store as any)?.settings, type)) {
+      void doInsertMovement(type, amount, null, key.uuid, null);
+      return;
+    }
     pendingSangria.current = (managerId: string, managerPin?: string, managerName?: string) => {
       void doInsertMovement(type, amount, managerPin ?? null, key.uuid, {
         id: managerId,
@@ -2104,6 +2133,7 @@ const PdvPageTeste = () => {
       setDenominationCounts={setDenominationCounts}
       onBack={() => setScreen("venda")}
       onConfirm={handleFecharCaixa}
+      managerPinForDifference={managerPinRequired((store as any)?.settings, "fechar_com_diferenca")}
       loading={sessionLoading || loading}
     />
   );
@@ -2121,6 +2151,13 @@ const PdvPageTeste = () => {
   // Item 4: gerente logado abre o cadastro direto; operador comum (ou
   // ninguém selecionado) passa antes pelo PIN do gerente.
   const openCreateWeight = () => {
+    if (!managerPinRequired(storeSettings, "criar_editar_produto")) {
+      createWeightAuthorizedBy.current = pdvOperator
+        ? { id: pdvOperator.id, name: pdvOperator.name }
+        : null;
+      setShowCreateWeight(true);
+      return;
+    }
     if (pdvOperator?.role === "gerente") {
       createWeightAuthorizedBy.current = { id: pdvOperator.id, name: pdvOperator.name };
       setShowCreateWeight(true);
@@ -2262,6 +2299,7 @@ const PdvPageTeste = () => {
       operatorName={pdvOperator?.name || null}
       currentOperator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
       discountLimitPct={discountLimitPct}
+      discountPinEnabled={managerPinRequired(storeSettings, "desconto_acima_limite")}
       sessionId={currentSession?.id ?? null}
       mobileScroll={mobile}
     />
@@ -3223,6 +3261,12 @@ const PdvPageTeste = () => {
       >
         <Plus className="h-6 w-6" />
       </button>
+      )}
+      {managerTutorialOpen && (
+        <PdvManagerTutorial
+          onClose={() => closeManagerTutorial(false)}
+          onOpenSettings={() => closeManagerTutorial(true)}
+        />
       )}
     </div>
   );

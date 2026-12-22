@@ -20,13 +20,15 @@ interface Props {
   /** Operador ativo no terminal — autoria na Auditoria. */
   operatorId?: string | null;
   operatorName?: string | null;
+  /** Aba do gerente: cancelar venda pede PIN (padrão sim). */
+  managerPinRequired?: boolean;
 }
 
 const REASONS = ["Erro do operador", "Cliente desistiu", "Produto em falta", "Pagamento recusado", "Outro"];
 
 export function PdvCancelSaleDialog({
   open, orderId, orderTotal, orderNumber, storeName,
-  paperWidth = 80, storePhone, storeCnpj, onClose, onDone, operatorId, operatorName,
+  paperWidth = 80, storePhone, storeCnpj, onClose, onDone, operatorId, operatorName, managerPinRequired = true,
 }: Props) {
   const [reason, setReason] = useState(REASONS[0]);
   const [custom, setCustom] = useState("");
@@ -39,18 +41,18 @@ export function PdvCancelSaleDialog({
     if (!operatorId) { toast.error("Selecione o operador do terminal antes de cancelar."); return; }
     const finalReason = reason === "Outro" ? custom.trim() : reason;
     if (finalReason.length < 3) { toast.error("Descreva o motivo"); return; }
-    if (!/^[0-9]{4,8}$/.test(pin)) { toast.error("PIN de 4 a 8 dígitos"); return; }
+    if (managerPinRequired && !/^[0-9]{4,8}$/.test(pin)) { toast.error("PIN de 4 a 8 dígitos"); return; }
     setBusy(true);
     try {
       // Assinatura nova grava operador + gerente na Auditoria;
       // pré-migration cai na antiga (gerente) sem travar o caixa.
       let { data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
-        _order_id: orderId, _pin: pin, _reason: finalReason,
+        _order_id: orderId, _pin: managerPinRequired ? pin : null, _reason: finalReason,
         _operator_id: operatorId,
       } as any);
       if (error && /PGRST202|function.*does not exist|schema cache/i.test(String(error.message || error.code || ""))) {
         ({ data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
-          _order_id: orderId, _pin: pin, _reason: finalReason,
+          _order_id: orderId, _pin: managerPinRequired ? pin : null, _reason: finalReason,
         } as any));
       }
       if (error) throw error;
@@ -139,12 +141,14 @@ export function PdvCancelSaleDialog({
                 className="w-full px-3 py-2 mt-1 bg-muted/40 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
             )}
           </div>
+          {managerPinRequired && (
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase text-muted-foreground">PIN do gerente</label>
             <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
               type="password" inputMode="numeric" placeholder="••••"
               className="w-full px-3 py-3 bg-muted/40 rounded-xl text-center tracking-[0.5em] text-lg font-black focus:outline-none focus:ring-2 focus:ring-primary/40" />
           </div>
+          )}
           <button onClick={submit} disabled={busy}
             className="w-full h-12 bg-red-500 text-white rounded-xl font-black flex items-center justify-center gap-2 disabled:opacity-60">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />} Confirmar cancelamento

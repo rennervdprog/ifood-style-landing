@@ -51,7 +51,8 @@ export type PdvAuditEventType =
   | "limite_desconto_alterado"
   | "teto_gaveta_alterado"
   | "recebido_acima_limite"
-  | "segmento_alterado";
+  | "segmento_alterado"
+  | "gerente_pin_config_alterada";
 
 /** Unidade do campo amount. Sem unidade declarada, infere pelo tipo. */
 export type AuditAmountUnit = "brl" | "kg" | "un" | "pct" | "brl_kg";
@@ -82,6 +83,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   teto_gaveta_alterado: "Teto de gaveta alterado",
   recebido_acima_limite: "Valor recebido acima do limite",
   segmento_alterado: "Segmento da loja alterado",
+  gerente_pin_config_alterada: "Configuração de PIN do gerente alterada",
   gaveta_alerta_teto: "Gaveta acima do limite",
   gaveta_bloqueio_dinheiro: "Dinheiro bloqueado (gaveta acima do dobro do teto)",
   gaveta_liberacao_gerente: "Gerente liberou dinheiro acima do teto",
@@ -129,6 +131,7 @@ export const AUDIT_AUTHORIZER_KINDS = new Set([
   "teto_gaveta_alterado",
   "recebido_acima_limite",
   "segmento_alterado",
+  "gerente_pin_config_alterada",
   "gaveta_liberacao_gerente",
   "reembolso_boutique",
   "reembolso_itens",
