@@ -293,7 +293,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     queryFn: async () => {
        let q = (supabase as any)
         .from("orders")
-        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, order_items(product_id, quantity, unit_price, metadata, products(name))")
+        .select("id, subtotal, total_price, pdv_discount, payment_method, payments, created_at, commission_rate, pdv_session_id, status, metadata, order_items(product_id, quantity, unit_price, metadata, products(name))")
         .eq("store_id", storeId)
         .eq("order_source" as any, "pdv")
         .order("created_at", { ascending: false });
@@ -420,6 +420,10 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
     const totalSubtotal = validOrders.reduce((s, o) => s + Number(o.subtotal || 0), 0);
     const totalDiscount = validOrders.reduce((s, o) => s + Number(o.pdv_discount || 0), 0);
+    // Taxa de serviço separada do consumo (metadata do fechamento).
+    const totalServiceFee = roundCents(validOrders.reduce(
+      (sum: number, o: any) => sum + Number(o.metadata?.service_fee || 0), 0,
+    ));
     const totalCommission = validOrders.reduce((s, o) =>
       s + (Number(o.subtotal || 0) * (Number(o.commission_rate || 0) / 100)), 0
     );
@@ -456,7 +460,7 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     const peakHour = Object.entries(byHour).sort((a, b) => Number(b[1]) - Number(a[1]))[0];
 
     return {
-      totalSales, totalSubtotal, totalDiscount, totalCommission,
+      totalSales, totalSubtotal, totalDiscount, totalServiceFee, totalCommission,
       totalCost: lucro.totalCost, grossProfit: lucro.grossProfit,
       revenueWithCost: lucro.revenueWithCost, qtyWithoutCost: lucro.qtyWithoutCost,
       avgTicket, discountRate, count,
@@ -575,7 +579,9 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
     }
     lines.push(`Vendas;${stats.count}`);
     lines.push(`Valor médio por venda;${stats.avgTicket.toFixed(2)}`);
+    lines.push(`Consumo (subtotal);${stats.totalSubtotal.toFixed(2)}`);
     lines.push(`Descontos;${stats.totalDiscount.toFixed(2)}`);
+    lines.push(`Taxa de serviço;${stats.totalServiceFee.toFixed(2)}`);
     lines.push(`Taxa de desconto;${stats.discountRate.toFixed(1)}%`);
     if (!isPdvOnlyStore) lines.push(`Comissão da plataforma;${stats.totalCommission.toFixed(2)}`);
     lines.push("");
@@ -885,6 +891,17 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                 <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalDiscount)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{stats.discountRate.toFixed(1)}% do total</p>
               </div>
+
+              {stats.totalServiceFee > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-3.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
+                  <Percent className="h-3.5 w-3.5 text-muted-foreground" />
+                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Taxa de serviço</p>
+                </div>
+                <p className="text-xl font-black tabular-nums text-foreground">{formatBRL(stats.totalServiceFee)}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">separada do consumo de {formatBRL(stats.totalSubtotal)}</p>
+              </div>
+              )}
 
               {!isPdvOnlyStore && (
               <div className="bg-card border border-border rounded-2xl p-3.5">
