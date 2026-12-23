@@ -30,6 +30,7 @@ export interface PdvTabRow {
   closed_at: string | null;
   opened_by_operator_id?: string | null;
   opened_by_operator_name?: string | null;
+  checkout_discount?: number | null;
 }
 
 export interface PdvTabItemRow {
@@ -76,7 +77,7 @@ export function usePdvTables(storeId: string | undefined | null) {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tabs")
-        .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name")
+        .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,checkout_discount")
         .eq("store_id", storeId)
         .eq("status", "open")
         .order("opened_at", { ascending: true });
@@ -395,4 +396,159 @@ export async function rpcSetTabCustomerName(tabId: string, customerName: string 
     _customer_name: customerName?.trim() || null,
   });
   if (error) throw error;
+}
+
+// ── Divisão de conta pelo Vender (22/12/2026) ──────────────────────
+
+export interface PdvTabPaymentRow {
+  id: string;
+  tab_id: string;
+  store_id: string;
+  session_id: string;
+  method: string;
+  amount: number;
+  cash_received: number | null;
+  change_amount: number;
+  allocations: Array<{ tab_item_id: string; amount: number }>;
+  operator_id: string | null;
+  operator_name: string | null;
+  voided_at: string | null;
+  voided_by_name: string | null;
+  void_reason: string | null;
+  created_at: string;
+}
+
+export interface PdvTabAccount {
+  subtotal: number;
+  discount: number;
+  service_fee: number;
+  service_fee_percent: number | null;
+  total: number;
+  paid: number;
+  balance: number;
+}
+
+/** Pagamentos parciais de uma comanda (ativos e estornados). */
+export function usePdvTabPayments(tabId: string | null | undefined) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["pdv-tab-payments", tabId],
+    enabled: !!tabId,
+    staleTime: 0,
+    refetchInterval: TAB_ITEMS_REFETCH_MS,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("pdv_tab_payments")
+        .select("*")
+        .eq("tab_id", tabId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as PdvTabPaymentRow[];
+    },
+  });
+  const refetch = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ["pdv-tab-payments", tabId] });
+  }, [qc, tabId]);
+  return { payments: q.data ?? [], loading: q.isLoading, refetch };
+}
+
+/** Pago por comanda aberta (cards de Mesas mostram saldo restante). */
+export function usePdvTabsPaid(tabIds: string[]) {
+  const key = tabIds.slice().sort().join(",");
+  const q = useQuery({
+    queryKey: ["pdv-tabs-paid", key],
+    enabled: tabIds.length > 0,
+    staleTime: TAB_TOTALS_STALE_MS,
+    refetchInterval: TAB_TOTALS_REFETCH_MS,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("pdv_tab_payments")
+        .select("tab_id,amount")
+        .in("tab_id", tabIds)
+        .is("voided_at", null);
+      if (error) throw error;
+      const paid = new Map<string, number>();
+      for (const r of (data ?? []) as { tab_id: string; amount: number }[]) {
+        paid.set(r.tab_id, Math.round(((paid.get(r.tab_id) ?? 0) + Number(r.amount)) * 100) / 100);
+      }
+      return paid;
+    },
+  });
+  return { paid: q.data ?? new Map<string, number>(), loading: q.isLoading };
+}
+
+export async function rpcTabSetDiscount(args: {
+  tabId: string; discount: number; managerPin?: string | null;
+  operatorId?: string | null; operatorName?: string | null;
+}): Promise<PdvTabAccount> {
+  const { data, error } = await (supabase as any).rpc("pdv_tab_set_discount", {
+    _tab_id: args.tabId,
+    _discount: args.discount,
+    _manager_pin: args.managerPin ?? null,
+    _operator_id: args.operatorId ?? null,
+    _operator_name: args.operatorName ?? null,
+  });
+  if (error) throw error;
+  return data as PdvTabAccount;
+}
+
+export async function rpcTabRegisterPayment(args: {
+  tabId: string; sessionId: string; method: string; amount: number;
+  cashReceived?: number | null;
+  allocations?: Array<{ tab_item_id: string; amount: number }>;
+  operatorId?: string | null; operatorName?: string | null;
+  idempotencyKey: string; cashManagerPin?: string | null;
+}): Promise<{ payment_id: string; account: PdvTabAccount; replayed: boolean }> {
+  const { data, error } = await (supabase as any).rpc("pdv_tab_register_payment", {
+    _tab_id: args.tabId,
+    _session_id: args.sessionId,
+    _method: args.method,
+    _amount: args.amount,
+    _cash_received: args.cashReceived ?? null,
+    _allocations: args.allocations ?? [],
+    _operator_id: args.operatorId ?? null,
+    _operator_name: args.operatorName ?? null,
+    _idempotency_key: args.idempotencyKey,
+    _cash_manager_pin: args.cashManagerPin ?? null,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function rpcTabVoidPayment(args: {
+  paymentId: string; reason: string; managerPin: string;
+  operatorId?: string | null; operatorName?: string | null;
+}): Promise<{ payment_id: string; account: PdvTabAccount }> {
+  const { data, error } = await (supabase as any).rpc("pdv_tab_void_payment", {
+    _payment_id: args.paymentId,
+    _reason: args.reason,
+    _manager_pin: args.managerPin,
+    _operator_id: args.operatorId ?? null,
+    _operator_name: args.operatorName ?? null,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function rpcCloseTabSplit(args: {
+  tabId: string; sessionId: string;
+  payments: Array<{
+    method: string; amount: number;
+    voucher_code?: string; voucher_idempotency_key?: string | null;
+    voucher_manager_pin?: string | null; operator_id?: string | null;
+  }>;
+  commissionRate?: number; managerPin?: string | null;
+  cashReceived?: number | null; cashManagerPin?: string | null;
+}): Promise<string> {
+  const { data, error } = await (supabase as any).rpc("pdv_close_tab_split", {
+    _tab_id: args.tabId,
+    _session_id: args.sessionId,
+    _payments: args.payments,
+    _commission_rate: args.commissionRate ?? 0,
+    _manager_pin: args.managerPin ?? null,
+    _cash_received: args.cashReceived ?? null,
+    _cash_manager_pin: args.cashManagerPin ?? null,
+  });
+  if (error) throw error;
+  return data as string;
 }

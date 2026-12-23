@@ -141,12 +141,13 @@ export function waiterServiceFee(
 export function waiterTabTotal(
   items: Array<{ quantity: number; unit_price: number }>,
   config: PdvServiceFeeConfig | null | undefined,
+  discount = 0,
 ): { subtotal: number; serviceFee: number; total: number } {
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
     0,
   );
-  const totals = pdvTabTotals(subtotal, config);
+  const totals = pdvTabTotals(subtotal, config, discount);
   return {
     subtotal: totals.subtotal,
     serviceFee: totals.serviceFee,
@@ -206,4 +207,69 @@ export function waiterTabTitle(
   if (tab.table_id) return tableLabel || "Mesa";
   const name = (tab.customer_name ?? "").trim() || "Comanda no nome";
   return tab.code ? `${name} · #${tab.code}` : name;
+}
+
+/** Divisão por pessoas em centavos: resto explícito nas primeiras
+ * parcelas (100,00 em 3 = 33,34 + 33,33 + 33,33; 64,79 em 2 =
+ * 32,40 + 32,39). Soma sempre igual ao saldo dividido. */
+export function splitPeopleAmounts(balance: number, people: number): number[] {
+  const cents = Math.round(Math.max(0, Number(balance) || 0) * 100);
+  const n = Math.max(1, Math.floor(Number(people) || 1));
+  const base = Math.floor(cents / n);
+  const rest = cents - base * n;
+  return Array.from({ length: n }, (_, i) => (base + (i < rest ? 1 : 0)) / 100);
+}
+
+export interface TabItemShare {
+  tabItemId: string;
+  /** Parte do item no total (taxa/desconto proporcionais). */
+  share: number;
+  /** Já alocado em pagamentos parciais ativos. */
+  paid: number;
+  /** Saldo do item ainda cobrável. */
+  remaining: number;
+}
+
+/** Saldo por item para "pagar itens selecionados": item pago não
+ * pode ser cobrado duas vezes; soma dos shares fecha o total. */
+export function tabItemShares(
+  items: Array<{ id: string; quantity: number; unit_price: number }>,
+  totals: { subtotal: number; total: number },
+  payments: Array<{ allocations?: Array<{ tab_item_id: string; amount: number }> | null; voided_at?: string | null }>,
+): TabItemShare[] {
+  const paidByItem = new Map<string, number>();
+  for (const payment of payments) {
+    if (payment.voided_at) continue;
+    for (const alloc of payment.allocations ?? []) {
+      paidByItem.set(
+        alloc.tab_item_id,
+        roundCents((paidByItem.get(alloc.tab_item_id) ?? 0) + Number(alloc.amount || 0)),
+      );
+    }
+  }
+  const shares = items.map((item) => {
+    const line = Number(item.quantity) * Number(item.unit_price);
+    const share = totals.subtotal > 0
+      ? roundCents((line / totals.subtotal) * totals.total)
+      : 0;
+    const paid = paidByItem.get(item.id) ?? 0;
+    return {
+      tabItemId: item.id,
+      share,
+      paid,
+      remaining: roundCents(Math.max(0, share - paid)),
+    };
+  });
+  // Ajuste de centavo do arredondamento proporcional no último item
+  // com saldo, para a soma dos shares fechar o total.
+  const diff = roundCents(totals.total - shares.reduce((s, x) => s + x.share, 0));
+  if (diff !== 0 && shares.length > 0) {
+    const idx = shares.length - 1;
+    shares[idx] = {
+      ...shares[idx],
+      share: roundCents(shares[idx].share + diff),
+      remaining: roundCents(Math.max(0, shares[idx].share + diff - shares[idx].paid)),
+    };
+  }
+  return shares;
 }

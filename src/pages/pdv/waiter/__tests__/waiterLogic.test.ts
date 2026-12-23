@@ -9,6 +9,8 @@ import {
   waiterServiceFee,
   pdvTabTotals,
   waiterTabTotal,
+  splitPeopleAmounts,
+  tabItemShares,
   type WaiterAddonGroup,
 } from "@/pages/pdv/waiter/waiterLogic";
 
@@ -103,5 +105,33 @@ describe("modo garçom", () => {
     expect(waiterSameNameTabs(tabs, "Ana")).toEqual([]);
     expect(waiterTabTitle(tabs[0], null)).toBe("João · #042");
     expect(waiterTabTitle(tabs[2], "Mesa 5")).toBe("Mesa 5");
+  });
+
+  it("divisão por pessoas: centavos explícitos e soma fecha o saldo", () => {
+    // Teste B do prompt: 64,79 em 2 = 32,40 + 32,39.
+    expect(splitPeopleAmounts(64.79, 2)).toEqual([32.4, 32.39]);
+    expect(splitPeopleAmounts(100, 3)).toEqual([33.34, 33.33, 33.33]);
+    expect(splitPeopleAmounts(64.79, 2).reduce((a, b) => a + b, 0)).toBeCloseTo(64.79, 2);
+  });
+
+  it("divisão por itens: share proporcional, pago não cobra duas vezes", () => {
+    const items = [
+      { id: "i1", quantity: 1, unit_price: 37.9 },
+      { id: "i2", quantity: 1, unit_price: 21 },
+    ];
+    const totals = pdvTabTotals(58.9, { enabled: true, percent: 10 });
+    expect(totals.total).toBe(64.79);
+    const shares = tabItemShares(items, totals, []);
+    expect(shares.reduce((s, x) => s + x.share, 0)).toBeCloseTo(64.79, 2);
+    const after = tabItemShares(items, totals, [
+      { allocations: [{ tab_item_id: "i1", amount: shares[0].share }] },
+    ]);
+    expect(after[0].remaining).toBe(0);
+    expect(after[1].remaining).toBeCloseTo(shares[1].share, 2);
+    // Estornado não conta como pago.
+    const voided = tabItemShares(items, totals, [
+      { allocations: [{ tab_item_id: "i1", amount: shares[0].share }], voided_at: "2026-12-22T00:00:00Z" },
+    ]);
+    expect(voided[0].remaining).toBeCloseTo(shares[0].share, 2);
   });
 });
