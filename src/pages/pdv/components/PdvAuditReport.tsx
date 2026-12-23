@@ -591,7 +591,7 @@ export function PdvAuditReport({ storeId, operator }: Props) {
                 : "bg-card text-muted-foreground border-border"
             }`}
           >
-            {f.label} ({f.count})
+            {f.label} ({loading && items.length === 0 ? "…" : f.count})
           </button>
         ))}
       </div>

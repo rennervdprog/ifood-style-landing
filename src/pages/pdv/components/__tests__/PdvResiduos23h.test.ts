@@ -137,9 +137,12 @@ describe("item 1 — recebido alto: códigos e ligações", () => {
     expect(page).toContain("cashReceivedGuard");
     expect(page).toContain("Gerente: valor recebido alto");
     expect(page).toContain("cashManagerPinRef");
-    const mesas = read("src/pages/pdv/components/PdvMesasView.tsx");
-    expect(mesas).toContain("cashReceivedGuard");
-    expect(mesas).toContain("Gerente: valor recebido alto");
+    // Divisão pelo Vender (22/12/2026): o fechamento da comanda saiu
+    // de Mesas para o modo comanda da aba Vender — a mesma guarda e o
+    // mesmo gate moram lá agora.
+    const checkout = read("src/pages/pdv/components/PdvTabCheckoutView.tsx");
+    expect(checkout).toContain("cashReceivedGuard");
+    expect(checkout).toContain("Gerente: valor recebido alto");
     const tables = read("src/pages/pdv/state/usePdvTables.ts");
     expect(tables).toContain("_cash_received");
     expect(tables).toContain("_cash_manager_pin");

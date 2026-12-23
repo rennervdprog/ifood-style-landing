@@ -50,6 +50,9 @@ interface WaiterTab {
   opened_at: string;
   opened_by_operator_id?: string | null;
   opened_by_operator_name: string | null;
+  checkout_discount?: number | null;
+  paid_amount?: number | null;
+  balance?: number | null;
   items: WaiterTabItem[];
 }
 
@@ -274,7 +277,14 @@ export default function GarcomPage() {
   const tabMinutes = (tab: WaiterTab) =>
     Math.max(0, Math.floor((Date.now() - new Date(tab.opened_at).getTime()) / 60000));
   const tabItemsTotal = (tab: WaiterTab) =>
-    waiterTabTotal(tab.items, snapshot?.service_fee).total;
+    waiterTabTotal(tab.items, snapshot?.service_fee, Number(tab.checkout_discount ?? 0)).total;
+  // Saldo restante com pagamento parcial: o servidor manda pago/saldo;
+  // sem migration, cai no total (comportamento de antes).
+  const tabBalance = (tab: WaiterTab) =>
+    tab.balance !== null && tab.balance !== undefined
+      ? Number(tab.balance)
+      : tabItemsTotal(tab);
+  const tabPaid = (tab: WaiterTab) => Number(tab.paid_amount ?? 0);
 
   const openNamedTab = async () => {
     if (!session || newNamedName.trim().length < 2) return;
@@ -511,7 +521,7 @@ export default function GarcomPage() {
     waiterMatchesSearch(query, product.name),
   );
   const totals = selectedTab
-    ? waiterTabTotal(selectedTab.items, snapshot?.service_fee)
+    ? waiterTabTotal(selectedTab.items, snapshot?.service_fee, Number(selectedTab.checkout_discount ?? 0))
     : null;
   const draftTotal = draft.reduce((sum, item) => {
     const groups = waiterGroupsForProduct(snapshot?.addon_groups ?? [], item.product.id);
@@ -608,7 +618,8 @@ export default function GarcomPage() {
                         </span>
                         {tab && (
                           <span className="block text-xs text-muted-foreground">
-                            {formatBRL(tabItemsTotal(tab))}
+                            {formatBRL(tabBalance(tab))}
+                            {tabPaid(tab) > 0 ? ` · saldo restante (pago ${formatBRL(tabPaid(tab))})` : ""}
                             {" · "}
                             {tab.items.length} {tab.items.length === 1 ? "item" : "itens"}
                             {" · aberta há "}
@@ -657,7 +668,7 @@ export default function GarcomPage() {
                           {tab.customer_name || "Comanda no nome"}
                         </span>
                         <span className="shrink-0 text-sm font-black tabular-nums">
-                          {formatBRL(tabItemsTotal(tab))}
+                          {formatBRL(tabBalance(tab))}
                         </span>
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">
@@ -665,6 +676,7 @@ export default function GarcomPage() {
                         {tab.items.length} {tab.items.length === 1 ? "item" : "itens"}
                         {" · aberta há "}{tabMinutes(tab)} min
                         {tab.opened_by_operator_name ? ` · aberta por ${tab.opened_by_operator_name}` : ""}
+                        {tabPaid(tab) > 0 ? ` · saldo restante, pago ${formatBRL(tabPaid(tab))}` : ""}
                       </span>
                     </button>
                   ))}
@@ -796,6 +808,16 @@ export default function GarcomPage() {
                   <div className="mt-1 flex justify-between text-base font-black">
                     <span>Total da comanda</span><span>{formatBRL(totals.total)}</span>
                   </div>
+                  {tabPaid(selectedTab) > 0 && (
+                    <>
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Já pago no caixa</span><span>−{formatBRL(tabPaid(selectedTab))}</span>
+                      </div>
+                      <div className="flex justify-between font-black text-primary">
+                        <span>Saldo restante</span><span>{formatBRL(tabBalance(selectedTab))}</span>
+                      </div>
+                    </>
+                  )}
                   <p className="mt-1 text-xs text-muted-foreground">
                     Fechamento e pagamento são no caixa.
                   </p>

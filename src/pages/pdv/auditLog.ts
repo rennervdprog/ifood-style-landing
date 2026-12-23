@@ -100,6 +100,11 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   reembolso_boutique: "Reembolso boutique",
   reembolso_itens: "Reembolso de itens",
   reembolso_cancelado: "Reembolso cancelado",
+  pagamento_parcial_comanda: "Pagamento parcial da comanda",
+  estorno_pagamento_parcial: "Estorno de pagamento parcial",
+  desconto_comanda: "Desconto da comanda",
+  item_comanda_cancelado: "Item da comanda cancelado",
+  taxa_servico_alterada: "Taxa de serviço alterada",
   retorno_estoque: "Retorno ao estoque",
 };
 

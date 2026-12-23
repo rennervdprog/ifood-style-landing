@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Loader2, Plus, X, Trash2, ArrowRightLeft, XCircle, Receipt, CheckCircle2,
-  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight, AlertTriangle, Pencil,
+  Plus, X, Trash2, ArrowRightLeft, XCircle, Receipt,
+  Utensils, CreditCard, CircleDot, Clock, Users, Search, ChevronRight, Pencil,
 } from "lucide-react";
 import { formatBRL } from "@/lib/utils";
-import { parseBRL } from "@/hooks/useBRLInput";
 import { supabase } from "@/integrations/supabase/client";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { haptic } from "@/lib/haptics";
@@ -13,12 +12,12 @@ import {
   usePdvTables,
   usePdvTabItems,
   usePdvTabsTotals,
+  usePdvTabsPaid,
   rpcOpenTab,
   rpcAddTabItem,
   rpcRemoveTabItem,
   rpcTransferTab,
   rpcCancelTab,
-  rpcCloseTab,
   rpcSetTabCustomerName,
   rpcClaimKitchenPrintJob,
   rpcFinishKitchenPrintJob,
@@ -27,18 +26,8 @@ import {
 } from "@/pages/pdv/state/usePdvTables";
 import type { Product, PdvSession } from "@/pages/pdv/types";
 import { pdvErrorMessage } from "@/lib/pdvError";
-import {
-  DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
-  discountNeedsManagerPin,
-  formatDiscountLimitPct,
-} from "@/pages/pdv/state/pdvDiscountLimit";
-import {
-  DEFAULT_CASH_RECEIVED_LIMIT,
-  MAX_CASH_RECEIVED,
-  cashReceivedFooterReason,
-  cashReceivedGuard,
-  cashReceivedWarning,
-} from "@/pages/pdv/state/pdvCashReceivedGuard";
+import { DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT } from "@/pages/pdv/state/pdvDiscountLimit";
+import { DEFAULT_CASH_RECEIVED_LIMIT } from "@/pages/pdv/state/pdvCashReceivedGuard";
 import { printKitchenTicket } from "@/lib/thermalPrint";
 import { pdvTabTotals } from "@/pages/pdv/waiter/waiterLogic";
 
@@ -55,6 +44,8 @@ interface Props {
   discountLimitPct?: number;
   /** Limite do valor recebido sem PIN da loja (item 1, resíduos 23h). */
   cashReceivedLimit?: number;
+  /** Finalizar no caixa: manda a comanda para a aba Vender (divisão). */
+  onFinalizeInCashier?: (tabId: string) => void;
 }
 
 type StatusKey = "free" | "occupied" | "billing";
@@ -103,7 +94,7 @@ function timeAgo(iso: string): string {
   return rm ? `${h}h${rm}m` : `${h}h`;
 }
 
-export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT, cashReceivedLimit = DEFAULT_CASH_RECEIVED_LIMIT }: Props) => {
+export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT, cashReceivedLimit = DEFAULT_CASH_RECEIVED_LIMIT, onFinalizeInCashier }: Props) => {
   const { tables, tabs, loading, refresh } = usePdvTables(storeId);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [showNewTable, setShowNewTable] = useState(false);
@@ -152,6 +143,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
 
   const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   const { totals, loading: totalsLoading } = usePdvTabsTotals(tabIds);
+  const { paid: paidByTab } = usePdvTabsPaid(tabIds);
 
   const tabByTable = useMemo(() => {
     const m = new Map<string, PdvTabRow>();
@@ -197,10 +189,12 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
   // Conta única: card, KPI, detalhe e fechamento mostram o mesmo
   // total que o servidor cobra (subtotal + taxa quando ligada).
   const feeConfig = storeSettings?.pdv_service_fee;
-  const totalOpenValue = Array.from(totals.values()).reduce(
-    (sum, v) => sum + pdvTabTotals(v.total, feeConfig).total,
-    0,
-  );
+  const totalOpenValue = tabs.reduce((sum, t) => {
+    const tot = totals.get(t.id);
+    if (!tot) return sum;
+    const account = pdvTabTotals(tot.total, feeConfig, Number(t.checkout_discount ?? 0));
+    return sum + Math.max(0, account.total - (paidByTab.get(t.id) ?? 0));
+  }, 0);
 
   return (
     <div className="flex-1 overflow-y-auto pb-24 relative">
@@ -268,7 +262,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                 const status: StatusKey = tab ? "occupied" : (t.status as StatusKey);
                 const meta = STATUS_META[status];
                 const tot = tab ? totals.get(tab.id) : undefined;
-                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig) : null;
+                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig, Number(tab?.checkout_discount ?? 0)) : null;
+                const cardPaid = tab ? (paidByTab.get(tab.id) ?? 0) : 0;
+                const cardBalance = cardTotals ? Math.max(0, cardTotals.total - cardPaid) : 0;
                 return (
                   <button
                     key={t.id}
@@ -287,11 +283,16 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                     {tab ? (
                       <div className="space-y-0.5">
                         <div className="text-base font-black tabular-nums leading-tight">
-                          {totalsLoading && !tot ? "…" : formatBRL(cardTotals?.total ?? 0)}
+                          {totalsLoading && !tot ? "…" : formatBRL(cardBalance)}
                         </div>
                         {cardTotals && cardTotals.serviceFee > 0 && (
                           <div className="text-xs text-muted-foreground tabular-nums">
                             {formatBRL(cardTotals.subtotal)} + taxa {formatBRL(cardTotals.serviceFee)}
+                          </div>
+                        )}
+                        {cardPaid > 0 && (
+                          <div className="text-xs font-bold text-primary tabular-nums">
+                            saldo restante · pago {formatBRL(cardPaid)} de {formatBRL(cardTotals?.total ?? 0)}
                           </div>
                         )}
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -334,7 +335,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
             <div className="flex gap-2 overflow-x-auto pb-1 -mx-3 px-3 snap-x">
               {visibleLooseTabs.map((tab) => {
                 const tot = totals.get(tab.id);
-                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig) : null;
+                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig, Number(tab.checkout_discount ?? 0)) : null;
+                const cardPaid = paidByTab.get(tab.id) ?? 0;
+                const cardBalance = cardTotals ? Math.max(0, cardTotals.total - cardPaid) : 0;
                 return (
                   <button
                     key={tab.id}
@@ -348,11 +351,16 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     </div>
                     <div className="text-base font-black tabular-nums mt-1">
-                      {totalsLoading && !tot ? "…" : formatBRL(cardTotals?.total ?? 0)}
+                      {totalsLoading && !tot ? "…" : formatBRL(cardBalance)}
                     </div>
                     {cardTotals && cardTotals.serviceFee > 0 && (
                       <div className="text-xs text-muted-foreground tabular-nums">
                         {formatBRL(cardTotals.subtotal)} + taxa {formatBRL(cardTotals.serviceFee)}
+                      </div>
+                    )}
+                    {cardPaid > 0 && (
+                      <div className="text-xs font-bold text-primary tabular-nums">
+                        saldo restante · pago {formatBRL(cardPaid)} de {formatBRL(cardTotals?.total ?? 0)}
                       </div>
                     )}
                     <div className="text-xs text-muted-foreground mt-0.5">
@@ -478,6 +486,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
           allTabs={tabs}
           onClose={() => setSelectedTabId(null)}
           onAfterAction={() => refresh()}
+          onFinalizeInCashier={onFinalizeInCashier}
         />
       )}
     </div>
@@ -723,7 +732,7 @@ function QuickTabDialog({ storeId, existingNames, onClose, onCreated }: {
 }
 
 function TabDrawer({
-  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct, cashReceivedLimit, storeSettings,
+  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct, cashReceivedLimit, storeSettings, onFinalizeInCashier,
 }: {
   tabId: string;
   storeId: string;
@@ -736,11 +745,11 @@ function TabDrawer({
   allTabs: PdvTabRow[];
   onClose: () => void;
   onAfterAction: () => void;
+  onFinalizeInCashier?: (tabId: string) => void;
 }) {
   const tab = allTabs.find((t) => t.id === tabId);
   const { items, loading: itemsLoading, refetch: refetchItems } = usePdvTabItems(tabId);
   const [query, setQuery] = useState("");
-  const [showClose, setShowClose] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<{ id: string; name: string; sent: boolean } | null>(null);
@@ -751,7 +760,7 @@ function TabDrawer({
   const [savingName, setSavingName] = useState(false);
 
   const total = items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0);
-  const drawerTotals = pdvTabTotals(total, storeSettings?.pdv_service_fee);
+  const drawerTotals = pdvTabTotals(total, storeSettings?.pdv_service_fee, Number(tab?.checkout_discount ?? 0));
   const itemCount = items.reduce((s, it) => s + Number(it.quantity), 0);
 
   const filteredProducts = useMemo(() => {
@@ -1035,33 +1044,20 @@ function TabDrawer({
               <XCircle className="h-4 w-4" />
             </button>
             <button
-              onClick={() => setShowClose(true)}
-              disabled={itemsLoading || items.length === 0 || !session}
+              onClick={() => { onClose(); onFinalizeInCashier?.(tabId); }}
+              disabled={itemsLoading || items.length === 0 || !session || !onFinalizeInCashier}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
-              <Receipt className="h-4 w-4" /> Fechar comanda {itemsLoading && items.length === 0 ? "…" : formatBRL(drawerTotals.total)}
+              <Receipt className="h-4 w-4" /> Finalizar no caixa {itemsLoading && items.length === 0 ? "…" : formatBRL(drawerTotals.total)}
             </button>
           </div>
           {!session && (
             <p className="text-xs text-destructive text-center">
-              Abra o caixa para fechar comandas.
+              Abra o caixa para finalizar comandas.
             </p>
           )}
         </div>
 
-        {showClose && session && (
-          <CloseTabDialog
-            tabId={tabId}
-            storeId={storeId}
-            discountLimitPct={discountLimitPct}
-            cashReceivedLimit={cashReceivedLimit}
-            sessionId={session.id}
-            total={total}
-            serviceFeeConfig={storeSettings?.pdv_service_fee}
-            onClose={() => setShowClose(false)}
-            onDone={() => { setShowClose(false); onAfterAction(); onClose(); }}
-          />
-        )}
         {showTransfer && (
           <TransferDialog
             tabId={tabId}
@@ -1122,311 +1118,6 @@ function TabDrawer({
         )}
       </div>
     </div>
-  );
-}
-
-function CloseTabDialog({ tabId, storeId, sessionId, total, onClose, onDone, discountLimitPct, cashReceivedLimit, serviceFeeConfig }: {
-  tabId: string; storeId: string; sessionId: string; total: number; onClose: () => void; onDone: () => void;
-  discountLimitPct: number;
-  cashReceivedLimit: number;
-  serviceFeeConfig?: { enabled?: boolean; percent?: number } | null;
-}) {
-  // Mesmo enum do balcão (PDV_METHODS) — unificado para filtros/relatórios casarem.
-  const [method, setMethod] = useState<"dinheiro" | "maquininha_credito" | "maquininha_debito" | "maquininha_pix">("dinheiro");
-  const [discountType, setDiscountType] = useState<"R$" | "%">("R$");
-  const [discountInput, setDiscountInput] = useState("");
-  const [cashReceived, setCashReceived] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [showDiscountGate, setShowDiscountGate] = useState(false);
-  // Item 1 (resíduos 23h): recebido absurdo na comanda segue a mesma
-  // guarda do balcão — confirmação extra, PIN do gerente na faixa B
-  // e teto duro. PINs só em ref, reapresentados à RPC no mesmo
-  // gesto e apagados ao terminar (nunca em state/localStorage).
-  const [cashConfirmed, setCashConfirmed] = useState(false);
-  const [showCashGate, setShowCashGate] = useState(false);
-  const discountPinRef = useRef<string | null>(null);
-  const cashPinRef = useRef<string | null>(null);
-  // Bootstrap sem gerente: não há PIN para pedir — vale a
-  // confirmação extra (mesma regra da abertura). Erro ao listar
-  // mantém o PIN (fail-closed).
-  const [hasManager, setHasManager] = useState<boolean | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { data, error } = await supabase.rpc(
-        "pdv_list_operators" as any,
-        { _store_id: storeId } as any,
-      );
-      if (cancelled) return;
-      if (error) { setHasManager(true); return; }
-      setHasManager(
-        ((data as any[]) || []).some(
-          (o: any) => o?.active && o?.role === "gerente",
-        ),
-      );
-    })();
-    return () => { cancelled = true; };
-  }, [storeId]);
-  useEffect(() => {
-    setCashConfirmed(false);
-  }, [cashReceived, method]);
-
-  const discountAmount = (() => {
-    const v = parseBRL(discountInput);
-    if (discountType === "%") return Math.min(total, total * (v / 100));
-    return Math.min(total, v);
-  })();
-  const closeTotals = pdvTabTotals(total, serviceFeeConfig, discountAmount);
-  const serviceFeeAmount = closeTotals.serviceFee;
-  const finalTotal = closeTotals.total;
-  const cashVal = parseBRL(cashReceived);
-  const troco = cashVal - finalTotal;
-  const cashGuard =
-    method === "dinheiro" && cashReceived
-      ? cashReceivedGuard({
-          total: finalTotal,
-          cashReceived: cashVal,
-          limit: cashReceivedLimit,
-        })
-      : null;
-  const cashWarningText = cashGuard
-    ? cashReceivedWarning({
-        tier: cashGuard.tier,
-        formattedTotal: formatBRL(finalTotal),
-        formattedReceived: formatBRL(cashVal),
-        formattedTroco: formatBRL(cashGuard.troco),
-        formattedLimit: formatBRL(cashReceivedLimit),
-        formattedMax: formatBRL(MAX_CASH_RECEIVED),
-      })
-    : null;
-  const cashFooterReason = cashGuard
-    ? cashReceivedFooterReason({
-        tier: cashGuard.tier,
-        confirmed: cashConfirmed,
-        formattedMax: formatBRL(MAX_CASH_RECEIVED),
-      })
-    : null;
-
-  const submit = async () => {
-    if (cashGuard?.invalid) {
-      toast.error(cashWarningText || "Valor recebido acima do máximo.");
-      return;
-    }
-    if (cashGuard?.needsConfirmation && !cashConfirmed) {
-      toast.error("Confirme o valor recebido acima para fechar a comanda.");
-      return;
-    }
-    // Desconto acima do limite da loja exige autorização do gerente
-    // (mesma regra do balcão, fonte única em pdvDiscountLimit.ts).
-    if (
-      discountNeedsManagerPin({ subtotal: total, discountAmount, limitPct: discountLimitPct }) &&
-      !discountPinRef.current
-    ) {
-      setShowDiscountGate(true);
-      return;
-    }
-    // Faixa B do recebido: PIN do gerente (bootstrap sem gerente
-    // fecha só com a confirmação extra).
-    if (
-      cashGuard?.needsManagerPin &&
-      hasManager !== false &&
-      !cashPinRef.current
-    ) {
-      setShowCashGate(true);
-      return;
-    }
-    await performSubmit();
-  };
-
-  const performSubmit = async () => {
-    if (method === "dinheiro" && troco < 0) {
-      toast.error("Valor recebido menor que o total");
-      return;
-    }
-    setSaving(true);
-    try {
-      await rpcCloseTab({
-        tabId, sessionId,
-        payments: [{ method, amount: finalTotal }],
-        pdvDiscount: discountAmount,
-        managerPin: discountPinRef.current,
-        cashReceived:
-          method === "dinheiro" && cashReceived ? cashVal : null,
-        cashManagerPin: cashPinRef.current,
-      });
-      toast.success("Comanda fechada");
-      onDone();
-    } catch (e: any) {
-      toast.error(pdvErrorMessage(e, "Falha ao fechar"));
-    } finally {
-      discountPinRef.current = null;
-      cashPinRef.current = null;
-      setSaving(false);
-    }
-  };
-
-  const METHODS = [
-    { id: "dinheiro", label: "Dinheiro" },
-    { id: "maquininha_credito", label: "Crédito" },
-    { id: "maquininha_debito", label: "Débito" },
-    { id: "maquininha_pix", label: "PIX" },
-  ] as const;
-
-  return (
-    <ModalShell title={`Fechar comanda — ${formatBRL(finalTotal)}`} onClose={onClose}>
-      <label className="block text-xs font-bold mb-2">Forma de pagamento</label>
-      <div className="grid grid-cols-2 gap-1.5 mb-4">
-        {METHODS.map((m) => (
-          <button
-            key={m.id}
-            onClick={() => setMethod(m.id)}
-            className={`text-xs font-bold px-3 py-2 rounded-md border-2 uppercase ${
-              method === m.id
-                ? "border-primary bg-card text-primary"
-                : "border-border text-muted-foreground"
-            }`}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      <label className="block text-xs font-bold mb-2">Desconto</label>
-      <div className="flex items-center gap-1.5 mb-4">
-        <div className="flex rounded-lg overflow-hidden border border-border shrink-0">
-          <button onClick={() => setDiscountType("R$")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "R$" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>R$</button>
-          <button onClick={() => setDiscountType("%")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "%" ? "bg-primary text-white" : "bg-muted/50 text-muted-foreground"}`}>%</button>
-        </div>
-        <input type="text" inputMode="decimal"
-          placeholder={discountType === "%" ? "10" : "5,00"}
-          value={discountInput} onChange={(e) => setDiscountInput(e.target.value.replace(/[^0-9.,]/g, ""))}
-          className="flex-1 px-2.5 py-1.5 bg-muted/40 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary/30 border border-border/50" />
-      </div>
-      <p className="text-xs text-muted-foreground mb-4 -mt-2">
-        Acima de {formatDiscountLimitPct(discountLimitPct)} de desconto, o PIN do gerente será pedido.
-      </p>
-      <div className="mb-4 space-y-1 rounded-xl border border-border bg-card px-3 py-2 text-sm tabular-nums">
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Subtotal</span>
-          <span className="font-bold">{formatBRL(closeTotals.subtotal)}</span>
-        </div>
-        {closeTotals.serviceFeeEnabled && (
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Taxa de serviço ({closeTotals.serviceFeePercent}%)</span>
-            <span className="font-bold">+{formatBRL(serviceFeeAmount)}</span>
-          </div>
-        )}
-        {discountAmount > 0 && (
-          <div className="flex justify-between text-emerald-600">
-            <span>Desconto</span>
-            <span className="font-bold">−{formatBRL(discountAmount)}</span>
-          </div>
-        )}
-        <div className="flex justify-between border-t border-border pt-1 text-base font-black">
-          <span>Total a receber</span>
-          <span>{formatBRL(finalTotal)}</span>
-        </div>
-      </div>
-
-      {method === "dinheiro" && (
-        <>
-          <label className="block text-xs font-bold mb-2">Valor recebido</label>
-          <input type="text" inputMode="decimal"
-            placeholder="0,00"
-            value={cashReceived} onChange={(e) => setCashReceived(e.target.value.replace(/[^0-9.,]/g, ""))}
-            className="w-full px-3 py-2.5 bg-muted/40 rounded-lg text-xl font-black text-center focus:outline-none focus:ring-1 focus:ring-primary/30 border border-border/50 mb-2" />
-          {cashReceived && (
-            <div className={`flex justify-between items-center rounded-xl px-3 py-2 mb-4 ${troco < 0 ? "bg-red-500/10" : "bg-emerald-500/15"}`}>
-              <span className={`text-xs font-bold ${troco < 0 ? "text-red-500" : "text-emerald-700"}`}>
-                {troco < 0 ? (<span className="inline-flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" />Falta</span>) : "Troco"}
-              </span>
-              <span className={`text-xl font-black ${troco < 0 ? "text-red-500" : "text-emerald-600"}`}>
-                {formatBRL(Math.abs(troco))}
-              </span>
-            </div>
-          )}
-          {cashGuard && cashGuard.tier !== "ok" && cashWarningText && (
-            <div
-              role="alert"
-              className="space-y-3 rounded-xl border border-border border-l-4 border-l-primary bg-card px-3 py-3 mb-4"
-            >
-              <p className="flex items-start gap-2 text-sm font-bold leading-snug text-foreground">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <span className="min-w-0 flex-1">{cashWarningText}</span>
-              </p>
-              {!cashGuard.invalid && (
-                <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-left">
-                  <input
-                    type="checkbox"
-                    checked={cashConfirmed}
-                    onChange={(e) => setCashConfirmed(e.target.checked)}
-                    className="h-5 w-5 shrink-0 accent-primary"
-                  />
-                  <span className="text-sm font-bold leading-snug text-foreground">
-                    Conferi o valor recebido e o troco: confirmo o
-                    fechamento assim
-                    {cashGuard.needsManagerPin
-                      ? " (um gerente autoriza com o PIN ao confirmar)"
-                      : ""}
-                  </span>
-                </label>
-              )}
-            </div>
-          )}
-        </>
-      )}
-
-      {cashFooterReason && (
-        <p className="mb-2 text-center text-xs font-bold leading-snug text-primary">
-          {cashFooterReason}
-        </p>
-      )}
-      <button
-        onClick={submit}
-        disabled={
-          saving ||
-          (method === "dinheiro" && !!cashReceived && troco < 0) ||
-          !!cashGuard?.invalid ||
-          (!!cashGuard?.needsConfirmation && !cashConfirmed)
-        }
-        className="w-full bg-primary text-primary-foreground rounded-md py-2 text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-2"
-      >
-        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-        Confirmar recebimento
-      </button>
-
-      {/* Autorização do gerente para desconto alto no fechamento da comanda */}
-      {showDiscountGate && (
-        <PdvOperatorLoginDialog
-          open={showDiscountGate}
-          storeId={storeId}
-          onClose={() => setShowDiscountGate(false)}
-          onLogin={(_mgr, pin) => {
-            setShowDiscountGate(false);
-            discountPinRef.current = pin ?? null;
-            void submit();
-          }}
-          requiredRole="gerente"
-          title="Autorização do gerente"
-        />
-      )}
-
-      {/* Item 1 (resíduos 23h): gerente autoriza o recebido alto. */}
-      {showCashGate && (
-        <PdvOperatorLoginDialog
-          open={showCashGate}
-          storeId={storeId}
-          onClose={() => setShowCashGate(false)}
-          onLogin={(_mgr, pin) => {
-            setShowCashGate(false);
-            cashPinRef.current = pin ?? null;
-            void submit();
-          }}
-          requiredRole="gerente"
-          title="Gerente: valor recebido alto"
-        />
-      )}
-    </ModalShell>
   );
 }
 

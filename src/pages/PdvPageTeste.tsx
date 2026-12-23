@@ -187,6 +187,9 @@ import { PdvSessionCard } from "@/pages/pdv/components/PdvSessionCard";
 const PdvMesasView = lazyTab(() =>
   import("@/pages/pdv/components/PdvMesasView").then((m) => ({ default: m.PdvMesasView })),
 );
+const PdvTabCheckoutView = lazyTab(() =>
+  import("@/pages/pdv/components/PdvTabCheckoutView").then((m) => ({ default: m.PdvTabCheckoutView })),
+);
 const StoreSubscription = lazyTab(() => import("@/components/StoreSubscription"));
 const PdvStoreSettingsPanel = lazyTab(() =>
   import("@/pages/pdv/components/PdvStoreSettingsPanel").then((m) => ({ default: m.PdvStoreSettingsPanel })),
@@ -265,6 +268,9 @@ const PdvPageTeste = () => {
 
   // Abas da tela de venda
   const [tab, setTab] = useState<Tab>("venda");
+  // Modo comanda da aba Vender: só entra vindo de Mesas > Finalizar
+  // no caixa. Venda normal de balcão não muda.
+  const [tabCheckoutId, setTabCheckoutId] = useState<string | null>(null);
   // Turno selecionado para drill-down no relatório (null = geral)
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
@@ -2439,6 +2445,10 @@ const PdvPageTeste = () => {
           products={products as any}
           discountLimitPct={discountLimitPct}
           cashReceivedLimit={cashReceivedLimit}
+          onFinalizeInCashier={(checkoutTabId) => {
+            setTabCheckoutId(checkoutTabId);
+            setTab("venda");
+          }}
         />
       )}
 
@@ -2551,8 +2561,24 @@ const PdvPageTeste = () => {
         </div>
       )}
 
+      {/* ── VENDA: modo comanda (divisão) ── */}
+      {tab === "venda" && tabCheckoutId && store?.id && (
+        <PdvTabCheckoutView
+          storeId={store.id}
+          tabId={tabCheckoutId}
+          session={currentSession ?? null}
+          storeSettings={storeSettings}
+          discountLimitPct={discountLimitPct}
+          cashReceivedLimit={cashReceivedLimit}
+          commissionRate={storePlan.pdvCommissionRate ?? 0}
+          operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
+          onExit={() => { setTabCheckoutId(null); setTab("mesas"); }}
+          onDone={() => { setTabCheckoutId(null); setTab("mesas"); }}
+        />
+      )}
+
       {/* ── VENDA ── */}
-      {tab === "venda" && (
+      {tab === "venda" && !tabCheckoutId && (
         <>
           {/* DESKTOP — caixa em destaque, produtos em drawer */}
           {!isMobile && (
