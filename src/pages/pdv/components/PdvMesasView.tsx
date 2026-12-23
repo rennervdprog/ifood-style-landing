@@ -869,7 +869,8 @@ function TabDrawer({
       });
       if (!result.ok) {
         // Recusa com valores (já pago × novo total): visível, nunca silêncio.
-        toast.error(result.message || "Item não removido. Confira o saldo da comanda.");
+        const refusalMessage = result["message"] as string | undefined;
+        toast.error(refusalMessage || "Item não removido. Confira o saldo da comanda.");
       } else {
         toast.success("Item removido com autorização do gerente e registrado na Auditoria.");
         setRemoveReason("");
