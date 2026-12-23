@@ -1,12 +1,14 @@
 /**
- * Atribuição da venda de comanda/mesa (P0 reteste garçom 22/12/2026).
- *
- * O fechamento grava em `orders.metadata.waiter_breakdown` quanto cada
- * garçom lançou na comanda (soma dos itens dele). A Produtividade por
- * Operador rateia cada movimento de venda por essa proporção — dois
- * garçons na mesma mesa não colapsam num só nem caem em "Sem operador".
- * Sem breakdown (venda de balcão ou comanda antiga), vale o operador do
- * movimento / quem criou, como antes.
+ * Atribuição da venda de comanda/mesa — regra única (23/12/2026):
+ * caixa que fechou, garçom da comanda e gerente autorizador são
+ * campos separados, sem um sobrescrever o outro.
+ * - Produtividade por Operador = caixa que fechou
+ *   (metadata.cashier_operator_*); venda antiga sem esse campo cai
+ *   no operador do movimento, como antes.
+ * - Produtividade por Garçom = waiter_breakdown (quanto cada garçom
+ *   lançou), rateado sobre o total da venda.
+ * As duas visões fecham cada uma com o seu total, sem dupla contagem
+ * dentro da mesma visão.
  */
 export interface WaiterBreakdownEntry {
   operator_id: string;
@@ -37,29 +39,19 @@ export function waiterBreakdownOf(order: any): WaiterBreakdownEntry[] {
 /** Rateia um movimento de venda entre os garçons da comanda. */
 export function allocateOperatorSale(movement: any): OperatorSaleShare[] {
   const amount = Number(movement?.amount ?? 0);
-  const breakdown = waiterBreakdownOf(movement?.orders);
-  const breakdownTotal = breakdown.reduce((s, e) => s + e.amount, 0);
-  if (breakdown.length > 0 && breakdownTotal > 0) {
-    return breakdown.map((e) => ({
-      key: e.operator_id,
-      operatorId: e.operator_id,
-      userId: null,
-      name: e.operator_name ?? null,
-      amount: (amount * e.amount) / breakdownTotal,
-    }));
-  }
   const meta = movement?.orders?.metadata ?? {};
+  // Caixa que fechou manda; garçom não sobrescreve o operador.
   const operatorId =
+    meta.cashier_operator_id ??
     movement?.operator_id ??
     meta.waiter_operator_id ??
     meta.opened_by_operator_id ??
-    meta.cashier_operator_id ??
     null;
   const userId = operatorId ? null : (movement?.created_by ?? null);
   const name =
-    meta.waiter_operator_name ??
-    meta.opened_by_operator_name ??
     meta.cashier_operator_name ??
+    (meta.cashier_operator_id ? null : meta.waiter_operator_name) ??
+    meta.opened_by_operator_name ??
     null;
   return [
     {
@@ -90,5 +82,33 @@ export function tabSaleContextLabel(order: any): string | null {
       ? [...new Set(waiterNames)].join(" + ")
       : meta.waiter_operator_name || meta.opened_by_operator_name;
   if (waiter) parts.push(`garçom ${waiter}`);
+  if (meta.cashier_operator_name) {
+    parts.push(`caixa ${meta.cashier_operator_name}`);
+  }
+  const authorizer = meta.authorized_by_name
+    || meta.discount_authorized_by_name;
+  if (authorizer) parts.push(`autorizado por ${authorizer}`);
   return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Rateia o total de uma venda de comanda entre os garçons que lançaram. */
+export function allocateWaiterSale(order: any): OperatorSaleShare[] {
+  const total = Number(order?.total_price ?? 0);
+  const breakdown = waiterBreakdownOf(order);
+  const breakdownTotal = breakdown.reduce((s, e) => s + e.amount, 0);
+  if (breakdown.length === 0 || breakdownTotal <= 0 || total <= 0) return [];
+  let allocated = 0;
+  return breakdown.map((e, i) => {
+    const amount = i === breakdown.length - 1
+      ? Math.round((total - allocated) * 100) / 100
+      : Math.round((total * e.amount / breakdownTotal) * 100) / 100;
+    allocated = Math.round((allocated + amount) * 100) / 100;
+    return {
+      key: e.operator_id,
+      operatorId: e.operator_id,
+      userId: null,
+      name: e.operator_name ?? null,
+      amount,
+    };
+  });
 }

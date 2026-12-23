@@ -303,9 +303,16 @@ export function PdvTabCheckoutView({
   };
 
   const discountPctNow = subtotal > 0 ? (totals.discount / subtotal) * 100 : 0;
+  // Item 4: desconto já autorizado nesta comanda (percentual igual,
+  // base não maior) não pede PIN de novo ao fechar.
+  const discountAuthorized = !!tab?.checkout_discount_authorized_by_operator_id
+    && tab?.checkout_discount_pct != null
+    && Math.abs(totals.discount - Math.round(subtotal * Number(tab.checkout_discount_pct)) / 100) <= 0.01
+    && subtotal <= Number(tab?.checkout_discount_authorized_subtotal ?? 0) + 0.01
+    && totals.discount <= Number(tab?.checkout_discount_authorized_discount ?? 0) + 0.01;
   const finalNeedsDiscountPin = discountNeedsManagerPin({
     subtotal, discountAmount: totals.discount, limitPct: discountLimitPct,
-  }) && !discountPinRef.current;
+  }) && !discountPinRef.current && !discountAuthorized;
 
   return (
     <div className="flex-1 overflow-y-auto pb-28">
@@ -452,6 +459,11 @@ export function PdvTabCheckoutView({
               Aplicar desconto
             </button>
           </div>
+          {discountAuthorized && tab?.checkout_discount_authorized_by_name && (
+            <p className="mt-2 text-xs font-bold text-primary">
+              Desconto autorizado por {tab.checkout_discount_authorized_by_name} — fechar sem mudar não pede PIN de novo.
+            </p>
+          )}
         </section>
 
         {/* Pagamentos já feitos */}

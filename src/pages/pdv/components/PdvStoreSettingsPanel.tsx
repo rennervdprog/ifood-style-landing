@@ -9,6 +9,8 @@ import { PdvCashReceivedLimitCard } from "@/pages/pdv/components/PdvCashReceived
 import { PdvSegmentCard } from "@/pages/pdv/components/PdvSegmentCard";
 import { PdvManagerPinCard } from "@/pages/pdv/components/PdvManagerPinCard";
 import { resolvePdvSegment } from "@/pages/pdv/state/pdvSegment";
+import { APP_VERSION } from "@/lib/appVersion";
+import { BUILD_ID, BUILT_AT } from "@/lib/buildInfo";
 
 /**
  * Wrapper que carrega o registro completo da loja e renderiza o
@@ -106,6 +108,12 @@ export function PdvStoreSettingsPanel({
         storeEstimatedDeliveryTime={store.estimated_delivery_time || null}
         storeSettings={store.settings || null}
       />
+      {/* Item 6 (23/12/2026): versão/build identificável para
+          suporte e reteste, discreto no rodapé de Configurações. */}
+      <p className="mt-4 pb-2 text-center text-[11px] text-muted-foreground tabular-nums">
+        ItaSuper PDV · versão {APP_VERSION} · build {BUILD_ID}
+        {BUILT_AT && BUILT_AT !== "dev" ? ` · ${BUILT_AT}` : ""}
+      </p>
     </div>
   );
 }

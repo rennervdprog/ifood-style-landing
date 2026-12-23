@@ -45,7 +45,9 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
     "troca_boutique", "devolucao_boutique", "vale_credito_gerado",
     "vale_credito_resgatado", "vale_credito_estornado",
     "vale_credito_cancelado", "vale_credito_expirado",
-    "reembolso_boutique", "reembolso_itens", "reembolso_cancelado"],
+    "reembolso_boutique", "reembolso_itens", "reembolso_cancelado",
+    "desconto_comanda", "pagamento_parcial_comanda", "estorno_pagamento_parcial",
+    "item_comanda_cancelado", "item_comanda_remocao_recusada"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
@@ -232,7 +234,7 @@ export function PdvAuditReport({ storeId, operator }: Props) {
         safe(
           supabase
             .from("orders" as any)
-            .select("id, subtotal, pdv_discount, total_price, created_at, pdv_session_id")
+            .select("id, subtotal, pdv_discount, total_price, created_at, pdv_session_id, pdv_tab_id, metadata")
             .eq("store_id", storeId)
             .gt("pdv_discount", 0)
             .order("created_at", { ascending: false })
@@ -442,17 +444,33 @@ export function PdvAuditReport({ storeId, operator }: Props) {
         return out;
       });
 
+      // Desconto de comanda já auditado na autorização
+      // (desconto_comanda): o legado do pedido não duplica.
+      const tabDiscountTabs = new Set(
+        events
+          .filter((e: any) => e.event_type === "desconto_comanda")
+          .map((e: any) => String(e.reference_id || e.metadata?.tab_id || "")),
+      );
       const fromDiscounts: AuditItem[] = discounted
         .filter((o: any) => {
           const sub = Number(o.subtotal) || 0;
           const disc = Number(o.pdv_discount) || 0;
+          if (o.pdv_tab_id && tabDiscountTabs.has(String(o.pdv_tab_id))) return false;
+          if (o.metadata?.tab_id && tabDiscountTabs.has(String(o.metadata.tab_id))) return false;
           return sub > 0 && disc > (sub * discountLimitPct) / 100 + 0.005;
         })
         .map((o: any) => ({
           id: `disc-${o.id}`,
           kind: "desconto_acima_limite",
           at: o.created_at,
-          operatorName: "Não informado",
+          operatorName:
+            o.metadata?.cashier_operator_name
+            || nameOf(o.metadata?.cashier_operator_id)
+            || "Não informado",
+          authorizedByName:
+            o.metadata?.authorized_by_name
+            || o.metadata?.discount_authorized_by_name
+            || undefined,
           detail: `Desconto de ${brl(Number(o.pdv_discount) || 0)} em venda de ${brl(Number(o.subtotal) || 0)} (limite sem PIN: ${formatDiscountLimitPct(discountLimitPct)})`,
           amount: Number(o.pdv_discount) || 0,
           referenceId: String(o.id),

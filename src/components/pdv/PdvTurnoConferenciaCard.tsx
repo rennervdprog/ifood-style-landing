@@ -10,7 +10,7 @@ import {
   usePdvSession,
   usePdvSessionMovements,
   calcPdvTurnoResumo,
-  calcPdvTurnoFaturamento,
+  calcPdvTurnoReconciliacao,
   formatPdvDateTime,
 } from "./usePdvTurnoResumo";
 import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
@@ -38,9 +38,13 @@ export default function PdvTurnoConferenciaCard({
   sessionId,
   operatorName,
   devolucoesCents,
+  valeEmitidoCents,
+  valeResgatadoCents,
 }: {
   sessionId: string;
   operatorName?: string | null;
+  valeEmitidoCents?: number | null;
+  valeResgatadoCents?: number | null;
   /**
    * Devoluções/trocas do turno em centavos (returns_cents da RPC do
    * fechamento). null/undefined = não carregado: o card não afirma
@@ -77,9 +81,34 @@ export default function PdvTurnoConferenciaCard({
   });
   const canceledOrderIds = canceledQuery.data;
 
+  // Item 3: vendas fechadas do turno + parciais de mesas ainda
+  // abertas, para o resumo reconciliar sem diferença órfã.
+  const reconQuery = useQuery({
+    queryKey: ["pdv-conferencia-recon", sessionId],
+    queryFn: async () => {
+      const [ordersRes, partialsRes] = await Promise.all([
+        (supabase as any).from("orders")
+          .select("id, subtotal, pdv_discount, total_price, status, metadata")
+          .eq("pdv_session_id", sessionId),
+        (supabase as any).from("pdv_tab_payments")
+          .select("amount")
+          .eq("session_id", sessionId)
+          .is("voided_at", null)
+          .is("order_id", null),
+      ]);
+      return {
+        orders: (ordersRes.data || []) as any[],
+        parciaisAbertas: ((partialsRes.data || []) as any[])
+          .reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0),
+      };
+    },
+    enabled: !!sessionId,
+    ...PDV_FRESH_QUERY_OPTIONS,
+  });
+
   // Item 1: conferência só pinta com sessão/movimentos desta abertura —
   // cache de antes da venda/fechamento vira skeleton, não número velho.
-  const fresh = pdvFreshGateAll([sessionQuery, movementsQuery, canceledQuery]);
+  const fresh = pdvFreshGateAll([sessionQuery, movementsQuery, canceledQuery, reconQuery]);
   const isLoading = fresh.showSkeleton;
   const isError = sessE || movE;
   const refetch = () => {
@@ -187,33 +216,46 @@ export default function PdvTurnoConferenciaCard({
                 </div>
               ))}
 
-              {/* Item 5 (limpeza boutique): faturamento do turno com
-                  devolução deduzida, bruto/devolução/líquido
-                  separados. Não mexe no saldo esperado abaixo:
-                  devolução em vale não é dinheiro da gaveta. */}
-              {devolucoesCents != null ? (
+              {/* Item 3 (23/12/2026): conta inteira do turno, sem
+                  diferença sem linha. Recebido por forma inclui
+                  parcial de mesa ainda aberta; faturamento é só
+                  venda fechada menos devoluções. */}
+              {devolucoesCents != null && reconQuery.data ? (
                 (() => {
-                  const fat = calcPdvTurnoFaturamento(
-                    resumo.totalVendido,
+                  const rec = calcPdvTurnoReconciliacao({
+                    orders: reconQuery.data.orders,
+                    recebidoPorForma: resumo.totalVendido,
+                    parciaisMesasAbertas: reconQuery.data.parciaisAbertas,
                     devolucoesCents,
+                    valeEmitidoCents,
+                    valeResgatadoCents,
+                  });
+                  const line = (label: string, value: string, strong = false) => (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={strong ? "font-bold text-foreground" : "text-muted-foreground"}>{label}</span>
+                      <span className={`tabular-nums text-sm ${strong ? "font-black text-primary" : "font-bold"}`}>{value}</span>
+                    </div>
                   );
                   return (
                     <div className="space-y-1.5 border-t border-border/50 pt-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Faturamento bruto</span>
-                        <span className="font-bold tabular-nums text-sm">{formatBRL(fat.bruto)}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Devoluções/trocas</span>
-                        <span className="font-bold tabular-nums text-sm text-red-500">
-                          −{formatBRL(fat.devolucoes)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-foreground">Faturamento líquido</span>
-                        <span className="font-black tabular-nums text-sm text-primary">
-                          {formatBRL(fat.liquido)}
-                        </span>
+                      {line("Vendas brutas (fechadas)", formatBRL(rec.vendasBrutas))}
+                      {line("Descontos", `−${formatBRL(rec.descontos)}`)}
+                      {line("Taxa de serviço", `+${formatBRL(rec.taxaServico)}`)}
+                      {line("Total das vendas fechadas", formatBRL(rec.totalVendasFechadas), true)}
+                      {line("Devoluções/trocas", `−${formatBRL(rec.devolucoes)}`)}
+                      {line("Faturamento líquido", formatBRL(rec.faturamentoLiquido), true)}
+                      {line("Vale-crédito emitido (passivo, fora do faturamento)", formatBRL(rec.valeEmitido))}
+                      {line("Vale-crédito resgatado (já dentro das vendas)", formatBRL(rec.valeResgatado))}
+                      <div className="border-t border-border/50 pt-1.5 space-y-1.5">
+                        {line("Recebido por forma de pagamento", formatBRL(rec.recebidoPorForma), true)}
+                        {line("= vendas fechadas", formatBRL(rec.totalVendasFechadas))}
+                        {line("+ parciais de mesas ainda abertas", formatBRL(rec.parciaisMesasAbertas))}
+                        {rec.residualRecebido !== 0 && line(
+                          rec.residualRecebido > 0
+                            ? "+ outros recebimentos do turno (ex.: parcial de turno anterior)"
+                            : "− recebido em turno anterior de venda fechada neste turno",
+                          formatBRL(Math.abs(rec.residualRecebido)),
+                        )}
                       </div>
                     </div>
                   );
