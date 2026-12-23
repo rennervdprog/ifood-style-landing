@@ -17,6 +17,7 @@ import {
   waiterGroupsForProduct,
   waiterMissingRequiredGroup,
   waiterTabTotal,
+  tabServiceFeeConfig,
   type WaiterAddonGroup,
   type WaiterAddonItem,
   type WaiterDraftItem,
@@ -51,6 +52,8 @@ interface WaiterTab {
   opened_by_operator_id?: string | null;
   opened_by_operator_name: string | null;
   checkout_discount?: number | null;
+  service_fee_enabled?: boolean | null;
+  service_fee_percent?: number | null;
   paid_amount?: number | null;
   balance?: number | null;
   items: WaiterTabItem[];
@@ -277,7 +280,7 @@ export default function GarcomPage() {
   const tabMinutes = (tab: WaiterTab) =>
     Math.max(0, Math.floor((Date.now() - new Date(tab.opened_at).getTime()) / 60000));
   const tabItemsTotal = (tab: WaiterTab) =>
-    waiterTabTotal(tab.items, snapshot?.service_fee, Number(tab.checkout_discount ?? 0)).total;
+    waiterTabTotal(tab.items, tabServiceFeeConfig(tab, snapshot?.service_fee), Number(tab.checkout_discount ?? 0)).total;
   // Saldo restante com pagamento parcial: o servidor manda pago/saldo;
   // sem migration, cai no total (comportamento de antes).
   const tabBalance = (tab: WaiterTab) =>
@@ -521,7 +524,7 @@ export default function GarcomPage() {
     waiterMatchesSearch(query, product.name),
   );
   const totals = selectedTab
-    ? waiterTabTotal(selectedTab.items, snapshot?.service_fee, Number(selectedTab.checkout_discount ?? 0))
+    ? waiterTabTotal(selectedTab.items, tabServiceFeeConfig(selectedTab, snapshot?.service_fee), Number(selectedTab.checkout_discount ?? 0))
     : null;
   const draftTotal = draft.reduce((sum, item) => {
     const groups = waiterGroupsForProduct(snapshot?.addon_groups ?? [], item.product.id);
@@ -801,7 +804,7 @@ export default function GarcomPage() {
                   </div>
                   {totals.serviceFee > 0 && (
                     <div className="flex justify-between text-muted-foreground">
-                      <span>Taxa de serviço ({snapshot?.service_fee.percent}%)</span>
+                      <span>Taxa de serviço ({tabServiceFeeConfig(selectedTab, snapshot?.service_fee).percent}%)</span>
                       <span>{formatBRL(totals.serviceFee)}</span>
                     </div>
                   )}

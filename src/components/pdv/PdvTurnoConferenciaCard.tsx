@@ -303,16 +303,47 @@ export default function PdvTurnoConferenciaCard({
                 </div>
               )}
 
+              {/* Gaveta é só dinheiro físico: Pix/cartão/vale/fiado
+                  aparecem nos recebimentos, nunca no esperado. */}
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground pl-5">
+                  Dinheiro físico recebido (entra na gaveta)
+                </span>
+                <span className="font-bold tabular-nums text-sm">
+                  {formatBRL(resumo.dinheiro)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground pl-5">
+                  Pix/cartão/vale/fiado (fora da gaveta)
+                </span>
+                <span className="tabular-nums text-sm text-muted-foreground">
+                  {formatBRL(Math.max(0, resumo.totalVendido - resumo.dinheiro))}
+                </span>
+              </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <Banknote className="h-3 w-3 text-primary" />
-                  Saldo esperado
-                  <span className="text-muted-foreground">(abertura + dinheiro + suprimentos − sangrias − reembolsos em dinheiro)</span>
+                  Saldo esperado na gaveta
+                  <span className="text-muted-foreground">(abertura + dinheiro físico + suprimentos − sangrias − reembolsos em dinheiro)</span>
                 </span>
                 <span className="font-bold tabular-nums text-sm text-primary">
                   {formatBRL(resumo.saldoEsperado)}
                 </span>
               </div>
+              {resumo.diff !== null && !resumo.isOk && (
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Diferença explicada: contado {formatBRL(resumo.closing)}{" "}
+                  contra esperado {formatBRL(resumo.saldoEsperado)} ={" "}
+                  {resumo.diff > 0 ? "sobra" : "falta"} de{" "}
+                  {formatBRL(Math.abs(resumo.diff))}. O esperado já
+                  desconta sangrias ({formatBRL(resumo.totalSangrias)}),
+                  reembolsos em dinheiro (
+                  {formatBRL(resumo.totalReembolsosDinheiro)}) e soma
+                  suprimentos ({formatBRL(resumo.totalSuprimentos)});
+                  Pix/cartão/vale não entram na gaveta.
+                </p>
+              )}
 
               {!isOpen && (
                 <div className="flex items-center justify-between text-xs">

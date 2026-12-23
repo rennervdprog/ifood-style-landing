@@ -9,6 +9,59 @@ const TAB_ITEMS_REFETCH_MS = 4_000;
 const TAB_TOTALS_STALE_MS = 0;
 const TAB_TOTALS_REFETCH_MS = 8_000;
 
+/**
+ * Timeout de fechamento (P1 reteste 23/12/2026): a tela ficou em
+ * "Fechando/Sem conexão" até recarregar. A chamada ganha prazo;
+ * estourado o prazo, quem chama CONFERE o estado no servidor
+ * (comanda/turno fechou?) e mostra estado recuperável — o retry é
+ * idempotente no servidor, nunca duplica a venda.
+ */
+export const PDV_CLOSE_TIMEOUT_MS = 20_000;
+
+export class PdvTimeoutError extends Error {
+  constructor(label: string) {
+    super(`pdv_timeout: ${label} demorou demais e não foi confirmado`);
+    this.name = "PdvTimeoutError";
+  }
+}
+
+export function withPdvTimeout<T>(
+  promise: PromiseLike<T>,
+  label: string,
+  ms: number = PDV_CLOSE_TIMEOUT_MS,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new PdvTimeoutError(label)), ms);
+    Promise.resolve(promise).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (err) => { clearTimeout(timer); reject(err); },
+    );
+  });
+}
+
+export function isPdvTimeoutOrNetworkError(error: unknown): boolean {
+  if (error instanceof PdvTimeoutError) return true;
+  const message = String((error as any)?.message ?? error ?? "");
+  return /pdv_timeout|failed to fetch|network|load failed|sem conexão/i
+    .test(message);
+}
+
+/** A comanda já fechou no servidor? (confirmação pós-timeout) */
+export async function verifyTabClosed(
+  tabId: string,
+): Promise<{ closed: boolean; orderId: string | null }> {
+  const { data, error } = await (supabase as any)
+    .from("pdv_tabs")
+    .select("status,order_id")
+    .eq("id", tabId)
+    .maybeSingle();
+  if (error || !data) return { closed: false, orderId: null };
+  return {
+    closed: data.status === "closed" && !!data.order_id,
+    orderId: data.order_id ?? null,
+  };
+}
+
 export interface PdvTableRow {
   id: string;
   store_id: string;
@@ -36,6 +89,9 @@ export interface PdvTabRow {
   checkout_discount_authorized_by_name?: string | null;
   checkout_discount_authorized_subtotal?: number | null;
   checkout_discount_authorized_discount?: number | null;
+  /** Snapshot da taxa na abertura (null = comanda pré-migration). */
+  service_fee_enabled?: boolean | null;
+  service_fee_percent?: number | null;
 }
 
 export interface PdvTabItemRow {
@@ -84,12 +140,21 @@ export function usePdvTables(storeId: string | undefined | null) {
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const baseCols =
+        "id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,checkout_discount,checkout_discount_pct,checkout_discount_authorized_by_operator_id,checkout_discount_authorized_by_name,checkout_discount_authorized_subtotal,checkout_discount_authorized_discount";
+      const run = (cols: string) => (supabase as any)
         .from("pdv_tabs")
-        .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,checkout_discount,checkout_discount_pct,checkout_discount_authorized_by_operator_id,checkout_discount_authorized_by_name,checkout_discount_authorized_subtotal,checkout_discount_authorized_discount")
+        .select(cols)
         .eq("store_id", storeId)
         .eq("status", "open")
         .order("opened_at", { ascending: true });
+      // Snapshot da taxa da abertura; banco sem a migration ainda
+      // não tem as colunas — cai na lista antiga (taxa da loja).
+      let { data, error } = await run(
+        `${baseCols},service_fee_enabled,service_fee_percent`);
+      if (error && /service_fee_(enabled|percent)/.test(error.message || "")) {
+        ({ data, error } = await run(baseCols));
+      }
       if (error) throw error;
       return (data ?? []) as PdvTabRow[];
     },
@@ -361,11 +426,14 @@ export async function rpcCloseTab(args: {
     _operator_id: args.operatorId ?? null,
     _operator_name: args.operatorName ?? null,
   };
-  const { data, error } = await (supabase as any).rpc("pdv_close_tab", {
-    ...baseParams,
-    _cash_received: args.cashReceived ?? null,
-    _cash_manager_pin: args.cashManagerPin ?? null,
-  });
+  const { data, error } = await withPdvTimeout(
+    (supabase as any).rpc("pdv_close_tab", {
+      ...baseParams,
+      _cash_received: args.cashReceived ?? null,
+      _cash_manager_pin: args.cashManagerPin ?? null,
+    }),
+    "o fechamento da comanda",
+  );
   if (error) {
     // Pré-migration (20261220000000 ainda não aplicada): a função
     // antiga não conhece os parâmetros novos e o PostgREST devolve
@@ -562,7 +630,8 @@ export async function rpcTabRegisterPayment(args: {
   operatorId?: string | null; operatorName?: string | null;
   idempotencyKey: string; cashManagerPin?: string | null;
 }): Promise<{ payment_id: string; account: PdvTabAccount; replayed: boolean }> {
-  const { data, error } = await (supabase as any).rpc("pdv_tab_register_payment", {
+  const { data, error } = await withPdvTimeout(
+    (supabase as any).rpc("pdv_tab_register_payment", {
     _tab_id: args.tabId,
     _session_id: args.sessionId,
     _method: args.method,
@@ -572,8 +641,10 @@ export async function rpcTabRegisterPayment(args: {
     _operator_id: args.operatorId ?? null,
     _operator_name: args.operatorName ?? null,
     _idempotency_key: args.idempotencyKey,
-    _cash_manager_pin: args.cashManagerPin ?? null,
-  });
+      _cash_manager_pin: args.cashManagerPin ?? null,
+    }),
+    "o pagamento parcial",
+  );
   if (error) throw error;
   return data;
 }
@@ -604,7 +675,8 @@ export async function rpcCloseTabSplit(args: {
   cashReceived?: number | null; cashManagerPin?: string | null;
   operatorId?: string | null; operatorName?: string | null;
 }): Promise<string> {
-  const { data, error } = await (supabase as any).rpc("pdv_close_tab_split", {
+  const { data, error } = await withPdvTimeout(
+    (supabase as any).rpc("pdv_close_tab_split", {
     _tab_id: args.tabId,
     _session_id: args.sessionId,
     _payments: args.payments,
@@ -612,9 +684,11 @@ export async function rpcCloseTabSplit(args: {
     _manager_pin: args.managerPin ?? null,
     _cash_received: args.cashReceived ?? null,
     _cash_manager_pin: args.cashManagerPin ?? null,
-    _operator_id: args.operatorId ?? null,
-    _operator_name: args.operatorName ?? null,
-  });
+      _operator_id: args.operatorId ?? null,
+      _operator_name: args.operatorName ?? null,
+    }),
+    "o fechamento da comanda",
+  );
   if (error) throw error;
   return data as string;
 }

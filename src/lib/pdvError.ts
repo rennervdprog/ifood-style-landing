@@ -96,6 +96,8 @@ const CODE_MESSAGES: Record<string, string> = {
   order_cancelled: "Venda cancelada não reembolsa de novo.",
   sale_partially_refunded: "Venda já tem reembolso parcial: reembolse os itens restantes.",
   manager_pin_invalid: "PIN de gerente incorreto.",
+  manager_pin_actions_invalid:
+    "Configuração do gerente inválida: confira as ações marcadas e tente de novo.",
   manager_pin_required: "Esta ação exige o PIN de gerente.",
   manager_pin_locked: "PIN bloqueado após tentativas erradas. Tente mais tarde.",
   pin_locked: "PIN bloqueado após tentativas erradas. Tente mais tarde.",

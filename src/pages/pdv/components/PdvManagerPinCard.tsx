@@ -42,6 +42,7 @@ export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
   const saved = parseManagerPinConfig(storeSettings);
   const [config, setConfig] = useState<ManagerPinConfig>(saved);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
   const dirtyRef = useRef(false);
 
@@ -81,6 +82,7 @@ export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
 
   const save = async (mgr?: { id: string; name: string }, managerPin?: string) => {
     setSaving(true);
+    setSaveError(null);
     try {
       const { error } = await supabase.rpc("pdv_set_manager_pin_actions" as any, {
         _store_id: storeId,
@@ -110,7 +112,15 @@ export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
       dirtyRef.current = false;
       toast.success("Configuração do gerente salva.");
     } catch (e: any) {
-      toast.error(pdvErrorMessage(e, "Erro ao salvar a configuração do gerente"));
+      // Erro no próprio card, com as alterações preservadas na tela
+      // para corrigir/tentar de novo — nunca só um toast genérico
+      // (P0 reteste 23/12/2026: "Valor fora do permitido" sem campo).
+      const message = pdvErrorMessage(
+        e, "Erro ao salvar a configuração do gerente");
+      setSaveError(
+        `${message} Suas ${changed.length} alterações continuam aqui, não salvas.`,
+      );
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -158,6 +168,7 @@ export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
             type="button"
             onClick={() => {
               dirtyRef.current = true;
+              setSaveError(null);
               setConfig({ ...p.config });
             }}
             className={`rounded-xl border px-2 py-2.5 text-left ${
@@ -202,6 +213,7 @@ export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
                   checked={config[a.action]}
                   onCheckedChange={(v) => {
                     dirtyRef.current = true;
+                    setSaveError(null);
                     setConfig((c) => ({ ...c, [a.action]: v }));
                   }}
                   aria-label={`${a.label} pede PIN do gerente`}
@@ -223,6 +235,12 @@ export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
           ))}
         </ul>
       </div>
+
+      {saveError && (
+        <p role="alert" className="mt-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs font-bold text-destructive">
+          {saveError}
+        </p>
+      )}
 
       {dirty && (
         <p className="mt-2 text-xs font-bold text-primary">
