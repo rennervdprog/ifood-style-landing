@@ -426,7 +426,7 @@ export async function rpcCloseTab(args: {
     _operator_id: args.operatorId ?? null,
     _operator_name: args.operatorName ?? null,
   };
-  const { data, error } = await withPdvTimeout(
+  const { data, error } = await withPdvTimeout<{ data: any; error: any }>(
     (supabase as any).rpc("pdv_close_tab", {
       ...baseParams,
       _cash_received: args.cashReceived ?? null,
@@ -630,7 +630,7 @@ export async function rpcTabRegisterPayment(args: {
   operatorId?: string | null; operatorName?: string | null;
   idempotencyKey: string; cashManagerPin?: string | null;
 }): Promise<{ payment_id: string; account: PdvTabAccount; replayed: boolean }> {
-  const { data, error } = await withPdvTimeout(
+  const { data, error } = await withPdvTimeout<{ data: any; error: any }>(
     (supabase as any).rpc("pdv_tab_register_payment", {
     _tab_id: args.tabId,
     _session_id: args.sessionId,
@@ -675,7 +675,7 @@ export async function rpcCloseTabSplit(args: {
   cashReceived?: number | null; cashManagerPin?: string | null;
   operatorId?: string | null; operatorName?: string | null;
 }): Promise<string> {
-  const { data, error } = await withPdvTimeout(
+  const { data, error } = await withPdvTimeout<{ data: any; error: any }>(
     (supabase as any).rpc("pdv_close_tab_split", {
     _tab_id: args.tabId,
     _session_id: args.sessionId,
