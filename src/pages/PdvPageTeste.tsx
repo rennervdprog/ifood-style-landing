@@ -2496,6 +2496,7 @@ const PdvPageTeste = () => {
           <PdvRelatorios
             storeId={store.id}
             sessionId={selectedSessionId || undefined}
+            currentSessionId={currentSession?.id ?? null}
           />
           </PdvManagerGate>
         </div>

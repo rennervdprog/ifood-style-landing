@@ -5,6 +5,10 @@ import { formatBRL } from "@/lib/utils";
 import type { PdvScreen, PdvSession } from "../types";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
+import {
+  withPdvTimeout,
+  isPdvTimeoutOrNetworkError,
+} from "@/pages/pdv/state/usePdvTables";
 
 // Cache local da sessão aberta, para que o PDV suba offline após reload.
 const SESSION_CACHE_KEY = (storeId: string) => `pdv_open_session_v1:${storeId}`;
@@ -257,12 +261,15 @@ export function usePdvSession(params: {
         // não encontrada, nada foi executado) repete sem o parâmetro e
         // a justificativa é registrada aqui via pdv_log_audit_event.
         let usedLegacyClose = false;
-        let { data, error } = await supabase.rpc("pdv_close_session" as any, {
-          ...baseArgs,
-          ...(closingJustification
-            ? { _justification: closingJustification }
-            : {}),
-        } as any);
+        let { data, error } = await withPdvTimeout(
+          supabase.rpc("pdv_close_session" as any, {
+            ...baseArgs,
+            ...(closingJustification
+              ? { _justification: closingJustification }
+              : {}),
+          } as any),
+          "o fechamento do caixa",
+        );
         if (
           error &&
           closingJustification &&
@@ -323,6 +330,30 @@ export function usePdvSession(params: {
         setScreen("abertura");
         return true;
       } catch (e: any) {
+        // Timeout/sem conexão: confere se o turno fechou no
+        // servidor antes de pedir qualquer coisa — sem reload e
+        // sem fechar duas vezes (re-fechar é recusado no servidor).
+        if (isPdvTimeoutOrNetworkError(e)) {
+          try {
+            const { data: fresh } = await supabase
+              .from("pdv_sessions" as any)
+              .select("id,status,closed_at")
+              .eq("id", currentSession.id)
+              .maybeSingle();
+            if ((fresh as any)?.status === "closed") {
+              toast.success("Caixa fechado.");
+              writeCachedSession(storeId, null);
+              setCurrentSession(null);
+              setScreen("abertura");
+              return true;
+            }
+          } catch { /* segue para o aviso recuperável */ }
+          toast.error(
+            "Fechamento não confirmado (conexão lenta). O turno " +
+            "continua aberto: toque em fechar de novo, sem recarregar.",
+          );
+          return false;
+        }
         toast.error(pdvErrorMessage(e, "Erro ao fechar caixa."));
         return false;
       } finally {

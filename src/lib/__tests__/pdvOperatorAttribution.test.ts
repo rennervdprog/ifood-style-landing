@@ -71,4 +71,33 @@ describe("atribuição da venda de mesa (item 2, 23/12/2026)", () => {
     ).toBe("Comanda #469 · cliente Maria");
     expect(tabSaleContextLabel({ metadata: {} })).toBeNull();
   });
+  it("sem breakdown, comanda do garçom conta inteira pós-desconto", () => {
+    // Reteste 23/12: garçom abriu, caixa lançou -> breakdown vazio
+    // subcontava a comanda no relatório do garçom.
+    const waiters = allocateWaiterSale({
+      total_price: 19.92,
+      subtotal: 24.9,
+      metadata: {
+        waiter_operator_id: "g1",
+        waiter_operator_name: "Renner",
+        cashier_operator_name: "Gerente Teste",
+      },
+    });
+    expect(waiters).toEqual([
+      { key: "g1", operatorId: "g1", userId: null, name: "Renner", amount: 19.92 },
+    ]);
+  });
+
+  it("breakdown parcial não infla: item do caixa fica fora do garçom", () => {
+    // Garçom lançou 24,90 de 30,90; desconto 20% -> total 24,72.
+    // Parte do garçom = 24,72 * 24,90/30,90 = 19,92 (pós-desconto).
+    const waiters = allocateWaiterSale({
+      total_price: 24.72,
+      subtotal: 30.9,
+      metadata: { waiter_breakdown: [
+        { operator_id: "g1", operator_name: "Renner", amount: 24.9 },
+      ] },
+    });
+    expect(waiters[0].amount).toBeCloseTo(19.92, 2);
+  });
 });

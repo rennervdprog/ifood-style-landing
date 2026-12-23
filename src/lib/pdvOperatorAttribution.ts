@@ -91,17 +91,43 @@ export function tabSaleContextLabel(order: any): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** Rateia o total de uma venda de comanda entre os garçons que lançaram. */
+/**
+ * Rateia o total de uma venda de comanda entre os garçons que
+ * lançaram. O breakdown guarda o valor PRÉ-desconto lançado por
+ * cada garçom; a parte de cada um no total cobrado é proporcional
+ * ao subtotal (desconto e taxa acompanham a proporção) — item
+ * lançado no caixa não vira venda do garçom. Sem breakdown
+ * (comanda aberta pelo garçom e itens lançados no caixa, ou venda
+ * anterior ao breakdown), a comanda é do garçom que abriu: total
+ * inteiro para ele, contando a comanda (P0 reteste 23/12/2026 —
+ * o relatório subcontava comandas e valor).
+ */
 export function allocateWaiterSale(order: any): OperatorSaleShare[] {
   const total = Number(order?.total_price ?? 0);
+  if (total <= 0) return [];
   const breakdown = waiterBreakdownOf(order);
   const breakdownTotal = breakdown.reduce((s, e) => s + e.amount, 0);
-  if (breakdown.length === 0 || breakdownTotal <= 0 || total <= 0) return [];
+  if (breakdown.length === 0 || breakdownTotal <= 0) {
+    const meta = order?.metadata ?? {};
+    const waiterId = meta.waiter_operator_id ?? meta.opened_by_operator_id ?? null;
+    const waiterName = meta.waiter_operator_name ?? meta.opened_by_operator_name ?? null;
+    if (!waiterId && !waiterName) return [];
+    return [{
+      key: waiterId || `nome:${waiterName}`,
+      operatorId: waiterId,
+      userId: null,
+      name: waiterName,
+      amount: Math.round(total * 100) / 100,
+    }];
+  }
+  const subtotal = Number(order?.subtotal ?? 0);
+  const base = subtotal > breakdownTotal ? subtotal : breakdownTotal;
+  const coversAll = base === breakdownTotal;
   let allocated = 0;
   return breakdown.map((e, i) => {
-    const amount = i === breakdown.length - 1
+    const amount = coversAll && i === breakdown.length - 1
       ? Math.round((total - allocated) * 100) / 100
-      : Math.round((total * e.amount / breakdownTotal) * 100) / 100;
+      : Math.round((total * e.amount / base) * 100) / 100;
     allocated = Math.round((allocated + amount) * 100) / 100;
     return {
       key: e.operator_id,

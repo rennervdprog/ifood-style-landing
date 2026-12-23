@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { Copy, Loader2, QrCode, Utensils } from "lucide-react";
@@ -36,8 +36,17 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
   const dirty =
     enabled !== (saved.enabled === true)
     || Number(percent.replace(",", ".")) !== Number(saved.percent ?? 10);
+  // P1 reteste 23/12/2026: a 1ª tentativa de salvar revertia para
+  // desligada após o PIN. Causa: o efeito de sincronização copiava
+  // a config salva (ainda velha no cache/refetch) por cima da
+  // edição local. Com edição pendente ou salvando, a tela NÃO
+  // sincroniza do cache — só depois de salvar e confirmar.
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+  const savingRef = useRef(false);
 
   useEffect(() => {
+    if (dirtyRef.current || savingRef.current) return;
     setEnabled(saved.enabled === true);
     setPercent(String(saved.percent ?? 10));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,6 +72,7 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
   const save = async (_mgr: { id: string; name: string }, managerPin?: string) => {
     setGateOpen(false);
     setSaving(true);
+    savingRef.current = true;
     try {
       const { data, error } = await supabase.rpc("pdv_set_service_fee" as any, {
         _store_id: storeId,
@@ -80,6 +90,19 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
         enabled,
         percent: Number(percent.replace(",", ".")) || 0,
       };
+      // Persistência atômica com confirmação: o servidor devolve a
+      // config gravada; se ela não é a pedida, é erro visível e a
+      // edição fica na tela para tentar de novo (nunca reverte em
+      // silêncio).
+      const wantPercent = Number(percent.replace(",", ".")) || 0;
+      if (
+        (savedConfig.enabled === true) !== enabled
+        || Math.abs(Number(savedConfig.percent ?? 0) - wantPercent) > 0.001
+      ) {
+        throw new Error(
+          "A taxa não foi salva como pedido. Confira e tente de novo.",
+        );
+      }
       queryClient?.setQueriesData({ queryKey: ["pdv-store"] }, (old: any) =>
         old && old.id === storeId
           ? { ...old, settings: { ...(old.settings ?? {}), pdv_service_fee: savedConfig } }
@@ -102,6 +125,7 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
       toast.error(pdvErrorMessage(e, "Erro ao salvar a taxa de serviço"));
     } finally {
       setSaving(false);
+      savingRef.current = false;
     }
   };
 
@@ -148,9 +172,10 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-black">Taxa de serviço</span>
             <span className="block text-[11px] text-muted-foreground">
-              Desligada por padrão. Ligada, entra no total de todas as
-              comandas abertas na hora, visível no card, no detalhe e no
-              fechamento, e fica registrada na venda.
+              Desligada por padrão. Vale a taxa da abertura da
+              comanda: mudar aqui só afeta comandas novas, nunca
+              recalcula uma comanda já aberta. Visível no card, no
+              detalhe e no fechamento, e registrada na venda.
             </span>
           </span>
           <Switch
