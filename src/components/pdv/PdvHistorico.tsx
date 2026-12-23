@@ -472,7 +472,7 @@ export const PdvHistorico = ({
                   <MovementRow
                     key={m.id}
                     m={m}
-                    operatorName={m.operator_id ? operatorNames[m.operator_id] : undefined}
+                    operatorName={(m.operator_id ? operatorNames[m.operator_id] : undefined) || ordersMap[m.order_id]?.metadata?.cashier_operator_name || ordersMap[m.order_id]?.metadata?.waiter_operator_name || undefined}
                     order={ordersMap[m.order_id]}
                     expanded={expandedId === m.id}
                     onToggle={() => setExpandedId(expandedId === m.id ? null : m.id)}
@@ -698,7 +698,7 @@ const MovementRow = ({
             <Clock className="h-3 w-3 shrink-0 mt-0.5" />
             <span className="break-words">
               {formatTime(m.created_at)}
-              {tabContext ? ` · ${tabContext}` : operatorName ? ` · Operador: ${operatorName}` : ""}
+              {tabContext ? ` · ${tabContext}` : ""}{operatorName ? ` · Operador: ${operatorName}` : ""}
               {itemsPreview ? ` · ${itemsPreview}` : ""}
               {!itemsPreview && movementDetail(m) ? ` · ${movementDetail(m)}` : ""}
             </span>

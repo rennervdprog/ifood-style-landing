@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Users, Receipt, Store, Plus, Check } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePdvTables, rpcOpenTab } from "@/pages/pdv/state/usePdvTables";
 import { toast } from "sonner";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Props {
   storeId: string | undefined | null;
@@ -26,6 +27,17 @@ export const PdvTableSelector = ({
 }: Props) => {
   const [open, setOpen] = useState(false);
   const [freeCode, setFreeCode] = useState("");
+  const [waiterId, setWaiterId] = useState("");
+  const [waiters, setWaiters] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (!storeId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.rpc("pdv_list_operators" as any, { _store_id: storeId } as any);
+      if (!cancelled) setWaiters(((data as any[]) || []).filter((o: any) => o?.active && o?.role === "garcom").map((o: any) => ({ id: o.id, name: o.name })));
+    })();
+    return () => { cancelled = true; };
+  }, [storeId]);
   const { tables, tabs, refresh } = usePdvTables(storeId);
 
   const tabByTable = useMemo(() => {
@@ -55,9 +67,9 @@ export const PdvTableSelector = ({
     // Abre a comanda da mesa on-demand
     if (!storeId) return;
     try {
-      const tabId = await rpcOpenTab({ storeId, tableId: t.id });
+      const tabId = await rpcOpenTab({ storeId, tableId: t.id, waiterOperatorId: waiterId || null });
       setSelectedTabId(tabId);
-      refresh();
+      await refresh();
       setOpen(false);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao abrir comanda"));
@@ -76,12 +88,12 @@ export const PdvTableSelector = ({
     const customerName = freeCode.trim();
     if (customerName.length < 2) { toast.error("Informe o nome do cliente"); return; }
     try {
-      const tabId = await rpcOpenTab({ storeId, code: null, customerName });
+      const tabId = await rpcOpenTab({ storeId, code: null, customerName, waiterOperatorId: waiterId || null });
       setSelectedTable(null);
       setSelectedTabId(tabId);
       setTableId(customerName);
       setFreeCode("");
-      refresh();
+      await refresh();
       setOpen(false);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha"));
@@ -110,6 +122,14 @@ export const PdvTableSelector = ({
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0 max-h-[70vh] overflow-y-auto">
+        <div className="p-2 border-b">
+          <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 pb-1.5">Garçom ao abrir (opcional)</label>
+          <select value={waiterId} onChange={(e) => setWaiterId(e.target.value)} aria-label="Garçom responsável"
+            className="w-full text-xs bg-muted/40 rounded-md px-2 py-2 border border-border/50">
+            <option value="">Sem garçom definido</option>
+            {waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select>
+        </div>
         <button
           onClick={clear}
           className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold hover:bg-muted transition-colors border-b"

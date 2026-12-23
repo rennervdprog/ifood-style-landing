@@ -1062,6 +1062,8 @@ const PdvPageTeste = () => {
             ? parseBRL(cashReceived)
             : null,
         cashManagerPin: cashManagerPinRef.current,
+        operatorId: pdvOperator?.id ?? null,
+        operatorName: pdvOperator?.name ?? operatorName ?? null,
       });
       clearVoucher();
       queryClient.invalidateQueries({ queryKey: ["pdv-tabs-open", store?.id] });
@@ -1214,6 +1216,7 @@ const PdvPageTeste = () => {
       tableId,
       pdvCommissionRate: storePlan.pdvCommissionRate ?? 0,
       operatorId: pdvOperator?.id ?? null,
+      operatorName: pdvOperator?.name ?? operatorName ?? null,
       discountManagerPin: discountManagerPinRef.current,
       cashManagerPin: cashManagerPinRef.current,
       voucher:
@@ -1508,7 +1511,7 @@ const PdvPageTeste = () => {
         storeId: store.id,
         eventType: type,
         operatorId: pdvOperator?.id ?? null,
-        operatorName: pdvOperator?.name ?? null,
+        operatorName: pdvOperator?.name ?? operatorName ?? null,
         authorizedById: authorizedBy?.id ?? null,
         authorizedByName: authorizedBy?.name || null,
         amount,
@@ -2445,6 +2448,7 @@ const PdvPageTeste = () => {
           products={products as any}
           discountLimitPct={discountLimitPct}
           cashReceivedLimit={cashReceivedLimit}
+          operator={pdvOperator ? { id: pdvOperator.id, name: pdvOperator.name } : null}
           onFinalizeInCashier={(checkoutTabId) => {
             setTabCheckoutId(checkoutTabId);
             setTab("venda");
@@ -2968,7 +2972,7 @@ const PdvPageTeste = () => {
               storeId: store.id,
               eventType: "produto_criado",
               operatorId: pdvOperator?.id ?? null,
-              operatorName: pdvOperator?.name ?? null,
+              operatorName: pdvOperator?.name ?? operatorName ?? null,
               authorizedById: createWeightAuthorizedBy.current?.id ?? null,
               authorizedByName: createWeightAuthorizedBy.current?.name ?? null,
               amount: created.pricePerKg,
@@ -3174,7 +3178,7 @@ const PdvPageTeste = () => {
                 storeId: store.id,
                 eventType: "limpar_venda",
                 operatorId: pdvOperator?.id ?? null,
-                operatorName: pdvOperator?.name ?? null,
+                operatorName: pdvOperator?.name ?? operatorName ?? null,
                 authorizedById: mgr.id,
                 authorizedByName: mgr.name,
                 amount: subtotal,
@@ -3213,7 +3217,7 @@ const PdvPageTeste = () => {
               storeId: store.id,
               eventType: "remover_item",
               operatorId: pdvOperator?.id ?? null,
-              operatorName: pdvOperator?.name ?? null,
+              operatorName: pdvOperator?.name ?? operatorName ?? null,
               authorizedById: mgr.id,
               authorizedByName: mgr.name,
               amount: pendingDec.price,

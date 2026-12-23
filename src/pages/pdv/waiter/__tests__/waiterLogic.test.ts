@@ -134,4 +134,19 @@ describe("modo garçom", () => {
     ]);
     expect(voided[0].remaining).toBeCloseTo(shares[0].share, 2);
   });
+
+  it("parcial por pessoas sem alocação limita o selecionado ao saldo", () => {
+    const items = [
+      { id: "i1", quantity: 1, unit_price: 60 },
+      { id: "i2", quantity: 1, unit_price: 40 },
+    ];
+    // Total 100, parcial misto de 30 sem alocações, saldo 70:
+    // selecionar tudo nunca exibe/aplica mais que o saldo.
+    const shares = tabItemShares(items, { subtotal: 100, total: 100, balance: 70 }, [
+      { allocations: [] },
+    ]);
+    expect(shares.reduce((s, x) => s + x.remaining, 0)).toBeCloseTo(70, 2);
+    expect(shares[0].remaining).toBeCloseTo(42, 2);
+    expect(shares[0].paid).toBeCloseTo(18, 2);
+  });
 });

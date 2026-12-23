@@ -89,6 +89,13 @@ export const PDV_FRESH_QUERY_PREFIXES = [
   "stock-variants",
   "pdv-voucher-history",
   "pdv-closing-voucher",
+  // Mesas/comandas: card, KPI, banner e saldo decidem do mesmo dado.
+  "pdv-tables",
+  "pdv-tabs-open",
+  "pdv-tabs-totals",
+  "pdv-tabs-paid",
+  "pdv-tab-items",
+  "pdv-tab-payments",
 ] as const;
 
 interface QueryClientLike {

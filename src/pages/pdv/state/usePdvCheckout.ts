@@ -170,6 +170,7 @@ export interface CheckoutContext {
   pdvCommissionRate: number;
   /** Operador PIN logado (Fase 2) — grava em pdv_movements.operator_id. */
   operatorId?: string | null;
+  operatorName?: string | null;
   /** PIN do gerente que autorizou desconto acima do limite (gate do carrinho).
    * Vai no payload: o servidor reverifica (pdv_assert_discount_manager_pin). */
   discountManagerPin?: string | null;
@@ -249,6 +250,7 @@ export function usePdvCheckout() {
         tableId,
         pdvCommissionRate,
         operatorId,
+        operatorName,
         discountManagerPin,
         cashManagerPin,
         voucher,
@@ -491,6 +493,7 @@ export function usePdvCheckout() {
           payments: paymentsPayload,
           created_by: createdBy,
           operator_id: operatorId ?? null,
+          operator_name: operatorName ?? null,
           manager_pin: discountManagerPin ?? null,
           // Item 1 (resíduos 23h): o recebido finalmente vai ao
           // servidor (antes só payments[].amount = total), separado
