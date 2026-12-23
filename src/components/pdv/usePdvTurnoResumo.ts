@@ -255,3 +255,62 @@ export const formatPdvDateTime = (iso?: string | null) =>
         minute: "2-digit",
       })
     : "—";
+
+/**
+ * Reconciliação completa do turno (item 3, 23/12/2026).
+ * Nenhuma diferença sem linha: recebido por forma (movimentos) =
+ * vendas fechadas + parciais de mesas ainda abertas + residual
+ * explicado (parcial de turno anterior vinculado neste turno etc.).
+ * Faturamento líquido = vendas brutas − descontos + taxa de serviço
+ * − devoluções/trocas. Vale emitido é passivo (informativo); vale
+ * resgatado já está dentro do total das vendas fechadas.
+ */
+export interface PdvTurnoReconciliacao {
+  vendasBrutas: number;
+  descontos: number;
+  taxaServico: number;
+  totalVendasFechadas: number;
+  devolucoes: number;
+  faturamentoLiquido: number;
+  valeEmitido: number;
+  valeResgatado: number;
+  recebidoPorForma: number;
+  parciaisMesasAbertas: number;
+  residualRecebido: number;
+}
+
+export function calcPdvTurnoReconciliacao(args: {
+  orders: any[];
+  recebidoPorForma: number;
+  parciaisMesasAbertas: number;
+  devolucoesCents?: number | null;
+  valeEmitidoCents?: number | null;
+  valeResgatadoCents?: number | null;
+}): PdvTurnoReconciliacao {
+  const valid = (args.orders ?? []).filter((o: any) => o.status !== "cancelado");
+  const vendasBrutas = roundCents(valid.reduce(
+    (s: number, o: any) => s + Number(o.subtotal || 0), 0));
+  const descontos = roundCents(valid.reduce(
+    (s: number, o: any) => s + Number(o.pdv_discount || 0), 0));
+  const taxaServico = roundCents(valid.reduce(
+    (s: number, o: any) => s + Number(o.metadata?.service_fee || 0), 0));
+  const totalVendasFechadas = roundCents(valid.reduce(
+    (s: number, o: any) => s + Number(o.total_price || 0), 0));
+  const devolucoes = roundCents((args.devolucoesCents ?? 0) / 100);
+  const recebidoPorForma = roundCents(args.recebidoPorForma || 0);
+  const parciaisMesasAbertas = roundCents(args.parciaisMesasAbertas || 0);
+  return {
+    vendasBrutas,
+    descontos,
+    taxaServico,
+    totalVendasFechadas,
+    devolucoes,
+    faturamentoLiquido: roundCents(totalVendasFechadas - devolucoes),
+    valeEmitido: roundCents((args.valeEmitidoCents ?? 0) / 100),
+    valeResgatado: roundCents((args.valeResgatadoCents ?? 0) / 100),
+    recebidoPorForma,
+    parciaisMesasAbertas,
+    residualRecebido: roundCents(
+      recebidoPorForma - totalVendasFechadas - parciaisMesasAbertas),
+  };
+}

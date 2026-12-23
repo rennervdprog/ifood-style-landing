@@ -31,6 +31,11 @@ export interface PdvTabRow {
   opened_by_operator_id?: string | null;
   opened_by_operator_name?: string | null;
   checkout_discount?: number | null;
+  checkout_discount_pct?: number | null;
+  checkout_discount_authorized_by_operator_id?: string | null;
+  checkout_discount_authorized_by_name?: string | null;
+  checkout_discount_authorized_subtotal?: number | null;
+  checkout_discount_authorized_discount?: number | null;
 }
 
 export interface PdvTabItemRow {
@@ -81,7 +86,7 @@ export function usePdvTables(storeId: string | undefined | null) {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tabs")
-        .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,checkout_discount")
+        .select("id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,checkout_discount,checkout_discount_pct,checkout_discount_authorized_by_operator_id,checkout_discount_authorized_by_name,checkout_discount_authorized_subtotal,checkout_discount_authorized_discount")
         .eq("store_id", storeId)
         .eq("status", "open")
         .order("opened_at", { ascending: true });
@@ -213,18 +218,33 @@ export async function rpcRemoveTabItem(itemId: string, managerPin?: string | nul
   if (error) throw error;
 }
 
+export interface RemoveTabItemResult {
+  ok: boolean;
+  replayed?: boolean;
+  error?: string;
+  message?: string;
+  paid?: number;
+  new_total?: number;
+  difference?: number;
+  account?: PdvTabAccount;
+}
+
 export async function rpcRemoveTabItemCashier(args: {
   itemId: string; managerPin: string; reason: string;
   operatorId?: string | null; operatorName?: string | null;
-}) {
-  const { error } = await (supabase as any).rpc("pdv_remove_tab_item_cashier", {
+  idempotencyKey?: string | null;
+}): Promise<RemoveTabItemResult> {
+  const { data, error } = await (supabase as any).rpc("pdv_remove_tab_item_cashier", {
     _item_id: args.itemId,
     _manager_pin: args.managerPin,
     _reason: args.reason,
     _operator_id: args.operatorId ?? null,
     _operator_name: args.operatorName ?? null,
+    _idempotency_key: args.idempotencyKey ?? null,
   });
   if (error) throw error;
+  // Servidor antigo devolvia void: sucesso sem corpo.
+  return (data as RemoveTabItemResult) ?? { ok: true };
 }
 
 export async function rpcTransferTab(tabId: string, newTableId: string | null) {

@@ -103,6 +103,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   pagamento_parcial_comanda: "Pagamento parcial da comanda",
   estorno_pagamento_parcial: "Estorno de pagamento parcial",
   desconto_comanda: "Desconto da comanda",
+  item_comanda_remocao_recusada: "Remoção de item recusada",
   item_comanda_cancelado: "Item da comanda cancelado",
   taxa_servico_alterada: "Taxa de serviço alterada",
   retorno_estoque: "Retorno ao estoque",
@@ -146,6 +147,7 @@ export const AUDIT_AUTHORIZER_KINDS = new Set([
   "desconto_comanda",
   "estorno_pagamento_parcial",
   "item_comanda_cancelado",
+  "item_comanda_remocao_recusada",
 ]);
 
 // Códigos crus que já foram gravados em detail/reason e precisam virar

@@ -749,8 +749,12 @@ const PdvPageTeste = () => {
     setPdvSaleState({
       cashOpen: !!currentSession || sessionLoading,
       cartItemCount: cart.length,
+      // Item 6: comanda em divisão/fechamento também é venda em
+      // andamento — o aviso de nova versão espera e o reload não
+      // perde a tela (parcial já está no servidor).
+      tabCheckoutOpen: !!tabCheckoutId,
     });
-  }, [currentSession, sessionLoading, cart.length]);
+  }, [currentSession, sessionLoading, cart.length, tabCheckoutId]);
   useEffect(() => () => setPdvSaleState(null), []);
 
   // Item 12 (reaberto): cupom adiado de uma vida anterior da página

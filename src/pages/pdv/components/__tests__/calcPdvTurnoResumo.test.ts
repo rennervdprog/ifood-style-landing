@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   calcPdvTurnoResumo,
   calcPdvTurnoFaturamento,
+  calcPdvTurnoReconciliacao,
 } from "@/components/pdv/usePdvTurnoResumo";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -136,5 +137,48 @@ describe("limpeza boutique item 5 — faturamento do turno deduz devoluções", 
     );
     expect(resumo).toContain("pdv_closing_voucher_summary");
     expect(resumo).toContain("returns_cents");
+  });
+});
+
+describe("item 3 (23/12/2026) — reconciliação do turno sem diferença órfã", () => {
+  it("R$ 315,80 recebido = fechadas + parcial aberta R$ 12,36 + taxa explicada", () => {
+    // Hipótese do reteste: recebido incluía parcial de mesa aberta
+    // (R$ 12,36) e taxa de serviço (R$ 3,69) fora do líquido.
+    const rec = calcPdvTurnoReconciliacao({
+      orders: [
+        { status: "finalizado", subtotal: 300, pdv_discount: 0,
+          total_price: 303.44, metadata: { service_fee: 3.44 } },
+      ],
+      recebidoPorForma: 315.8,
+      parciaisMesasAbertas: 12.36,
+      devolucoesCents: 0,
+      valeEmitidoCents: 0,
+      valeResgatadoCents: 0,
+    });
+    expect(rec.vendasBrutas).toBe(300);
+    expect(rec.taxaServico).toBe(3.44);
+    expect(rec.totalVendasFechadas).toBe(303.44);
+    expect(rec.faturamentoLiquido).toBe(303.44);
+    expect(rec.residualRecebido).toBe(0);
+    expect(rec.totalVendasFechadas + rec.parciaisMesasAbertas)
+      .toBeCloseTo(rec.recebidoPorForma, 2);
+  });
+  it("desconto, devolução e vale têm linha própria; gaveta só dinheiro", () => {
+    const rec = calcPdvTurnoReconciliacao({
+      orders: [{ status: "finalizado", subtotal: 100, pdv_discount: 10,
+        total_price: 99, metadata: { service_fee: 9 } }],
+      recebidoPorForma: 99, parciaisMesasAbertas: 0,
+      devolucoesCents: 500, valeEmitidoCents: 2000, valeResgatadoCents: 1500,
+    });
+    expect(rec).toMatchObject({ vendasBrutas: 100, descontos: 10,
+      taxaServico: 9, totalVendasFechadas: 99, devolucoes: 5,
+      faturamentoLiquido: 94, valeEmitido: 20, valeResgatado: 15,
+      residualRecebido: 0 });
+    const card = readFileSync(join(process.cwd(),
+      "src/components/pdv/PdvTurnoConferenciaCard.tsx"), "utf8");
+    for (const label of ["Vendas brutas (fechadas)", "Descontos",
+      "Taxa de serviço", "Devoluções/trocas", "Faturamento líquido",
+      "parciais de mesas ainda abertas", "Recebido por forma"])
+      expect(card).toContain(label);
   });
 });

@@ -21,7 +21,7 @@ import {
 // (varredura de desempenho 2026-11-09, item 2). Os tipos seguem import
 // type (apagados na compilação, custo zero).
 import type { PdvReportStats, PdvReportOperator } from "@/lib/pdvReportPdf";
-import { allocateOperatorSale } from "@/lib/pdvOperatorAttribution";
+import { allocateOperatorSale, allocateWaiterSale } from "@/lib/pdvOperatorAttribution";
 import PdvTurnoConferenciaCard from "@/components/pdv/PdvTurnoConferenciaCard";
 import { useIsPdvOnlyStore } from "@/hooks/useIsPdvOnlyStore";
 import {
@@ -382,6 +382,22 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
 
   const operatorStats = operatorStatsQuery.data ?? [];
   const orders = ordersQuery.data ?? [];
+  // Garçom é visão separada do caixa que fechou: rateia o total das
+  // vendas de comanda entre quem lançou, sem dupla contagem.
+  const waiterStats = useMemo(() => {
+    const map: Record<string, { key: string; name: string; total: number; count: number }> = {};
+    for (const o of orders as any[]) {
+      if (o.status === "cancelado") continue;
+      for (const share of allocateWaiterSale(o)) {
+        const cur = map[share.key] ?? { key: share.key, name: share.name || "Garçom", total: 0, count: 0 };
+        cur.total = Math.round((cur.total + share.amount) * 100) / 100;
+        cur.count += 1;
+        map[share.key] = cur;
+      }
+    }
+    return Object.values(map).sort((a, b) => b.total - a.total);
+  }, [orders]);
+  const waiterStatsTotal = waiterStats.reduce((s, w) => s + w.total, 0);
   const movements = movementsQuery.data ?? [];
   const prevData = prevQuery.data;
   const costMap = costQuery.data;
@@ -822,6 +838,8 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
             sessionId={sessionId}
             operatorName={operatorStats[0]?.name}
             devolucoesCents={devolucoesCents}
+            valeEmitidoCents={devolucoesQuery.data?.voucher_issued_cents ?? null}
+            valeResgatadoCents={devolucoesQuery.data?.voucher_redeemed_cents ?? null}
           />
         )}
 
@@ -1187,6 +1205,46 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
                     );
                   })}
                 </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Caixa que fechou a venda. Garçom e autorizador ficam separados, abaixo e no Histórico.
+                </p>
+              </div>
+            )}
+
+            {waiterStats.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Users className="h-4 w-4 text-primary" />
+                  <h3 className="text-sm font-black">Produtividade por Garçom</h3>
+                </div>
+                <div className="space-y-2">
+                  {waiterStats.map((w, i) => {
+                    const max = waiterStats[0]?.total || 1;
+                    const pct = (w.total / max) * 100;
+                    const share = waiterStatsTotal > 0 ? (w.total / waiterStatsTotal) * 100 : 0;
+                    return (
+                      <div key={w.key} className="flex items-center gap-2">
+                        <span className="text-xs font-black text-muted-foreground w-4 tabular-nums">{i + 1}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <p className="text-xs font-semibold text-foreground truncate">{w.name}</p>
+                            <span className="text-xs font-bold text-muted-foreground tabular-nums">{plural(w.count, "comanda")}</span>
+                          </div>
+                          <div className="h-1.5 bg-muted/40 rounded-full overflow-hidden">
+                            <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-black tabular-nums text-foreground">{formatBRL(w.total)}</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Total das comandas {formatBRL(waiterStatsTotal)} — quem lançou, separado de quem fechou no caixa.
+                </p>
               </div>
             )}
           </>

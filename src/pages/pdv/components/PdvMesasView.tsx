@@ -115,6 +115,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
     return () => { cancelled = true; };
   }, [storeId]);
   const [editTable, setEditTable] = useState<PdvTableRow | null>(null);
+  // Item 5: mesa abrindo já aparece ocupada/sincronizando e não aceita
+  // segundo toque enquanto o servidor confirma.
+  const [openingTableIds, setOpeningTableIds] = useState<Set<string>>(new Set());
   const [tableSearch, setTableSearch] = useState("");
   // tick a cada 60s pra atualizar "tempo aberta"
   const [, setTick] = useState(0);
@@ -176,6 +179,8 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
       setSelectedTabId(existing.id);
       return;
     }
+    if (openingTableIds.has(t.id)) return;
+    setOpeningTableIds((prev) => new Set(prev).add(t.id));
     try {
       const tabId = await rpcOpenTab({ storeId, tableId: t.id, customerName: customerName?.trim() || null, waiterOperatorId: waiterOperatorId || null });
       haptic.success();
@@ -183,6 +188,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
       setSelectedTabId(tabId);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao abrir mesa"));
+      await refresh();
+    } finally {
+      setOpeningTableIds((prev) => { const n = new Set(prev); n.delete(t.id); return n; });
     }
   };
 
@@ -274,7 +282,8 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {visibleTables.map((t) => {
                 const tab = tabByTable.get(t.id);
-                const status: StatusKey = tab ? "occupied" : (t.status as StatusKey);
+                const opening = openingTableIds.has(t.id);
+                const status: StatusKey = tab || opening ? "occupied" : (t.status as StatusKey);
                 const meta = STATUS_META[status];
                 const tot = tab ? totals.get(tab.id) : undefined;
                 const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig, Number(tab?.checkout_discount ?? 0)) : null;
@@ -283,6 +292,8 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                 return (
                   <button
                     key={t.id}
+                    disabled={opening}
+                    aria-busy={opening}
                     onClick={() => onTableClick(t)}
                     className={`relative text-left rounded-xl border-2 border-l-[6px] transition-all active:scale-[0.98] ${meta.border} ${meta.bg} p-3 min-h-28 flex flex-col justify-between`}
                   >
@@ -321,6 +332,8 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                           <div className="text-xs font-semibold break-words">{tab.customer_name}</div>
                         )}
                       </div>
+                    ) : opening ? (
+                      <div className="text-xs font-bold text-primary" role="status">Abrindo mesa…</div>
                     ) : (
                       <div className="flex items-center justify-between gap-1 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {t.seats} lugares</span>
@@ -508,7 +521,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
           tables={tables}
           allTabs={tabs}
           onClose={() => setSelectedTabId(null)}
-          onAfterAction={() => { void refresh(); }}
+          onAfterAction={() => refresh()}
           onFinalizeInCashier={onFinalizeInCashier}
           operator={operator ?? null}
         />
@@ -777,7 +790,7 @@ function TabDrawer({
   tables: PdvTableRow[];
   allTabs: PdvTabRow[];
   onClose: () => void;
-  onAfterAction: () => void;
+  onAfterAction: () => void | Promise<void>;
   onFinalizeInCashier?: (tabId: string) => void;
   operator?: { id: string; name: string } | null;
 }) {
@@ -791,6 +804,9 @@ function TabDrawer({
   const [removeGateOpen, setRemoveGateOpen] = useState(false);
   const [removeReason, setRemoveReason] = useState("");
   const [removing, setRemoving] = useState(false);
+  const [addingProductId, setAddingProductId] = useState<string | null>(null);
+  const [syncingTab, setSyncingTab] = useState(false);
+  const removeKeyRef = useRef<string | null>(null);
   const [mobileView, setMobileView] = useState<"itens" | "add">("itens");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
@@ -818,32 +834,54 @@ function TabDrawer({
   }, [items]);
 
   const addProduct = async (p: Product) => {
+    if (addingProductId) return;
+    setAddingProductId(p.id);
+    setSyncingTab(true);
     try {
       await rpcAddTabItem({
         tabId, productId: p.id, name: p.name, quantity: 1, unitPrice: Number(p.price ?? 0),
       });
       haptic.light();
+      // Detalhe e cartão/lista atualizam juntos, sem esperar polling.
       refetchItems();
+      await onAfterAction();
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao adicionar"));
+      refetchItems();
+      await onAfterAction();
+    } finally {
+      setAddingProductId(null);
+      setSyncingTab(false);
     }
   };
 
   const removeItem = async (id: string, managerPin: string) => {
+    if (removing) return;
     setRemoving(true);
+    setSyncingTab(true);
+    // Mesma chave no duplo clique/reenvio: servidor não remove 2x.
+    removeKeyRef.current ??= `remove:${id}:${crypto.randomUUID()}`;
     try {
-      await rpcRemoveTabItemCashier({
+      const result = await rpcRemoveTabItemCashier({
         itemId: id, managerPin, reason: removeReason.trim(),
         operatorId: operator?.id ?? null, operatorName: operator?.name ?? null,
+        idempotencyKey: removeKeyRef.current,
       });
-      toast.success("Item removido com autorização do gerente e registrado na Auditoria.");
-      setRemoveReason("");
+      if (!result.ok) {
+        // Recusa com valores (já pago × novo total): visível, nunca silêncio.
+        toast.error(result.message || "Item não removido. Confira o saldo da comanda.");
+      } else {
+        toast.success("Item removido com autorização do gerente e registrado na Auditoria.");
+        setRemoveReason("");
+        removeKeyRef.current = null;
+      }
       refetchItems();
-      onAfterAction();
+      await onAfterAction();
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao remover item"));
       refetchItems();
-    } finally { setRemoving(false); }
+      await onAfterAction();
+    } finally { setRemoving(false); setSyncingTab(false); }
   };
 
   const tableLabel = tab?.table_id
@@ -870,6 +908,8 @@ function TabDrawer({
           return (
             <button
               key={p.id}
+              disabled={!!addingProductId}
+              aria-busy={addingProductId === p.id}
               onClick={() => addProduct(p)}
               className="w-full text-left px-3 py-2.5 rounded-md hover:bg-muted active:bg-muted border border-transparent hover:border-border flex items-center gap-2"
             >
@@ -878,7 +918,7 @@ function TabDrawer({
                   {q}
                 </span>
               )}
-              <span className="flex-1 text-sm font-semibold truncate">{p.name}</span>
+              <span className="flex-1 text-sm font-semibold truncate">{p.name}{addingProductId === p.id ? " · lançando…" : ""}</span>
               <span className="text-sm font-bold tabular-nums shrink-0">
                 {formatBRL(Number(p.price ?? 0))}
               </span>
@@ -937,7 +977,8 @@ function TabDrawer({
               </div>
             </div>
             <button
-              onClick={() => setConfirmRemove({ id: it.id, name: it.name, sent: !!it.sent_to_kitchen_at })}
+              disabled={removing || syncingTab}
+              onClick={() => { removeKeyRef.current = null; setConfirmRemove({ id: it.id, name: it.name, sent: !!it.sent_to_kitchen_at }); }}
               className="h-9 w-9 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 flex items-center justify-center shrink-0"
               aria-label="Remover"
             >
@@ -960,6 +1001,9 @@ function TabDrawer({
           <div className="mx-auto sm:hidden absolute top-1.5 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-muted" />
           <div className="min-w-0">
             <h3 className="font-black text-base break-words [overflow-wrap:anywhere]">{tableLabel}</h3>
+            {syncingTab && (
+              <p className="text-xs font-bold text-primary" role="status">Atualizando comanda…</p>
+            )}
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {tab && <span>Aberta há {timeAgo(tab.opened_at)}</span>}
               <span>
@@ -1096,7 +1140,7 @@ function TabDrawer({
             </button>
             <button
               onClick={() => { onClose(); onFinalizeInCashier?.(tabId); }}
-              disabled={itemsLoading || paymentsLoading || removing || items.length === 0 || !session || !onFinalizeInCashier}
+              disabled={itemsLoading || paymentsLoading || removing || syncingTab || items.length === 0 || !session || !onFinalizeInCashier}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
               <Receipt className="h-4 w-4" /> Finalizar no caixa {(itemsLoading && items.length === 0) || paymentsLoading ? "…" : formatBRL(drawerBalance)}
