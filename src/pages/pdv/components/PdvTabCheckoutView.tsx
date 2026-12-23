@@ -96,8 +96,8 @@ export function PdvTabCheckoutView({
   const paid = cents(activePayments.reduce((s, p) => s + Number(p.amount), 0));
   const balance = cents(Math.max(0, totals.total - paid));
   const shares = useMemo(
-    () => tabItemShares(items, totals, payments),
-    [items, totals, payments],
+    () => tabItemShares(items, { ...totals, balance }, payments),
+    [items, totals, payments, balance],
   );
   const loading = tabsLoading || itemsLoading || paymentsLoading;
 
@@ -123,13 +123,15 @@ export function PdvTabCheckoutView({
   const cashPinRef = useRef<string | null>(null);
   const paymentKeyRef = useRef<string | null>(null);
 
-  const refreshAll = () => {
-    qc.invalidateQueries({ queryKey: ["pdv-tabs-open", storeId] });
-    qc.invalidateQueries({ queryKey: ["pdv-tables", storeId] });
-    qc.invalidateQueries({ queryKey: ["pdv-tab-items", tabId] });
-    qc.invalidateQueries({ queryKey: ["pdv-tab-payments", tabId] });
-    qc.invalidateQueries({ queryKey: ["pdv-tabs-totals"] });
-    qc.invalidateQueries({ queryKey: ["pdv-tabs-paid"] });
+  const refreshAll = async () => {
+    await Promise.all([
+      qc.refetchQueries({ queryKey: ["pdv-tabs-open", storeId] }),
+      qc.refetchQueries({ queryKey: ["pdv-tables", storeId] }),
+      qc.refetchQueries({ queryKey: ["pdv-tab-items", tabId] }),
+      qc.refetchQueries({ queryKey: ["pdv-tab-payments", tabId] }),
+      qc.refetchQueries({ queryKey: ["pdv-tabs-totals"] }),
+      qc.refetchQueries({ queryKey: ["pdv-tabs-paid"] }),
+    ]);
   };
 
   const peopleAmounts = splitPeopleAmounts(balance, people);
@@ -141,7 +143,7 @@ export function PdvTabCheckoutView({
     : mode === "itens"
       ? selectedSum
       : balance;
-  const amount = amountInput.trim() ? cents(parseBRL(amountInput)) : suggestedAmount;
+  const amount = Math.min(balance, amountInput.trim() ? cents(parseBRL(amountInput)) : suggestedAmount);
   const cashReceived = method === "dinheiro"
     ? (cashInput.trim() ? cents(parseBRL(cashInput)) : amount)
     : null;
@@ -179,12 +181,12 @@ export function PdvTabCheckoutView({
       setCashInput("");
       setCashConfirmed(false);
       setSelectedItems(new Set());
-      refreshAll();
+      await refreshAll();
       invalidatePdvFreshData(qc);
       toast.success(`Pagamento parcial registrado. Saldo restante ${formatBRL(cents(balance - amount))}.`);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao registrar pagamento"));
-      refreshAll();
+      await refreshAll();
     } finally {
       setBusy(false);
     }
@@ -201,16 +203,17 @@ export function PdvTabCheckoutView({
         managerPin: discountPinRef.current,
         cashReceived: method === "dinheiro" ? finalCash : null,
         cashManagerPin: cashPinRef.current,
+        operatorId: operator?.id ?? null, operatorName: operator?.name ?? null,
       });
       discountPinRef.current = null;
       cashPinRef.current = null;
-      refreshAll();
+      await refreshAll();
       invalidatePdvFreshData(qc);
       toast.success(`${title} fechada. Mesa liberada.`);
       onDone();
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao finalizar a comanda"));
-      refreshAll();
+      await refreshAll();
     } finally {
       setBusy(false);
       setConfirmFinal(null);
@@ -278,7 +281,7 @@ export function PdvTabCheckoutView({
         });
         if (managerPin) discountPinRef.current = managerPin;
         setDiscountInput("");
-        refreshAll();
+        await refreshAll();
         toast.success(discount > 0
           ? `Desconto de ${formatBRL(discount)} aplicado à comanda.`
           : "Desconto removido da comanda.");
@@ -397,8 +400,8 @@ export function PdvTabCheckoutView({
                         <p className="text-xs font-bold">Obs.: {it.observations}</p>
                       )}
                       {share && share.paid > 0 && !itemPaid && (
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          pago {formatBRL(share.paid)} · falta {formatBRL(share.remaining)}
+                        <p className="text-xs font-bold text-primary tabular-nums">
+                          cobertura parcial · pago {formatBRL(share.paid)} · falta {formatBRL(share.remaining)}
                         </p>
                       )}
                     </div>
@@ -523,7 +526,7 @@ export function PdvTabCheckoutView({
           {mode === "itens" && (
             <p className="text-sm text-muted-foreground">
               Marque os itens na lista acima. Selecionado:{" "}
-              <b className="tabular-nums text-foreground">{formatBRL(selectedSum)}</b>
+              <b className="tabular-nums text-foreground">{formatBRL(Math.min(selectedSum, balance))}</b>
               {" "}(com a parte proporcional da taxa/desconto). O restante continua na mesa.
             </p>
           )}
@@ -724,8 +727,8 @@ export function PdvTabCheckoutView({
                         operatorId: operator?.id ?? null,
                         operatorName: operator?.name ?? null,
                       })
-                        .then(() => {
-                          refreshAll();
+                        .then(async () => {
+                          await refreshAll();
                           invalidatePdvFreshData(qc);
                           toast.success("Pagamento parcial estornado.");
                         })

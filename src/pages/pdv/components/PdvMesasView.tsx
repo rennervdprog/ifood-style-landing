@@ -15,7 +15,8 @@ import {
   usePdvTabsPaid,
   rpcOpenTab,
   rpcAddTabItem,
-  rpcRemoveTabItem,
+  rpcRemoveTabItemCashier,
+  usePdvTabPayments,
   rpcTransferTab,
   rpcCancelTab,
   rpcSetTabCustomerName,
@@ -46,6 +47,7 @@ interface Props {
   cashReceivedLimit?: number;
   /** Finalizar no caixa: manda a comanda para a aba Vender (divisão). */
   onFinalizeInCashier?: (tabId: string) => void;
+  operator?: { id: string; name: string } | null;
 }
 
 type StatusKey = "free" | "occupied" | "billing";
@@ -94,14 +96,24 @@ function timeAgo(iso: string): string {
   return rm ? `${h}h${rm}m` : `${h}h`;
 }
 
-export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT, cashReceivedLimit = DEFAULT_CASH_RECEIVED_LIMIT, onFinalizeInCashier }: Props) => {
-  const { tables, tabs, loading, refresh } = usePdvTables(storeId);
+export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, products, discountLimitPct = DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT, cashReceivedLimit = DEFAULT_CASH_RECEIVED_LIMIT, onFinalizeInCashier, operator }: Props) => {
+  const { tables, tabs, loading, syncing, refresh } = usePdvTables(storeId);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [showNewTable, setShowNewTable] = useState(false);
   const [showQuickTab, setShowQuickTab] = useState(false);
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [confirmOpenTable, setConfirmOpenTable] = useState<PdvTableRow | null>(null);
   const [confirmCustomerName, setConfirmCustomerName] = useState("");
+  const [confirmWaiterId, setConfirmWaiterId] = useState("");
+  const [waiters, setWaiters] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.rpc("pdv_list_operators" as any, { _store_id: storeId } as any);
+      if (!cancelled) setWaiters(((data as any[]) || []).filter((o: any) => o?.active && o?.role === "garcom").map((o: any) => ({ id: o.id, name: o.name })));
+    })();
+    return () => { cancelled = true; };
+  }, [storeId]);
   const [editTable, setEditTable] = useState<PdvTableRow | null>(null);
   const [tableSearch, setTableSearch] = useState("");
   // tick a cada 60s pra atualizar "tempo aberta"
@@ -158,16 +170,16 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
   const visibleTables = tables.filter((t) => matchesSearch(t.label, tabByTable.get(t.id)?.customer_name));
   const visibleLooseTabs = looseTabs.filter((t) => matchesSearch(t.code, t.customer_name));
 
-  const openTableNow = async (t: PdvTableRow, customerName?: string) => {
+  const openTableNow = async (t: PdvTableRow, customerName?: string, waiterOperatorId?: string | null) => {
     const existing = tabByTable.get(t.id);
     if (existing) {
       setSelectedTabId(existing.id);
       return;
     }
     try {
-      const tabId = await rpcOpenTab({ storeId, tableId: t.id, customerName: customerName?.trim() || null });
+      const tabId = await rpcOpenTab({ storeId, tableId: t.id, customerName: customerName?.trim() || null, waiterOperatorId: waiterOperatorId || null });
       haptic.success();
-      refresh();
+      await refresh();
       setSelectedTabId(tabId);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao abrir mesa"));
@@ -207,6 +219,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
         </div>
       </div>
 
+      {syncing && !loading && (
+        <p className="px-3 pt-2 text-xs font-bold text-primary" role="status">Atualizando mesas e saldos…</p>
+      )}
       <div className="px-3 pt-3">
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -430,6 +445,13 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
             placeholder="João"
             className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background"
           />
+          <label className="block text-xs font-bold mb-1">Garçom (opcional)</label>
+          <select value={confirmWaiterId} onChange={(e) => setConfirmWaiterId(e.target.value)}
+            aria-label="Garçom responsável"
+            className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background">
+            <option value="">Sem garçom definido</option>
+            {waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select>
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => setConfirmOpenTable(null)}
@@ -438,7 +460,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
               Cancelar
             </button>
             <button
-              onClick={() => { const t = confirmOpenTable; const n = confirmCustomerName; setConfirmOpenTable(null); setConfirmCustomerName(""); openTableNow(t, n); }}
+              onClick={() => { const t = confirmOpenTable; const n = confirmCustomerName; const w = confirmWaiterId; setConfirmOpenTable(null); setConfirmCustomerName(""); setConfirmWaiterId(""); void openTableNow(t, n, w || null); }}
               className="text-sm font-bold py-2.5 rounded-md bg-primary text-primary-foreground"
             >
               Abrir mesa
@@ -467,6 +489,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
       {showQuickTab && (
         <QuickTabDialog
           storeId={storeId}
+          waiters={waiters}
           existingNames={tabs.map((t) => t.customer_name)}
           onClose={() => setShowQuickTab(false)}
           onCreated={(tabId) => { setShowQuickTab(false); refresh(); setSelectedTabId(tabId); }}
@@ -485,8 +508,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
           tables={tables}
           allTabs={tabs}
           onClose={() => setSelectedTabId(null)}
-          onAfterAction={() => refresh()}
+          onAfterAction={() => { void refresh(); }}
           onFinalizeInCashier={onFinalizeInCashier}
+          operator={operator ?? null}
         />
       )}
     </div>
@@ -669,8 +693,9 @@ function EditTableDialog({ storeId, table, onClose, onDone }: { storeId: string;
   );
 }
 
-function QuickTabDialog({ storeId, existingNames, onClose, onCreated }: {
+function QuickTabDialog({ storeId, existingNames, waiters, onClose, onCreated }: {
   storeId: string;
+  waiters: Array<{ id: string; name: string }>;
   existingNames: Array<string | null>;
   onClose: () => void;
   onCreated: (id: string) => void;
@@ -678,6 +703,7 @@ function QuickTabDialog({ storeId, existingNames, onClose, onCreated }: {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [waiterId, setWaiterId] = useState("");
   const nameOk = name.trim().length >= 2;
   const normalize = (value: string | null) =>
     (value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -688,7 +714,7 @@ function QuickTabDialog({ storeId, existingNames, onClose, onCreated }: {
     if (!nameOk) return;
     setSaving(true);
     try {
-      const id = await rpcOpenTab({ storeId, code: code.trim() || null, customerName: name.trim() });
+      const id = await rpcOpenTab({ storeId, code: code.trim() || null, customerName: name.trim(), waiterOperatorId: waiterId || null });
       onCreated(id);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao abrir comanda no nome"));
@@ -720,6 +746,13 @@ function QuickTabDialog({ storeId, existingNames, onClose, onCreated }: {
         placeholder="Vazio gera código curto automático"
         className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background"
       />
+      <label className="block text-xs font-bold mb-1">Garçom (opcional)</label>
+      <select value={waiterId} onChange={(e) => setWaiterId(e.target.value)}
+        aria-label="Garçom responsável"
+        className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background">
+        <option value="">Sem garçom definido</option>
+        {waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+      </select>
       <button
         onClick={create}
         disabled={saving || !nameOk}
@@ -732,7 +765,7 @@ function QuickTabDialog({ storeId, existingNames, onClose, onCreated }: {
 }
 
 function TabDrawer({
-  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct, cashReceivedLimit, storeSettings, onFinalizeInCashier,
+  tabId, storeId, session, products, tables, allTabs, onClose, onAfterAction, discountLimitPct, cashReceivedLimit, storeSettings, onFinalizeInCashier, operator,
 }: {
   tabId: string;
   storeId: string;
@@ -746,14 +779,18 @@ function TabDrawer({
   onClose: () => void;
   onAfterAction: () => void;
   onFinalizeInCashier?: (tabId: string) => void;
+  operator?: { id: string; name: string } | null;
 }) {
   const tab = allTabs.find((t) => t.id === tabId);
   const { items, loading: itemsLoading, refetch: refetchItems } = usePdvTabItems(tabId);
+  const { payments: tabPayments, loading: paymentsLoading } = usePdvTabPayments(tabId);
   const [query, setQuery] = useState("");
   const [showTransfer, setShowTransfer] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<{ id: string; name: string; sent: boolean } | null>(null);
   const [removeGateOpen, setRemoveGateOpen] = useState(false);
+  const [removeReason, setRemoveReason] = useState("");
+  const [removing, setRemoving] = useState(false);
   const [mobileView, setMobileView] = useState<"itens" | "add">("itens");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
@@ -761,6 +798,8 @@ function TabDrawer({
 
   const total = items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0);
   const drawerTotals = pdvTabTotals(total, storeSettings?.pdv_service_fee, Number(tab?.checkout_discount ?? 0));
+  const drawerPaid = Math.round(tabPayments.filter((pay) => !pay.voided_at).reduce((s, pay) => s + Number(pay.amount), 0) * 100) / 100;
+  const drawerBalance = Math.round(Math.max(0, drawerTotals.total - drawerPaid) * 100) / 100;
   const itemCount = items.reduce((s, it) => s + Number(it.quantity), 0);
 
   const filteredProducts = useMemo(() => {
@@ -790,14 +829,21 @@ function TabDrawer({
     }
   };
 
-  const removeItem = async (id: string, managerPin?: string | null) => {
+  const removeItem = async (id: string, managerPin: string) => {
+    setRemoving(true);
     try {
-      await rpcRemoveTabItem(id, managerPin);
+      await rpcRemoveTabItemCashier({
+        itemId: id, managerPin, reason: removeReason.trim(),
+        operatorId: operator?.id ?? null, operatorName: operator?.name ?? null,
+      });
+      toast.success("Item removido com autorização do gerente e registrado na Auditoria.");
+      setRemoveReason("");
       refetchItems();
+      onAfterAction();
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Falha ao remover item"));
       refetchItems();
-    }
+    } finally { setRemoving(false); }
   };
 
   const tableLabel = tab?.table_id
@@ -1010,12 +1056,17 @@ function TabDrawer({
         <div className="border-t border-border p-3 space-y-2 shrink-0 bg-background">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total</div>
+              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Saldo restante</div>
               <div className="text-2xl font-black tabular-nums leading-none">
-                {itemsLoading && items.length === 0
+                {(itemsLoading && items.length === 0) || paymentsLoading
                   ? "…"
-                  : formatBRL(drawerTotals.total)}
+                  : formatBRL(drawerBalance)}
               </div>
+              {drawerPaid > 0 && (
+                <div className="text-xs font-bold text-primary tabular-nums">
+                  pago {formatBRL(drawerPaid)} de {formatBRL(drawerTotals.total)}
+                </div>
+              )}
               {drawerTotals.serviceFee > 0 && (
                 <div className="text-xs text-muted-foreground tabular-nums">
                   Subtotal {formatBRL(drawerTotals.subtotal)} + taxa de serviço ({drawerTotals.serviceFeePercent}%) {formatBRL(drawerTotals.serviceFee)}
@@ -1045,10 +1096,10 @@ function TabDrawer({
             </button>
             <button
               onClick={() => { onClose(); onFinalizeInCashier?.(tabId); }}
-              disabled={itemsLoading || items.length === 0 || !session || !onFinalizeInCashier}
+              disabled={itemsLoading || paymentsLoading || removing || items.length === 0 || !session || !onFinalizeInCashier}
               className="col-span-3 h-11 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-1.5 font-bold text-sm"
             >
-              <Receipt className="h-4 w-4" /> Finalizar no caixa {itemsLoading && items.length === 0 ? "…" : formatBRL(drawerTotals.total)}
+              <Receipt className="h-4 w-4" /> Finalizar no caixa {(itemsLoading && items.length === 0) || paymentsLoading ? "…" : formatBRL(drawerBalance)}
             </button>
           </div>
           {!session && (
@@ -1080,23 +1131,29 @@ function TabDrawer({
             open
             storeId={storeId}
             requiredRole="gerente"
-            title="Gerente: cancelar item enviado"
+            title="Gerente: remover item da comanda"
             onClose={() => setRemoveGateOpen(false)}
             onLogin={(_mgr, pin) => {
               setRemoveGateOpen(false);
-              void removeItem(confirmRemove.id, pin ?? null);
+              void removeItem(confirmRemove.id, pin ?? "");
               setConfirmRemove(null);
             }}
           />
         )}
         {confirmRemove && (
           <ModalShell title="Remover item" onClose={() => setConfirmRemove(null)}>
-            <p className="text-sm mb-4">
-              Remover <b>{confirmRemove.name}</b> da comanda?
-              {confirmRemove.sent
-                ? " Ele já foi enviado à cozinha: pede PIN do gerente e a cozinha recebe o aviso de cancelamento."
-                : ""}
+            <p className="text-sm mb-3">
+              Remover <b>{confirmRemove.name}</b> da comanda pelo caixa pede
+              PIN do gerente, motivo e fica na Auditoria.
+              {confirmRemove.sent ? " A cozinha também recebe o aviso de cancelamento." : ""}
             </p>
+            <label className="block text-xs font-bold mb-1">Motivo da remoção</label>
+            <input
+              autoFocus value={removeReason} onChange={(e) => setRemoveReason(e.target.value)}
+              placeholder="Ex.: cliente desistiu do item"
+              aria-label="Motivo da remoção"
+              className="w-full border border-input rounded-md px-3 py-2 text-sm mb-4 bg-background"
+            />
             <div className="flex gap-2">
               <button
                 onClick={() => setConfirmRemove(null)}
@@ -1105,13 +1162,11 @@ function TabDrawer({
                 Cancelar
               </button>
               <button
-                onClick={() => {
-                  if (confirmRemove.sent) setRemoveGateOpen(true);
-                  else { void removeItem(confirmRemove.id); setConfirmRemove(null); }
-                }}
-                className="flex-1 bg-destructive text-destructive-foreground rounded-md py-2 text-sm font-bold"
+                disabled={removing || removeReason.trim().length < 3}
+                onClick={() => setRemoveGateOpen(true)}
+                className="flex-1 bg-destructive text-destructive-foreground rounded-md py-2 text-sm font-bold disabled:opacity-50"
               >
-                Remover
+                Pedir PIN do gerente
               </button>
             </div>
           </ModalShell>

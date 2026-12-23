@@ -234,7 +234,7 @@ export interface TabItemShare {
  * pode ser cobrado duas vezes; soma dos shares fecha o total. */
 export function tabItemShares(
   items: Array<{ id: string; quantity: number; unit_price: number }>,
-  totals: { subtotal: number; total: number },
+  totals: { subtotal: number; total: number; balance?: number },
   payments: Array<{ allocations?: Array<{ tab_item_id: string; amount: number }> | null; voided_at?: string | null }>,
 ): TabItemShare[] {
   const paidByItem = new Map<string, number>();
@@ -270,6 +270,28 @@ export function tabItemShares(
       share: roundCents(shares[idx].share + diff),
       remaining: roundCents(Math.max(0, shares[idx].share + diff - shares[idx].paid)),
     };
+  }
+  // Parcial sem alocação (por pessoas/misto) já pagou parte da conta
+  // sem marcar item: o saldo cobrável por item é proporcional ao
+  // saldo real da comanda — selecionado/aplicado nunca passa do
+  // saldo e o item aparece coberto parcialmente.
+  const balance = totals.balance === undefined
+    ? null
+    : roundCents(Math.max(0, Number(totals.balance) || 0));
+  const remainingSum = roundCents(shares.reduce((s, x) => s + x.remaining, 0));
+  if (balance !== null && remainingSum > balance) {
+    let assigned = 0;
+    shares.forEach((share, idx) => {
+      const remaining = idx === shares.length - 1
+        ? roundCents(Math.max(0, balance - assigned))
+        : roundCents(remainingSum > 0 ? (share.remaining / remainingSum) * balance : 0);
+      assigned = roundCents(assigned + remaining);
+      shares[idx] = {
+        ...share,
+        paid: roundCents(Math.max(0, share.share - remaining)),
+        remaining,
+      };
+    });
   }
   return shares;
 }
