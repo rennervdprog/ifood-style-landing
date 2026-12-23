@@ -3,10 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Fase 4 item 4.8 (F6-estática): TTLs e intervalos antes hardcoded. */
-const TABLES_STALE_MS = 5_000;
+const TABLES_STALE_MS = 0; // saldo/mesa nunca decide de cache velho
 const TAB_ITEMS_STALE_MS = 0; // 0 = sempre desatualizado; o polling manda
 const TAB_ITEMS_REFETCH_MS = 4_000;
-const TAB_TOTALS_STALE_MS = 4_000;
+const TAB_TOTALS_STALE_MS = 0;
 const TAB_TOTALS_REFETCH_MS = 8_000;
 
 export interface PdvTableRow {
@@ -58,6 +58,8 @@ export function usePdvTables(storeId: string | undefined | null) {
     queryKey: ["pdv-tables", storeId],
     enabled,
     staleTime: TABLES_STALE_MS,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tables")
@@ -74,6 +76,8 @@ export function usePdvTables(storeId: string | undefined | null) {
     queryKey: ["pdv-tabs-open", storeId],
     enabled,
     staleTime: TABLES_STALE_MS,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("pdv_tabs")
@@ -96,20 +100,35 @@ export function usePdvTables(storeId: string | undefined | null) {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "pdv_tabs", filter: `store_id=eq.${storeId}` }, () => {
         qc.invalidateQueries({ queryKey: ["pdv-tabs-open", storeId] });
+        qc.invalidateQueries({ queryKey: ["pdv-tables", storeId] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "pdv_tab_items" }, () => {
+        qc.invalidateQueries({ queryKey: ["pdv-tabs-totals"] });
+        qc.invalidateQueries({ queryKey: ["pdv-tab-items"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "pdv_tab_payments", filter: `store_id=eq.${storeId}` }, () => {
+        qc.invalidateQueries({ queryKey: ["pdv-tabs-paid"] });
+        qc.invalidateQueries({ queryKey: ["pdv-tab-payments"] });
+        qc.invalidateQueries({ queryKey: ["pdv-tabs-open", storeId] });
       })
       .subscribe();
     return () => { (supabase as any).removeChannel(ch); };
   }, [storeId, qc]);
 
-  const refresh = useCallback(() => {
-    qc.invalidateQueries({ queryKey: ["pdv-tables", storeId] });
-    qc.invalidateQueries({ queryKey: ["pdv-tabs-open", storeId] });
+  const refresh = useCallback(async () => {
+    await Promise.all([
+      qc.refetchQueries({ queryKey: ["pdv-tables", storeId] }),
+      qc.refetchQueries({ queryKey: ["pdv-tabs-open", storeId] }),
+      qc.refetchQueries({ queryKey: ["pdv-tabs-totals"] }),
+      qc.refetchQueries({ queryKey: ["pdv-tabs-paid"] }),
+    ]);
   }, [qc, storeId]);
 
   return {
     tables: tables.data ?? [],
     tabs: tabs.data ?? [],
     loading: tables.isLoading || tabs.isLoading,
+    syncing: tables.isFetching || tabs.isFetching,
     refresh,
   };
 }
@@ -155,12 +174,14 @@ export function usePdvTabItems(tabId: string | null | undefined) {
 
 export async function rpcOpenTab(args: {
   storeId: string; tableId?: string | null; code?: string | null; customerName?: string | null;
+  waiterOperatorId?: string | null;
 }) {
   const { data, error } = await (supabase as any).rpc("pdv_open_tab", {
     _store_id: args.storeId,
     _table_id: args.tableId ?? null,
     _code: args.code ?? null,
     _customer_name: args.customerName ?? null,
+    _waiter_operator_id: args.waiterOperatorId ?? null,
   });
   if (error) throw error;
   return data as string; // tab_id
@@ -188,6 +209,20 @@ export async function rpcRemoveTabItem(itemId: string, managerPin?: string | nul
   const { error } = await (supabase as any).rpc("pdv_remove_tab_item", {
     _item_id: itemId,
     _manager_pin: managerPin ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function rpcRemoveTabItemCashier(args: {
+  itemId: string; managerPin: string; reason: string;
+  operatorId?: string | null; operatorName?: string | null;
+}) {
+  const { error } = await (supabase as any).rpc("pdv_remove_tab_item_cashier", {
+    _item_id: args.itemId,
+    _manager_pin: args.managerPin,
+    _reason: args.reason,
+    _operator_id: args.operatorId ?? null,
+    _operator_name: args.operatorName ?? null,
   });
   if (error) throw error;
 }
@@ -293,6 +328,7 @@ export async function rpcCloseTab(args: {
    * desconto; o servidor reverifica (pdv_assert_cash_received). */
   cashReceived?: number | null;
   cashManagerPin?: string | null;
+  operatorId?: string | null; operatorName?: string | null;
 }) {
   const baseParams = {
     _tab_id: args.tabId,
@@ -302,6 +338,8 @@ export async function rpcCloseTab(args: {
     _commission_rate: args.commissionRate ?? 0,
     // Desconto acima do limite da loja reverificado no servidor.
     _manager_pin: args.managerPin ?? null,
+    _operator_id: args.operatorId ?? null,
+    _operator_name: args.operatorName ?? null,
   };
   const { data, error } = await (supabase as any).rpc("pdv_close_tab", {
     ...baseParams,
@@ -321,7 +359,8 @@ export async function rpcCloseTab(args: {
         String((error as any)?.message ?? error),
       );
     if (!missingNewParams) throw error;
-    const retry = await (supabase as any).rpc("pdv_close_tab", baseParams);
+    const { _operator_id, _operator_name, ...legacyParams } = baseParams;
+    const retry = await (supabase as any).rpc("pdv_close_tab", legacyParams);
     if (retry.error) throw retry.error;
     return retry.data as string; // order_id
   }
@@ -335,6 +374,8 @@ export function usePdvTabsTotals(tabIds: string[]) {
     queryKey: ["pdv-tabs-totals", key],
     enabled: tabIds.length > 0,
     staleTime: TAB_TOTALS_STALE_MS,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     refetchInterval: TAB_TOTALS_REFETCH_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -459,6 +500,8 @@ export function usePdvTabsPaid(tabIds: string[]) {
     queryKey: ["pdv-tabs-paid", key],
     enabled: tabIds.length > 0,
     staleTime: TAB_TOTALS_STALE_MS,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     refetchInterval: TAB_TOTALS_REFETCH_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -539,6 +582,7 @@ export async function rpcCloseTabSplit(args: {
   }>;
   commissionRate?: number; managerPin?: string | null;
   cashReceived?: number | null; cashManagerPin?: string | null;
+  operatorId?: string | null; operatorName?: string | null;
 }): Promise<string> {
   const { data, error } = await (supabase as any).rpc("pdv_close_tab_split", {
     _tab_id: args.tabId,
@@ -548,6 +592,8 @@ export async function rpcCloseTabSplit(args: {
     _manager_pin: args.managerPin ?? null,
     _cash_received: args.cashReceived ?? null,
     _cash_manager_pin: args.cashManagerPin ?? null,
+    _operator_id: args.operatorId ?? null,
+    _operator_name: args.operatorName ?? null,
   });
   if (error) throw error;
   return data as string;

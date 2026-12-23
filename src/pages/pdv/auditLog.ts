@@ -143,6 +143,9 @@ export const AUDIT_AUTHORIZER_KINDS = new Set([
   "reembolso_cancelado",
   "troca_boutique",
   "devolucao_boutique",
+  "desconto_comanda",
+  "estorno_pagamento_parcial",
+  "item_comanda_cancelado",
 ]);
 
 // Códigos crus que já foram gravados em detail/reason e precisam virar

@@ -48,17 +48,25 @@ export function allocateOperatorSale(movement: any): OperatorSaleShare[] {
       amount: (amount * e.amount) / breakdownTotal,
     }));
   }
-  const operatorId = movement?.operator_id ?? null;
+  const meta = movement?.orders?.metadata ?? {};
+  const operatorId =
+    movement?.operator_id ??
+    meta.waiter_operator_id ??
+    meta.opened_by_operator_id ??
+    meta.cashier_operator_id ??
+    null;
   const userId = operatorId ? null : (movement?.created_by ?? null);
+  const name =
+    meta.waiter_operator_name ??
+    meta.opened_by_operator_name ??
+    meta.cashier_operator_name ??
+    null;
   return [
     {
-      key: operatorId || userId || "sem-operador",
+      key: operatorId || userId || (name ? `nome:${name}` : "sem-operador"),
       operatorId,
       userId,
-      name:
-        movement?.orders?.metadata?.waiter_operator_name ??
-        movement?.orders?.metadata?.opened_by_operator_name ??
-        null,
+      name,
       amount,
     },
   ];
