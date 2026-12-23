@@ -145,6 +145,7 @@ export const AUDIT_AUTHORIZER_KINDS = new Set([
   "troca_boutique",
   "devolucao_boutique",
   "desconto_comanda",
+  "taxa_servico_alterada",
   "estorno_pagamento_parcial",
   "item_comanda_cancelado",
   "item_comanda_remocao_recusada",
@@ -475,6 +476,8 @@ export interface AuditItem {
   at: string;
   operatorName: string;
   authorizedByName?: string;
+  /** Garçom da comanda (campo separado do caixa e do autorizador). */
+  waiterName?: string;
   detail: string;
   amount: number | null;
   /** Delta assinado do ajuste de estoque (metadata.delta). */
@@ -505,6 +508,7 @@ function mergePair(a: AuditItem, b: AuditItem): AuditItem {
       ? other.operatorName
       : base.operatorName,
     authorizedByName: base.authorizedByName || other.authorizedByName,
+    waiterName: base.waiterName || other.waiterName,
     // Detalhe mais completo vence (ex.: fechamento com justificativa).
     detail:
       (other.detail?.length ?? 0) > (base.detail?.length ?? 0)

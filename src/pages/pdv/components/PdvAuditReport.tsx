@@ -47,11 +47,13 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
     "vale_credito_cancelado", "vale_credito_expirado",
     "reembolso_boutique", "reembolso_itens", "reembolso_cancelado",
     "desconto_comanda", "pagamento_parcial_comanda", "estorno_pagamento_parcial",
-    "item_comanda_cancelado", "item_comanda_remocao_recusada"],
+    "item_comanda_cancelado", "item_comanda_remocao_recusada",
+    "taxa_servico_alterada"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
     "operador_desativado", "operador_ativado", "backoffice_liberado", "segmento_alterado",
+    "gerente_pin_config_alterada",
   ],
   pin: ["pin_recusado"],
 };
@@ -272,6 +274,12 @@ export function PdvAuditReport({ storeId, operator }: Props) {
             nameOf(e.authorized_by_operator_id, e.authorized_by_name) === "—"
               ? undefined
               : nameOf(e.authorized_by_operator_id, e.authorized_by_name),
+          waiterName:
+            e.metadata?.waiter_operator_name
+            || (e.metadata?.waiter_operator_id
+              ? nameOf(e.metadata.waiter_operator_id)
+              : undefined)
+            || undefined,
           detail:
             e.event_type === "ajustar_estoque" &&
             e.metadata?.delta != null &&
@@ -471,6 +479,10 @@ export function PdvAuditReport({ storeId, operator }: Props) {
             o.metadata?.authorized_by_name
             || o.metadata?.discount_authorized_by_name
             || undefined,
+          waiterName:
+            o.metadata?.waiter_operator_name
+            || o.metadata?.opened_by_operator_name
+            || undefined,
           detail: `Desconto de ${brl(Number(o.pdv_discount) || 0)} em venda de ${brl(Number(o.subtotal) || 0)} (limite sem PIN: ${formatDiscountLimitPct(discountLimitPct)})`,
           amount: Number(o.pdv_discount) || 0,
           referenceId: String(o.id),
@@ -664,7 +676,7 @@ export function PdvAuditReport({ storeId, operator }: Props) {
                     </p>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                <p className="text-xs text-muted-foreground mt-0.5 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {humanizeAuditDetail(it.kind, it.detail, it.unit)}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
@@ -673,6 +685,11 @@ export function PdvAuditReport({ storeId, operator }: Props) {
                       ? it.operatorName
                       : "Operador não informado"}
                   </span>
+                  {it.waiterName && it.waiterName !== "—" && (
+                    <span className="text-xs text-muted-foreground">
+                      · garçom <b className="text-foreground">{it.waiterName}</b>
+                    </span>
+                  )}
                   {authorizer ? (
                     <span className="text-xs text-muted-foreground">
                       · autorizado por <b className="text-foreground">{authorizer}</b>

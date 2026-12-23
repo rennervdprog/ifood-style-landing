@@ -25,7 +25,8 @@ vi.stubGlobal(
 
 let mockMovements: any[] = [];
 let mockOrders: any[] = [];
-const mockProfiles = [{ id: "op-1", name: "Operador Teste", email: "op@teste.com" }];
+// Schema real de profiles: user_id/full_name (id/name não existem).
+const mockProfiles = [{ user_id: "op-1", full_name: "Operador Teste", email: "op@teste.com" }];
 
 function makeChain(table: string) {
   const chain: any = {};

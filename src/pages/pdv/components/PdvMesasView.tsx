@@ -30,7 +30,7 @@ import { pdvErrorMessage } from "@/lib/pdvError";
 import { DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT } from "@/pages/pdv/state/pdvDiscountLimit";
 import { DEFAULT_CASH_RECEIVED_LIMIT } from "@/pages/pdv/state/pdvCashReceivedGuard";
 import { printKitchenTicket } from "@/lib/thermalPrint";
-import { pdvTabTotals } from "@/pages/pdv/waiter/waiterLogic";
+import { pdvTabTotals, tabServiceFeeConfig } from "@/pages/pdv/waiter/waiterLogic";
 
 /** Tick p/ atualizar "tempo aberta" das comandas — Fase 4 item 4.8. */
 const MESAS_TICK_MS = 60_000;
@@ -212,7 +212,8 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
   const totalOpenValue = tabs.reduce((sum, t) => {
     const tot = totals.get(t.id);
     if (!tot) return sum;
-    const account = pdvTabTotals(tot.total, feeConfig, Number(t.checkout_discount ?? 0));
+    // Taxa da abertura da comanda (snapshot), não a config atual.
+    const account = pdvTabTotals(tot.total, tabServiceFeeConfig(t, feeConfig), Number(t.checkout_discount ?? 0));
     return sum + Math.max(0, account.total - (paidByTab.get(t.id) ?? 0));
   }, 0);
 
@@ -286,7 +287,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                 const status: StatusKey = tab || opening ? "occupied" : (t.status as StatusKey);
                 const meta = STATUS_META[status];
                 const tot = tab ? totals.get(tab.id) : undefined;
-                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig, Number(tab?.checkout_discount ?? 0)) : null;
+                const cardTotals = tot ? pdvTabTotals(tot.total, tabServiceFeeConfig(tab, feeConfig), Number(tab?.checkout_discount ?? 0)) : null;
                 const cardPaid = tab ? (paidByTab.get(tab.id) ?? 0) : 0;
                 const cardBalance = cardTotals ? Math.max(0, cardTotals.total - cardPaid) : 0;
                 return (
@@ -363,7 +364,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
             <div className="flex gap-2 overflow-x-auto pb-1 -mx-3 px-3 snap-x">
               {visibleLooseTabs.map((tab) => {
                 const tot = totals.get(tab.id);
-                const cardTotals = tot ? pdvTabTotals(tot.total, feeConfig, Number(tab.checkout_discount ?? 0)) : null;
+                const cardTotals = tot ? pdvTabTotals(tot.total, tabServiceFeeConfig(tab, feeConfig), Number(tab.checkout_discount ?? 0)) : null;
                 const cardPaid = paidByTab.get(tab.id) ?? 0;
                 const cardBalance = cardTotals ? Math.max(0, cardTotals.total - cardPaid) : 0;
                 return (
@@ -813,7 +814,7 @@ function TabDrawer({
   const [savingName, setSavingName] = useState(false);
 
   const total = items.reduce((s, it) => s + Number(it.quantity) * Number(it.unit_price), 0);
-  const drawerTotals = pdvTabTotals(total, storeSettings?.pdv_service_fee, Number(tab?.checkout_discount ?? 0));
+  const drawerTotals = pdvTabTotals(total, tabServiceFeeConfig(tab, storeSettings?.pdv_service_fee), Number(tab?.checkout_discount ?? 0));
   const drawerPaid = Math.round(tabPayments.filter((pay) => !pay.voided_at).reduce((s, pay) => s + Number(pay.amount), 0) * 100) / 100;
   const drawerBalance = Math.round(Math.max(0, drawerTotals.total - drawerPaid) * 100) / 100;
   const itemCount = items.reduce((s, it) => s + Number(it.quantity), 0);

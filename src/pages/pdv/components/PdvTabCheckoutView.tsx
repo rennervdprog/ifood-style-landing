@@ -12,11 +12,13 @@ import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog"
 import {
   usePdvTables, usePdvTabItems, usePdvTabPayments,
   rpcTabSetDiscount, rpcTabRegisterPayment, rpcTabVoidPayment,
-  rpcCloseTabSplit, type PdvTabPaymentRow,
+  rpcCloseTabSplit, verifyTabClosed, isPdvTimeoutOrNetworkError,
+  type PdvTabPaymentRow,
 } from "@/pages/pdv/state/usePdvTables";
 import type { PdvSession } from "@/pages/pdv/types";
 import {
-  pdvTabTotals, splitPeopleAmounts, tabItemShares, waiterTabTitle,
+  pdvTabTotals, remainingPeopleQuotas, tabItemShares,
+  tabServiceFeeConfig, waiterTabTitle,
 } from "@/pages/pdv/waiter/waiterLogic";
 import {
   discountNeedsManagerPin, formatDiscountLimitPct,
@@ -91,7 +93,9 @@ export function PdvTabCheckoutView({
   const subtotal = cents(items.reduce(
     (s, it) => s + Number(it.quantity) * Number(it.unit_price), 0));
   const totals = pdvTabTotals(
-    subtotal, storeSettings?.pdv_service_fee, Number(tab?.checkout_discount ?? 0));
+    subtotal,
+    tabServiceFeeConfig(tab, storeSettings?.pdv_service_fee),
+    Number(tab?.checkout_discount ?? 0));
   const activePayments = payments.filter((p) => !p.voided_at);
   const paid = cents(activePayments.reduce((s, p) => s + Number(p.amount), 0));
   const balance = cents(Math.max(0, totals.total - paid));
@@ -119,6 +123,7 @@ export function PdvTabCheckoutView({
   const [voidTarget, setVoidTarget] = useState<PdvTabPaymentRow | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [cashConfirmed, setCashConfirmed] = useState(false);
+  const [closeNotice, setCloseNotice] = useState<string | null>(null);
   const discountPinRef = useRef<string | null>(null);
   const cashPinRef = useRef<string | null>(null);
   const paymentKeyRef = useRef<string | null>(null);
@@ -134,7 +139,9 @@ export function PdvTabCheckoutView({
     ]);
   };
 
-  const peopleAmounts = splitPeopleAmounts(balance, people);
+  // Cotas congeladas no total: pagar uma cota não recalcula as
+  // restantes como saldo/pessoas (P2 reteste 23/12/2026).
+  const peopleAmounts = remainingPeopleQuotas(totals.total, paid, people);
   const selectedSum = cents(shares
     .filter((s) => selectedItems.has(s.tabItemId))
     .reduce((sum, s) => sum + s.remaining, 0));
@@ -185,7 +192,11 @@ export function PdvTabCheckoutView({
       invalidatePdvFreshData(qc);
       toast.success(`Pagamento parcial registrado. Saldo restante ${formatBRL(cents(balance - amount))}.`);
     } catch (e: any) {
-      toast.error(pdvErrorMessage(e, "Falha ao registrar pagamento"));
+      // Timeout: a chave de idempotência fica guardada — repetir o
+      // gesto devolve o mesmo pagamento, nunca cobra duas vezes.
+      toast.error(isPdvTimeoutOrNetworkError(e)
+        ? "Pagamento não confirmado (conexão lenta). Toque de novo: não cobra duas vezes."
+        : pdvErrorMessage(e, "Falha ao registrar pagamento"));
       await refreshAll();
     } finally {
       setBusy(false);
@@ -195,6 +206,7 @@ export function PdvTabCheckoutView({
   const doCloseFinal = async (finalAmount: number, finalCash: number | null) => {
     if (!session) return;
     setBusy(true);
+    setCloseNotice(null);
     try {
       await rpcCloseTabSplit({
         tabId, sessionId: session.id,
@@ -212,6 +224,26 @@ export function PdvTabCheckoutView({
       toast.success(`${title} fechada. Mesa liberada.`);
       onDone();
     } catch (e: any) {
+      // Timeout/sem conexão NÃO trava a tela nem pede reload:
+      // confere no servidor se fechou; se não fechou, estado
+      // recuperável com retry idempotente (não duplica a venda).
+      if (isPdvTimeoutOrNetworkError(e)) {
+        const check = await verifyTabClosed(tabId).catch(
+          () => ({ closed: false, orderId: null }));
+        await refreshAll();
+        if (check.closed) {
+          toast.success(`${title} fechada. Mesa liberada.`);
+          onDone();
+          return;
+        }
+        setCloseNotice(
+          "O fechamento não foi confirmado (conexão lenta). " +
+          "A comanda continua aberta e nada foi cobrado duas vezes: " +
+          "toque em Finalizar de novo para confirmar.",
+        );
+        toast.error("Fechamento não confirmado — tente de novo, sem recarregar.");
+        return;
+      }
       toast.error(pdvErrorMessage(e, "Falha ao finalizar a comanda"));
       await refreshAll();
     } finally {
@@ -531,6 +563,9 @@ export function PdvTabCheckoutView({
                   className="h-10 w-10 rounded-xl border border-border text-lg font-black">+</button>
               </div>
               <p className="mt-2 text-sm text-muted-foreground tabular-nums">
+                {paid > 0
+                  ? `Cotas restantes (${peopleAmounts.length} de ${people}): `
+                  : `Cotas (${people} pessoas): `}
                 {peopleAmounts.map((v) => formatBRL(v)).join(" + ")} = {formatBRL(balance)}
               </p>
             </div>
@@ -626,6 +661,11 @@ export function PdvTabCheckoutView({
           {!session && (
             <p className="text-center text-xs font-bold text-destructive">
               Abra o caixa para receber.
+            </p>
+          )}
+          {closeNotice && (
+            <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm font-bold text-destructive">
+              {closeNotice}
             </p>
           )}
           <p className="text-center text-xs text-muted-foreground">

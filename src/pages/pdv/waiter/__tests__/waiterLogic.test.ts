@@ -7,9 +7,11 @@ import {
   waiterSameNameTabs,
   waiterTabTitle,
   waiterServiceFee,
-  pdvTabTotals,
   waiterTabTotal,
   splitPeopleAmounts,
+  remainingPeopleQuotas,
+  tabServiceFeeConfig,
+  pdvTabTotals,
   tabItemShares,
   type WaiterAddonGroup,
 } from "@/pages/pdv/waiter/waiterLogic";
@@ -148,5 +150,26 @@ describe("modo garçom", () => {
     expect(shares.reduce((s, x) => s + x.remaining, 0)).toBeCloseTo(70, 2);
     expect(shares[0].remaining).toBeCloseTo(42, 2);
     expect(shares[0].paid).toBeCloseTo(18, 2);
+  });
+  it("cotas por pessoas congeladas: pagar uma não recalcula saldo/4", () => {
+    // Aceite 23/12: 40,59 em 4 = 10,15/10,15/10,15/10,14.
+    expect(remainingPeopleQuotas(40.59, 0, 4)).toEqual([10.15, 10.15, 10.15, 10.14]);
+    expect(remainingPeopleQuotas(40.59, 10.15, 4)).toEqual([10.15, 10.15, 10.14]);
+    expect(remainingPeopleQuotas(40.59, 20.3, 4)).toEqual([10.15, 10.14]);
+    expect(remainingPeopleQuotas(40.59, 40.59, 4)).toEqual([]);
+  });
+
+  it("taxa vale a da abertura: snapshot vence a config atual da loja", () => {
+    // Comanda aberta sem taxa (58,90) não vira 64,79 ao ligar 10%.
+    const tab = { service_fee_enabled: false, service_fee_percent: 0 };
+    const cfg = tabServiceFeeConfig(tab, { enabled: true, percent: 10 });
+    expect(pdvTabTotals(58.9, cfg).total).toBe(58.9);
+    // Comanda aberta com 10% mantém 10% mesmo se a loja desligar.
+    const tab2 = { service_fee_enabled: true, service_fee_percent: 10 };
+    const cfg2 = tabServiceFeeConfig(tab2, { enabled: false, percent: 11 });
+    expect(pdvTabTotals(58.9, cfg2).total).toBe(64.79);
+    // Sem snapshot (legado), vale a config da loja.
+    expect(tabServiceFeeConfig(null, { enabled: true, percent: 11 }))
+      .toEqual({ enabled: true, percent: 11 });
   });
 });

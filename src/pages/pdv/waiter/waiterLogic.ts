@@ -98,9 +98,10 @@ const roundCents = (value: number) => Math.round(value * 100) / 100;
 /**
  * Fonte única da conta da comanda (caixa, garçom, fechamento):
  * total = subtotal − desconto + taxa sobre (subtotal − desconto),
- * idêntico ao servidor em pdv_close_tab_core_boutique. Ligar ou
- * desligar a taxa vale na hora, inclusive comanda já aberta — e o
- * total exibido é sempre o total cobrado, nunca invisível.
+ * idêntico ao servidor. A taxa vale a da ABERTURA da comanda
+ * (snapshot em pdv_tabs.service_fee_*; decisão do Renner em
+ * 23/12/2026): mudar a configuração da loja só afeta comandas
+ * novas, nunca recalcula silenciosamente uma comanda aberta.
  */
 export function pdvTabTotals(
   subtotal: number,
@@ -129,6 +130,28 @@ export function pdvTabTotals(
     serviceFee,
     total: roundCents(cleanSubtotal - cleanDiscount + serviceFee),
   };
+}
+
+/**
+ * Configuração de taxa que vale para ESTA comanda: o snapshot da
+ * abertura quando existe; sem snapshot (comanda anterior à
+ * migration / front novo com banco antigo), a configuração atual
+ * da loja — o mesmo fallback do servidor.
+ */
+export function tabServiceFeeConfig(
+  tab: {
+    service_fee_enabled?: boolean | null;
+    service_fee_percent?: number | string | null;
+  } | null | undefined,
+  storeConfig: PdvServiceFeeConfig | null | undefined,
+): PdvServiceFeeConfig {
+  if (tab && tab.service_fee_enabled != null) {
+    return {
+      enabled: tab.service_fee_enabled === true,
+      percent: Number(tab.service_fee_percent ?? 0) || 0,
+    };
+  }
+  return storeConfig ?? {};
 }
 
 export function waiterServiceFee(
@@ -218,6 +241,32 @@ export function splitPeopleAmounts(balance: number, people: number): number[] {
   const base = Math.floor(cents / n);
   const rest = cents - base * n;
   return Array.from({ length: n }, (_, i) => (base + (i < rest ? 1 : 0)) / 100);
+}
+
+/**
+ * Cotas restantes da divisão por pessoas, CONGELADAS no total da
+ * comanda: as cotas originais são splitPeopleAmounts(total, pessoas)
+ * e o já pago consome as cotas em ordem. Pagar a 1ª cota de
+ * R$ 40,59 em 4 (10,15/10,15/10,15/10,14) deixa 10,15 + 10,15 +
+ * 10,14 — nunca recalcula saldo/4 (P2 reteste 23/12/2026).
+ * Soma das restantes = saldo, no centavo.
+ */
+export function remainingPeopleQuotas(
+  total: number,
+  paid: number,
+  people: number,
+): number[] {
+  const quotas = splitPeopleAmounts(total, people);
+  let paidCents = Math.round(Math.max(0, Number(paid) || 0) * 100);
+  const remaining: number[] = [];
+  for (const quota of quotas) {
+    const quotaCents = Math.round(quota * 100);
+    const covered = Math.min(quotaCents, paidCents);
+    paidCents -= covered;
+    const left = quotaCents - covered;
+    if (left > 0) remaining.push(left / 100);
+  }
+  return remaining;
 }
 
 export interface TabItemShare {

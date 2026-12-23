@@ -51,6 +51,8 @@ type Period = "today" | "yesterday" | "week" | "month" | "custom";
 interface Props {
   storeId: string;
   sessionId?: string; // se passado, filtra por turno específico
+  /** Turno aberto agora: resumo gerencial sem precisar fechar. */
+  currentSessionId?: string | null;
 }
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -190,7 +192,7 @@ function PdvChartTooltip({ active, payload, label, formatter }: {
 
 // ─── componente principal ──────────────────────────────────────────────────────
 
-export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
+export const PdvRelatorios = ({ storeId, sessionId, currentSessionId }: Props) => {
   const isPdvOnlyStore = useIsPdvOnlyStore(storeId);
   const [period, setPeriod] = useState<Period>("week");
   const [customStart, setCustomStart] = useState("");
@@ -271,15 +273,20 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
       }
       if (userIds.length) {
         const { data: profs } = await (supabase as any)
-          .from("profiles").select("id, name, email").in("id", userIds);
-        (profs || []).forEach((p: any) => { names[p.id] = p.name || p.email || "Operador"; });
+          .from("profiles").select("user_id, full_name, email").in("user_id", userIds);
+        (profs || []).forEach((p: any) => {
+          names[p.user_id] = p.full_name || p.email || "Dono da loja";
+        });
       }
       return Object.values(map)
         .map((o) => ({
           user_id: o.key,
           total: o.total,
           count: o.orderIds.size + o.semPedido,
-          name: o.name || names[o.operator_id || o.user_id || ""] || "Sem operador",
+          // Venda nova sempre tem caixa gravado; "Sem operador" só
+          // para legado sem nenhuma autoria (nunca nome da loja).
+          name: o.name || names[o.operator_id || o.user_id || ""]
+            || (o.user_id ? "Dono da loja" : "Sem operador (legado)"),
         }))
         .sort((a, b) => b.total - a.total);
     },
@@ -548,6 +555,13 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
   const devolucoesQuery = usePdvTurnoDevolucoes(
     isDrillDown ? storeId : null,
     isDrillDown ? sessionId : null,
+  );
+  // P0 reteste 23/12/2026: conferir o resumo gerencial do turno
+  // ABERTO não pode exigir fechar o turno. Mesmo card/RPC do
+  // drill-down, apontado para a sessão aberta.
+  const openTurnoQuery = usePdvTurnoDevolucoes(
+    !isDrillDown && currentSessionId ? storeId : null,
+    !isDrillDown && currentSessionId ? currentSessionId : null,
   );
   const devolucoesCents =
     devolucoesQuery.data?.returns_cents == null
@@ -841,6 +855,27 @@ export const PdvRelatorios = ({ storeId, sessionId }: Props) => {
             valeEmitidoCents={devolucoesQuery.data?.voucher_issued_cents ?? null}
             valeResgatadoCents={devolucoesQuery.data?.voucher_redeemed_cents ?? null}
           />
+        )}
+
+        {/* Resumo do turno aberto — conferir sem fechar o caixa */}
+        {!isDrillDown && currentSessionId && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-bold text-muted-foreground">
+              Resumo do turno aberto (conferência gerencial — não
+              precisa fechar o turno para conferir)
+            </p>
+            <PdvTurnoConferenciaCard
+              sessionId={currentSessionId}
+              operatorName={operatorStats[0]?.name}
+              devolucoesCents={
+                openTurnoQuery.data?.returns_cents == null
+                  ? null
+                  : Math.round(Number(openTurnoQuery.data.returns_cents) || 0)
+              }
+              valeEmitidoCents={openTurnoQuery.data?.voucher_issued_cents ?? null}
+              valeResgatadoCents={openTurnoQuery.data?.voucher_redeemed_cents ?? null}
+            />
+          </div>
         )}
 
         {!stats ? (
