@@ -39,7 +39,9 @@ import {
   updateClickDecision,
 } from "@/lib/pdvUpdateGate";
 
-const POLL_MS = 60_000;
+// Item 6 (23/12/2026): ciclo de 30s — o reteste aguardou 45s em
+// tela não operacional e nenhum aviso apareceu (ciclo era 60s).
+const POLL_MS = 30_000;
 
 function isBlockedContext(): boolean {
   if (!import.meta.env.PROD) return true;
@@ -222,8 +224,8 @@ export function initVersionWatcher() {
   if (Capacitor.isNativePlatform() && !navigator.onLine) return;
   started = true;
 
-  // Primeiro tick após 5s (deixa a UI hidratar)
-  setTimeout(tick, 5_000);
+  // Primeiro tick após 3s (deixa a UI hidratar)
+  setTimeout(tick, 3_000);
   setInterval(tick, POLL_MS);
 
   document.addEventListener("visibilitychange", () => {

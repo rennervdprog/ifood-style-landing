@@ -18,6 +18,8 @@ export interface PdvSaleState {
   cashOpen: boolean;
   /** Itens no carrinho da venda atual. */
   cartItemCount: number;
+  /** Comanda aberta na tela de divisão/fechamento (item 6). */
+  tabCheckoutOpen?: boolean;
 }
 
 export const PDV_SALE_STATE_EVENT = "itasuper:pdv-sale-state";
@@ -50,7 +52,8 @@ export function getPdvSaleState(): PdvSaleState | null {
 /**
  * true = guardar o toast por enquanto (não interromper).
  * No PDV, só guarda com venda em andamento: caixa aberto e carrinho com
- * itens. Sem estado publicado (PDV ainda montando ou fora dele), não há
+ * itens ou comanda em fechamento/divisão. Sem estado publicado
+ * (PDV ainda montando ou fora dele), não há
  * venda montada para interromper — mostra.
  */
 export function shouldHoldUpdateToast(
@@ -58,7 +61,8 @@ export function shouldHoldUpdateToast(
   state: PdvSaleState | null = currentState,
 ): boolean {
   if (PDV_ROUTE.test(pathname)) {
-    return !!state && state.cashOpen && state.cartItemCount > 0;
+    return !!state && state.cashOpen
+      && (state.cartItemCount > 0 || !!state.tabCheckoutOpen);
   }
   return OTHER_CRITICAL_ROUTES.some((re) => re.test(pathname));
 }

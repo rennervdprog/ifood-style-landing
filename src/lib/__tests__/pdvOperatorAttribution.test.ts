@@ -1,44 +1,45 @@
 import { describe, expect, it } from "vitest";
 import {
   allocateOperatorSale,
+  allocateWaiterSale,
   tabSaleContextLabel,
 } from "@/lib/pdvOperatorAttribution";
 
-describe("atribuição da venda de mesa ao garçom (P0 22/12)", () => {
-  it("rateia entre dois garçons da mesma comanda, sem Sem operador", () => {
-    const shares = allocateOperatorSale({
+describe("atribuição da venda de mesa (item 2, 23/12/2026)", () => {
+  it("operador é o caixa que fechou; garçons vão na visão própria", () => {
+    const movement = {
       amount: 58.9,
-      operator_id: "g1",
+      operator_id: "caixa1",
       created_by: "dono",
-      orders: {
-        metadata: {
-          waiter_breakdown: [
-            { operator_id: "g1", operator_name: "Garçom 1", amount: 42.9 },
-            { operator_id: "g2", operator_name: "Garçom 2", amount: 16 },
-          ],
-        },
-      },
-    });
-    expect(shares.map((s) => s.name)).toEqual(["Garçom 1", "Garçom 2"]);
-    expect(shares[0].amount).toBeCloseTo(42.9, 2);
-    expect(shares[1].amount).toBeCloseTo(16, 2);
-    expect(shares.reduce((s, x) => s + x.amount, 0)).toBeCloseTo(58.9, 2);
+      orders: { metadata: {
+        cashier_operator_id: "caixa1",
+        cashier_operator_name: "Caixa Ana",
+        waiter_breakdown: [
+          { operator_id: "g1", operator_name: "Garçom 1", amount: 42.9 },
+          { operator_id: "g2", operator_name: "Garçom 2", amount: 16 },
+        ],
+      } },
+    };
+    expect(allocateOperatorSale(movement)).toEqual([
+      { key: "caixa1", operatorId: "caixa1", userId: null,
+        name: "Caixa Ana", amount: 58.9 },
+    ]);
+    const waiters = allocateWaiterSale({
+      total_price: 58.9, metadata: movement.orders.metadata });
+    expect(waiters.map((x) => x.name)).toEqual(["Garçom 1", "Garçom 2"]);
+    expect(waiters.reduce((a, x) => a + x.amount, 0)).toBeCloseTo(58.9, 2);
   });
 
   it("taxa de serviço acompanha a proporção de cada garçom", () => {
-    const shares = allocateOperatorSale({
-      amount: 64.79, // 58,90 + 10% de taxa
-      orders: {
-        metadata: {
-          waiter_breakdown: [
-            { operator_id: "g1", operator_name: "Garçom 1", amount: 42.9 },
-            { operator_id: "g2", operator_name: "Garçom 2", amount: 16 },
-          ],
-        },
-      },
+    const waiters = allocateWaiterSale({
+      total_price: 64.79,
+      metadata: { waiter_breakdown: [
+        { operator_id: "g1", operator_name: "Garçom 1", amount: 42.9 },
+        { operator_id: "g2", operator_name: "Garçom 2", amount: 16 },
+      ] },
     });
-    expect(shares[0].amount).toBeCloseTo(47.19, 2);
-    expect(shares[1].amount).toBeCloseTo(17.6, 2);
+    expect(waiters[0].amount).toBeCloseTo(47.19, 2);
+    expect(waiters[1].amount).toBeCloseTo(17.6, 2);
   });
 
   it("sem breakdown, mantém operador do movimento (balcão)", () => {
