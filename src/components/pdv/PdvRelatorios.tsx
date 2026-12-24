@@ -569,7 +569,10 @@ export const PdvRelatorios = ({ storeId, sessionId, currentSessionId }: Props) =
       : Math.round(Number(devolucoesQuery.data.returns_cents) || 0);
   const turnoFaturamento =
     isDrillDown && stats && devolucoesCents != null
-      ? calcPdvTurnoFaturamento(stats.totalSales, devolucoesCents)
+      ? calcPdvTurnoFaturamento(stats.totalSubtotal, devolucoesCents, {
+          descontosReais: stats.totalDiscount,
+          taxaServicoReais: stats.totalServiceFee,
+        })
       : null;
   const drillPeriodLabel = useMemo(() => {
     if (!isDrillDown || !drillSession) return dateRangeLabel;
@@ -907,7 +910,7 @@ export const PdvRelatorios = ({ storeId, sessionId, currentSessionId }: Props) =
                 <p className="text-xl font-black tabular-nums text-primary">{formatBRL(turnoFaturamento ? turnoFaturamento.liquido : stats.totalSales)}</p>
                 {turnoFaturamento ? (
                   <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
-                    Bruto {formatBRL(turnoFaturamento.bruto)} · Devoluções −{formatBRL(turnoFaturamento.devolucoes)}
+                    Bruto {formatBRL(turnoFaturamento.bruto)} · Descontos −{formatBRL(stats.totalDiscount)} · Taxa +{formatBRL(stats.totalServiceFee)} · Devoluções −{formatBRL(turnoFaturamento.devolucoes)}
                   </p>
                 ) : isDrillDown ? (
                   <p className="text-xs text-muted-foreground mt-0.5">

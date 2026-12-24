@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { pdvErrorMessage } from "@/lib/pdvError";
+import { usePdvOperator } from "@/hooks/usePdvOperator";
 
 interface Props {
   storeId: string;
@@ -26,6 +27,7 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
   // Testes renderizam Operadores sem provider: cache é opcional aqui,
   // no PDV real o provider existe e a invalidação acontece.
   const queryClient = useContext(QueryClientContext);
+  const { operator } = usePdvOperator(storeId);
   const saved = storeSettings?.pdv_service_fee ?? {};
   const [enabled, setEnabled] = useState(saved.enabled === true);
   const [percent, setPercent] = useState(String(saved.percent ?? 10));
@@ -79,6 +81,8 @@ export function PdvWaiterSettingsCard({ storeId, storeSlug, storeSettings }: Pro
         _enabled: enabled,
         _percent: Number(percent.replace(",", ".")) || 0,
         _manager_pin: managerPin ?? null,
+        _operator_id: operator?.id ?? null,
+        _operator_name: operator?.name ?? "Dono da loja",
       } as any);
       if (error) throw error;
       // P0 taxa invisível (22/12): sem atualizar a loja em cache, Mesas

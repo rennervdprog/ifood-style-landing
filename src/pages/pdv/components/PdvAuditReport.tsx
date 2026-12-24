@@ -48,7 +48,7 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
     "reembolso_boutique", "reembolso_itens", "reembolso_cancelado",
     "desconto_comanda", "pagamento_parcial_comanda", "estorno_pagamento_parcial",
     "item_comanda_cancelado", "item_comanda_remocao_recusada",
-    "taxa_servico_alterada"],
+    "taxa_servico_alterada", "venda_comanda_fechada"],
   cadastro: [
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",

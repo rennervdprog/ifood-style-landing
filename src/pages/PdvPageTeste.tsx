@@ -703,7 +703,10 @@ const PdvPageTeste = () => {
     enabled: !!user,
     staleTime: PDV_QUERY_STALE_MS,
   });
-  const operatorName = (operatorProfile as any)?.full_name || user?.email?.split("@")[0];
+  // Sem operador selecionado por PIN, quem opera é o dono — o
+  // nome do perfil pode ser o nome da loja e nunca é operador.
+  const operatorName = "Dono da loja";
+  void operatorProfile;
 
   const storePlan = useStorePlan(store?.id);
   const pdvAccess = useStorePdvAccess(store?.id);
