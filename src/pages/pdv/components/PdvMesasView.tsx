@@ -182,7 +182,7 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
     if (openingTableIds.has(t.id)) return;
     setOpeningTableIds((prev) => new Set(prev).add(t.id));
     try {
-      const tabId = await rpcOpenTab({ storeId, tableId: t.id, customerName: customerName?.trim() || null, waiterOperatorId: waiterOperatorId || null });
+      const tabId = await rpcOpenTab({ storeId, tableId: t.id, customerName: customerName?.trim() || null, waiterOperatorId: waiterOperatorId || null, cashierOperatorId: operator?.id ?? null, cashierOperatorName: operator?.name ?? "Dono da loja" });
       haptic.success();
       await refresh();
       setSelectedTabId(tabId);
@@ -396,9 +396,9 @@ export const PdvMesasView = ({ storeId, storeName = "", storeSettings, session, 
                       {tab.code ? `#${tab.code} · ` : ""}
                       {timeAgo(tab.opened_at)} · {totalsLoading && !tot ? "carregando itens" : `${tot?.count ?? 0} ${tot?.count === 1 ? "item" : "itens"}`}
                     </div>
-                    {tab.opened_by_operator_name && (
+                    {(tab.waiter_operator_name || tab.opened_by_operator_name) && (
                       <div className="text-xs text-muted-foreground break-words mt-0.5">
-                        aberta por {tab.opened_by_operator_name}
+                        garçom {tab.waiter_operator_name || tab.opened_by_operator_name}
                       </div>
                     )}
                   </button>
@@ -841,6 +841,8 @@ function TabDrawer({
     try {
       await rpcAddTabItem({
         tabId, productId: p.id, name: p.name, quantity: 1, unitPrice: Number(p.price ?? 0),
+        operatorId: operator?.id ?? null,
+        operatorName: operator?.name ?? "Dono da loja",
       });
       haptic.light();
       // Detalhe e cartão/lista atualizam juntos, sem esperar polling.
@@ -865,7 +867,7 @@ function TabDrawer({
     try {
       const result = await rpcRemoveTabItemCashier({
         itemId: id, managerPin, reason: removeReason.trim(),
-        operatorId: operator?.id ?? null, operatorName: operator?.name ?? null,
+        operatorId: operator?.id ?? null, operatorName: operator?.name ?? "Dono da loja",
         idempotencyKey: removeKeyRef.current,
       });
       if (!result.ok) {
@@ -1011,8 +1013,8 @@ function TabDrawer({
               <span>
                 · {tab?.table_id
                   ? tab?.customer_name || "Sem nome"
-                  : tab?.opened_by_operator_name
-                    ? `aberta por ${tab.opened_by_operator_name}`
+                  : tab?.waiter_operator_name || tab?.opened_by_operator_name
+                    ? `garçom ${tab.waiter_operator_name || tab.opened_by_operator_name}`
                     : "Comanda no nome"}
               </span>
               <button

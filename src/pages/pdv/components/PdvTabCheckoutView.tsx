@@ -23,6 +23,7 @@ import {
 import {
   discountNeedsManagerPin, formatDiscountLimitPct,
 } from "@/pages/pdv/state/pdvDiscountLimit";
+import { parseManagerPinConfig } from "@/pages/pdv/state/pdvManagerPinActions";
 import {
   cashReceivedGuard, cashReceivedWarning, DEFAULT_CASH_RECEIVED_LIMIT,
   MAX_CASH_RECEIVED,
@@ -87,7 +88,9 @@ export function PdvTabCheckoutView({
   const title = tab ? waiterTabTitle(tab, tableLabel) : "Comanda";
   const waiterName = useMemo(() => {
     const names = [...new Set(items.map((i) => i.operator_name).filter(Boolean))];
-    return names.length > 0 ? names.join(", ") : tab?.opened_by_operator_name ?? null;
+    return names.length > 0
+      ? names.join(", ")
+      : tab?.waiter_operator_name ?? tab?.opened_by_operator_name ?? null;
   }, [items, tab]);
 
   const subtotal = cents(items.reduce(
@@ -178,7 +181,7 @@ export function PdvTabCheckoutView({
       await rpcTabRegisterPayment({
         tabId, sessionId: session.id, method, amount,
         cashReceived, allocations: allocationsFor(),
-        operatorId: operator?.id ?? null, operatorName: operator?.name ?? null,
+        operatorId: operator?.id ?? null, operatorName: operator?.name ?? "Dono da loja",
         idempotencyKey: paymentKeyRef.current,
         cashManagerPin: cashPinRef.current,
       });
@@ -215,7 +218,7 @@ export function PdvTabCheckoutView({
         managerPin: discountPinRef.current,
         cashReceived: method === "dinheiro" ? finalCash : null,
         cashManagerPin: cashPinRef.current,
-        operatorId: operator?.id ?? null, operatorName: operator?.name ?? null,
+        operatorId: operator?.id ?? null, operatorName: operator?.name ?? "Dono da loja",
       });
       discountPinRef.current = null;
       cashPinRef.current = null;
@@ -309,7 +312,7 @@ export function PdvTabCheckoutView({
       try {
         await rpcTabSetDiscount({
           tabId, discount, managerPin: managerPin ?? null,
-          operatorId: operator?.id ?? null, operatorName: operator?.name ?? null,
+          operatorId: operator?.id ?? null, operatorName: operator?.name ?? "Dono da loja",
         });
         if (managerPin) discountPinRef.current = managerPin;
         setDiscountInput("");
@@ -324,7 +327,9 @@ export function PdvTabCheckoutView({
       }
     };
     if (pin) { void run(pin); return; }
-    if (discountNeedsManagerPin({ subtotal, discountAmount: discount, limitPct: discountLimitPct })) {
+    const discountPinOn = parseManagerPinConfig(storeSettings)
+      .desconto_acima_limite;
+    if (discountPinOn && discountNeedsManagerPin({ subtotal, discountAmount: discount, limitPct: discountLimitPct })) {
       setGate({
         title: `Gerente: desconto acima de ${formatDiscountLimitPct(discountLimitPct)}`,
         action: (managerPin) => void run(managerPin),

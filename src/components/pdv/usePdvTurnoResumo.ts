@@ -164,13 +164,19 @@ export interface PdvTurnoFaturamento {
 export function calcPdvTurnoFaturamento(
   brutoReais: number,
   devolucoesCents: number,
+  ajustes?: { descontosReais?: number; taxaServicoReais?: number },
 ): PdvTurnoFaturamento {
+  // Bruto é o subtotal das vendas fechadas; líquido = bruto
+  // − descontos + taxa de serviço − devoluções. Chamar o total
+  // já líquido de "bruto" escondia desconto e taxa (23/12/2026).
   const brutoCents = Math.round((Number(brutoReais) || 0) * 100);
   const devCents = Math.round(Number(devolucoesCents) || 0);
+  const descCents = Math.round((Number(ajustes?.descontosReais) || 0) * 100);
+  const taxaCents = Math.round((Number(ajustes?.taxaServicoReais) || 0) * 100);
   return {
     bruto: brutoCents / 100,
     devolucoes: devCents / 100,
-    liquido: (brutoCents - devCents) / 100,
+    liquido: (brutoCents - descCents + taxaCents - devCents) / 100,
   };
 }
 
