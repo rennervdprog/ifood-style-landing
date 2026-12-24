@@ -69,7 +69,7 @@ describe("atribuição garçom × caixa × autorizador (23/12/2026)", () => {
       orders: { metadata: vendaA.metadata },
     });
     expect(share).toEqual([
-      { key: "nome:Dono da loja", operatorId: null, userId: "dono",
+      { key: "dono", operatorId: null, userId: "dono",
         name: "Dono da loja", amount: 15.2 },
     ]);
   });
