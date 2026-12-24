@@ -106,6 +106,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   item_comanda_remocao_recusada: "Remoção de item recusada",
   item_comanda_cancelado: "Item da comanda cancelado",
   taxa_servico_alterada: "Taxa de serviço alterada",
+  venda_comanda_fechada: "Venda de comanda fechada",
   retorno_estoque: "Retorno ao estoque",
 };
 

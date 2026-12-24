@@ -83,6 +83,10 @@ export interface PdvTabRow {
   closed_at: string | null;
   opened_by_operator_id?: string | null;
   opened_by_operator_name?: string | null;
+  waiter_operator_id?: string | null;
+  waiter_operator_name?: string | null;
+  opened_by_cashier_operator_name?: string | null;
+  closed_by_cashier_operator_name?: string | null;
   checkout_discount?: number | null;
   checkout_discount_pct?: number | null;
   checkout_discount_authorized_by_operator_id?: string | null;
@@ -141,7 +145,7 @@ export function usePdvTables(storeId: string | undefined | null) {
     refetchOnWindowFocus: "always",
     queryFn: async () => {
       const baseCols =
-        "id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,checkout_discount,checkout_discount_pct,checkout_discount_authorized_by_operator_id,checkout_discount_authorized_by_name,checkout_discount_authorized_subtotal,checkout_discount_authorized_discount";
+        "id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,waiter_operator_id,waiter_operator_name,opened_by_cashier_operator_name,closed_by_cashier_operator_name,checkout_discount,checkout_discount_pct,checkout_discount_authorized_by_operator_id,checkout_discount_authorized_by_name,checkout_discount_authorized_subtotal,checkout_discount_authorized_discount";
       const run = (cols: string) => (supabase as any)
         .from("pdv_tabs")
         .select(cols)
@@ -245,6 +249,7 @@ export function usePdvTabItems(tabId: string | null | undefined) {
 export async function rpcOpenTab(args: {
   storeId: string; tableId?: string | null; code?: string | null; customerName?: string | null;
   waiterOperatorId?: string | null;
+  cashierOperatorId?: string | null; cashierOperatorName?: string | null;
 }) {
   const { data, error } = await (supabase as any).rpc("pdv_open_tab", {
     _store_id: args.storeId,
@@ -252,6 +257,12 @@ export async function rpcOpenTab(args: {
     _code: args.code ?? null,
     _customer_name: args.customerName ?? null,
     _waiter_operator_id: args.waiterOperatorId ?? null,
+    // Caixa que abriu, separado do garçom responsável. Sem
+    // operador selecionado, quem abre é o dono (nome explícito,
+    // nunca o nome da loja nem o gerente autorizador).
+    _cashier_operator_id: args.cashierOperatorId ?? null,
+    _cashier_operator_name:
+      args.cashierOperatorName ?? (args.cashierOperatorId ? null : "Dono da loja"),
   });
   if (error) throw error;
   return data as string; // tab_id
@@ -260,6 +271,7 @@ export async function rpcOpenTab(args: {
 export async function rpcAddTabItem(args: {
   tabId: string; productId?: string | null; name: string; quantity: number; unitPrice: number;
   addons?: any; observations?: string | null; metadata?: any;
+  operatorId?: string | null; operatorName?: string | null;
 }) {
   const { data, error } = await (supabase as any).rpc("pdv_add_tab_item", {
     _tab_id: args.tabId,
@@ -270,6 +282,9 @@ export async function rpcAddTabItem(args: {
     _addons: args.addons ?? null,
     _observations: args.observations ?? null,
     _metadata: args.metadata ?? null,
+    _operator_id: args.operatorId ?? null,
+    _operator_name:
+      args.operatorName ?? (args.operatorId ? null : "Dono da loja"),
   });
   if (error) throw error;
   return data as string;

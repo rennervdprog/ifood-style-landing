@@ -41,18 +41,12 @@ export function allocateOperatorSale(movement: any): OperatorSaleShare[] {
   const amount = Number(movement?.amount ?? 0);
   const meta = movement?.orders?.metadata ?? {};
   // Caixa que fechou manda; garçom não sobrescreve o operador.
+  // Garçom nunca vira caixa por fallback: sem caixa gravado, o
+  // movimento legado fala por si; venda nova sempre tem caixa.
   const operatorId =
-    meta.cashier_operator_id ??
-    movement?.operator_id ??
-    meta.waiter_operator_id ??
-    meta.opened_by_operator_id ??
-    null;
+    meta.cashier_operator_id ?? movement?.operator_id ?? null;
   const userId = operatorId ? null : (movement?.created_by ?? null);
-  const name =
-    meta.cashier_operator_name ??
-    (meta.cashier_operator_id ? null : meta.waiter_operator_name) ??
-    meta.opened_by_operator_name ??
-    null;
+  const name = meta.cashier_operator_name ?? null;
   return [
     {
       key: operatorId || userId || (name ? `nome:${name}` : "sem-operador"),

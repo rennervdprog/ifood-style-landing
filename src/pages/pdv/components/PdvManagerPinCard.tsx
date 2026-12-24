@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
+import { usePdvOperator } from "@/hooks/usePdvOperator";
 import {
   MANAGER_PIN_ACTIONS,
   MANAGER_PIN_PROFILES,
@@ -38,6 +39,7 @@ const FIXED_LOCKS = [
  * servidor ainda aplica a regra antiga.
  */
 export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
+  const { operator } = usePdvOperator(storeId);
   const queryClient = useQueryClient();
   const saved = parseManagerPinConfig(storeSettings);
   const [config, setConfig] = useState<ManagerPinConfig>(saved);
@@ -88,6 +90,8 @@ export function PdvManagerPinCard({ storeId, storeSettings }: Props) {
         _store_id: storeId,
         _actions: config,
         _manager_pin: managerPin ?? null,
+        _operator_id: operator?.id ?? null,
+        _operator_name: operator?.name ?? "Dono da loja",
       } as any);
       if (error) {
         if (!isMissingRpcError(error)) throw error;
