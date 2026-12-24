@@ -86,7 +86,9 @@ export function getPlanBillingDisplay(input: PlanBillingInput): PlanBillingDispl
   const trialEnd = input.trialEndsAt ? new Date(input.trialEndsAt) : null;
   const inTrial = !!trialEnd && !Number.isNaN(trialEnd.getTime()) && trialEnd > now;
 
-  if (inTrial && trialEnd) {
+  // Pagou antecipado ainda no trial: já é assinatura ativa (o mês
+  // conta do fim do trial na liquidação), não "teste grátis".
+  if (inTrial && trialEnd && !input.lastBilledAt) {
     const trialDaysLeft = Math.max(1, Math.ceil((trialEnd.getTime() - now.getTime()) / DAY_MS));
     return {
       state: "trial",

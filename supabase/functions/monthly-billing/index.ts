@@ -386,6 +386,40 @@ Deno.serve(async (req) => {
       const store = (plan as any).stores;
       if (!store || store.status !== "ativo") continue;
 
+      // Somente PDV que nunca pagou/assinou NÃO recebe Pix do cron
+      // (Termos 7.0, seção 4: trial de 7 dias sem cobrança automática;
+      // ao fim, assina pelo clique ou para sem dever nada). A primeira
+      // assinatura é só o clique "Assinar por Pix"
+      // (subscribe-plan-payment), no valor cheio de monthly_fee.
+      // Vale também para disparo manual com force: o super admin não
+      // gera a primeira cobrança no lugar do lojista. O gate roda
+      // ANTES da reserva atômica e do dedupe para não consumir
+      // last_billing_attempt_at nem cancelar o Pix do clique.
+      // Pagante é quem tem last_billed_at (liquidação grava) ou uma
+      // mensalidade #MENS/#ASSIN paga (baixa manual antiga pode não
+      // ter gravado last_billed_at) — esse renova normal abaixo.
+      if (
+        plan.plan_type === "pdv_only" &&
+        Number(plan.monthly_fee) > 0 &&
+        !(plan as any).last_billed_at
+      ) {
+        const { data: paidMonthly } = await supabase
+          .from("financial_transactions")
+          .select("id")
+          .eq("store_id", store.id)
+          .eq("transaction_kind", "commission_charge")
+          .eq("status", "paid")
+          .or("reference_code.like.#MENS-*,reference_code.like.#ASSIN-*")
+          .limit(1);
+        if (!paidMonthly || paidMonthly.length === 0) {
+          results.push({
+            store: store.name,
+            status: dryRun ? "would_skip_never_subscribed" : "skipped_never_subscribed",
+          });
+          continue;
+        }
+      }
+
       try {
         if (!dryRun) {
           // Reserva atômica: uma execução manual pode ignorar elegibilidade,
@@ -521,7 +555,12 @@ Deno.serve(async (req) => {
           }
         }
 
-        // Proração da mensalidade do próprio plano pdv_only na 1ª cobrança.
+        // Sem proração da mensalidade do pdv_only: a 1ª cobrança é o
+        // clique do lojista no valor cheio e a renovação do pagante
+        // também é cheia (antes o cron prorrateava a "1ª cobrança" de
+        // quem nunca assinou e, como o clique não marcava
+        // pdv_only_first_charge_done, prorratearia a renovação de quem
+        // pagou pelo clique).
         let planMonthly = Number(plan.monthly_fee);
         // Fase 4: loja em rede com a flag ligada NÃO tem mensalidade
         // própria (subloja ou guia-matriz) — a rede é cobrada 1 vez no
@@ -532,11 +571,6 @@ Deno.serve(async (req) => {
         const networkUnitMonthlyZeroed = inNetwork && networkBillingEnabled &&
           plan.plan_type !== "pdv_only";
         if (networkUnitMonthlyZeroed) planMonthly = 0;
-        let pdvOnlyFirst = false;
-        if (plan.plan_type === "pdv_only" && !(plan as any).pdv_only_first_charge_done && planMonthly > 0) {
-          planMonthly = prorate(planMonthly, now);
-          pdvOnlyFirst = true;
-        }
         let totalAmount = planMonthly + pdvPending + addonsTotal;
 
         // Aplica crédito acumulado (cancelamentos anteriores), com piso em 0.
@@ -569,12 +603,11 @@ Deno.serve(async (req) => {
         const vipKind = networkUnitMonthlyZeroed ? "systemic" : isVip ? "granted" : "none";
         const vipTag = vipKind === "granted" ? " (condição VIP)" : "";
         const addonsDesc = addonLines.length ? ` + ${addonLines.join(" + ")}` : "";
-        const proratedTag = pdvOnlyFirst ? " (proporcional 1º mês)" : "";
         const creditTag = creditApplied > 0 ? ` (- crédito R$${creditApplied.toFixed(2)})` : "";
         const networkTag = networkUnitMonthlyZeroed
           ? " (subloja — mensalidade cobrada na rede)"
           : "";
-        const description = `${planLabel}${vipTag}${proratedTag}${pdvLine}${addonsDesc}${creditTag}${networkTag} - ${store.name} - ${resolvedReferenceCode}`;
+        const description = `${planLabel}${vipTag}${pdvLine}${addonsDesc}${creditTag}${networkTag} - ${store.name} - ${resolvedReferenceCode}`;
 
         // Fase 4: mensalidade zerada pela rede e sem mais nada a cobrar
         // (sem comissão PDV, sem add-on, sem crédito) → pula a fatura da
@@ -594,7 +627,7 @@ Deno.serve(async (req) => {
             results.push({ store: store.name, reference: resolvedReferenceCode, status: "would_credit_cover" });
             continue;
           }
-          await supabase.from("financial_transactions").insert({
+          const { error: creditTxError } = await supabase.from("financial_transactions").insert({
             store_id: store.id,
             transaction_kind: "commission_charge",
             reference_code: resolvedReferenceCode,
@@ -611,9 +644,11 @@ Deno.serve(async (req) => {
               note: "Cobrança zerada por crédito acumulado.",
             },
           });
+          if (creditTxError) {
+            throw new Error(`financial_transactions insert (crédito): ${creditTxError.message}`);
+          }
           const remainingCents = Math.max(0, creditCents - Math.round(creditApplied * 100));
           const patch: Record<string, unknown> = { billing_credit_cents: remainingCents };
-          if (pdvOnlyFirst) patch.pdv_only_first_charge_done = true;
           await supabase.from("store_plans").update(patch).eq("id", plan.id);
           if (addonsBilledFirst.length) {
             await supabase.from("store_addons").update({ first_charge_done: true })
@@ -652,8 +687,10 @@ Deno.serve(async (req) => {
         const pixQrCodeBase64 = wooviCharge.brCodeBase64;
         const pixCopyPaste = wooviCharge.brCode;
 
-        // Save financial transaction
-        await supabase.from("financial_transactions").insert({
+        // Save financial transaction. O erro do insert NÃO pode ser
+        // ignorado: Pix criado na Woovi sem linha no banco vira
+        // pagamento órfão no webhook (transaction_not_found).
+        const { error: txInsertError } = await supabase.from("financial_transactions").insert({
           store_id: store.id,
           transaction_kind: "commission_charge",
           // Deve ser a mesma referência enviada à Woovi como correlationID.
@@ -676,9 +713,11 @@ Deno.serve(async (req) => {
             pdv_pending_billed: pdvPending, // webhook usa para zerar APÓS pagamento
             credit_applied: creditApplied,
             addons_billed_first: addonsBilledFirst,
-            pdv_only_first_charge: pdvOnlyFirst,
           },
         });
+        if (txInsertError) {
+          throw new Error(`financial_transactions insert: ${txInsertError.message}`);
+        }
 
         // NÃO zera pdv_commission_pending aqui — se o lojista não pagar o PIX,
         // o valor seria perdido. O woovi-webhook confirma a liquidação e só então
@@ -692,7 +731,6 @@ Deno.serve(async (req) => {
             .eq("store_id", store.id).in("addon_code", addonsBilledFirst);
         }
         const planPatch: Record<string, unknown> = {};
-        if (pdvOnlyFirst) planPatch.pdv_only_first_charge_done = true;
         if (creditApplied > 0) {
           const remainingCents = Math.max(0, creditCents - Math.round(creditApplied * 100));
           planPatch.billing_credit_cents = remainingCents;
@@ -877,7 +915,7 @@ Deno.serve(async (req) => {
                 // Mês gratuito (ou base zero, ex.: Comissão): registra a
                 // mensalidade zerada paga e avança o vencimento, sem PIX.
                 // Não passa pelo webhook — a liquidação já está feita aqui.
-                await supabase.from("financial_transactions").insert({
+                const { error: netZeroTxError } = await supabase.from("financial_transactions").insert({
                   store_id: anchor.id,
                   transaction_kind: "commission_charge",
                   reference_code: resolvedNetReference,
@@ -896,6 +934,9 @@ Deno.serve(async (req) => {
                       : "Mensalidade da rede zerada (base zero, sem extras).",
                   },
                 });
+                if (netZeroTxError) {
+                  throw new Error(`financial_transactions insert (rede zerada): ${netZeroTxError.message}`);
+                }
                 await supabase.from("store_networks").update({
                   next_billing_date: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
                   last_billing_attempt_at: null,
@@ -950,7 +991,7 @@ Deno.serve(async (req) => {
                 },
               });
 
-              await supabase.from("financial_transactions").insert({
+              const { error: netTxError } = await supabase.from("financial_transactions").insert({
                 store_id: anchor.id,
                 transaction_kind: "commission_charge",
                 reference_code: resolvedNetReference,
@@ -972,6 +1013,9 @@ Deno.serve(async (req) => {
                   breakdown,
                 },
               });
+              if (netTxError) {
+                throw new Error(`financial_transactions insert (rede): ${netTxError.message}`);
+              }
 
               billed++;
               networkResults.push({

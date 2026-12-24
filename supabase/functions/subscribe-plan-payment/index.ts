@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
     // Get the active plan
     const { data: plan } = await adminSupabase
       .from("store_plans")
-      .select("id, plan_type, monthly_fee, trial_ends_at")
+      .select("id, plan_type, monthly_fee, trial_ends_at, last_billed_at, next_billing_date")
       .eq("store_id", store_id)
       .eq("is_active", true)
       .single();
@@ -185,36 +185,98 @@ Deno.serve(async (req) => {
       return json({ error: "Este plano não requer pagamento." }, 400);
     }
 
-    // Check if trial is actually expired
-    if (plan.trial_ends_at) {
-      const trialEnd = new Date(plan.trial_ends_at);
-      if (trialEnd > new Date()) {
-        return json({ error: "Seu período de teste ainda está ativo." }, 400);
-      }
-    }
+    // Assinar ANTES do fim do trial é permitido: o banner oferece
+    // "Assinar por Pix" nos últimos 2 dias e a liquidação
+    // (settle_monthly_subscription_payment) conta o mês a partir do
+    // fim do trial, sem o lojista perder os dias restantes. Antes
+    // esta função recusava com "período de teste ainda está ativo" e
+    // o botão nascia quebrado.
+    const now = new Date();
+    const monthlyFee = Number(plan.monthly_fee);
 
-    // Check for existing pending subscription payment
-    const { data: existingTx } = await adminSupabase
+    // Pagante é quem tem last_billed_at ou mensalidade paga (baixa
+    // manual antiga pode não ter gravado last_billed_at).
+    const { data: paidMonthly } = await adminSupabase
       .from("financial_transactions")
-      .select("id, pix_copy_paste, pix_qr_code_base64, reference_code, amount, mercado_pago_payment_id")
+      .select("id")
       .eq("store_id", store_id)
-      .eq("status", "pending")
-      .like("reference_code", "#ASSIN-%")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .eq("transaction_kind", "commission_charge")
+      .eq("status", "paid")
+      .or("reference_code.like.#MENS-*,reference_code.like.#ASSIN-*")
+      .limit(1);
+    const hasPaidBefore = !!(plan as any).last_billed_at || !!(paidMonthly && paidMonthly.length > 0);
 
-    if (existingTx?.pix_copy_paste) {
-      // Return existing pending payment
+    // Dedupe #MENS x #ASSIN: uma única mensalidade pendente por loja,
+    // venha ela do cron (pagante) ou do clique. Antes só #ASSIN era
+    // consultada e o clique criava uma segunda cobrança ao lado do
+    // #MENS pendente. Pix vivo é devolvido como está; Pix expirado
+    // (#ASSIN expira em 24h, #MENS em 3 dias na Woovi) é cancelado e
+    // reemitido, senão o lojista fica preso num QR vencido.
+    const { data: pendingMonthly } = await adminSupabase
+      .from("financial_transactions")
+      .select("id, pix_copy_paste, pix_qr_code_base64, reference_code, amount, mercado_pago_payment_id, created_at, metadata")
+      .eq("store_id", store_id)
+      .eq("transaction_kind", "commission_charge")
+      .eq("status", "pending")
+      .or("reference_code.like.#MENS-*,reference_code.like.#ASSIN-*")
+      .order("created_at", { ascending: false });
+    const liveMs = (ref: string) =>
+      ref.startsWith("#MENS-") ? 3 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+    const liveTx = (pendingMonthly || []).find((tx: any) =>
+      tx.pix_copy_paste &&
+      new Date(tx.created_at).getTime() + liveMs(String(tx.reference_code || "")) > now.getTime()
+    );
+    if (liveTx) {
       return json({
-        payment_id: existingTx.mercado_pago_payment_id,
-        qr_code: existingTx.pix_copy_paste,
-        qr_code_base64: existingTx.pix_qr_code_base64,
-        reference_code: existingTx.reference_code,
-        amount: existingTx.amount,
+        payment_id: liveTx.mercado_pago_payment_id,
+        qr_code: liveTx.pix_copy_paste,
+        qr_code_base64: liveTx.pix_qr_code_base64,
+        reference_code: liveTx.reference_code,
+        amount: liveTx.amount,
         existing: true,
       });
     }
+
+    // Pagante em dia não assina de novo (ex.: pagou antecipado no
+    // trial e clicou outra vez): sem isso nasceria uma 2ª cobrança
+    // cheia do mesmo ciclo.
+    if (
+      hasPaidBefore &&
+      (plan as any).next_billing_date &&
+      new Date((plan as any).next_billing_date) > now
+    ) {
+      return json({ error: "Sua assinatura já está ativa. A próxima cobrança sai no vencimento." }, 409);
+    }
+
+    // Cancela as pendentes expiradas antes de reemitir. Para pagante,
+    // o valor do #MENS expirado (mensalidade + comissão PDV/add-ons)
+    // é preservado na reemissão; para quem nunca pagou, a primeira
+    // assinatura é sempre o valor cheio de monthly_fee, nunca o
+    // proporcional de um #MENS antigo gerado pelo cron.
+    let expiredMensAmount = 0;
+    let carriedPdvBilled = 0;
+    for (const tx of pendingMonthly || []) {
+      if (String(tx.reference_code || "").startsWith("#MENS-")) {
+        expiredMensAmount = Math.max(expiredMensAmount, Number(tx.amount || 0));
+        carriedPdvBilled = Math.max(
+          carriedPdvBilled,
+          Number((tx.metadata as any)?.pdv_pending_billed || 0),
+        );
+      }
+      await adminSupabase
+        .from("financial_transactions")
+        .update({
+          status: "cancelled",
+          metadata: {
+            ...((tx.metadata as Record<string, unknown>) || {}),
+            cancelled_reason: "pix expirado sem pagamento; substituído por nova assinatura pelo clique",
+          },
+        })
+        .eq("id", tx.id)
+        .eq("status", "pending");
+    }
+    const amount = hasPaidBefore ? Math.max(monthlyFee, expiredMensAmount) : monthlyFee;
+    const pdvPendingBilled = hasPaidBefore && amount > monthlyFee ? carriedPdvBilled : 0;
 
     // Novas assinaturas da plataforma são emitidas exclusivamente pela Woovi.
     const gateway = await getActiveGateway(adminSupabase);
@@ -235,6 +297,7 @@ Deno.serve(async (req) => {
       plan.plan_type === "fixed" ? "Plano Essencial"
       : plan.plan_type === "supporter" ? "Plano Apoiador"
       : plan.plan_type === "hybrid" ? "Plano Crescimento"
+      : plan.plan_type === "pdv_only" ? "Plano Somente PDV"
       : "Plano";
 
     if (gateway === "WOOVI") {
@@ -246,7 +309,7 @@ Deno.serve(async (req) => {
         };
         const pix = {
           ...(await createWooviPix({
-            amount: Number(plan.monthly_fee),
+            amount,
             description: `${gwPlanLabel} - ${store.name}`,
             externalId: gwReference,
             customer,
@@ -254,10 +317,10 @@ Deno.serve(async (req) => {
           brCodeBase64: null as string | null,
         };
 
-        await adminSupabase.from("financial_transactions").insert({
+        const { error: insertError } = await adminSupabase.from("financial_transactions").insert({
           store_id,
           transaction_kind: "commission_charge",
-          amount: Number(plan.monthly_fee),
+          amount,
           reference_code: gwReference,
           status: "pending",
           provider: gateway.toLowerCase(),
@@ -267,18 +330,49 @@ Deno.serve(async (req) => {
           pix_copy_paste: pix.brCode,
           metadata: {
             type: "plan_subscription",
+            charge_family: "monthly_subscription",
             plan_type: plan.plan_type,
             plan_label: gwPlanLabel,
             store_name: store.name,
+            first_subscription: !hasPaidBefore,
+            pdv_pending_billed: pdvPendingBilled,
+            due_date: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString().split("T")[0],
           },
         });
+        if (insertError) {
+          // Corrida de duplo clique barrada pelo índice único de
+          // mensalidade pendente: devolve a cobrança vencedora em vez
+          // de um QR sem linha no banco (pagamento órfão no webhook).
+          const { data: winner } = await adminSupabase
+            .from("financial_transactions")
+            .select("pix_copy_paste, pix_qr_code_base64, reference_code, amount, mercado_pago_payment_id")
+            .eq("store_id", store_id)
+            .eq("transaction_kind", "commission_charge")
+            .eq("status", "pending")
+            .or("reference_code.like.#MENS-*,reference_code.like.#ASSIN-*")
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (winner?.pix_copy_paste) {
+            return json({
+              payment_id: winner.mercado_pago_payment_id,
+              qr_code: winner.pix_copy_paste,
+              qr_code_base64: winner.pix_qr_code_base64,
+              reference_code: winner.reference_code,
+              amount: winner.amount,
+              existing: true,
+            });
+          }
+          console.error("[subscribe-plan-payment] insert falhou:", insertError);
+          return json({ error: "Não foi possível registrar a cobrança. Tente novamente." }, 502);
+        }
 
         return json({
           payment_id: pix.id,
           qr_code: pix.brCode,
           qr_code_base64: pix.brCodeBase64,
           reference_code: gwReference,
-          amount: Number(plan.monthly_fee),
+          amount,
           provider: gateway.toLowerCase(),
         });
       } catch (e) {

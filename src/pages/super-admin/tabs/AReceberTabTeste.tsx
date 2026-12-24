@@ -207,6 +207,10 @@ const AReceberTabTeste = () => {
             .from("store_plans")
             .update({
               next_billing_date: next.toISOString(),
+              // Baixa manual também é pagamento: sem last_billed_at a
+              // loja segue "nunca pagou" para o guard, para a trava de
+              // venda do servidor e para o gate do cron.
+              last_billed_at: settledAt.toISOString(),
               last_billing_attempt_at: null,
               pdv_commission_pending: Math.max(0, Number((planRow as any)?.pdv_commission_pending || 0) - pdvBilled),
             })
@@ -217,7 +221,7 @@ const AReceberTabTeste = () => {
           next.setMonth(next.getMonth() + 1);
           await supabase
             .from("store_plans")
-            .update({ next_billing_date: next.toISOString() })
+            .update({ next_billing_date: next.toISOString(), last_billed_at: new Date().toISOString() })
             .eq("store_id", row.store_id)
             .eq("is_active", true);
         }
