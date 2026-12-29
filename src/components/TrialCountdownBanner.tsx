@@ -29,6 +29,9 @@ export function trialBannerState(
   now: Date = new Date(),
 ): TrialBannerState {
   if (plan.planType !== "pdv_only") return null;
+  // Já assinou (inclusive antecipado, ainda no trial): nada de
+  // oferecer "Assinar por Pix" de novo e gerar 2ª cobrança do ciclo.
+  if (plan.lastBilledAt) return null;
   // Sem trial e sem pagamento (documento já usou o teste): pendente.
   if (!plan.isInTrial && plan.monthlyFee > 0 && !plan.lastBilledAt && !plan.trialEndsAt) {
     return "pending_subscription";
