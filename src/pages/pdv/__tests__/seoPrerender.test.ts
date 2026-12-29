@@ -16,9 +16,14 @@ const ler = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 const ROTAS = [
   "/planos",
+  "/pdv",
+  "/blog",
   "/sistema-pdv-para-loja-de-roupa",
   "/sistema-pdv-para-marmitaria",
   "/sistema-pdv-para-varejo",
+  "/fechamento-de-caixa-cego",
+  "/controle-de-grade-tamanho-cor",
+  "/pdv-sem-nota-fiscal",
 ];
 
 describe("prerender SEO/IA", () => {
@@ -109,11 +114,12 @@ describe("prerender SEO/IA", () => {
     }
   });
 
-  it("sitemap gerador mantém home, planos e segmentos", () => {
+  it("sitemap gerador mantém home, planos, segmentos, dor e blog", () => {
     const gerador = ler("scripts/generate-sitemap.mjs");
-    for (const rota of ["/", ...ROTAS]) {
+    for (const rota of ["/", ...ROTAS.filter((r) => r !== "/blog")]) {
       expect(gerador).toContain(`"${rota}"`);
     }
+    expect(gerador).toContain("${SITE}/blog");
   });
 
   it("shell sem keyword stuffing nem geo local indevida", () => {

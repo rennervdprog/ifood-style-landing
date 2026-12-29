@@ -97,3 +97,12 @@
 @media(prefers-reduced-motion:reduce){
   .seo-segmento .passos-track{scroll-snap-type:none}
 }
+
+/* ---------- guia de conteúdo (segmento/dor, SEO 29/12/2026) ---------- */
+.seo-segmento .guia-grid{display:grid;gap:14px;max-width:860px;margin:0 auto}
+.seo-segmento .guia-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px 22px;text-align:left}
+.seo-segmento .guia-card h3{font-size:17px;font-weight:600;margin-bottom:8px}
+.seo-segmento .guia-card p{font-size:14.5px;color:var(--muted);line-height:1.65}
+@media(min-width:860px){
+  .seo-segmento .guia-grid{grid-template-columns:repeat(3,1fr);max-width:none}
+}

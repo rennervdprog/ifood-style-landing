@@ -106,6 +106,23 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
     description:
       "PDV para varejo no navegador: venda, estoque e fechamento de caixa num lugar só, sem instalar programa. R$ 120/mês, sem taxa por venda.",
   },
+  // Paginas de dor (SEO 29/12/2026). Title/description espelham
+  // src/pages/seo/segmentosSeo.ts — o teste-guarda confere os dois lados.
+  [ROUTES.public.fechamentoCaixaCego]: {
+    title: "Fechamento de caixa cego: como funciona | ItaSuper",
+    description:
+      "Fechamento de caixa cego no PDV: conte a gaveta sem ver o esperado, registre a diferença e feche com PIN do gerente. R$ 120/mês, 7 dias grátis.",
+  },
+  [ROUTES.public.controleGrade]: {
+    title: "Controle de grade tamanho e cor | ItaSuper PDV",
+    description:
+      "Grade tamanho e cor com estoque por variante, etiqueta, troca e vale-crédito para boutique e loja de roupa. R$ 120/mês, 7 dias grátis sem cartão.",
+  },
+  [ROUTES.public.pdvSemNotaFiscal]: {
+    title: "PDV sem nota fiscal: cupom não fiscal | ItaSuper",
+    description:
+      "PDV com cupom não fiscal para quem não emite NFC-e: entenda o limite, confirme com seu contador e teste 7 dias grátis. R$ 120/mês fixos.",
+  },
 };
 
 interface Props {
