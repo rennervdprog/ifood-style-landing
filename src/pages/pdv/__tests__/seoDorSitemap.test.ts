@@ -40,9 +40,9 @@ describe("SEO 29/12/2026 — dor, sitemap e titles", () => {
     expect(isReservedSlug("pdv")).toBe(true);
   });
 
-  it("segmentos engrossados: guia de 3 seções e 6 FAQs por página", () => {
+  it("segmentos engrossados: guia de 4 seções e 6 FAQs por página", () => {
     for (const segmento of SEGMENTOS_SEO) {
-      expect(segmento.guia.length).toBe(3);
+      expect(segmento.guia.length).toBe(4);
       expect(segmento.faqs.length).toBe(6);
       const palavras = JSON.stringify(segmento).split(/\s+/).length;
       expect(palavras).toBeGreaterThan(1000);

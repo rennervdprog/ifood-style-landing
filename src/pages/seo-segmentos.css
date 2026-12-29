@@ -104,5 +104,5 @@
 .seo-segmento .guia-card h3{font-size:17px;font-weight:600;margin-bottom:8px}
 .seo-segmento .guia-card p{font-size:14.5px;color:var(--muted);line-height:1.65}
 @media(min-width:860px){
-  .seo-segmento .guia-grid{grid-template-columns:repeat(3,1fr);max-width:none}
+  .seo-segmento .guia-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));max-width:none}
 }

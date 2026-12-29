@@ -199,6 +199,10 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
         titulo: "Etiqueta e conferência sem retrabalho",
         texto: "A etiqueta sai com os dados da variante, então quem está no caixa não precisa adivinhar tamanho, cor ou preço olhando a peça. Na conferência de estoque, o ajuste de quantidade pede PIN do gerente e fica registrado: se uma peça sumiu, foi avariada ou entrou a mais na entrega do fornecedor, a correção tem autor e motivo, em vez de virar um número mexido sem explicação. Somado ao fechamento de caixa com diferença apontada, isso fecha o ciclo da boutique: a grade diz o que tem, a venda baixa o que saiu e o caixa mostra o que entrou em dinheiro, Pix e cartão.",
       },
+      {
+        titulo: "Conferência semanal da grade em minutos",
+        texto: "Uma vez por semana, vale conferir a grade contra a arara nos modelos que mais giram: o sistema mostra quantas peças de cada variante deveriam existir e a contagem física confirma. Divergência pequena e frequente costuma ser troca lançada errada ou peça no provador esquecida; divergência grande pede investigação antes de virar prejuízo. Como ajuste de estoque pede PIN do gerente e fica registrado, a conferência não vira bagunça de números mexidos por qualquer pessoa. Em poucos minutos, a boutique sabe se a grade está confiável para vender e para comprar a próxima coleção sem chute.",
+      },
     ],
     faqs: [
       {
@@ -346,6 +350,10 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
       {
         titulo: "Fechar por forma de pagamento, não no chute",
         texto: "O erro clássico do fim do almoço é somar tudo como se fosse dinheiro: aí a gaveta nunca bate, porque metade caiu no Pix e no cartão. No fechamento do ItaSuper, dinheiro, Pix e cartão aparecem separados, o esperado em espécie é conferido com o que foi contado e a diferença, se existir, é apontada em vez de escondida. Abertura do caixa, sangria e suprimento também ficam registrados com operador e PIN, então dá para saber quem abriu, quem retirou dinheiro para pagar o fornecedor e quanto deveria ter na gaveta em cada momento do dia.",
+      },
+      {
+        titulo: "Prato do dia e cardápio que gira sem recadastro",
+        texto: "Marmitaria muda o cardápio todo dia: hoje é frango com quiabo, amanhã feijoada, sexta peixe. Recadastrar item a cada troca de prato atrasa a abertura e gera preço errado no pico. Com os itens do dia organizados no caixa, quem atende toca no prato certo, com o preço certo, e a venda sai registrada do mesmo jeito nos dias de cardápio diferente. Isso também separa o que vende em cada dia da semana: se a feijoada de quarta lota e o peixe de sexta encalha, o histórico de vendas mostra, e o cardápio seguinte pode ser montado pelo que o cliente realmente compra.",
       },
     ],
     faqs: [
@@ -499,6 +507,10 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
       {
         titulo: "Operador com PIN e limite para desconto",
         texto: "Quando mais de uma pessoa mexe no caixa, o problema não é confiança, é rastro. Cada operador entra com seu PIN, desconto acima do limite configurado pede autorização do gerente e sangria, suprimento e ajuste de estoque ficam registrados com quem fez. Assim a venda do dia a dia anda rápido, sem senha para tudo, mas o que mexe em dinheiro e estoque tem autor. No fechamento, o esperado em dinheiro é conferido com o contado e a diferença aparece apontada, separada do que caiu em Pix e cartão fora da gaveta.",
+      },
+      {
+        titulo: "Relatório simples para repor sem sobrar nem faltar",
+        texto: "Loja pequena perde dos dois lados: produto que acaba e não volta para a prateleira, e produto que sobra parado ocupando capital. Com cada venda baixando o estoque e ficando registrada, dá para enxergar o que gira, o que está acabando e o que não sai há semanas, sem depender da memória de quem fica no caixa. A reposição passa a ser guiada por número: pede-se mais do que vende, menos do que encalha e nada do que já tem demais. É o mesmo registro que fecha o caixa no fim do dia, trabalhando também na compra do mês seguinte.",
       },
     ],
     faqs: [
