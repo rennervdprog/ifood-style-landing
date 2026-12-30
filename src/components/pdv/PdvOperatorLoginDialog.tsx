@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, User, KeyRound, Plus, ArrowLeft, X, Delete, Shield } from "lucide-react";
@@ -34,6 +34,12 @@ interface Props {
   requiredRole?: "gerente";
   /** Título alternativo (ex: "Autorização do gerente"). */
   title?: string;
+  /** Conteúdo extra abaixo do cabeçalho (ex.: motivo do desconto na
+   * mesma tela do PIN, P0 PR2). */
+  extraContent?: ReactNode;
+  /** Segura a confirmação (ex.: motivo ainda não escolhido) sem
+   * verificar PIN à toa. */
+  confirmBlocked?: boolean;
 }
 
 /**
@@ -86,7 +92,7 @@ function blockMessage(retryAfterSeconds?: number): string {
   return `PIN bloqueado por ${min} minuto(s) após tentativas erradas. Tente novamente depois.`;
 }
 
-export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requiredRole, title }: Props) {
+export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requiredRole, title, extraContent, confirmBlocked }: Props) {
   const [ops, setOps] = useState<Op[]>([]);
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<"pick" | "pin" | "create" | "manager_gate">("pick");
@@ -186,6 +192,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
   };
 
   const tryLogin = async () => {
+    if (confirmBlocked) return;
     if (!selected) return;
     if (pin.length < 4) { toast.error("PIN de 4 a 8 dígitos"); return; }
     // Fase 3: bloqueia após 5 PINs errados (15 min).
@@ -324,6 +331,9 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
           </div>
           <button onClick={onClose} className="p-1 rounded hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
+        {extraContent && step !== "create" && (
+          <div className="border-b border-border px-4 py-3">{extraContent}</div>
+        )}
 
         {loading ? (
           <div className="p-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>

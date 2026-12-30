@@ -91,8 +91,12 @@ describe("item 2 — limite de desconto, fonte única", () => {
   });
 
   it("auditoria do desconto registra o limite aplicado", () => {
-    const cart = read("src/pages/pdv/components/PdvCartSectionTeste.tsx");
-    expect(cart).toContain("limite sem PIN: ${discountLimitLabel}");
+    // P0 PR2: o evento do desconto é gravado pelo servidor na venda;
+    // o detalhe com o limite vive na migration, não mais no carrinho.
+    const migration = read(
+      "supabase/migrations/20261230130000_pdv_motivo_desconto_cancelamento.sql",
+    );
+    expect(migration).toContain("limite sem PIN:");
     const audit = read("src/pages/pdv/components/PdvAuditReport.tsx");
     expect(audit).toContain("parseDiscountLimitPct");
     expect(audit).toContain("limite sem PIN:");

@@ -89,6 +89,9 @@ export interface SaleSnapshot {
   selectedTabId: string | null;
   discountType: "R$" | "%";
   discountInput: string;
+  /** Motivo do desconto (P0 PR2) — opcional p/ snapshot antigo. */
+  discountReasonCategory?: string | null;
+  discountReasonText?: string;
   cashReceived: string;
   splitMode: boolean;
   splitPayments: SplitPayment[];

@@ -15,6 +15,8 @@ export interface ClearSaleWithUndoArgs {
   selectedTabId: string | null;
   discountType: "R$" | "%";
   discountInput: string;
+  discountReasonCategory?: string | null;
+  discountReasonText?: string;
   /** N2 Opção A — cancela a comanda vazia; nunca lança exceção. */
   cancelEmptyTab: (tabId: string | null) => Promise<boolean>;
   /** Limpa a venda (no PdvPage, o wrapper que também reseta o passo mobile). */
@@ -37,6 +39,7 @@ export async function clearSaleWithUndo(args: ClearSaleWithUndoArgs): Promise<vo
   const {
     cart, tableId, selectedTable, selectedTabId,
     discountType, discountInput,
+    discountReasonCategory, discountReasonText,
     cancelEmptyTab, clearSale, restoreCart,
   } = args;
   const tabGone = await cancelEmptyTab(selectedTabId);
@@ -50,6 +53,8 @@ export async function clearSaleWithUndo(args: ClearSaleWithUndoArgs): Promise<vo
     selectedTabId: tabGone ? null : selectedTabId,
     discountType,
     discountInput,
+    discountReasonCategory: discountReasonCategory ?? null,
+    discountReasonText: discountReasonText ?? "",
     cashReceived: "",
     splitMode: false,
     splitPayments: [],

@@ -29,6 +29,12 @@ import {
   MAX_CASH_RECEIVED,
 } from "@/pages/pdv/state/pdvCashReceivedGuard";
 import { invalidatePdvFreshData } from "@/lib/pdvFreshData";
+import {
+  isDiscountReasonCategory,
+  isDiscountReasonValid,
+  type PdvDiscountReason,
+} from "@/pages/pdv/state/pdvDiscountReason";
+import { PdvReasonPicker } from "./PdvReasonPicker";
 
 const METHODS = [
   { id: "dinheiro", label: "Dinheiro", icon: Banknote },
@@ -121,8 +127,18 @@ export function PdvTabCheckoutView({
     allocations: Array<{ tab_item_id: string; amount: number }>;
   }>(null);
   const [gate, setGate] = useState<null | {
-    title: string; action: (pin: string) => void;
+    title: string; action: (pin: string) => void; reason?: boolean;
   }>(null);
+  // Motivo do desconto da comanda (P0 PR2): null = o que já está
+  // gravado na comanda; escolher na tela passa a valer no Aplicar.
+  const [discountReasonLocal, setDiscountReasonLocal] =
+    useState<PdvDiscountReason | null>(null);
+  const discountReason: PdvDiscountReason = discountReasonLocal ?? {
+    category: isDiscountReasonCategory(tab?.checkout_discount_reason_category)
+      ? tab.checkout_discount_reason_category
+      : null,
+    text: tab?.checkout_discount_reason_text ?? "",
+  };
   const [voidTarget, setVoidTarget] = useState<PdvTabPaymentRow | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [cashConfirmed, setCashConfirmed] = useState(false);
@@ -307,12 +323,18 @@ export function PdvTabCheckoutView({
       return;
     }
     const discount = cents((subtotal * pct) / 100);
+    if (discount > 0 && !isDiscountReasonValid(discountReason)) {
+      toast.error("Escolha o motivo do desconto para aplicar.");
+      return;
+    }
     const run = async (managerPin?: string) => {
       setBusy(true);
       try {
         await rpcTabSetDiscount({
           tabId, discount, managerPin: managerPin ?? null,
           operatorId: operator?.id ?? null, operatorName: operator?.name ?? "Dono da loja",
+          reasonCategory: discount > 0 ? discountReason.category : null,
+          reasonText: discount > 0 ? discountReason.text || null : null,
         });
         if (managerPin) discountPinRef.current = managerPin;
         setDiscountInput("");
@@ -333,6 +355,7 @@ export function PdvTabCheckoutView({
       setGate({
         title: `Gerente: desconto acima de ${formatDiscountLimitPct(discountLimitPct)}`,
         action: (managerPin) => void run(managerPin),
+        reason: true,
       });
       return;
     }
@@ -496,6 +519,20 @@ export function PdvTabCheckoutView({
               Aplicar desconto
             </button>
           </div>
+          {(discountInput.trim() !== "" || totals.discount > 0) && (
+            <div className="mt-2">
+              <PdvReasonPicker
+                value={discountReason}
+                onChange={setDiscountReasonLocal}
+              />
+              {totals.discount > 0 && !isDiscountReasonValid(discountReason) && (
+                <p className="mt-1 text-xs font-bold text-destructive">
+                  Esta comanda tem desconto sem motivo registrado. Escolha o
+                  motivo e toque em Aplicar desconto para poder fechar.
+                </p>
+              )}
+            </div>
+          )}
           {discountAuthorized && tab?.checkout_discount_authorized_by_name && (
             <p className="mt-2 text-xs font-bold text-primary">
               Desconto autorizado por {tab.checkout_discount_authorized_by_name} — fechar sem mudar não pede PIN de novo.
@@ -719,6 +756,12 @@ export function PdvTabCheckoutView({
                 O desconto desta comanda pede PIN do gerente para fechar.
               </p>
             )}
+            {totals.discount > 0 && !isDiscountReasonValid(discountReason) && (
+              <p className="mt-3 text-sm font-bold text-destructive">
+                Desconto sem motivo registrado: volte, escolha o motivo e
+                aplique o desconto de novo para fechar.
+              </p>
+            )}
             <div className="mt-4 flex gap-2">
               <button onClick={() => setConfirmFinal(null)} disabled={busy}
                 className="h-12 flex-1 rounded-xl border border-border font-black disabled:opacity-50">
@@ -727,6 +770,10 @@ export function PdvTabCheckoutView({
               <button
                 disabled={busy}
                 onClick={() => {
+                  if (totals.discount > 0 && !isDiscountReasonValid(discountReason)) {
+                    toast.error("Escolha o motivo do desconto e aplique de novo para fechar.");
+                    return;
+                  }
                   if (finalNeedsDiscountPin) {
                     setGate({
                       title: "Gerente: desconto da comanda",
@@ -815,6 +862,15 @@ export function PdvTabCheckoutView({
             setGate(null);
             if (pin) action(pin);
           }}
+          extraContent={
+            gate.reason ? (
+              <PdvReasonPicker
+                value={discountReason}
+                onChange={setDiscountReasonLocal}
+              />
+            ) : undefined
+          }
+          confirmBlocked={!!gate.reason && !isDiscountReasonValid(discountReason)}
         />
       )}
     </div>

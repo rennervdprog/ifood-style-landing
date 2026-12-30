@@ -6,6 +6,11 @@ import { formatBRL, sumMoney } from "@/lib/utils";
 import { parseBRL } from "@/hooks/useBRLInput";
 import { printPdvReceipt } from "@/lib/thermalPrint";
 import { resolvePdvSegment } from "./pdvSegment";
+import {
+  discountReasonPayload,
+  isDiscountReasonValid,
+  type PdvDiscountReason,
+} from "./pdvDiscountReason";
 import type { CartItem, PdvSession } from "../types";
 import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
 import { enqueue as outboxEnqueue, isOfflineQueueEnabled, MAX_ENTRIES } from "./pdvOutbox";
@@ -174,6 +179,9 @@ export interface CheckoutContext {
   /** PIN do gerente que autorizou desconto acima do limite (gate do carrinho).
    * Vai no payload: o servidor reverifica (pdv_assert_discount_manager_pin). */
   discountManagerPin?: string | null;
+  /** Motivo do desconto (P0 PR2): obrigatório com desconto > 0, vai
+   * no payload e na fila offline (motivo pode persistir; PIN não). */
+  discountReason?: PdvDiscountReason | null;
   /** PIN do gerente que autorizou o valor recebido alto (faixa B).
    * Separado do PIN de desconto: vai em `cash_manager_pin` no
    * payload e o servidor reverifica (pdv_assert_cash_received).
@@ -252,6 +260,7 @@ export function usePdvCheckout() {
         operatorId,
         operatorName,
         discountManagerPin,
+        discountReason,
         cashManagerPin,
         voucher,
         onSuccess,
@@ -268,6 +277,10 @@ export function usePdvCheckout() {
       );
       if (cart.length === 0) {
         toast.error("Carrinho vazio.");
+        return;
+      }
+      if (discountAmount > 0 && !isDiscountReasonValid(discountReason)) {
+        toast.error("Escolha o motivo do desconto para concluir a venda.");
         return;
       }
 
@@ -495,6 +508,8 @@ export function usePdvCheckout() {
           operator_id: operatorId ?? null,
           operator_name: operatorName ?? null,
           manager_pin: discountManagerPin ?? null,
+          discount_reason_category: discountReasonPayload(discountReason).category,
+          discount_reason_text: discountReasonPayload(discountReason).text,
           // Item 1 (resíduos 23h): o recebido finalmente vai ao
           // servidor (antes só payments[].amount = total), separado
           // do PIN de desconto. Pré-migration o servidor ignora as
@@ -592,6 +607,9 @@ export function usePdvCheckout() {
               } else if (RPC_VOUCHER.test(message)) {
                 toast.error(pdvErrorMessage(message, "Não foi possível usar o vale nesta venda."));
                 return;
+              } else if (/discount_reason/i.test(message)) {
+                toast.error("Escolha o motivo do desconto para concluir a venda.");
+                return;
               } else if (/manager_pin/i.test(message)) {
                 toast.error(
                   voucher
@@ -649,6 +667,9 @@ export function usePdvCheckout() {
             } else if (RPC_VOUCHER.test(message)) {
               toast.error(pdvErrorMessage(message, "Não foi possível usar o vale nesta venda."));
               return;
+            } else if (/discount_reason/i.test(message)) {
+              toast.error("Escolha o motivo do desconto para concluir a venda.");
+              return;
             } else if (/manager_pin/i.test(message)) {
               toast.error(
                 voucher
@@ -691,13 +712,27 @@ export function usePdvCheckout() {
           );
           return;
         }
+        if (!orderId && shouldQueueOffline && discountManagerPin) {
+          // Desconto acima do limite autorizado por PIN: a fila não
+          // pode guardar o PIN (P0 PR2) e o replay sem PIN seria
+          // recusado — a venda espera a conexão, como o vale.
+          toast.error(
+            "A conexão caiu e o desconto acima do limite precisa da autorização do gerente no servidor. Confira a internet e confirme de novo — a venda não foi registrada nem ficou na fila.",
+          );
+          return;
+        }
         if (!orderId && shouldQueueOffline && isOfflineQueueEnabled()) {
-          // Defesa em profundidade: PIN de gerente do recebido nunca
-          // vai para o localStorage, nem se um chamador futuro errar.
-          const { cash_manager_pin: _cashPin, voucher_manager_pin: _voucherPin, ...queuePayload } =
-            rpcPayload as typeof rpcPayload & {
-              cash_manager_pin?: string | null;
-            };
+          // Defesa em profundidade: nenhum PIN de gerente vai para o
+          // localStorage, nem se um chamador futuro errar. O motivo
+          // do desconto vai junto (não é segredo).
+          const {
+            manager_pin: _discountPin,
+            cash_manager_pin: _cashPin,
+            voucher_manager_pin: _voucherPin,
+            ...queuePayload
+          } = rpcPayload as typeof rpcPayload & {
+            cash_manager_pin?: string | null;
+          };
           const enqueued = outboxEnqueue({
             client_uuid: clientUuid,
             store_id: store.id,

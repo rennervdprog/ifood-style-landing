@@ -29,6 +29,7 @@ import { formatStockDelta } from "@/pages/pdv/state/stockSegment";
 export type PdvAuditEventType =
   | "sangria"
   | "suprimento"
+  | "desconto_venda"
   | "desconto_acima_limite"
   | "remover_item"
   | "limpar_venda"
@@ -60,6 +61,7 @@ export type AuditAmountUnit = "brl" | "kg" | "un" | "pct" | "brl_kg";
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
   sangria: "Sangria",
   suprimento: "Suprimento",
+  desconto_venda: "Desconto na venda",
   desconto_acima_limite: "Desconto acima do limite",
   remover_item: "Item removido da venda",
   limpar_venda: "Venda limpa",
@@ -122,6 +124,7 @@ export function auditEventLabel(kind: string): string {
 export const AUDIT_AUTHORIZER_KINDS = new Set([
   "sangria",
   "suprimento",
+  "desconto_venda",
   "desconto_acima_limite",
   "remover_item",
   "limpar_venda",

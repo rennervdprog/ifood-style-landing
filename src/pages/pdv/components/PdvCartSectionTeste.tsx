@@ -16,6 +16,13 @@ import {
   DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
   formatDiscountLimitPct,
 } from "@/pages/pdv/state/pdvDiscountLimit";
+import {
+  EMPTY_DISCOUNT_REASON,
+  discountReasonAuditText,
+  isDiscountReasonValid,
+  type PdvDiscountReason,
+} from "@/pages/pdv/state/pdvDiscountReason";
+import { PdvReasonPicker } from "./PdvReasonPicker";
 
 /**
  * TELA 6 — Carrinho do PDV no /admin-teste (cópia de PdvCartSection).
@@ -81,6 +88,9 @@ interface Props {
   setDiscountType: (v: "R$" | "%") => void;
   discountInput: string;
   setDiscountInput: (v: string) => void;
+  /** Motivo do desconto (P0 PR2): obrigatório com desconto > 0. */
+  discountReason: PdvDiscountReason;
+  setDiscountReason: (v: PdvDiscountReason) => void;
   /** Recebe o índice da linha (permite remover linhas diferentes do mesmo produto). */
   removeItem: (index: number) => void;
   /**
@@ -127,7 +137,7 @@ export const PdvCartSectionTeste = ({
   totalItems, clearSale, restoreCart,
   subtotal, discountAmount, finalTotal,
   showDiscount, setShowDiscount, discountType, setDiscountType,
-  discountInput, setDiscountInput,
+  discountInput, setDiscountInput, discountReason, setDiscountReason,
   removeItem, onIncItem, onDecItem, loading, orderDone,
   mobileScroll = false,
   onGoToPayment,
@@ -148,6 +158,12 @@ export const PdvCartSectionTeste = ({
   // Antes, cancelar deixava o campo limpo e o desconto anterior sumia.
   const [pendingDiscount, setPendingDiscount] = useState<PdvDiscountState | null>(null);
   const [discountSnapshot, setDiscountSnapshot] = useState<PdvDiscountState | null>(null);
+  // Motivo anterior ao gate (cancelar restaura desconto + motivo).
+  const [discountReasonSnapshot, setDiscountReasonSnapshot] =
+    useState<PdvDiscountReason | null>(null);
+  // Motivo do remover/diminuir/limpar (P0 PR2): PIN segue sempre.
+  const [removalReason, setRemovalReason] =
+    useState<PdvDiscountReason>(EMPTY_DISCOUNT_REASON);
 
   // Limpar a venda, remover item e diminuir quantidade (item 4)
   // também exigem PIN do gerente
@@ -160,6 +176,7 @@ export const PdvCartSectionTeste = ({
   // aplicado atrás do modal.
   const openDiscountGate = (candidate: PdvDiscountState) => {
     setDiscountSnapshot({ input: discountInput, type: discountType });
+    setDiscountReasonSnapshot(discountReason);
     setPendingDiscount(candidate);
     setDiscountInput("");
     setShowManagerGate(true);
@@ -194,27 +211,15 @@ export const PdvCartSectionTeste = ({
       setDiscountType(pendingDiscount.type);
       setDiscountInput(pendingDiscount.input);
       onDiscountManagerPin?.(pin ?? null);
-      // Item 2: desconto acima do limite autorizado entra na auditoria
-      // com operador, autorizador e valor (antes não registrava nada).
-      const v = parseFloat(pendingDiscount.input.replace(",", "."));
-      const amount = pendingDiscount.type === "%" ? (subtotal * v) / 100 : v;
-      if (storeId) {
-        void logPdvAuditEvent({
-          storeId,
-          eventType: "desconto_acima_limite",
-          operatorId: currentOperator?.id ?? null,
-          operatorName: currentOperator?.name ?? null,
-          authorizedById: mgr.id,
-          authorizedByName: mgr.name,
-          amount: Number.isFinite(amount) ? amount : null,
-          detail: `Desconto de ${pendingDiscount.input}${pendingDiscount.type === "%" ? "%" : " (R$)"} sobre ${formatBRL(subtotal)} (limite sem PIN: ${discountLimitLabel})`,
-          sessionId: sessionId ?? null,
-        });
-      }
+      // P0 PR2: o evento do desconto é gravado pelo SERVIDOR na mesma
+      // transação da venda (motivo + executou × autorizou); o front
+      // não grava mais autorização solta sem referência da venda.
+      void mgr;
       toast.success("Desconto autorizado pelo gerente");
     }
     setPendingDiscount(null);
     setDiscountSnapshot(null);
+    setDiscountReasonSnapshot(null);
     setShowManagerGate(false);
   };
 
@@ -225,8 +230,12 @@ export const PdvCartSectionTeste = ({
       setDiscountType(discountSnapshot.type);
       setDiscountInput(discountSnapshot.input);
     }
+    if (discountReasonSnapshot !== null) {
+      setDiscountReason(discountReasonSnapshot);
+    }
     setPendingDiscount(null);
     setDiscountSnapshot(null);
+    setDiscountReasonSnapshot(null);
     setShowManagerGate(false);
     toast.info(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente`);
   };
@@ -235,8 +244,20 @@ export const PdvCartSectionTeste = ({
   const cartEmpty = cart.length === 0;
   const ctaDisabled = cartEmpty || loading || orderDone;
 
+  // P0 PR2: sem motivo não vai ao pagamento — abre a seção do
+  // desconto para escolher na hora.
+  const handleGoToPaymentGuarded = () => {
+    if (discountAmount > 0 && !isDiscountReasonValid(discountReason)) {
+      setShowDiscount(true);
+      toast.error("Escolha o motivo do desconto para continuar.");
+      return;
+    }
+    onGoToPayment();
+  };
+
   const handleClearSale = () => {
     // Limpar a venda inteira exige autorização do gerente.
+    setRemovalReason(EMPTY_DISCOUNT_REASON);
     setGatePurpose("clear");
   };
 
@@ -246,6 +267,8 @@ export const PdvCartSectionTeste = ({
     await clearSaleWithUndo({
       cart, tableId, selectedTable, selectedTabId,
       discountType, discountInput,
+      discountReasonCategory: discountReason.category,
+      discountReasonText: discountReason.text,
       cancelEmptyTab, clearSale, restoreCart,
     });
   };
@@ -359,7 +382,7 @@ export const PdvCartSectionTeste = ({
               <div className="flex items-center shrink-0">
                 {onDecItem && (
                   <button
-                    onClick={() => { setPendingDecIndex(idx); setGatePurpose("dec"); }}
+                    onClick={() => { setRemovalReason(EMPTY_DISCOUNT_REASON); setPendingDecIndex(idx); setGatePurpose("dec"); }}
                     disabled={loading || orderDone}
                     aria-label={`Diminuir quantidade de ${item.name}`}
                     title="Diminuir quantidade (pede PIN do gerente)"
@@ -384,7 +407,7 @@ export const PdvCartSectionTeste = ({
             )}
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>
             {/* removeItem(idx) — índice da linha, não do produto */}
-            <button onClick={() => { setPendingRemoveIndex(idx); setGatePurpose("remove"); }} aria-label="Remover item"
+            <button onClick={() => { setRemovalReason(EMPTY_DISCOUNT_REASON); setPendingRemoveIndex(idx); setGatePurpose("remove"); }} aria-label="Remover item"
               className="min-w-11 min-h-11 flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0">
               <X className="h-5 w-5" />
             </button>
@@ -433,6 +456,11 @@ export const PdvCartSectionTeste = ({
               className="flex-1 px-2.5 py-1.5 bg-muted/40 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary/30 border border-border/50" />
           </div>
         )}
+        {showDiscount && discountAmount > 0 && (
+          <div className="mt-2">
+            <PdvReasonPicker value={discountReason} onChange={setDiscountReason} />
+          </div>
+        )}
       </div>
 
       {/* Totais */}
@@ -458,7 +486,7 @@ export const PdvCartSectionTeste = ({
         {inTabMode ? (
           <>
             <button
-              onClick={onGoToPayment}
+              onClick={handleGoToPaymentGuarded}
               disabled={ctaDisabled}
               className="w-full h-12 bg-primary text-primary-foreground font-extrabold text-base rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25 disabled:opacity-50"
             >
@@ -476,7 +504,7 @@ export const PdvCartSectionTeste = ({
           </>
         ) : (
           <button
-            onClick={onGoToPayment}
+            onClick={handleGoToPaymentGuarded}
             disabled={ctaDisabled}
             className="w-full h-12 bg-primary text-primary-foreground font-extrabold text-base rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/25 disabled:opacity-50"
           >
@@ -496,6 +524,10 @@ export const PdvCartSectionTeste = ({
         onLogin={handleManagerApproved}
         requiredRole="gerente"
         title="Autorização do gerente"
+        extraContent={
+          <PdvReasonPicker value={discountReason} onChange={setDiscountReason} />
+        }
+        confirmBlocked={!isDiscountReasonValid(discountReason)}
       />
     )}
 
@@ -542,6 +574,7 @@ export const PdvCartSectionTeste = ({
               detail: removed
                 ? `${removed.quantity}x ${removed.name}`
                 : decreasedDetail ?? `Venda com ${cart.length} item(ns) limpa`,
+              reason: discountReasonAuditText(removalReason),
               sessionId: sessionId ?? null,
             });
           }
@@ -554,6 +587,18 @@ export const PdvCartSectionTeste = ({
         }}
         requiredRole="gerente"
         title="Autorização do gerente"
+        extraContent={
+          <PdvReasonPicker
+            value={removalReason}
+            onChange={setRemovalReason}
+            label={
+              gatePurpose === "clear"
+                ? "Motivo para limpar a venda"
+                : "Motivo para remover o item"
+            }
+          />
+        }
+        confirmBlocked={!isDiscountReasonValid(removalReason)}
       />
     )}
   </div>
