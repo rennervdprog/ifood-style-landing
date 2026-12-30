@@ -650,7 +650,7 @@ export function printZReport(
     z.disposition === "quebra_caixa"
       ? "Quebra de caixa"
       : z.disposition === "proximo_turno"
-        ? "Pendência para o próximo turno"
+        ? "Deixar para o próximo turno"
         : null;
   const cashBlock = `
 <div style="display:flex;justify-content:space-between;font-size:13px"><span>Dinheiro esperado:</span><span>${formatBRL(z.expectedCash)}</span></div>

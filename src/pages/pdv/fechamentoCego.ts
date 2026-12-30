@@ -99,7 +99,7 @@ export type ClosingDisposition = "quebra_caixa" | "proximo_turno";
 
 export const CLOSING_DISPOSITION_LABELS: Record<ClosingDisposition, string> = {
   quebra_caixa: "Quebra de caixa",
-  proximo_turno: "Pendência para o próximo turno",
+  proximo_turno: "Deixar para o próximo turno",
 };
 
 export function closingDispositionLabel(

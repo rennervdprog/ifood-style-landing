@@ -66,7 +66,7 @@ function Harness({ pin = "1234" }: { pin?: string }) {
             denominationCounts: {},
             managerPin: pin,
           });
-          setResult(ok ? "ok" : "falhou");
+          setResult(ok?.ok ? "ok" : "falhou");
         }}
       >
         fechar caixa
