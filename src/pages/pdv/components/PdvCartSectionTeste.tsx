@@ -10,7 +10,7 @@ import { PdvTableSelector } from "./PdvTableSelector";
 import { cancelEmptyTab } from "@/pages/pdv/state/usePdvTables";
 import { clearSaleWithUndo } from "@/pages/pdv/clearSaleWithUndo";
 import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
-import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
+import { logPdvAuditEvent, terminalExecutorName } from "@/pages/pdv/auditLog";
 import { apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
 import {
   DEFAULT_DISCOUNT_MANAGER_LIMIT_PCT,
@@ -563,7 +563,11 @@ export const PdvCartSectionTeste = ({
               storeId,
               eventType: gatePurpose === "clear" ? "limpar_venda" : "remover_item",
               operatorId: currentOperator?.id ?? null,
-              operatorName: currentOperator?.name ?? null,
+              // Executor = terminal (Dono da loja sem operador
+              // selecionado); autorizador = gerente do PIN. Sem o
+              // nome explícito o servidor caía em quem abriu o
+              // turno e o gerente virava executor (30/12/2026).
+              operatorName: terminalExecutorName(currentOperator, operatorName),
               authorizedById: mgr.id,
               authorizedByName: mgr.name,
               amount: removed

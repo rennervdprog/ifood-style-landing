@@ -11,7 +11,7 @@ import {
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { PdvCancelSaleDialog } from "./PdvCancelSaleDialog";
 import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
-import { discountReasonLabel } from "@/pages/pdv/state/pdvDiscountReason";
+import { discountDetailText } from "@/pages/pdv/state/pdvDiscountReason";
 import { PdvRefundItemsDialog } from "./PdvRefundItemsDialog";
 import { ApparelReturnDialog } from "@/pages/pdv/apparel/ApparelReturnDialog";
 import { apparelLineLabel, apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
@@ -94,6 +94,37 @@ function useOperatorNames(storeId?: string) {
     staleTime: 5 * 60_000,
   });
   return data || {};
+}
+
+/**
+ * Quem autorizou o desconto de cada venda (order_id -> nome), lido do
+ * evento de Auditoria gravado pelo servidor na transação da venda
+ * (desconto_venda/desconto_acima_limite, reference_id = venda). Sem
+ * PIN não há autorizador e o mapa fica sem a venda.
+ */
+function useDiscountAuthorizers(orderIds: string[]) {
+  const key = orderIds.slice().sort().join(",");
+  const { data } = useQuery<Record<string, string>>({
+    queryKey: ["pdv-discount-authorizers", key],
+    queryFn: async () => {
+      if (!orderIds.length) return {};
+      const { data } = await (supabase as any).from("pdv_audit_events")
+        .select("reference_id, authorized_by_name")
+        .in("event_type", ["desconto_venda", "desconto_acima_limite"])
+        .in("reference_id", orderIds)
+        .not("authorized_by_name", "is", null);
+      const map: Record<string, string> = {};
+      (data || []).forEach((e: any) => {
+        if (e?.reference_id && e?.authorized_by_name) {
+          map[e.reference_id] = e.authorized_by_name;
+        }
+      });
+      return map;
+    },
+    enabled: orderIds.length > 0,
+    ...PDV_FRESH_QUERY_OPTIONS,
+  });
+  return data ?? {};
 }
 
 /** Fase 4 item 4.8 (F6-estática): defaults antes hardcoded. */
@@ -217,7 +248,7 @@ export const PdvHistorico = ({
     queryFn: async () => {
       if (!orderIds.length) return {};
       const { data } = await (supabase as any).from("orders")
-        .select("id,status,metadata,subtotal,pdv_discount,total_price,payment_method,payments,table_identifier,pdv_tab_id,order_items(quantity,unit_price,addons,observations,metadata,variant_id,products(name),product_variants(size,color,sku))")
+        .select("id,status,metadata,subtotal,pdv_discount,pdv_discount_reason_category,pdv_discount_reason_text,total_price,payment_method,payments,table_identifier,pdv_tab_id,order_items(quantity,unit_price,addons,observations,metadata,variant_id,products(name),product_variants(size,color,sku))")
         .in("id", orderIds);
       const map: Record<string, any> = {};
       (data || []).forEach((o: any) => { map[o.id] = o; });
@@ -227,6 +258,7 @@ export const PdvHistorico = ({
     ...PDV_FRESH_QUERY_OPTIONS,
   });
   const ordersMap = ordersMapQuery.data ?? {};
+  const discountAuthorizers = useDiscountAuthorizers(orderIds);
   // Item 1: KPI e lista só pintam com dado desta abertura (cache de
   // antes da venda/cancelamento vira skeleton, não número velho).
   const fresh = pdvFreshGateAll([movementsQuery, ordersMapQuery]);
@@ -482,6 +514,7 @@ export const PdvHistorico = ({
                     m={m}
                     operatorName={(m.operator_id ? operatorNames[m.operator_id] : undefined) || ordersMap[m.order_id]?.metadata?.cashier_operator_name || undefined}
                     order={ordersMap[m.order_id]}
+                    discountAuthorizerName={m.order_id ? discountAuthorizers[m.order_id] : undefined}
                     expanded={expandedId === m.id}
                     onToggle={() => setExpandedId(expandedId === m.id ? null : m.id)}
                     onCancel={(id: string, total: number) => setCancelTarget({ id, total })}
@@ -612,12 +645,15 @@ const Kpi = ({
 
 const MovementRow = ({
   m, order, expanded, onToggle, onCancel, onReturn, onRefund, operatorName,
+  discountAuthorizerName,
 }: {
   m: any; order: any; expanded: boolean; onToggle: () => void;
   onCancel: (id: string, total: number) => void;
   onReturn?: (id: string) => void;
   onRefund?: (id: string) => void;
   operatorName?: string;
+  /** Gerente que autorizou o desconto (evento de Auditoria da venda). */
+  discountAuthorizerName?: string;
 }) => {
   const isSale = m.type === "sale";
   const isSangria = m.type === "sangria";
@@ -671,6 +707,11 @@ const MovementRow = ({
     return grams > 0 ? formatKg((grams / 1000) * Number(it.quantity || 1)) : `${it.quantity}x`;
   };
   const tabContext = isSale ? tabSaleContextLabel(order) : null;
+  const discountDetail = discountDetailText(
+    order?.pdv_discount_reason_category,
+    order?.pdv_discount_reason_text,
+    discountAuthorizerName,
+  );
   const itemsPreview = order?.order_items?.length
     ? order.order_items.slice(0, 3)
         .map((it: any) => `${itemQtyLabel(it)} ${apparelLineLabel(it)}`).join(", ")
@@ -832,9 +873,12 @@ const MovementRow = ({
                 <span className="tabular-nums">{formatBRL(Number(order.subtotal ?? m.amount ?? 0))}</span>
               </div>
               {Number(order.pdv_discount) > 0 && (
-                <div className="flex justify-between text-emerald-600">
-                  <span>Desconto</span>
-                  <span className="tabular-nums">−{formatBRL(Number(order.pdv_discount))}</span>
+                <div className="flex justify-between gap-3 text-emerald-600">
+                  <span className="break-words">
+                    Desconto
+                    {discountDetail ? ` · ${discountDetail}` : ""}
+                  </span>
+                  <span className="tabular-nums shrink-0">−{formatBRL(Number(order.pdv_discount))}</span>
                 </div>
               )}
               {Number(order.metadata?.service_fee) > 0 && (
@@ -948,6 +992,9 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
     ...PDV_FRESH_QUERY_OPTIONS,
   });
   const orders = ordersQuery.data ?? [];
+  const discountAuthorizers = useDiscountAuthorizers(
+    orders.map((o: any) => o.id).filter(Boolean),
+  );
 
   // Conferência de caixa — mesma lógica do relatório do turno (usePdvTurnoResumo).
   // Vendas canceladas: excluídas dos totais (continuam com type='sale' no movimento).
@@ -1097,7 +1144,7 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
                 <p className="text-xs text-muted-foreground mt-0.5 ml-5">
                   Subtotal {formatBRL(Number(o.subtotal ?? o.total_price ?? 0))}
                   {Number(o.pdv_discount) > 0 && (
-                    <span className="text-emerald-600"> · Desconto −{formatBRL(Number(o.pdv_discount))}{discountReasonLabel(o.pdv_discount_reason_category) ? ` (${discountReasonLabel(o.pdv_discount_reason_category)}${o.pdv_discount_reason_text ? `: ${o.pdv_discount_reason_text}` : ""})` : ""}</span>
+                    <span className="text-emerald-600"> · Desconto −{formatBRL(Number(o.pdv_discount))}{discountDetailText(o.pdv_discount_reason_category, o.pdv_discount_reason_text, discountAuthorizers[o.id]) ? ` (${discountDetailText(o.pdv_discount_reason_category, o.pdv_discount_reason_text, discountAuthorizers[o.id])})` : ""}</span>
                   )}
                   {Number(o.metadata?.service_fee) > 0 && (
                     <span> · Taxa de serviço +{formatBRL(Number(o.metadata.service_fee))}</span>
