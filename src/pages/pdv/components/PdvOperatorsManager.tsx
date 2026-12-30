@@ -343,8 +343,7 @@ export function PdvOperatorsManager({ storeId, storeSlug, storeSettings, operato
         <p className="text-xs text-muted-foreground mt-0.5">
           Nesta loja, a sangria{" "}
           {sangriaPinRequired ? "pede" : "não pede"} o PIN do gerente e o
-          suprimento {suprimentoPinRequired ? "pede" : "não pede"}, conforme
-          a configuração do gerente. Toda movimentação fica registrada na
+          suprimento {suprimentoPinRequired ? "pede" : "não pede"}, conforme a configuração do gerente. Toda movimentação fica registrada na
           Auditoria com operador, valor, motivo e quem autorizou, quando houver.
         </p>
       </div>
