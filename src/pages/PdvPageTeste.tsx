@@ -349,7 +349,7 @@ const PdvPageTeste = () => {
     productModal, setProductModal,
     subtotal, totalItems, discountAmount, finalTotal, cashVal, troco, trocoNegativo, valorFaltante,
     getQty,
-    openProduct, handleModalAdd, addScannedProduct, decItem, removeItem,
+    openProduct, handleModalAdd, addScannedProduct, decItem, removeItem, incItemAt, decItemAt,
     clearSale: clearSaleCart, restoreCart, clearSaleIfUnchanged, setCartScope,
   } = usePdvCart();
 
@@ -393,7 +393,7 @@ const PdvPageTeste = () => {
   const [movValue, setMovValue] = useState("");
   const [movDesc, setMovDesc] = useState("");
   const [movReason, setMovReason] = useState("");
-  // Sangria/suprimento sempre com PIN de gerente (regra única, item 1).
+  // Sangria/suprimento: PIN conforme configuração do gerente (QA 30/12).
   const [managerGateOpen, setManagerGateOpen] = useState(false);
   // Item 7: liberação do gerente p/ vender em dinheiro com a gaveta
   // acima de 2× o teto. releasedAt local cobre a página atual; a
@@ -717,8 +717,7 @@ const PdvPageTeste = () => {
   // Item 1: sem gerente autenticado por PIN, valores do turno/gaveta
   // não aparecem na tela de venda (fechamento cego de verdade).
   const hideSensitive = pdvOperator?.role !== "gerente";
-  // Item 1: sangria/suprimento sempre com PIN de gerente — o antigo
-  // limite sem alçada não decide mais nada nesta tela.
+  // Sangria/suprimento: PIN conforme configuração do gerente.
   // Bloqueia PDV sempre que a loja NÃO tem acesso (não-legacy, sem add-on, não pdv_only).
   // Sem gate real, qualquer loja abria o caixa mesmo sem contratar.
   const showPdvUpsell =
@@ -926,6 +925,13 @@ const PdvPageTeste = () => {
       });
     }
     addonQueueRef.current.click(p);
+  };
+  // QA4: "+" soma na linha existente (mesma configuração) sem reabrir
+  // modal; várias configurações ou nenhuma = gesto normal de adicionar.
+  const incrementExisting = (p: Product) => {
+    const lines = cart.map((item, index) => ({ item, index })).filter(({ item }) => item.id === p.id && !item.metadata?.weight_grams);
+    if (lines.length === 1) { incItemAt(lines[0].index); return; }
+    addItem(p);
   };
   const clearSale = () => {
     discountManagerPinRef.current = null;
@@ -1447,7 +1453,7 @@ const PdvPageTeste = () => {
 
   // ── Movimentação ──
   const handleMoviment = async (type: "sangria" | "suprimento") => {
-    if (!currentSession || !store?.id) return;
+    if (!currentSession || !store?.id) { toast.error("Abra o caixa antes de lançar sangria ou suprimento."); return; }
     const amount = parseBRL(movValue);
     if (amount <= 0) { toast.error("Valor inválido."); return; }
     if (!movReason) {
@@ -1461,10 +1467,9 @@ const PdvPageTeste = () => {
     const key = movementKeyFor(sig, movementKeyRef.current);
     movementKeyRef.current = key;
 
-    // Item 1: sangria E suprimento sempre com PIN de gerente (antes só
-    // sangria acima do limite; a de R$ 30 passava só com motivo e sem
-    // autorizador registrado). O PIN é reapresentado à RPC, que
-    // verifica no servidor e grava o autorizador (migration nova).
+    // Sangria/suprimento: PIN conforme a configuração do gerente
+    // (padrão: sangria sim, suprimento não). Quando exigido, o PIN é
+    // reapresentado à RPC, que verifica e grava o autorizador.
     // Aba do gerente: ação desligada na configuração entra direto,
     // sem PIN (o servidor obedece à mesma configuração).
     if (!managerPinRequired((store as any)?.settings, type)) {
@@ -1493,7 +1498,7 @@ const PdvPageTeste = () => {
       const fullDesc = [movReason, movDesc].filter(Boolean).join(" — ") ||
         (type === "sangria" ? "Sangria" : "Suprimento");
       // A2/F9: sangria/suprimento pela RPC pdv_record_movement — idempotência
-      // por client_uuid + PIN de gerente (sempre) verificado no servidor.
+      // por client_uuid + PIN de gerente (quando a configuração exige) verificado no servidor.
       // recordMovement LANÇA quando o banco recusa: sem aceite, sem
       // confirmação, sem comprovante e sem fechar o modal.
       const movement = await recordMovement(
@@ -2147,7 +2152,7 @@ const PdvPageTeste = () => {
       blindClose={blindClose}
       setBlindClose={setBlindClose}
       setDenominationCounts={setDenominationCounts}
-      onBack={() => setScreen("venda")}
+      onBack={() => { setScreen("venda"); setTab("venda"); setMobileStep("cart"); }}
       onConfirm={handleFecharCaixa}
       managerPinForDifference={managerPinRequired((store as any)?.settings, "fechar_com_diferenca")}
       loading={sessionLoading || loading}
@@ -2308,6 +2313,16 @@ const PdvPageTeste = () => {
       discountType={discountType} setDiscountType={setDiscountType}
       discountInput={discountInput} setDiscountInput={setDiscountInput}
       removeItem={removeItem}
+      onIncItem={(idx) => {
+        const line = cart[idx];
+        const stock = line ? stockMap?.get(line.id) : null;
+        if (line && stock?.track_stock === true && getQty(line.id) >= Number(stock.quantity)) {
+          toast.warning(`Estoque máximo de ${line.name} já está no carrinho`);
+          return;
+        }
+        incItemAt(idx);
+      }}
+      onDecItem={decItemAt}
       loading={loading || checkoutLoading} orderDone={orderDone}
       onGoToPayment={handleGoToPayment}
       onDiscountManagerPin={(pin) => { discountManagerPinRef.current = pin; }}
@@ -2328,7 +2343,7 @@ const PdvPageTeste = () => {
       troco={Math.max(0, voucherTroco)} trocoNegativo={voucherTrocoNegativo}
       valorFaltante={pdvFromCents(paymentCalc.missingCents)}
       voucherCode={voucherCode}
-      setVoucherCode={(v) => { setVoucherCode(v); if (voucherInfo && normalizeVoucherCode(v) !== voucherInfo.code) { setVoucherInfo(null); setVoucherAmountInput(""); } }}
+      setVoucherCode={(v) => { setVoucherCode(v); setVoucherError(null); if (voucherInfo && normalizeVoucherCode(v) !== voucherInfo.code) { setVoucherInfo(null); setVoucherAmountInput(""); voucherManagerPinRef.current = null; voucherIdempotencyRef.current = null; } }}
       voucherInfo={voucherInfo}
       voucherAmountInput={voucherAmountInput}
       setVoucherAmountInput={setVoucherAmountInput}
@@ -2614,6 +2629,7 @@ const PdvPageTeste = () => {
                     products={products}
                     getQty={getQty}
                     addItem={addItem}
+                    incrementItem={incrementExisting}
                     decItem={decItemGated}
                     stockMap={stockMap}
                   />
@@ -2725,7 +2741,7 @@ const PdvPageTeste = () => {
                           search={search} setSearch={setSearch}
                           sections={sections} activeSection={activeSection} setActiveSection={setActiveSection}
                           grouped={grouped} prodLoading={prodLoading}
-                          getQty={getQty} addItem={addItem} decItem={decItemGated}
+                          getQty={getQty} addItem={addItem} incrementItem={incrementExisting} decItem={decItemGated}
                           searchInputRef={searchInputRef}
                           hideSectionTabs
                           allProducts={saleProducts}
@@ -2740,12 +2756,15 @@ const PdvPageTeste = () => {
                               {isRestaurant && (
                                 <RestaurantDailyMenuBar storeId={store?.id} addItem={addItem} />
                               )}
+                              {!search.trim() && !activeSection && (
                               <PdvFavoritesBar
                                 storeId={store?.id}
                                 products={saleProducts}
                                 addItem={addItem}
+                                incrementItem={incrementExisting}
                                 getQty={getQty}
                               />
+                              )}
                               {builderActions}
                             </>
                           }
@@ -2794,7 +2813,7 @@ const PdvPageTeste = () => {
                       search={search} setSearch={setSearch}
                       sections={sections} activeSection={activeSection} setActiveSection={setActiveSection}
                       grouped={grouped} prodLoading={prodLoading}
-                      getQty={getQty} addItem={addItem} decItem={decItemGated}
+                      getQty={getQty} addItem={addItem} incrementItem={incrementExisting} decItem={decItemGated}
                       searchInputRef={searchInputRef}
                       allProducts={saleProducts}
                     stockMap={stockMap}
@@ -2815,12 +2834,15 @@ const PdvPageTeste = () => {
                           {isRestaurant && (
                             <RestaurantDailyMenuBar storeId={store?.id} addItem={addItem} />
                           )}
+                          {!search.trim() && !activeSection && (
                           <PdvFavoritesBar
                             storeId={store?.id}
                             products={saleProducts}
                             addItem={addItem}
+                            incrementItem={incrementExisting}
                             getQty={getQty}
                           />
+                          )}
                           {builderActions}
                         </>
                       }
@@ -2884,7 +2906,7 @@ const PdvPageTeste = () => {
                       <LayoutGrid className="h-4 w-4" />
                       Ver produtos
                     </button>
-                    <p className="text-xs text-muted-foreground ml-auto hidden">{totalItems} itens · {formatBRL(subtotal)}</p>
+                    <p className="text-xs text-muted-foreground ml-auto hidden">{totalItems} {totalItems === 1 ? "item" : "itens"} · {formatBRL(subtotal)}</p>
                   </div>
                 </>
               )}
@@ -2934,7 +2956,7 @@ const PdvPageTeste = () => {
       <ProductDetailModal
         product={productModal}
         storeName={store?.name || ""}
-        storeCategory={isPizzeria ? "pizzas" : isSnackBar ? "lanches" : isPastelaria ? "pasteis" : isRestaurant ? "restaurante" : store?.category}
+        storeCategory={isPizzeria ? "pizzas" : isSnackBar ? "lanches" : isPastelaria ? "pasteis" : isRestaurant ? "restaurante" : pdvSegment.segment === "varejo" ? "varejo" : isApparel ? "roupas" : store?.category}
         singleSize={!!storeSettings.pizza_single_size}
         pdvMode
         storeSettings={storeSettings}
@@ -3058,12 +3080,13 @@ const PdvPageTeste = () => {
           movDesc={movDesc} setMovDesc={setMovDesc}
           movReason={movReason} setMovReason={setMovReason}
           loading={loading}
+          pinRequired={managerPinRequired((store as any)?.settings, movModal)}
           onCancel={() => { setMovModal(null); setMovValue(""); setMovDesc(""); setMovReason(""); movementKeyRef.current = null; }}
           onConfirm={() => handleMoviment(movModal)}
         />
       )}
 
-      {/* Item 1 — autorização de gerente para sangria/suprimento (sempre). */}
+      {/* Item 1 — autorização de gerente para sangria/suprimento (conforme configuração do gerente). */}
       {managerGateOpen && store?.id && (
         <PdvOperatorLoginDialog
           open

@@ -70,7 +70,7 @@ export const PdvTopbar = ({
   return (
     <header className="min-h-14 sm:h-12 border-b border-border bg-card flex flex-wrap sm:flex-nowrap items-center px-3 py-1.5 sm:py-0 gap-x-2 gap-y-1.5 shrink-0">
       {isPdvOnly ? (
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button className="p-1.5 rounded-lg hover:bg-muted transition-colors" title="Menu">
               <Menu className="h-4 w-4" />

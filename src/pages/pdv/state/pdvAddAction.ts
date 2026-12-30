@@ -45,6 +45,15 @@ export function addonLookupProductId(product: PdvAddProductLike): string {
  * - "add": simples conhecido — entra no carrinho na hora;
  * - "fetch-addons": conjunto de adicionais desconhecido (null) —
  *   fallback busca este produto (com dedupe/fila abaixo).
+ *
+ * Varejo (QA 30/12): produto com adicionais/tamanhos/pastel/pizza
+ * legados (grupo montado quando a loja era de outro segmento) entra
+ * DIRETO, sem modal e sem fetch — no varejo não há montagem. O grupo
+ * legado continua guardado no cadastro (nada é apagado aqui); se a
+ * loja voltar ao segmento de origem, o modal volta a abrir. Peso
+ * continua abrindo o diálogo de peso (varejo por peso é legítimo) e
+ * combo já entrava direto. Boutique ("roupas"), lanches e os demais
+ * segmentos não mudam.
  */
 export function resolvePdvAddAction(input: {
   product: PdvAddProductLike;
@@ -57,6 +66,10 @@ export function resolvePdvAddAction(input: {
 }): PdvAddAction {
   const { product, addonProductIds } = input;
   if (product.sold_by_weight) return "weight";
+  // Varejo: adicionais/tamanhos/pastel/pizza legados não abrem modal
+  // nem disparam fetch — entra direto pelo preço do produto (o grupo
+  // legado fica guardado, só não é consultado neste segmento).
+  if (input.segment === "varejo") return "add";
   const meta: any = product.metadata || {};
   // Combo: preço fechado, entra direto (metadata preservado no carrinho).
   if (meta.combo_id || String(product.id).startsWith("combo:")) return "add";

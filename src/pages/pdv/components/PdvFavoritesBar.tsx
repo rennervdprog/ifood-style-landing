@@ -18,6 +18,7 @@ interface Props {
   storeId?: string | null;
   products: Product[];
   addItem: (p: Product) => void;
+  incrementItem?: (p: Product) => void;
   getQty: (id: string) => number;
 }
 
@@ -27,7 +28,7 @@ interface Props {
  * memorização e um clique único adiciona ao carrinho. Renderiza acima do
  * catálogo, dentro do topSlot do PdvCatalogSection.
  */
-export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) => {
+export const PdvFavoritesBar = ({ storeId, products, addItem, incrementItem, getQty }: Props) => {
   const productMap = new Map(products.map((p) => [p.id, p]));
 
   const { data: favIds = [] } = useQuery({
@@ -96,7 +97,7 @@ export const PdvFavoritesBar = ({ storeId, products, addItem, getQty }: Props) =
             <button
               key={p.id}
               type="button"
-              onClick={() => addItem(p)}
+              onClick={() => (qty > 0 && incrementItem ? incrementItem(p) : addItem(p))}
               className={`relative shrink-0 w-28 rounded-xl border px-2 py-1.5 text-left transition-all active:scale-[0.97] ${
                 qty > 0
                   ? "bg-primary/10 border-primary/40 shadow-sm"

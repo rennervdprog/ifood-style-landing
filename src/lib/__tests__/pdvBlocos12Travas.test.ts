@@ -65,7 +65,8 @@ describe("Bloco 1 — trava de colunas de stores + assert de trial", () => {
     const mgr = read("src/pages/pdv/components/PdvOperatorsManager.tsx");
     expect(mgr).not.toContain('rpc("pdv_set_sangria_limit"');
     expect(mgr).not.toContain("Sangria sem PIN");
-    expect(mgr).toContain("sempre pedem o PIN do gerente, qualquer");
+    expect(mgr).toContain("conforme a configuração do gerente");
+    expect(mgr).not.toContain("sempre pedem o PIN");
     expect(mgr).not.toContain('.update({ settings })');
   });
 });
