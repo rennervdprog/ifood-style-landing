@@ -166,7 +166,7 @@ autonomy.example = exampleText(autonomy);
 
 const pdv_only: PlanInfo = {
   id: "pdv_only",
-  name: "Somente PDV",
+  name: "PDV ItaSuper — frente de caixa completa",
   tagline: "R$ 120/mês — só o caixa, sem delivery",
   forWho: "Pra quem já tem clientela na loja física e quer só a frente de caixa",
   monthlyFee: 120,
@@ -207,7 +207,8 @@ export const PLANS: Record<StorePlanType, PlanInfo> = {
  *  Lojas legado continuam funcionando com as regras antigas. */
 /** Plano "autonomy" descontinuado para novos cadastros e migrações voluntárias.
  *  A definição permanece para que lojas legadas mantenham regras, cálculos e histórico. */
-export const NEW_STORE_PLAN_TYPES = ["fixed", "pdv_only"] as const satisfies readonly StorePlanType[];
+/** PDV primeiro (estratégia 14/12/2026): esta ordem vale para /planos e para o cadastro. */
+export const NEW_STORE_PLAN_TYPES = ["pdv_only", "fixed"] as const satisfies readonly StorePlanType[];
 export const PLANS_ORDER: StorePlanType[] = [...NEW_STORE_PLAN_TYPES];
 
 /** Linha única de explicação da taxa de entrega para as ofertas vigentes. */
