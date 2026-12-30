@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ArrowLeft, Lock, Loader2, Receipt, EyeOff, Scale, Check } from "lucide-react";
-import { PdvOperatorLoginDialog } from "@/components/pdv/PdvOperatorLoginDialog";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { chunk } from "@/lib/batch";
@@ -14,7 +13,9 @@ import { toast } from "sonner";
 import type { PdvSession } from "@/pages/pdv/types";
 import {
   classifyClosing,
+  closingManagerPinRequired,
   isValidClosingJustification,
+  isValidManagerPin,
 } from "@/pages/pdv/fechamentoCego";
 
 /** TTL da query de pesagens do fechamento — Fase 4 item 4.8. */
@@ -64,8 +65,8 @@ export const PdvFechamentoScreen = ({
   // "CONFERIDO" sem justificativa — tolerância escondida).
   const closing = classifyClosing(parseBRL(closingAmount), saldoEsperado);
   const diffAmount = closing.diffAmount;
-  // Fase 2: fechamento de caixa exige PIN do gerente.
-  const [managerGateOpen, setManagerGateOpen] = useState(false);
+  // PIN do gerente digitado no passo 3 (só quando exigido).
+  const [managerPin, setManagerPin] = useState("");
   // Contagem confirmada = trava o valor contado e só então revela o
   // esperado/diferença. Sem a trava, bastava digitar qualquer valor,
   // ler o esperado e ajustar a contagem pra bater.
@@ -76,10 +77,13 @@ export const PdvFechamentoScreen = ({
   const hasAmount = !!closingAmount && !Number.isNaN(parseBRL(closingAmount));
   const isOk = hasAmount && closing.isOk;
   const justificationOk = isValidClosingJustification(closing, justification);
+  // Mesma regra do servidor: PIN só com divergência + interruptor ligado.
+  const pinRequired = closingManagerPinRequired(closing, managerPinForDifference);
+  const pinOk = !pinRequired || isValidManagerPin(managerPin);
   const { confirm, ConfirmDialog } = useConfirmDialog();
 
   // Passo atual do stepper (visual): 1 = contar, 2 = comparar, 3 = autorizar, 4 = pronto
-  const currentStep = managerGateOpen ? 3 : countConfirmed ? 2 : 1;
+  const currentStep = !countConfirmed ? 1 : pinRequired ? 3 : 2;
 
   const handleContinue = async () => {
     if (!closingAmount || Number.isNaN(parseBRL(closingAmount))) {
@@ -88,8 +92,14 @@ export const PdvFechamentoScreen = ({
     }
     if (!justificationOk) {
       toast.error(
-        `Diferença de ${formatBRL(Math.abs(diffAmount))}: escreva a justificativa para o gerente autorizar o fechamento.`,
+        `Diferença de ${formatBRL(Math.abs(diffAmount))}: escreva a justificativa do fechamento.`,
       );
+      document.getElementById("fechamento-justificativa")?.focus();
+      return;
+    }
+    if (!pinOk) {
+      toast.error("Digite o PIN do gerente no passo 3 para autorizar o fechamento.");
+      document.getElementById("fechamento-pin-gerente")?.focus();
       return;
     }
     const ok = await confirm({
@@ -99,14 +109,13 @@ export const PdvFechamentoScreen = ({
       variant: "destructive",
     });
     if (!ok) return;
-    // Aba do gerente: PIN só quando há diferença E o interruptor está
-    // ligado. Fechamento que bate fecha direto; diferença sem PIN
-    // continua exigindo justificativa escrita (acima).
-    if (managerPinForDifference && !closing.isOk) {
-      setManagerGateOpen(true);
-      return;
-    }
-    onConfirm("", justification.trim() || undefined, undefined);
+    // PIN (quando exigido) já foi coletado no passo 3, antes do modal;
+    // o servidor revalida e identifica o autorizador na Auditoria.
+    onConfirm(
+      pinRequired ? managerPin.trim() : "",
+      justification.trim() || undefined,
+      undefined,
+    );
   };
 
   // Vendas por peso — agrega gramas/valor a partir de order_items.metadata
@@ -231,7 +240,7 @@ export const PdvFechamentoScreen = ({
             <div className="flex-1 pb-6">
               <p className="text-base font-bold">Quanto tem na gaveta?</p>
               <p className="text-sm text-muted-foreground mt-0.5">Conte o dinheiro e digite o valor.</p>
-              {!managerGateOpen && !countConfirmed && (
+              {!countConfirmed && (
                 <div className="mt-3 space-y-3">
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">R$</span>
@@ -269,7 +278,7 @@ export const PdvFechamentoScreen = ({
                   </p>
                 </div>
               )}
-              {(managerGateOpen || countConfirmed) && (
+              {countConfirmed && (
                 <p className="text-2xl font-extrabold mt-2 tabular-nums">{formatBRL(parseBRL(closingAmount))}</p>
               )}
             </div>
@@ -310,7 +319,7 @@ export const PdvFechamentoScreen = ({
                     <div className="mt-3 space-y-2">
                       <p className="text-sm text-muted-foreground">
                         Sem tolerância: qualquer diferença precisa de
-                        justificativa e do PIN do gerente para fechar.
+                        justificativa{pinRequired ? " e do PIN do gerente" : ""} para fechar.
                         A justificativa fica registrada na Auditoria.
                       </p>
                       <label className="block">
@@ -318,6 +327,7 @@ export const PdvFechamentoScreen = ({
                           Justificativa da diferença *
                         </span>
                         <textarea
+                          id="fechamento-justificativa"
                           value={justification}
                           onChange={(e) => setJustification(e.target.value)}
                           rows={3}
@@ -338,11 +348,45 @@ export const PdvFechamentoScreen = ({
             {renderStepDot(3)}
             <div className="flex-1 pb-6">
               <p className="text-base font-bold">Gerente autoriza</p>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                {countConfirmed && !isOk
-                  ? "PIN do gerente pra autorizar o fechamento com a diferença justificada acima."
-                  : "PIN do gerente pra confirmar o fechamento."}
-              </p>
+              {!countConfirmed ? (
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Depois da contagem, se houver diferença, a autorização aparece aqui.
+                </p>
+              ) : pinRequired ? (
+                <div className="mt-2 space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Digite o PIN do gerente pra autorizar o fechamento com a
+                    diferença justificada acima.
+                  </p>
+                  <label className="block">
+                    <span className="text-xs font-bold text-muted-foreground uppercase">
+                      PIN do gerente *
+                    </span>
+                    <input
+                      id="fechamento-pin-gerente"
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={8}
+                      placeholder="••••"
+                      value={managerPin}
+                      onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, ""))}
+                      className="mt-1.5 w-full bg-card border-2 border-border rounded-2xl px-4 py-3 text-center text-xl font-extrabold tracking-[0.4em] focus:outline-none focus:border-primary transition-colors"
+                    />
+                  </label>
+                  {!pinOk && (
+                    <p className="text-xs text-muted-foreground">
+                      PIN de 4 a 8 dígitos. Sem ele, o fechamento não avança.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  {isOk
+                    ? "Caixa conferido: fecha sem PIN e sem justificativa."
+                    : "Pela configuração da loja, fechar com diferença não pede PIN do gerente — só a justificativa acima."}
+                </p>
+              )}
             </div>
           </div>
           <div className="w-0.5 bg-border ml-6 -mt-4 mb-0 h-4" />
@@ -351,8 +395,10 @@ export const PdvFechamentoScreen = ({
           <div className="flex gap-4">
             {renderStepDot(4)}
             <div className="flex-1">
-              <p className="text-base font-bold">Pronto!</p>
-              <p className="text-sm text-muted-foreground mt-0.5">Resumo do turno salvo.</p>
+              <p className="text-base font-bold">Resumo do turno</p>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Prévia abaixo — o resumo só é salvo depois que o fechamento concluir.
+              </p>
             </div>
           </div>
         </div>
@@ -484,7 +530,7 @@ export const PdvFechamentoScreen = ({
       >
         <button
           onClick={handleContinue}
-          disabled={loading || !hasAmount || !countConfirmed || !justificationOk}
+          disabled={loading || !hasAmount || !countConfirmed || !justificationOk || !pinOk}
           className="w-full h-14 bg-primary text-white font-extrabold text-base rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-5 w-5" />}
@@ -492,27 +538,6 @@ export const PdvFechamentoScreen = ({
         </button>
       </div>
       <ConfirmDialog />
-      {managerGateOpen && storeId && (
-        <PdvOperatorLoginDialog
-          open={managerGateOpen}
-          storeId={storeId}
-          requiredRole="gerente"
-          title="Gerente: autorize o fechamento"
-          onClose={() => setManagerGateOpen(false)}
-          onLogin={(op, pin) => {
-            setManagerGateOpen(false);
-            toast.success(`Fechamento autorizado por ${op.name}`);
-            // A3: o PIN segue direto para o fechamento — não é guardado.
-            // Item 3: a justificativa e o autorizador seguem junto para
-            // o registro na Auditoria.
-            onConfirm(
-              pin || "",
-              closing.requiresJustification ? justification.trim() : undefined,
-              { id: op.id, name: op.name },
-            );
-          }}
-        />
-      )}
     </div>
   );
 };
