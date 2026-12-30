@@ -385,7 +385,7 @@ const faqs = [
                       <div className="mb-4 space-y-1.5 rounded-xl border border-border p-3 text-sm leading-relaxed text-muted-foreground">
                         <p><strong className="text-foreground">Cupom não fiscal</strong> — sem nota fiscal nem NFC-e.</p>
                         <p><strong className="text-foreground">Precisa de internet pra vender</strong> (Wi-Fi ou dados do celular).</p>
-                        <p>Pix e cartão manuais: você recebe na sua maquininha ou no seu Pix e o PDV só registra a venda.</p>
+                        <p>Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa.</p>
                       </div>
                     )}
 
