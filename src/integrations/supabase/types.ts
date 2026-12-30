@@ -2110,6 +2110,8 @@ export type Database = {
           payment_method: string
           payments: Json | null
           pdv_discount: number | null
+          pdv_discount_reason_category: string | null
+          pdv_discount_reason_text: string | null
           pdv_session_id: string | null
           return_to_store_confirmed: boolean
           scheduled_for: string | null
@@ -2150,6 +2152,8 @@ export type Database = {
           payment_method: string
           payments?: Json | null
           pdv_discount?: number | null
+          pdv_discount_reason_category?: string | null
+          pdv_discount_reason_text?: string | null
           pdv_session_id?: string | null
           return_to_store_confirmed?: boolean
           scheduled_for?: string | null
@@ -2190,6 +2194,8 @@ export type Database = {
           payment_method?: string
           payments?: Json | null
           pdv_discount?: number | null
+          pdv_discount_reason_category?: string | null
+          pdv_discount_reason_text?: string | null
           pdv_session_id?: string | null
           return_to_store_confirmed?: boolean
           scheduled_for?: string | null

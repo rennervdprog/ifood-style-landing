@@ -19,6 +19,13 @@ import {
   discountNeedsManagerPin,
   parseDiscountLimitPct,
 } from "@/pages/pdv/state/pdvDiscountLimit";
+import {
+  EMPTY_DISCOUNT_REASON,
+  discountReasonPayload,
+  isDiscountReasonValid,
+  type PdvDiscountReason,
+} from "@/pages/pdv/state/pdvDiscountReason";
+import { PdvReasonPicker } from "@/pages/pdv/components/PdvReasonPicker";
 
 /** TTL dos dados da loja (config de entrega) — Fase 4 item 4.8. */
 const MANUAL_STORE_STALE_MS = 60_000;
@@ -32,6 +39,11 @@ interface Props {
   cart: CartItem[];
   subtotal: number;
   discountAmount: number;
+  /** Motivo do desconto vindo do carrinho (P0 PR2); sem ele, o
+   * diálogo pede o motivo antes de confirmar. */
+  discountReason?: PdvDiscountReason | null;
+  operatorId?: string | null;
+  operatorName?: string | null;
   onSuccess: () => void;
   /**
    * D4 (Fase 3): id da sessão (turno) aberta no PDV. Quando presente, o
@@ -67,7 +79,7 @@ function formatPhoneBR(raw: string) {
 }
 
 export function PdvDeliveryManualDialog({
-  open, onClose, storeId, storeName, storeSettings, cart, subtotal, discountAmount, onSuccess, sessionId, fullscreen, wizardSteps, onBackToItems,
+  open, onClose, storeId, storeName, storeSettings, cart, subtotal, discountAmount, discountReason, operatorId, operatorName, onSuccess, sessionId, fullscreen, wizardSteps, onBackToItems,
 }: Props) {
   const queryClient = useQueryClient();
 
@@ -98,6 +110,8 @@ export function PdvDeliveryManualDialog({
   // Desconto acima do limite da loja pede PIN de gerente (servidor
   // reverifica; fonte única em pdvDiscountLimit.ts, item 2).
   const [showDiscountGate, setShowDiscountGate] = useState(false);
+  const [reasonLocal, setReasonLocal] = useState<PdvDiscountReason | null>(null);
+  const effectiveReason = reasonLocal ?? discountReason ?? EMPTY_DISCOUNT_REASON;
   // Passo visível na apresentação em 3 passos (wizardSteps): 2 = cliente, 3 = entrega/pagamento
   const [wizardStep, setWizardStep] = useState<2 | 3>(2);
 
@@ -304,6 +318,10 @@ export function PdvDeliveryManualDialog({
 
   const handleConfirm = async () => {
     if (!canSave || saving) return;
+    if (discountAmount > 0 && !isDiscountReasonValid(effectiveReason)) {
+      toast.error("Escolha o motivo do desconto para criar o pedido.");
+      return;
+    }
     const discountLimitPct = parseDiscountLimitPct(
       ((storeFull as any)?.settings as Record<string, unknown>) ?? storeSettings,
     );
@@ -368,6 +386,11 @@ export function PdvDeliveryManualDialog({
             change_for: changeValue,
             delivery_pin: pin,
             manager_pin: managerPin,
+            discount_reason_category:
+              discountReasonPayload(effectiveReason).category,
+            discount_reason_text: discountReasonPayload(effectiveReason).text,
+            operator_id: operatorId ?? null,
+            operator_name: operatorName ?? null,
             metadata: {
               manual_customer: { name: name.trim(), phone: phone.trim() || null, pin },
               delivery_quote: {
@@ -700,6 +723,12 @@ export function PdvDeliveryManualDialog({
               )}
             </section>
 
+            {discountAmount > 0 && (
+              <section className="rounded-xl border border-border bg-card p-3">
+                <PdvReasonPicker value={effectiveReason} onChange={setReasonLocal} />
+              </section>
+            )}
+
             {/* Resumo */}
             <section className="rounded-xl border border-border bg-card p-3 space-y-1 text-sm">
               <div className="flex justify-between">
@@ -791,6 +820,10 @@ export function PdvDeliveryManualDialog({
           }}
           requiredRole="gerente"
           title="Autorização do gerente"
+          extraContent={
+            <PdvReasonPicker value={effectiveReason} onChange={setReasonLocal} />
+          }
+          confirmBlocked={!isDiscountReasonValid(effectiveReason)}
         />
       )}
     </Dialog>

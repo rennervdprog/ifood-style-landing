@@ -46,7 +46,7 @@ describe("item 4 — +/− por linha, − atrás do gate do gerente", () => {
     const src = cartSection();
     expect(src).toContain('useState<"clear" | "remove" | "dec" | null>');
     expect(src).toContain(
-      'onClick={() => { setPendingDecIndex(idx); setGatePurpose("dec"); }}',
+      'onClick={() => { setRemovalReason(EMPTY_DISCOUNT_REASON); setPendingDecIndex(idx); setGatePurpose("dec"); }}',
     );
     expect(src).toContain(
       'else if (gatePurpose === "dec" && pendingDecIndex !== null) onDecItem?.(pendingDecIndex)',

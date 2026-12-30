@@ -41,7 +41,7 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
   caixa: ["sangria", "suprimento", "abrir_caixa", "fechar_caixa",
     "gaveta_alerta_teto", "gaveta_bloqueio_dinheiro", "gaveta_liberacao_gerente",
     "teto_gaveta_alterado"],
-  venda: ["desconto_acima_limite", "limite_desconto_alterado", "remover_item", "limpar_venda", "cancelar_venda",
+  venda: ["desconto_venda", "desconto_acima_limite", "limite_desconto_alterado", "remover_item", "limpar_venda", "cancelar_venda",
     "troca_boutique", "devolucao_boutique", "vale_credito_gerado",
     "vale_credito_resgatado", "vale_credito_estornado",
     "vale_credito_cancelado", "vale_credito_expirado",
@@ -79,6 +79,7 @@ const fmtDate = (iso: string) => {
 const AUDIT_ICONS: Record<string, LucideIcon> = {
   sangria: ArrowDownToLine,
   suprimento: ArrowUpFromLine,
+  desconto_venda: Percent,
   desconto_acima_limite: Percent,
   limite_desconto_alterado: Percent,
   remover_item: Trash2,
@@ -299,6 +300,7 @@ export function PdvAuditReport({ storeId, operator }: Props) {
           unit: unit || (e.metadata?.variant_id ? "un" : null),
           referenceId: e.reference_id ? String(e.reference_id) : null,
           referenceLabel:
+            e.event_type === "desconto_venda" ||
             e.event_type === "desconto_acima_limite" ||
             e.event_type === "cancelar_venda" ||
             e.event_type === "troca_boutique" ||

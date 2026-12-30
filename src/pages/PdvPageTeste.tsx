@@ -129,6 +129,13 @@ import SnackBarCombosBar from "@/pages/pdv/snackbar/SnackBarCombosBar";
 import RestaurantDailyMenuBar from "@/pages/pdv/restaurant/RestaurantDailyMenuBar";
 import { PdvCategoriesRail } from "@/pages/pdv/components/PdvCategoriesRail";
 import { PdvCartSectionTeste } from "@/pages/pdv/components/PdvCartSectionTeste";
+import { PdvReasonPicker } from "@/pages/pdv/components/PdvReasonPicker";
+import {
+  EMPTY_DISCOUNT_REASON,
+  discountReasonAuditText,
+  isDiscountReasonValid,
+  type PdvDiscountReason,
+} from "@/pages/pdv/state/pdvDiscountReason";
 import { PdvNowCard } from "@/pages/pdv/components/PdvNowCard";
 import { PdvFavoritesBar } from "@/pages/pdv/components/PdvFavoritesBar";
 import { PdvAberturaScreen } from "@/pages/pdv/components/PdvAberturaScreen";
@@ -341,6 +348,7 @@ const PdvPageTeste = () => {
     selectedTabId, setSelectedTabId,
     discountType, setDiscountType,
     discountInput, setDiscountInput,
+    discountReason, setDiscountReason,
     showDiscount, setShowDiscount,
     cashReceived, setCashReceived,
     orderDone, setOrderDone,
@@ -404,6 +412,9 @@ const PdvPageTeste = () => {
   const [drawerReleaseReason, setDrawerReleaseReason] = useState("");
   const [drawerReleasedAtLocal, setDrawerReleasedAtLocal] = useState<{ sessionId: string; at: string } | null>(null);
   const [clearGateOpen, setClearGateOpen] = useState(false);
+  // Motivo do limpar (ESC) / diminuir pelo catálogo (P0 PR2).
+  const [removalReason, setRemovalReason] =
+    useState<PdvDiscountReason>(EMPTY_DISCOUNT_REASON);
   // Item 1: botão "-" (Ver produtos/busca rápida) segue a mesma regra
   // de remover item do carrinho — PIN de gerente antes de diminuir.
   const [pendingDec, setPendingDec] = useState<{ id: string; name: string; price: number } | null>(null);
@@ -948,6 +959,7 @@ const PdvPageTeste = () => {
   // Item 1: diminuir quantidade pelo "-" é remover item — mesma
   // autorização do X do carrinho, sem bypass pelo catálogo/busca.
   const decItemGated = (id: string) => {
+    setRemovalReason(EMPTY_DISCOUNT_REASON);
     const prod = (products as any[]).find((pp: any) => pp.id === id);
     setPendingDec({ id, name: prod?.name || "Produto", price: Number(prod?.price) || 0 });
   };
@@ -1077,6 +1089,8 @@ const PdvPageTeste = () => {
         cashManagerPin: cashManagerPinRef.current,
         operatorId: pdvOperator?.id ?? null,
         operatorName: pdvOperator?.name ?? operatorName ?? null,
+        discountReasonCategory: discountReason.category,
+        discountReasonText: discountReason.text || null,
       });
       clearVoucher();
       queryClient.invalidateQueries({ queryKey: ["pdv-tabs-open", store?.id] });
@@ -1121,6 +1135,11 @@ const PdvPageTeste = () => {
   // abrindo sem parar (bug de 2026-10-20: 5 vendas iguais em 0,2s).
   const finalizingRef = useRef(false);
   const handleVenda = async () => {
+    if (discountAmount > 0 && !isDiscountReasonValid(discountReason)) {
+      setShowDiscount(true);
+      toast.error("Escolha o motivo do desconto para concluir a venda.");
+      return;
+    }
     // Item 7: gaveta acima de 2× o teto bloqueia nova venda EM
     // DINHEIRO (parte em dinheiro da venda, inclusive dividida) até
     // sangria ou liberação do gerente. Pix/cartão passa direto.
@@ -1231,6 +1250,7 @@ const PdvPageTeste = () => {
       operatorId: pdvOperator?.id ?? null,
       operatorName: pdvOperator?.name ?? operatorName ?? null,
       discountManagerPin: discountManagerPinRef.current,
+      discountReason,
       cashManagerPin: cashManagerPinRef.current,
       voucher:
         voucherInfo && voucherAmountCents > 0
@@ -1873,7 +1893,7 @@ const PdvPageTeste = () => {
     onClearSale: () => {
       // 2a: abre o portão também com a venda vazia quando há comanda
       // selecionada — sem isso, a mesa ocupada só pela seleção ficava presa.
-      if (cart.length > 0 || selectedTabId) setClearGateOpen(true);
+      if (cart.length > 0 || selectedTabId) { setRemovalReason(EMPTY_DISCOUNT_REASON); setClearGateOpen(true); }
     },
     onHelp: () => setShowShortcuts(true),
     onSangria: () => setMovModal("sangria"),
@@ -2312,6 +2332,7 @@ const PdvPageTeste = () => {
       showDiscount={showDiscount} setShowDiscount={setShowDiscount}
       discountType={discountType} setDiscountType={setDiscountType}
       discountInput={discountInput} setDiscountInput={setDiscountInput}
+      discountReason={discountReason} setDiscountReason={setDiscountReason}
       removeItem={removeItem}
       onIncItem={(idx) => {
         const line = cart[idx];
@@ -3026,6 +3047,9 @@ const PdvPageTeste = () => {
           cart={cart}
           subtotal={subtotal}
           discountAmount={discountAmount}
+          discountReason={discountReason}
+          operatorId={pdvOperator?.id ?? null}
+          operatorName={pdvOperator?.name ?? operatorName ?? null}
           sessionId={currentSession?.id}
           onSuccess={() => { clearSaleCart(); }}
         />
@@ -3214,6 +3238,7 @@ const PdvPageTeste = () => {
                 authorizedByName: mgr.name,
                 amount: subtotal,
                 detail: `Venda com ${cart.length} item(ns) limpa (ESC)`,
+                reason: discountReasonAuditText(removalReason),
                 sessionId: currentSession?.id ?? null,
               });
             }
@@ -3226,12 +3251,22 @@ const PdvPageTeste = () => {
             await clearSaleWithUndo({
               cart, tableId, selectedTable, selectedTabId,
               discountType, discountInput,
+              discountReasonCategory: discountReason.category,
+              discountReasonText: discountReason.text,
               cancelEmptyTab, clearSale, restoreCart,
             });
             // Item 12 (reaberto): sair do sucesso por aqui também
             // dispara o cupom adiado da venda concluída.
             flushPendingReceipt();
           }}
+          extraContent={
+            <PdvReasonPicker
+              value={removalReason}
+              onChange={setRemovalReason}
+              label="Motivo para limpar a venda"
+            />
+          }
+          confirmBlocked={!isDiscountReasonValid(removalReason)}
         />
       )}
 
@@ -3253,11 +3288,20 @@ const PdvPageTeste = () => {
               authorizedByName: mgr.name,
               amount: pendingDec.price,
               detail: `Quantidade diminuída pelo botão "-": ${pendingDec.name}`,
+              reason: discountReasonAuditText(removalReason),
               sessionId: currentSession?.id ?? null,
             });
             decItem(pendingDec.id);
             setPendingDec(null);
           }}
+          extraContent={
+            <PdvReasonPicker
+              value={removalReason}
+              onChange={setRemovalReason}
+              label="Motivo para remover o item"
+            />
+          }
+          confirmBlocked={!isDiscountReasonValid(removalReason)}
         />
       )}
 

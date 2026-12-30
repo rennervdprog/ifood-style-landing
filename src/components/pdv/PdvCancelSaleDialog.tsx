@@ -44,17 +44,12 @@ export function PdvCancelSaleDialog({
     if (managerPinRequired && !/^[0-9]{4,8}$/.test(pin)) { toast.error("PIN de 4 a 8 dígitos"); return; }
     setBusy(true);
     try {
-      // Assinatura nova grava operador + gerente na Auditoria;
-      // pré-migration cai na antiga (gerente) sem travar o caixa.
-      let { data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
+      // Só a assinatura com operador (executou × autorizou na
+      // Auditoria); a overload antiga foi aposentada (P0 PR2).
+      const { data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
         _order_id: orderId, _pin: managerPinRequired ? pin : null, _reason: finalReason,
         _operator_id: operatorId,
       } as any);
-      if (error && /PGRST202|function.*does not exist|schema cache/i.test(String(error.message || error.code || ""))) {
-        ({ data, error } = await supabase.rpc("pdv_cancel_sale" as any, {
-          _order_id: orderId, _pin: managerPinRequired ? pin : null, _reason: finalReason,
-        } as any));
-      }
       if (error) throw error;
       const r = data as any;
       if (!r?.ok) {
