@@ -142,15 +142,17 @@ describe("usePdvSession.closeSession — fechamento por RPC com PIN (A3)", () =>
     expect(toastError).toHaveBeenCalledWith("PIN de gerente incorreto.");
   });
 
-  it("sem PIN nem chama a RPC", async () => {
+  it("sem PIN chama a RPC: quem decide é o servidor (interruptor desligado/zero fecha)", async () => {
     const user = userEvent.setup();
     render(<Harness pin="" />);
 
     await screen.findByText("sessao:session-a3");
     await user.click(screen.getByRole("button", { name: "fechar caixa" }));
 
-    expect(rpcMock).not.toHaveBeenCalled();
-    expect(await screen.findByText("resultado:falhou")).toBeInTheDocument();
-    expect(screen.getByText("sessao:session-a3")).toBeInTheDocument();
+    expect(rpcMock).toHaveBeenCalledWith(
+      "pdv_close_session",
+      expect.objectContaining({ _pin: "" }),
+    );
+    expect(await screen.findByText("resultado:ok")).toBeInTheDocument();
   });
 });

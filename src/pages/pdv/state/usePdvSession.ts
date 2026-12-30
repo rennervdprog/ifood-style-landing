@@ -236,10 +236,10 @@ export function usePdvSession(params: {
         justification, manager, operator,
       } = args;
       const closingJustification = justification?.trim() || null;
-      if (!managerPin) {
-        toast.error("PIN de gerente é obrigatório para fechar o caixa.");
-        return false;
-      }
+      // PIN só é exigido com divergência + interruptor
+      // "fechar_com_diferenca" ligado; quem decide é o servidor
+      // (pdv_close_session). Bloquear aqui sem PIN impedia fechar
+      // com o interruptor desligado e até sem divergência.
       setLoading(true);
       try {
         const baseArgs = {
@@ -292,6 +292,16 @@ export function usePdvSession(params: {
           } else if (r?.error === "pin_locked") {
             toast.error(`PIN bloqueado por ${Math.max(1, Math.ceil((r?.retry_after_seconds ?? 900) / 60))} minuto(s) após tentativas erradas. Tente novamente depois.`);
           } else if (r?.error === "pin_mismatch" || r?.error === "not_manager") {
+            void logPdvAuditEvent({
+              storeId,
+              eventType: "pin_recusado",
+              operatorId: operator?.id ?? null,
+              operatorName: operator?.name ?? null,
+              reason: r.error,
+              detail: "PIN recusado (fechamento de caixa com diferença)",
+              referenceId: currentSession.id,
+              sessionId: currentSession.id,
+            });
             toast.error("PIN de gerente incorreto.");
           } else if (r?.error === "justification_required") {
             toast.error(

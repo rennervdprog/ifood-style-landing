@@ -4,7 +4,9 @@ import { join } from "node:path";
 import {
   classifyClosing,
   classifyClosingDiff,
+  closingManagerPinRequired,
   isValidClosingJustification,
+  isValidManagerPin,
 } from "@/pages/pdv/fechamentoCego";
 import {
   auditEventLabel,
@@ -96,6 +98,13 @@ describe("item 3 — fechamento cego sem tolerância", () => {
     expect(screen).toContain("Justificativa da diferença");
     expect(screen).toContain("Sem tolerância");
     expect(screen).toContain("classifyClosing");
+    // Bug 30/12/2026: passo 3 sem campo de PIN e hook bloqueando sem PIN
+    // com o interruptor desligado. Campo inline + validação antes do modal.
+    expect(screen).toContain('id="fechamento-pin-gerente"');
+    expect(screen).toContain("closingManagerPinRequired");
+    expect(screen).not.toContain("Resumo do turno salvo");
+    const hook = read("src/pages/pdv/state/usePdvSession.ts");
+    expect(hook).not.toContain("PIN de gerente é obrigatório para fechar o caixa.");
   });
 });
 
@@ -107,6 +116,25 @@ const item = (partial: Partial<AuditItem>): AuditItem => ({
   detail: "",
   amount: 30,
   ...partial,
+});
+
+describe("PIN no fechamento segue o interruptor (bug 30/12/2026)", () => {
+  it("divergência +0,16 e -0,16 com interruptor ligado exigem PIN; desligado, não", () => {
+    expect(closingManagerPinRequired(classifyClosing(393.5, 393.34), true)).toBe(true);
+    expect(closingManagerPinRequired(classifyClosing(393.18, 393.34), true)).toBe(true);
+    expect(closingManagerPinRequired(classifyClosing(393.5, 393.34), false)).toBe(false);
+  });
+  it("diferença zero nunca exige PIN, mesmo com interruptor ligado", () => {
+    expect(closingManagerPinRequired(classifyClosing(393.34, 393.34), true)).toBe(false);
+  });
+  it("PIN válido é 4 a 8 dígitos", () => {
+    expect(isValidManagerPin("")).toBe(false);
+    expect(isValidManagerPin("123")).toBe(false);
+    expect(isValidManagerPin("1234")).toBe(true);
+    expect(isValidManagerPin("12345678")).toBe(true);
+    expect(isValidManagerPin("123456789")).toBe(false);
+    expect(isValidManagerPin("12a4")).toBe(false);
+  });
 });
 
 describe("item 4 — auditoria sem duplicar", () => {
