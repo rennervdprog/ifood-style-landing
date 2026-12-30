@@ -22,7 +22,7 @@ import { getPlanBillingDisplay } from "@/lib/planBillingDisplay";
  * poder assinar antes de expirar sem criar um fluxo de pagamento novo.
  */
 
-export type TrialBannerState = "calm" | "ending" | "last_day" | "pending_subscription" | null;
+export type TrialBannerState = "calm" | "ending" | "last_day" | "expired" | "pending_subscription" | null;
 
 export function trialBannerState(
   plan: Pick<StorePlanFeatures, "planType" | "trialEndsAt" | "isInTrial" | "trialDaysLeft" | "monthlyFee" | "lastBilledAt">,
@@ -36,9 +36,14 @@ export function trialBannerState(
   if (!plan.isInTrial && plan.monthlyFee > 0 && !plan.lastBilledAt && !plan.trialEndsAt) {
     return "pending_subscription";
   }
-  if (!plan.trialEndsAt || !plan.isInTrial) return null;
+  if (!plan.trialEndsAt) return null;
   const end = new Date(plan.trialEndsAt);
-  if (Number.isNaN(end.getTime()) || end <= now) return null;
+  if (Number.isNaN(end.getTime())) return null;
+  // Correção pós-teste PR 3: vencido com turno aberto avisava nada e
+  // o bloqueio caía de surpresa no fechamento. O relógio manda antes
+  // do isInTrial em cache: passou do fim, o estado é expirado.
+  if (end <= now) return plan.monthlyFee > 0 ? "expired" : null;
+  if (!plan.isInTrial) return null;
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
   if (end <= endOfToday) return "last_day";
@@ -49,9 +54,18 @@ export function trialBannerState(
 interface TrialCountdownBannerProps {
   storePlan: StorePlanFeatures;
   storeId: string;
+  /** Turno aberto: o aviso diz que este caixa termina e fecha normal. */
+  openShift?: boolean;
 }
 
-export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountdownBannerProps) {
+export default function TrialCountdownBanner({ storePlan, storeId, openShift = false }: TrialCountdownBannerProps) {
+  // Relógio próprio: a virada do vencimento aparece na hora, sem
+  // depender de re-render/refetch do pai com a página parada aberta.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
   const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -91,11 +105,12 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
     return () => clearInterval(interval);
   }, [pixData, storeId, queryClient]);
 
-  const state = trialBannerState(storePlan);
+  const state = trialBannerState(storePlan, now);
   // 19/12: aviso grande só nos últimos 2 dias; antes, selo discreto na topbar.
   if (!state || state === "calm") return null;
 
-  const isLastDay = state === "last_day";
+  const isExpired = state === "expired";
+  const isLastDay = state === "last_day" || isExpired;
   // "Teste grátis até DD/MM, faltam X dias" — mesma leitura do Financeiro
   // e do Meu Plano (item 5); o next_billing_date não entra durante o teste.
   const billing = getPlanBillingDisplay({
@@ -157,13 +172,17 @@ export default function TrialCountdownBanner({ storePlan, storeId }: TrialCountd
           }`}
         >
           <Clock className="h-3.5 w-3.5" />
-          {isPendingSubscription ? "Assinatura pendente" : "Teste grátis"}
+          {isPendingSubscription ? "Assinatura pendente" : isExpired ? "Teste encerrado" : "Teste grátis"}
         </span>
         <p className={`text-sm font-semibold ${isLastDay ? "text-white" : "text-foreground"}`}>
-          {isLastDay
-            ? "Hoje você decide: assina por Pix para continuar ou para sem dever nada."
-            : billing.headline}
-          {!isPendingSubscription && (
+          {isExpired
+            ? openShift
+              ? "Seu teste grátis terminou. Este caixa pode terminar e fechar normalmente; para abrir o próximo, assine por Pix."
+              : "Seu teste grátis terminou. Assine por Pix para abrir o próximo caixa."
+            : isLastDay
+              ? "Hoje você decide: assina por Pix para continuar ou para sem dever nada."
+              : billing.headline}
+          {!isPendingSubscription && !isExpired && (
             <span className={`font-normal ${isLastDay ? "text-neutral-300" : "text-muted-foreground"}`}>
               {" "}
               Sem taxa por venda e sem cartão cadastrado — você decide no fim.

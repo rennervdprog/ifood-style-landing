@@ -14,6 +14,7 @@ import {
   formatPdvDateTime,
 } from "./usePdvTurnoResumo";
 import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
+import { closingDispositionLabel } from "@/pages/pdv/fechamentoCego";
 import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -350,6 +351,28 @@ export default function PdvTurnoConferenciaCard({
                   <span className="text-muted-foreground">Valor contado no fechamento</span>
                   <span className="font-bold tabular-nums text-sm">{formatBRL(resumo.closing)}</span>
                 </div>
+              )}
+              {/* Correção pós-teste PR 3: Z em tela mostra destino e
+                  justificativa sempre que houve divergência. */}
+              {!isOpen && resumo.diff !== null && !resumo.isOk && (
+                <>
+                  {closingDispositionLabel(session?.closing_disposition) && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Destino da diferença</span>
+                      <span className="font-bold text-sm">
+                        {closingDispositionLabel(session?.closing_disposition)}
+                      </span>
+                    </div>
+                  )}
+                  {session?.closing_justification && (
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted-foreground shrink-0">Justificativa</span>
+                      <span className="font-bold text-sm text-right">
+                        {session.closing_justification}
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </>

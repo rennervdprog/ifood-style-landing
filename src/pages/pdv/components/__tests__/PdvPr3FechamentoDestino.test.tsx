@@ -104,7 +104,7 @@ describe("PR 3 — destino obrigatório e pendência nomeada", () => {
     expect(isValidClosingDisposition(zero, null)).toBe(true);
     expect(closingDispositionLabel("quebra_caixa")).toBe("Quebra de caixa");
     expect(closingDispositionLabel("proximo_turno")).toBe(
-      "Pendência para o próximo turno",
+      "Deixar para o próximo turno",
     );
     expect(closingDispositionLabel(null)).toBeNull();
   });
@@ -207,7 +207,7 @@ describe("PR 3 — destino obrigatório e pendência nomeada", () => {
     expect(html).toContain("149,63");
     expect(html).toContain("0,16");
     expect(html).toContain("Destino da diferença");
-    expect(html).toContain("Pendência para o próximo turno");
+    expect(html).toContain("Deixar para o próximo turno");
     expect(html).toContain("faltou troco");
     expect(html).not.toContain("esperado oculto");
   });

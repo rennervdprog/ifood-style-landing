@@ -70,6 +70,9 @@ export interface PdvReportConferencia {
   saldoEsperado: number;
   valorContado: number | null;
   diferenca: number | null;
+  /** Destino/justificativa da divergência (correção pós-teste PR 3). */
+  destinoDiferenca?: string | null;
+  justificativaDiferenca?: string | null;
 }
 
 export interface PdvReportPdfInput {
@@ -253,6 +256,10 @@ export function buildPdvReportPdf(input: PdvReportPdfInput): Blob {
             ? `Sobra ${formatBRL(c.diferenca)}`
             : `Falta ${formatBRL(Math.abs(c.diferenca))}`,
       ]);
+    }
+    if (c.diferenca !== null && Math.abs(c.diferenca) >= 0.005) {
+      if (c.destinoDiferenca) rows.push(["Destino da diferença", c.destinoDiferenca]);
+      if (c.justificativaDiferenca) rows.push(["Justificativa", c.justificativaDiferenca]);
     }
     y = labelValueTable(doc, rows, sectionTitle(doc, "Conferência de caixa", y));
   }

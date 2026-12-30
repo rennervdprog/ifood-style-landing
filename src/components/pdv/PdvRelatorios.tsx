@@ -33,6 +33,7 @@ import {
   roundCents,
 } from "@/lib/pdvReconciliacao";
 import { formatKg } from "@/lib/pdvPesoEstoque";
+import { closingDispositionLabel } from "@/pages/pdv/fechamentoCego";
 import { PDV_FRESH_QUERY_OPTIONS, pdvFreshGateAll } from "@/lib/pdvFreshData";
 import { PdvFreshSkeleton, PdvPendingSyncNotice, PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 import {
@@ -597,6 +598,12 @@ export const PdvRelatorios = ({ storeId, sessionId, currentSessionId }: Props) =
       if (drillResumo.closing > 0) lines.push(`Valor contado;${drillResumo.closing.toFixed(2)}`);
       if (drillResumo.diff !== null)
         lines.push(`Diferença;${drillResumo.isOk ? "0,00 (conferido)" : drillResumo.diff.toFixed(2)}`);
+      if (drillResumo.diff !== null && !drillResumo.isOk) {
+        const destino = closingDispositionLabel(drillSession?.closing_disposition);
+        if (destino) lines.push(`Destino da diferença;${destino}`);
+        if (drillSession?.closing_justification)
+          lines.push(`Justificativa;${drillSession.closing_justification}`);
+      }
       lines.push("");
     }
     lines.push("RESUMO");
@@ -759,6 +766,8 @@ export const PdvRelatorios = ({ storeId, sessionId, currentSessionId }: Props) =
                 saldoEsperado: drillResumo.saldoEsperado,
                 valorContado: drillResumo.closing > 0 ? drillResumo.closing : null,
                 diferenca: drillResumo.diff,
+                destinoDiferenca: closingDispositionLabel(drillSession?.closing_disposition),
+                justificativaDiferenca: drillSession?.closing_justification ?? null,
               }
             : null,
       }

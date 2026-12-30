@@ -1611,7 +1611,7 @@ const PdvPageTeste = () => {
     manager?: { id: string; name: string },
     disposition?: "quebra_caixa" | "proximo_turno",
   ) => {
-    if (!currentSession) return;
+    if (!currentSession) return { ok: false, error: "session_not_found" };
     // Snapshot dos dados ANTES de fechar (a sessão some do estado após ok).
     // D1: o Relatório Z usa a MESMA fonte da tela de fechamento — a RPC
     // get_pdv_session_summary (sessionSummary). Sem fallback para os totais
@@ -1647,7 +1647,7 @@ const PdvPageTeste = () => {
       operatorName,
       disposition: disposition ?? null,
     });
-    if (result) {
+    if ((result as any)?.ok) {
       // Z com os números do servidor quando ele respondeu (esperado
       // recalculado lá, destino e executor gravados); no caminho de
       // timeout recuperado, vale o snapshot da tela.
@@ -1715,6 +1715,7 @@ const PdvPageTeste = () => {
       setDenominationCounts({});
       setClosingAmount("");
     }
+    return result as { ok: boolean; error?: string; message?: string };
   };
 
   // ── Totais do turno ──
@@ -2187,6 +2188,12 @@ const PdvPageTeste = () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   if (screen === "fechamento") return (
+    <>
+    {/* Trial vencido no meio do turno: aviso persistente também no
+        fechamento, sem impedir fechar — o bloqueio é o próximo caixa. */}
+    {store?.id && (
+      <TrialCountdownBanner storePlan={storePlan} storeId={store.id} openShift />
+    )}
     <PdvFechamentoScreen
       currentSession={currentSession}
       storeId={store?.id}
@@ -2213,6 +2220,7 @@ const PdvPageTeste = () => {
       managerPinForDifference={managerPinRequired((store as any)?.settings, "fechar_com_diferenca")}
       loading={sessionLoading || loading}
     />
+    </>
   );
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -2440,7 +2448,7 @@ const PdvPageTeste = () => {
         <PdvBillingAlert storeId={store.id} onOpenFinanceiro={() => setTab("financeiro")} />
       )}
 
-      {store?.id && <TrialCountdownBanner storePlan={storePlan} storeId={store.id} />}
+      {store?.id && <TrialCountdownBanner storePlan={storePlan} storeId={store.id} openShift={!!currentSession} />}
 
       <PdvTopbar
         storeName={store?.name}

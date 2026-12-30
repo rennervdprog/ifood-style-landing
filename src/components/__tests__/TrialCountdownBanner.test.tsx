@@ -61,9 +61,14 @@ describe("trialBannerState", () => {
   it("fora do Somente PDV ou sem trial ativo = sem banner", () => {
     expect(trialBannerState(makePlan({ planType: "fixed" }))).toBeNull();
     expect(trialBannerState(makePlan({ trialEndsAt: null, isInTrial: false, trialDaysLeft: 0 }))).toBe("pending_subscription");
+    // Correção pós-teste PR 3: vencido vira aviso, não some.
     expect(
       trialBannerState(makePlan({ trialEndsAt: inDays(-1), isInTrial: false, trialDaysLeft: 0 })),
-    ).toBeNull();
+    ).toBe("expired");
+    // Relógio manda mesmo com isInTrial velho no cache.
+    expect(
+      trialBannerState(makePlan({ trialEndsAt: inDays(-1), isInTrial: true, trialDaysLeft: 1 })),
+    ).toBe("expired");
   });
 });
 
@@ -76,6 +81,21 @@ describe("TrialCountdownBanner — render", () => {
   it("faltam 2 dias: banner com botão Assinar por Pix", () => {
     renderBanner(makePlan({ trialEndsAt: inDays(2), trialDaysLeft: 2 }));
     expect(screen.getByText(/Teste grátis até \d{2}\/\d{2}\/\d{4}, faltam 2 dias/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Assinar por Pix/ })).toBeTruthy();
+  });
+
+  it("vencido com turno aberto: avisa e diz que este caixa fecha normal", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrialCountdownBanner
+          storePlan={makePlan({ trialEndsAt: inDays(-1), isInTrial: false, trialDaysLeft: 0 })}
+          storeId="store-1"
+          openShift
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(/Seu teste grátis terminou/)).toBeTruthy();
+    expect(screen.getByText(/pode terminar e fechar normalmente/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Assinar por Pix/ })).toBeTruthy();
   });
 

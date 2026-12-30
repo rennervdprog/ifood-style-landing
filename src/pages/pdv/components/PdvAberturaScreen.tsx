@@ -260,7 +260,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
   const [closingPendencies, setClosingPendencies] = useState<any[]>([]);
   const [deferredPendencies, setDeferredPendencies] = useState<string[]>([]);
   const [pendencyForms, setPendencyForms] = useState<
-    Record<string, { reason: string; pin: string; busy: boolean }>
+    Record<string, { reason: string; pin: string; busy: boolean; error?: string; pinRequired?: boolean }>
   >({});
   useEffect(() => {
     if (!storeId || typeof (supabase as any).from !== "function") return;
@@ -288,7 +288,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
     pendencyForms[id] || { reason: "", pin: "", busy: false };
   const setPendencyForm = (
     id: string,
-    patch: Partial<{ reason: string; pin: string; busy: boolean }>,
+    patch: Partial<{ reason: string; pin: string; busy: boolean; error?: string; pinRequired?: boolean }>,
   ) =>
     setPendencyForms((prev) => ({
       ...prev,
@@ -302,18 +302,18 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
       toast.error("Escreva o motivo da resolução da pendência.");
       return;
     }
-    if (managerPinForDifference && !isValidManagerPin(form.pin)) {
+    if ((managerPinForDifference || form.pinRequired) && !isValidManagerPin(form.pin)) {
       toast.error("Digite o PIN do gerente para resolver a pendência.");
       return;
     }
-    setPendencyForm(pendency.id, { busy: true });
+    setPendencyForm(pendency.id, { busy: true, error: undefined });
     try {
       const { data, error } = await supabase.rpc(
         "pdv_resolve_closing_pendency" as any,
         {
           _session_id: pendency.id,
           _store_id: storeId,
-          _pin: managerPinForDifference ? form.pin.trim() : null,
+          _pin: managerPinForDifference || form.pinRequired ? form.pin.trim() : null,
           _reason: form.reason.trim(),
           _operator_id: operator?.id ?? null,
           _operator_name: operator?.name ?? "Dono da loja",
@@ -330,17 +330,23 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
           toast.error("Esta pendência já foi resolvida.");
           return;
         }
-        toast.error(
+        const message =
           r?.error === "pin_locked"
             ? "PIN bloqueado por tentativas erradas. Tente novamente depois."
-            : r?.error === "pin_mismatch" || r?.error === "not_manager"
-              ? "PIN de gerente incorreto."
-              : r?.error === "reason_required"
-                ? "Escreva o motivo da resolução da pendência."
-                : r?.error === "operator_required"
-                  ? "Operador do terminal inválido para resolver a pendência."
-                  : "Não foi possível resolver a pendência agora.",
-        );
+            : r?.error === "pin_required"
+              ? "A configuração da loja pede PIN do gerente para resolver a pendência. Digite o PIN para continuar."
+              : r?.error === "pin_mismatch" || r?.error === "not_manager"
+                ? "PIN de gerente incorreto. A pendência continua aberta."
+                : r?.error === "reason_required"
+                  ? "Escreva o motivo da resolução da pendência."
+                  : r?.error === "operator_required"
+                    ? "Operador do terminal inválido para resolver a pendência."
+                    : "Não foi possível resolver a pendência agora.";
+        setPendencyForm(pendency.id, {
+          error: message,
+          pinRequired: form.pinRequired || r?.error === "pin_required",
+        });
+        toast.error(message);
         return;
       }
       setClosingPendencies((prev) =>
@@ -348,7 +354,9 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
       );
       toast.success("Pendência de fechamento resolvida e registrada.");
     } catch (e: any) {
-      toast.error(pdvErrorMessage(e, "Não foi possível resolver a pendência agora."));
+      const message = pdvErrorMessage(e, "Não foi possível resolver a pendência agora.");
+      setPendencyForm(pendency.id, { error: message });
+      toast.error(message);
     } finally {
       setPendencyForm(pendency.id, { busy: false });
     }
@@ -589,7 +597,7 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                           }}
                           className="w-full bg-card border-2 border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary"
                         />
-                        {managerPinForDifference && (
+                        {(managerPinForDifference || form.pinRequired) && (
                           <input
                             type="password"
                             inputMode="numeric"
@@ -608,6 +616,11 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                             }}
                             className="w-full bg-card border-2 border-border rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em] focus:outline-none focus:border-primary"
                           />
+                        )}
+                        {form.error && (
+                          <p role="alert" className="text-sm font-bold text-destructive">
+                            {form.error}
+                          </p>
                         )}
                         <div className="flex gap-2">
                           <button

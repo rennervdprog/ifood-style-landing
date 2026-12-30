@@ -207,6 +207,9 @@ const AUDIT_CODE_LABELS: Record<string, string> = {
   pix_maquininha: "Pix manual",
   dinheiro: "Dinheiro",
   fiado: "Fiado",
+  // Destino da divergência do fechamento (valor interno gravado).
+  quebra_caixa: "Quebra de caixa",
+  proximo_turno: "Deixar para o próximo turno",
 };
 
 /**
@@ -347,13 +350,23 @@ export function humanizeAuditDetail(
     }
     return translateAuditCode(seg);
   });
-  // Motivo repetido no fim ("Cofre — obs · Cofre") sai.
-  const deduped = segments.filter(
-    (seg, i) =>
-      i === 0 ||
-      !segments[0].toLowerCase().startsWith(seg.toLowerCase()),
-  );
+  // Motivo repetido no fim ("Cofre — obs · Cofre") sai. Correção
+  // pós-teste PR 3: justificativa embutida no detalhe do fechamento
+  // ("... · justificativa: Teste falta · Teste falta") também sai —
+  // segmento final já contido num segmento anterior não repete.
+  const deduped = segments.filter((seg, i) => {
+    if (i === 0) return true;
+    const lower = seg.toLowerCase();
+    if (segments[0].toLowerCase().startsWith(lower)) return false;
+    return !segments
+      .slice(0, i)
+      .some((prev) => prev.toLowerCase().includes(lower));
+  });
   text = deduped.join(" · ");
+  // Destino cru dentro do texto ("destino: proximo_turno") vira rótulo.
+  text = text
+    .replace(/\bproximo_turno\b/g, AUDIT_CODE_LABELS.proximo_turno)
+    .replace(/\bquebra_caixa\b/g, AUDIT_CODE_LABELS.quebra_caixa);
   // Papel entre parênteses em inglês: "Ana (manager)".
   text = text.replace(/\((manager|operator|owner)\)/g, (_, role) =>
     `(${AUDIT_CODE_LABELS[role]})`,

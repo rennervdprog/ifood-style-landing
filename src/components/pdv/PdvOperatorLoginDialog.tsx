@@ -108,6 +108,12 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
   // autorizador vai direto para a RPC/auditoria, sem ficar em estado).
   const [managerGatePurpose, setManagerGatePurpose] =
     useState<"open_create" | "save_create">("open_create");
+  // Correção pós-teste PR 3: confirmar sem motivo avisava nada —
+  // o toque em Entrar morria no confirmBlocked em silêncio.
+  const [blockedWarning, setBlockedWarning] = useState(false);
+  useEffect(() => {
+    if (!confirmBlocked) setBlockedWarning(false);
+  }, [confirmBlocked]);
   const hasManager = ops.some((o) => o.role === "gerente");
 
   const load = async () => {
@@ -192,7 +198,11 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
   };
 
   const tryLogin = async () => {
-    if (confirmBlocked) return;
+    if (confirmBlocked) {
+      setBlockedWarning(true);
+      toast.error("Selecione o motivo para continuar");
+      return;
+    }
     if (!selected) return;
     if (pin.length < 4) { toast.error("PIN de 4 a 8 dígitos"); return; }
     // Fase 3: bloqueia após 5 PINs errados (15 min).
@@ -333,6 +343,11 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
         </div>
         {extraContent && step !== "create" && (
           <div className="border-b border-border px-4 py-3">{extraContent}</div>
+        )}
+        {blockedWarning && confirmBlocked && (
+          <p role="alert" className="border-b border-border px-4 py-2 text-sm font-bold text-destructive">
+            Selecione o motivo para continuar
+          </p>
         )}
 
         {loading ? (
