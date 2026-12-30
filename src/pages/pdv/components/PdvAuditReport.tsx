@@ -20,7 +20,12 @@ import {
   type AuditAmountUnit,
   type AuditItem,
 } from "@/pages/pdv/auditLog";
-import { classifyClosingDiff } from "@/pages/pdv/fechamentoCego";
+import {
+  classifyClosingDiff,
+  closingDispositionLabel,
+  closingPendencyCents,
+  isOpenClosingPendency,
+} from "@/pages/pdv/fechamentoCego";
 import {
   formatDiscountLimitPct,
   parseDiscountLimitPct,
@@ -39,6 +44,7 @@ type AuditFilter = "todos" | "caixa" | "venda" | "cadastro" | "pin";
 
 const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
   caixa: ["sangria", "suprimento", "abrir_caixa", "fechar_caixa",
+    "pendencia_caixa_resolvida", "ajuste_fechamento", "recontagem_caixa",
     "gaveta_alerta_teto", "gaveta_bloqueio_dinheiro", "gaveta_liberacao_gerente",
     "teto_gaveta_alterado"],
   venda: ["desconto_venda", "desconto_acima_limite", "limite_desconto_alterado", "remover_item", "limpar_venda", "cancelar_venda",
@@ -88,6 +94,9 @@ const AUDIT_ICONS: Record<string, LucideIcon> = {
   cancelamento: XCircle,
   abrir_caixa: LockOpen,
   fechar_caixa: Lock,
+  pendencia_caixa_resolvida: ShieldCheck,
+  ajuste_fechamento: Wallet,
+  recontagem_caixa: Gauge,
   alterar_preco: Tag,
   ajustar_estoque: Package,
   produto_criado: ShoppingBag,
@@ -227,7 +236,7 @@ export function PdvAuditReport({ storeId, operator }: Props) {
         safe(
           supabase
             .from("pdv_sessions" as any)
-            .select("id, opened_at, closed_at, opening_amount, closing_amount, closing_difference, opened_by_operator_id, closed_by_operator_id")
+            .select("*")
             .eq("store_id", storeId)
             .order("opened_at", { ascending: false })
             .limit(AUDIT_LIMIT),
@@ -320,7 +329,10 @@ export function PdvAuditReport({ storeId, operator }: Props) {
                     e.event_type.startsWith("barcode_")
                   ? "produto"
                   : e.event_type === "abrir_caixa" ||
-                      e.event_type === "fechar_caixa"
+                      e.event_type === "fechar_caixa" ||
+                      e.event_type === "pendencia_caixa_resolvida" ||
+                      e.event_type === "ajuste_fechamento" ||
+                      e.event_type === "recontagem_caixa"
                     ? "caixa"
                     : "movimento",
           sessionId: e.session_id ? String(e.session_id) : null,
@@ -431,19 +443,34 @@ export function PdvAuditReport({ storeId, operator }: Props) {
             id: `close-${ss.id}`,
             kind: "fechar_caixa",
             at: ss.closed_at,
-            operatorName: nameOf(ss.closed_by_operator_id),
-            authorizedByName:
-              ss.closed_by_operator_id &&
-              nameOf(ss.closed_by_operator_id) !== "—"
-                ? nameOf(ss.closed_by_operator_id)
-                : undefined,
+            // PR 3 do P0: quem executou é closed_by_name (ou o
+            // operador gravado); autorizador legado não se inventa —
+            // ele vive no evento fechar_caixa quando existe.
+            operatorName: nameOf(ss.closed_by_operator_id, ss.closed_by_name),
             detail: (() => {
               const closing = classifyClosingDiff(
                 Number(ss.closing_difference) || 0,
               );
-              return closing.isOk
-                ? `Fechamento de caixa conferido · diferença ${brl(0)}`
-                : `Fechamento de caixa com divergência — ${closing.status} de ${brl(Math.abs(closing.diffAmount))}`;
+              if (closing.isOk) {
+                const adjustment = Number(ss.closing_adjustment_cents) || 0;
+                return adjustment !== 0
+                  ? `Fechamento de caixa conferido · diferença ${brl(0)} · ajuste pós-fechamento de ${brl(Math.abs(adjustment) / 100)}${isOpenClosingPendency(ss) ? ` · pendência aberta de ${brl(Math.abs(closingPendencyCents(ss)) / 100)}` : ""}`
+                  : `Fechamento de caixa conferido · diferença ${brl(0)}`;
+              }
+              const disposition = closingDispositionLabel(ss.closing_disposition);
+              const parts = [
+                `Fechamento de caixa com divergência — ${closing.status} de ${brl(Math.abs(closing.diffAmount))}`,
+                disposition ? `destino: ${disposition.toLowerCase()}` : null,
+                ss.closing_justification
+                  ? `justificativa: ${ss.closing_justification}`
+                  : null,
+                ss.closing_disposition_resolved_at
+                  ? `pendência resolvida por ${ss.closing_disposition_resolved_by_name || "—"}: ${ss.closing_disposition_resolution_reason || ""}`.trim()
+                  : isOpenClosingPendency(ss)
+                    ? `pendência aberta de ${brl(Math.abs(closingPendencyCents(ss)) / 100)}`
+                    : null,
+              ].filter(Boolean);
+              return parts.join(" · ");
             })(),
             amount: ss.closing_amount == null ? null : Number(ss.closing_amount),
             referenceId: String(ss.id),

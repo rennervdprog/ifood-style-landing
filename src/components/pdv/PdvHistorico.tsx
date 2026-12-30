@@ -32,6 +32,11 @@ import {
 } from "@/lib/pdvFreshData";
 import { PdvUpdatingBadge } from "@/components/pdv/PdvFreshState";
 import { tabSaleContextLabel } from "@/lib/pdvOperatorAttribution";
+import {
+  closingDispositionLabel,
+  closingPendencyCents,
+  isOpenClosingPendency,
+} from "@/pages/pdv/fechamentoCego";
 
 const PAYMENT_LABELS: Record<string, { label: string; icon: any; color: string }> = {
   dinheiro:           { label: "Dinheiro",       icon: Banknote,   color: "text-emerald-500" },
@@ -1068,6 +1073,64 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
           </div>
         )}
       </div>
+
+      {/* PR 3 do P0: destino da divergência, ajuste e pendência */}
+      {(session.closing_disposition ||
+        Number(session.closing_adjustment_cents) !== 0 ||
+        session.closing_disposition_resolved_at ||
+        session.closing_justification ||
+        session.closed_by_name) && (
+        <div className="bg-card border border-border border-l-4 border-l-primary rounded-xl p-3 space-y-1.5">
+          <p className="text-xs font-black text-muted-foreground uppercase tracking-wider">
+            Fechamento
+          </p>
+          {session.closed_by_name && (
+            <p className="text-xs text-foreground">
+              Fechado por <b>{session.closed_by_name}</b>
+            </p>
+          )}
+          {closingDispositionLabel(session.closing_disposition) && (
+            <p className="text-xs text-foreground">
+              Destino da diferença:{" "}
+              <b>{closingDispositionLabel(session.closing_disposition)}</b>
+            </p>
+          )}
+          {session.closing_justification && (
+            <p className="text-xs text-muted-foreground">
+              Justificativa: {session.closing_justification}
+            </p>
+          )}
+          {Number(session.closing_adjustment_cents) !== 0 && (
+            <p className="text-xs text-foreground">
+              Ajuste pós-fechamento:{" "}
+              <b>
+                {Number(session.closing_adjustment_cents) > 0 ? "+" : "−"}
+                {formatBRL(Math.abs(Number(session.closing_adjustment_cents)) / 100)}
+              </b>{" "}
+              (cancelamento depois do fechamento, sem reescrever o turno)
+            </p>
+          )}
+          {isOpenClosingPendency(session) && (
+            <p className="text-xs font-bold text-foreground">
+              Pendência aberta: {closingPendencyCents(session) < 0 ? "falta" : "sobra"} de{" "}
+              {formatBRL(Math.abs(closingPendencyCents(session)) / 100)} — ao lado
+              da conta, sem entrar no esperado do próximo caixa.
+            </p>
+          )}
+          {session.closing_disposition_resolved_at && (
+            <p className="text-xs text-muted-foreground">
+              Pendência resolvida em{" "}
+              {formatDateTime(session.closing_disposition_resolved_at)}
+              {session.closing_disposition_resolved_by_name
+                ? ` por ${session.closing_disposition_resolved_by_name}`
+                : ""}
+              {session.closing_disposition_resolution_reason
+                ? `: ${session.closing_disposition_resolution_reason}`
+                : ""}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Por pagamento */}
       {Object.keys(byPayment).length > 0 && (
