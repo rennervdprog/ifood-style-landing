@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AReceberTabTeste from "../AReceberTabTeste";
 
-// Fase 5 — A Receber redesenhado. O botão "Pago" pede confirmação
-// antes de zerar a dívida (decisão do Renner, 28/10 ~06:33) e o rótulo
+// Fase 5 — A Receber redesenhado. O botão "Pago" abre o modal de
+// confirmação aprovado em 30/12/2026 antes de zerar a dívida e o rótulo
 // é "R$ 0,99/entrega" (a original escreve "R$2/entrega", errado).
 // O supabase é mockado (mesmo padrão do CartContext.test.tsx): a RPC
 // devolve as 3 lojas devedoras de 27/10/2026 e as escritas são espiadas.
@@ -19,6 +19,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (...args: any[]) => mockRpc(...args),
     auth: { getUser: (...args: any[]) => mockGetUser(...args) },
+    functions: { invoke: vi.fn(async () => ({ data: { ok: true }, error: null })) },
     from: (table: string) => ({
       insert: (...args: any[]) => {
         mockInsert(table, ...args);
@@ -75,8 +76,8 @@ describe("AReceberTabTeste", () => {
     await screen.findByText("Duda lanches Teste");
     const pagoButtons = screen.getAllByRole("button", { name: "Pago" });
     await user.click(pagoButtons[0]); // Duda, taxa de entrega R$ 29,70
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Dar baixa como pago?");
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Baixar taxa de entrega?");
     expect(dialog).toHaveTextContent(/29,70/);
     expect(dialog).toHaveTextContent("Duda lanches Teste");
     expect(mockInsert).not.toHaveBeenCalled();
@@ -88,8 +89,8 @@ describe("AReceberTabTeste", () => {
     renderTab();
     await screen.findByText("Duda lanches Teste");
     await user.click(screen.getAllByRole("button", { name: "Pago" })[0]);
-    await screen.findByRole("alertdialog");
-    await user.click(screen.getByRole("button", { name: "Dar baixa" }));
+    await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", { name: "Confirmar baixa" }));
     await waitFor(() => expect(mockInsert).toHaveBeenCalledTimes(1));
     const [table, rows] = mockInsert.mock.calls[0];
     expect(table).toBe("payout_history");
@@ -103,14 +104,14 @@ describe("AReceberTabTeste", () => {
     expect(mockUpdate).toHaveBeenCalledWith("store_balances", { repasse_pendente: 0 });
   });
 
-  it("cancelar fecha o diálogo sem nenhuma escrita", async () => {
+  it("Voltar fecha o modal sem nenhuma escrita", async () => {
     const user = userEvent.setup();
     renderTab();
     await screen.findByText("Duda lanches Teste");
     await user.click(screen.getAllByRole("button", { name: "Pago" })[0]);
-    await screen.findByRole("alertdialog");
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(mockInsert).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();
   });
