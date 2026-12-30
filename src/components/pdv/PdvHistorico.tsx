@@ -252,6 +252,7 @@ export const PdvHistorico = ({
     const seenOrders = new Set<string>();
     let gross = 0;
     let discount = 0;
+    let serviceFee = 0;
     for (const m of sales) {
       const oid = m.order_id ? String(m.order_id) : null;
       if (!oid || seenOrders.has(oid)) continue;
@@ -260,6 +261,9 @@ export const PdvHistorico = ({
       if (!order) continue;
       gross += Number(order.subtotal ?? order.total_price ?? 0);
       discount += Number(order.pdv_discount ?? 0);
+      // QA8: taxa de serviço por pedido distinto (perna dividida não
+      // duplica), pra equação fechar: bruto − desconto + taxa = total.
+      serviceFee += Number(order.metadata?.service_fee ?? 0) || 0;
     }
     const voucherRedeemed = sales
       .filter((m: any) => m.payment_method === "vale_credito")
@@ -269,7 +273,7 @@ export const PdvHistorico = ({
       .reduce((sum: number, m: any) => sum + Number(m.amount), 0);
     return {
       count: salesCount, total, avg: salesCount ? total / salesCount : 0,
-      cash, sangria, suprimento, gross, discount, voucherRedeemed, nonCash,
+      cash, sangria, suprimento, gross, discount, serviceFee, voucherRedeemed, nonCash,
     };
   }, [movements, ordersMap]);
 
@@ -358,6 +362,9 @@ export const PdvHistorico = ({
                 <Kpi label="Dinheiro" value={formatBRL(kpis.cash)} />
                 {kpis.gross > 0 && <Kpi label="Bruto" value={formatBRL(kpis.gross)} />}
                 {kpis.discount > 0 && <Kpi label="Desconto" value={`−${formatBRL(kpis.discount)}`} tone="red" />}
+                {/* QA8: depois do desconto, na ordem da equação
+                    bruto − desconto + taxa de serviço = total. */}
+                {kpis.serviceFee > 0 && <Kpi label="Taxa serviço" value={`+${formatBRL(kpis.serviceFee)}`} />}
                 {kpis.voucherRedeemed > 0 && <Kpi label="Vale resgatado" value={formatBRL(kpis.voucherRedeemed)} />}
                 {kpis.nonCash > 0 && <Kpi label="Pix/cartão/vale" value={formatBRL(kpis.nonCash)} />}
                 {refundsTotal > 0 && <Kpi label="Reembolsos" value={`−${formatBRL(refundsTotal)}`} tone="red" />}
@@ -669,11 +676,54 @@ const MovementRow = ({
       + (order.order_items.length > 3 ? "…" : "")
     : null;
 
+  // QA9b: movimento que não é venda (sangria/suprimento/reembolso/
+  // cancelamento) também expande, com o detalhe completo — antes a
+  // linha era morta e o motivo/operador só apareciam truncados.
+  const rawDescription =
+    typeof m.description === "string" ? m.description.trim() : "";
+  // Legado: motivo gravado como slug prefixando a descrição
+  // ("reforco_troco — obs"), sem reason_category separado.
+  const slugPrefix = Object.keys(REASON_LABELS).find(
+    (slug) =>
+      rawDescription === slug ||
+      rawDescription.startsWith(`${slug} — `) ||
+      rawDescription.startsWith(`${slug} - `),
+  );
+  const reasonLabel = m.reason_category
+    ? REASON_LABELS[m.reason_category] || m.reason_category
+    : slugPrefix
+      ? REASON_LABELS[slugPrefix]
+      : null;
+  const descriptionText = (() => {
+    if (!rawDescription) return null;
+    const prefix = m.reason_category || slugPrefix;
+    if (prefix && rawDescription.startsWith(prefix)) {
+      const rest = rawDescription
+        .slice(prefix.length)
+        .replace(/^\s*[—-]\s*/, "")
+        .trim();
+      return rest || null;
+    }
+    return rawDescription;
+  })();
+  const movementDetailRows: [string, string][] = isSale
+    ? []
+    : (
+        [
+          ["Motivo", reasonLabel],
+          ["Descrição", descriptionText],
+          ["Operador", operatorName || "Não informado"],
+          ["Data", m.created_at ? formatDateTime(m.created_at) : null],
+          ["Valor", `${amountPrefix}${formatBRL(Number(m.amount || 0))}`],
+        ] as [string, string | null][]
+      ).filter((row): row is [string, string] => !!row[1]);
+
   return (
     <div className={`rounded-xl bg-card border border-border/50 border-l-4 ${borderColor} ${canceled ? "opacity-70" : ""}`}>
       <button
-        onClick={isSale ? onToggle : undefined}
-        className={`w-full flex items-center gap-3 p-3 text-left ${isSale ? "" : "cursor-default"}`}
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="w-full flex items-center gap-3 p-3 text-left"
       >
         <div className={`w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center shrink-0`}>
           <LeftIcon className={`h-4 w-4 ${iconColor}`} />
@@ -708,9 +758,7 @@ const MovementRow = ({
           <p className={`text-sm font-black tabular-nums ${amountColor}`}>
             {amountPrefix}{formatBRL(Number(m.amount))}
           </p>
-          {isSale && (
-            <ChevronDown className={`h-3 w-3 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} />
-          )}
+          <ChevronDown className={`h-3 w-3 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} />
         </div>
       </button>
 
@@ -796,7 +844,7 @@ const MovementRow = ({
                       ? ` (${Number(order.metadata.service_fee_percent)}%)`
                       : ""}
                   </span>
-                  <span className="tabular-nums">{formatBRL(Number(order.metadata.service_fee))}</span>
+                  <span className="tabular-nums">+{formatBRL(Number(order.metadata.service_fee))}</span>
                 </div>
               )}
               <div className="flex justify-between font-black">
@@ -843,6 +891,25 @@ const MovementRow = ({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {!isSale && expanded && (
+        <div className="border-t border-border/30 px-3 py-2.5 space-y-1 text-xs">
+          {movementDetailRows.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-3">
+              <span className="text-muted-foreground shrink-0">{label}</span>
+              <span
+                className={`text-right break-words ${
+                  label === "Valor"
+                    ? `font-black tabular-nums ${amountColor}`
+                    : "font-semibold text-foreground"
+                }`}
+              >
+                {value}
+              </span>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -1022,7 +1089,7 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
                     <span className="text-emerald-600"> · Desconto −{formatBRL(Number(o.pdv_discount))}</span>
                   )}
                   {Number(o.metadata?.service_fee) > 0 && (
-                    <span> · Taxa de serviço {formatBRL(Number(o.metadata.service_fee))}</span>
+                    <span> · Taxa de serviço +{formatBRL(Number(o.metadata.service_fee))}</span>
                   )}
                   {" "}· Total {formatBRL(Number(o.total_price ?? 0))}
                   {" "}· {(Array.isArray(o.payments) && o.payments.length > 0

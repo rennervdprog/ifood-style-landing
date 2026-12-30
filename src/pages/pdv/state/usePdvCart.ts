@@ -11,6 +11,37 @@ function addonKeyOf(addons?: CartAddon[]): string {
   return addons.map((a) => a.name).sort().join(",");
 }
 
+/**
+ * Item 4 (QA 30/12): +/- por LINHA do carrinho (índice), não por produto —
+ * duas linhas do mesmo produto (addons/obs/variante diferentes) não se
+ * misturam. Linha por peso nunca entra: cada pesagem é uma linha própria
+ * (quantity 1, preço pela grama) e +/- nela não faz sentido — no-op
+ * devolvendo o mesmo array. Índice fora do carrinho também é no-op.
+ * Funções puras (testáveis sem React); o hook só as liga ao setCart.
+ */
+export function incCartItemAt(cart: CartItem[], index: number): CartItem[] {
+  const item = cart[index];
+  if (!item || item.metadata?.weight_grams) return cart;
+  return cart.map((i, idx) =>
+    idx === index ? { ...i, quantity: i.quantity + 1 } : i,
+  );
+}
+
+/**
+ * Decrementa UMA unidade da linha `index`. Na última unidade a linha sai
+ * do carrinho (mesma semântica do `decItem` por id do catálogo). Quem
+ * chama pela UI passa antes pelo gate do gerente (PdvCartSectionTeste);
+ * aqui é só a mutação.
+ */
+export function decCartItemAt(cart: CartItem[], index: number): CartItem[] {
+  const item = cart[index];
+  if (!item || item.metadata?.weight_grams) return cart;
+  if (item.quantity <= 1) return cart.filter((_, idx) => idx !== index);
+  return cart.map((i, idx) =>
+    idx === index ? { ...i, quantity: i.quantity - 1 } : i,
+  );
+}
+
 /** Chave do rascunho da venda em andamento (persistido por loja+turno). */
 const DRAFT_KEY = (scope: string) => `pdv_cart_draft_v1:${scope}`;
 /** Rascunho mais velho que isso é ignorado (venda abandonada de outro dia). */
@@ -228,6 +259,20 @@ export function usePdvCart() {
     });
   }, []);
 
+  /** Item 4: +1 na linha `index` (livre, sem gate; peso é no-op). */
+  const incItemAt = useCallback((index: number) => {
+    setCart((prev) => incCartItemAt(prev, index));
+  }, []);
+
+  /**
+   * Item 4: −1 na linha `index` (última unidade remove a linha; peso é
+   * no-op). A UI só chama isto depois do gate do gerente — ver
+   * `onDecItem` em PdvCartSectionTeste.
+   */
+  const decItemAt = useCallback((index: number) => {
+    setCart((prev) => decCartItemAt(prev, index));
+  }, []);
+
   /**
    * Remove UMA linha do carrinho pelo índice. Antes recebia `id`, o que
    * apagava TODAS as linhas do mesmo produto (mesmo com addons/obs
@@ -413,6 +458,8 @@ export function usePdvCart() {
     handleModalAdd,
     addScannedProduct,
     decItem,
+    incItemAt,
+    decItemAt,
     removeItem,
     clearSale,
     restoreCart,

@@ -11,6 +11,7 @@ interface Props {
   products: Product[];
   getQty: (id: string) => number;
   addItem: (p: Product) => void;
+  incrementItem?: (p: Product) => void;
   decItem: (id: string) => void;
   /** Mapa de estoque: product_id -> {quantity, min_quantity, track_stock} */
   stockMap?: Map<string, any>;
@@ -25,7 +26,7 @@ const MAX_RESULTS = 12;
  * O botão "Ver produtos" continua existindo para o catálogo completo.
  * Visual e regras (trava de esgotado, toasts) espelham o PdvCatalogSection.
  */
-export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }: Props) => {
+export const PdvQuickSearch = ({ products, getQty, addItem, incrementItem, decItem, stockMap }: Props) => {
   const [query, setQuery] = useState("");
   const [code, setCode] = useState("");
   const [open, setOpen] = useState(false);
@@ -52,7 +53,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
   }, [open ]);
 
   /** Mesma trava de esgotado do card do catálogo (PdvProductCard.handleAdd). */
-  const handleAdd = (p: Product) => {
+  const handleAdd = (p: Product, increment = false) => {
     const stock = stockMap?.get(p.id);
     if (stock?.track_stock === true && Number(stock.quantity) <= 0) {
       toast.error(`${p.name} está esgotado`);
@@ -68,7 +69,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
       toast.warning(`Estoque máximo de ${p.name} já está no carrinho`);
       return;
     }
-    addItem(p);
+    if (increment && incrementItem) incrementItem(p); else addItem(p);
   };
 
   /** Idêntico ao campo "# Cód" do catálogo: EAN, código interno ou curto. */
@@ -205,7 +206,7 @@ export const PdvQuickSearch = ({ products, getQty, addItem, decItem, stockMap }:
                         <span className="w-7 text-center text-sm font-extrabold tabular-nums">{qty}</span>
                         <button
                           type="button"
-                          onClick={() => handleAdd(p)}
+                          onClick={() => handleAdd(p, true)}
                           disabled={isOutOfStock}
                           aria-label="Adicionar um"
                           className={`w-9 h-9 rounded-full bg-primary flex items-center justify-center active:scale-90 transition-transform shadow-md shadow-primary/25 ${isOutOfStock ? "opacity-40" : ""}`}

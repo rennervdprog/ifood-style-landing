@@ -28,11 +28,19 @@ interface Props {
   loading: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /**
+   * A loja exige PIN do gerente para este movimento (configuração
+   * do gerente: sangria ligada e suprimento desligado por padrão).
+   * Sem a prop, vale o padrão recomendado — o chamador deve passar
+   * `managerPinRequired(settings, type)` para refletir a loja.
+   */
+  pinRequired?: boolean;
 }
 
 export const PdvMovementDialog = ({
   type, movValue, setMovValue, movDesc, setMovDesc,
   movReason, setMovReason, loading, onCancel, onConfirm,
+  pinRequired = type === "sangria",
 }: Props) => (
   <div
     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
@@ -53,7 +61,9 @@ export const PdvMovementDialog = ({
             {type === "sangria" ? "Sangria — retirada de dinheiro do caixa" : "Entrada de dinheiro no caixa"}
           </p>
           <p className="text-xs text-muted-foreground">
-            O PIN do gerente será pedido para autorizar.
+            {pinRequired
+              ? "O PIN do gerente será pedido para autorizar."
+              : "Não pede PIN do gerente nesta loja; fica registrada na Auditoria."}
           </p>
         </div>
       </div>

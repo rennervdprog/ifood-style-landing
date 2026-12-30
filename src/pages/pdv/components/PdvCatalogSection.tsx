@@ -21,6 +21,7 @@ interface Props {
   prodLoading: boolean;
   getQty: (id: string) => number;
   addItem: (p: Product) => void;
+  incrementItem?: (p: Product) => void;
   decItem: (id: string) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   /** Slot opcional renderizado acima da busca (ex.: Monte sua Pizza/Pastel). */
@@ -43,18 +44,19 @@ interface ProductCardProps {
   qty: number;
   stock?: any;
   addItem: (p: Product) => void;
+  incrementItem?: (p: Product) => void;
   decItem: (id: string) => void;
 }
 
 /** Card individual do produto com feedback visual ao adicionar. */
-export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: ProductCardProps) => {
+export const PdvProductCard = ({ product, qty, stock, addItem, incrementItem, decItem }: ProductCardProps) => {
   const [justAdded, setJustAdded] = useState(false);
   const hasStockControl = stock?.track_stock === true;
   const stockQty = hasStockControl ? Number(stock.quantity) : null;
   const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
   const isLowStock = isLowStockPeso(product, stock);
 
-  const handleAdd = () => {
+  const handleAdd = (increment = false) => {
     if (isOutOfStock) {
       toast.error(`${product.name} está esgotado`);
       return;
@@ -71,7 +73,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
       toast.warning(`Estoque máximo de ${product.name} já está no carrinho`);
       return;
     }
-    addItem(product);
+    if (increment && incrementItem) incrementItem(product); else addItem(product);
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), JUST_ADDED_HIGHLIGHT_MS);
   };
@@ -83,7 +85,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
 
   return (
     <div
-      onClick={handleAdd}
+      onClick={() => handleAdd()}
       role="button"
       tabIndex={0}
       aria-label={`Adicionar ${product.name} à venda`}
@@ -130,7 +132,7 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
           </button>
           <span className="w-7 text-center text-sm font-extrabold tabular-nums">{qty}</span>
           <button
-            onClick={handleAdd}
+            onClick={() => handleAdd(true)}
             disabled={isOutOfStock}
             aria-label="Adicionar um"
             className={`w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-all ${
@@ -145,21 +147,21 @@ export const PdvProductCard = ({ product, qty, stock, addItem, decItem }: Produc
 };
 
 /** Linha compacta da venda (modo Lista): toque adiciona, igual ao card. */
-export const PdvProductRow = ({ product, qty, stock, addItem, decItem }: ProductCardProps) => {
+export const PdvProductRow = ({ product, qty, stock, addItem, incrementItem, decItem }: ProductCardProps) => {
   const hasStockControl = stock?.track_stock === true;
   const stockQty = hasStockControl ? Number(stock.quantity) : null;
   const isOutOfStock = hasStockControl && stockQty !== null && stockQty <= 0;
   const isLowStock = isLowStockPeso(product, stock);
-  const handleAdd = () => {
+  const handleAdd = (increment = false) => {
     if (isOutOfStock) { toast.error(`${product.name} está esgotado`); return; }
     if (hasStockControl && stockQty !== null && !product.sold_by_weight && qty >= stockQty) {
       toast.warning(`Estoque máximo de ${product.name} já está no carrinho`); return;
     }
-    addItem(product);
+    if (increment && incrementItem) incrementItem(product); else addItem(product);
   };
   return (
     <div className={`flex min-h-14 min-w-0 items-center gap-3 border-b border-border bg-card px-3 py-2 ${isOutOfStock ? "opacity-60" : ""}`}>
-      <button type="button" onClick={handleAdd} className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
+      <button type="button" onClick={() => handleAdd()} className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
         {(product as any).image_url ? (
           <img src={(product as any).image_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
         ) : (
@@ -178,7 +180,7 @@ export const PdvProductRow = ({ product, qty, stock, addItem, decItem }: Product
         <span className="flex shrink-0 items-center gap-1.5">
           <button type="button" onClick={() => decItem(product.id)} aria-label="Remover um" className="flex h-9 w-9 items-center justify-center rounded-full bg-muted active:scale-90"><Minus className="h-4 w-4" /></button>
           <span className="w-7 text-center text-sm font-extrabold tabular-nums">{qty}</span>
-          <button type="button" onClick={handleAdd} disabled={isOutOfStock} aria-label="Adicionar um" className="flex h-9 w-9 items-center justify-center rounded-full bg-primary active:scale-90 disabled:opacity-40"><Plus className="h-4 w-4 text-primary-foreground" strokeWidth={2.5} /></button>
+          <button type="button" onClick={() => handleAdd(true)} disabled={isOutOfStock} aria-label="Adicionar um" className="flex h-9 w-9 items-center justify-center rounded-full bg-primary active:scale-90 disabled:opacity-40"><Plus className="h-4 w-4 text-primary-foreground" strokeWidth={2.5} /></button>
         </span>
       )}
     </div>
@@ -187,7 +189,7 @@ export const PdvProductRow = ({ product, qty, stock, addItem, decItem }: Product
 
 export const PdvCatalogSection = ({
   search, setSearch, sections, activeSection, setActiveSection,
-  grouped, prodLoading, getQty, addItem, decItem, searchInputRef, topSlot,
+  grouped, prodLoading, getQty, addItem, incrementItem, decItem, searchInputRef, topSlot,
   scrollTopSlot, hideSectionTabs, allProducts, stockMap, onUnknownCode, storeId,
 }: Props) => {
   const [productView, setProductView] = useProductViewMode("venda", storeId);
@@ -307,7 +309,7 @@ export const PdvCatalogSection = ({
             {productView === "lista" ? (
               <div className="overflow-hidden rounded-2xl border border-border">
                 {items.map((product) => (
-                  <PdvProductRow key={product.id} product={product} qty={getQty(product.id)} stock={stockMap?.get(product.id)} addItem={addItem} decItem={decItem} />
+                  <PdvProductRow key={product.id} product={product} qty={getQty(product.id)} stock={stockMap?.get(product.id)} addItem={addItem} incrementItem={incrementItem} decItem={decItem} />
                 ))}
               </div>
             ) : (
@@ -319,6 +321,7 @@ export const PdvCatalogSection = ({
                   qty={getQty(product.id)}
                   stock={stockMap?.get(product.id)}
                   addItem={addItem}
+                  incrementItem={incrementItem}
                   decItem={decItem}
                 />
               ))}

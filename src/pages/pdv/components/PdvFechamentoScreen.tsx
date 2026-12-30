@@ -459,11 +459,18 @@ export const PdvFechamentoScreen = ({
             ) : voucherSummary ? (
               <div className="border-t border-border/40 pt-3 space-y-1.5">
                 <p className="text-xs font-bold text-muted-foreground uppercase">
-                  Bruto, desconto, devolução e vale
+                  {voucherSummary.service_fee_cents
+                    ? "Bruto, desconto, taxa de serviço, devolução e vale"
+                    : "Bruto, desconto, devolução e vale"}
                 </p>
                 {[
                   ["Vendas brutas", voucherSummary.gross_cents],
                   ["Descontos", -(voucherSummary.discount_cents || 0)],
+                  // QA8: taxa de serviço do turno, quando a RPC a
+                  // devolve — bruto − descontos + taxa fecha a conta.
+                  ...(voucherSummary.service_fee_cents
+                    ? [["Taxa de serviço", voucherSummary.service_fee_cents]]
+                    : []),
                   ["Devoluções/trocas", -(voucherSummary.returns_cents || 0)],
                   ["Vale emitido no turno", voucherSummary.voucher_issued_cents],
                   ["Vale resgatado no turno", voucherSummary.voucher_redeemed_cents],
@@ -487,7 +494,7 @@ export const PdvFechamentoScreen = ({
                   <div key={label} className="flex justify-between items-center gap-2">
                     <span className="text-sm text-muted-foreground">{label}</span>
                     <span className="text-sm font-bold tabular-nums">
-                      {cents < 0 ? "−" : ""}{formatBRL(Math.abs(Number(cents || 0)) / 100)}
+                      {cents < 0 ? "−" : label === "Taxa de serviço" ? "+" : ""}{formatBRL(Math.abs(Number(cents || 0)) / 100)}
                     </span>
                   </div>
                 ))}

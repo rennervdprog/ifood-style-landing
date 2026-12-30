@@ -28,7 +28,8 @@ interface Props {
   /**
    * Se definido como 'gerente', a lista só mostra operadores com role='gerente'
    * e a validação usa `pdv_verify_manager_pin` (nega qualquer operador comum).
-   * Usado para autorizar sangria/suprimento (sempre com PIN) e demais ações de gerente.
+   * Usado para autorizar as ações de gerente (ex.: sangria/suprimento
+   * quando a configuração da loja exige PIN).
    */
   requiredRole?: "gerente";
   /** Título alternativo (ex: "Autorização do gerente"). */
@@ -268,7 +269,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
     if (!/^[0-9]{4,8}$/.test(newPin)) { toast.error("PIN deve ter 4 a 8 dígitos"); return; }
     // Regra: se ainda não existe nenhum gerente, o primeiro operador cadastrado
     // OBRIGATORIAMENTE precisa ser gerente. Isso garante que sempre haja alguém
-    // com alçada para autorizar sangrias e cadastrar novos operadores.
+    // com alçada para autorizar as ações protegidas e cadastrar operadores.
     if (!hasManager && newRole !== "gerente") {
       toast.error("Cadastre primeiro um gerente antes de criar operadores.");
       setNewRole("gerente");
@@ -336,7 +337,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Antes de qualquer operador, é preciso ter <b>ao menos um gerente</b>.
-                  O gerente autoriza sangrias e suprimentos (sempre com PIN) e libera o cadastro de novos operadores.
+                  O gerente autoriza as ações protegidas da loja (como a sangria, conforme a configuração de PIN) e libera o cadastro de novos operadores.
                   Depois de criado, você poderá adicionar operadores comuns normalmente.
                 </p>
               </div>
@@ -370,7 +371,7 @@ export function PdvOperatorLoginDialog({ open, storeId, onClose, onLogin, requir
               </div>
               <p className="text-xs text-muted-foreground">
                 {hasManager
-                  ? "Gerente autoriza sangrias e suprimentos — sempre com PIN, qualquer valor."
+                  ? "Gerente autoriza as ações protegidas da loja, conforme a configuração de PIN."
                   : "O primeiro cadastro precisa ser um gerente. Você poderá criar operadores em seguida."}
               </p>
             </div>

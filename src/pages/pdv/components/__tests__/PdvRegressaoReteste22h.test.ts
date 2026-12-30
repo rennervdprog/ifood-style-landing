@@ -124,9 +124,10 @@ describe("sangria/suprimento, teto alerta e bloqueio", () => {
     expect(sangriaNeedsManagerPin("bloqueio")).toBe(true);
   });
 
-  it("sangria/suprimento sempre com PIN do gerente (regra única)", () => {
+  it("sangria/suprimento PIN conforme configuração do gerente (QA 30/12)", () => {
     const page = read("src/pages/PdvPageTeste.tsx");
-    expect(page).toContain("sangria E suprimento sempre com PIN de gerente");
+    expect(page).toContain("PIN conforme a configuração do gerente");
+    expect(page).toContain("pinRequired={managerPinRequired");
   });
 
   it("servidor bloqueia no movimento em dinheiro (migration arquivo)", () => {
