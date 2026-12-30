@@ -1700,7 +1700,7 @@ export default function PdvHomePage() {
               </Ico>
               <span>
                 <b>Sem nota fiscal:</b> só cupom não fiscal — o ItaSuper não emite nota fiscal nem NFC-e.
-                Você recebe na sua maquininha ou no seu Pix, direto, sem conciliação automática.{" "}
+                Você recebe na sua maquininha ou no seu Pix, direto. Sem conciliação automática.{" "}
                 <b>Precisa de internet pra vender</b> (Wi-Fi ou dados do celular); venda 100% offline ainda não tem.
               </span>
             </p>
