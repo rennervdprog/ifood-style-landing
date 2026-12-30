@@ -21,7 +21,7 @@ export interface ClosingClassification {
   status: ClosingStatus;
   /** true só quando a diferença é exatamente zero. */
   isOk: boolean;
-  /** Divergência (≠ 0) exige justificativa + PIN do gerente. */
+  /** Divergência (≠ 0) exige justificativa escrita. */
   requiresJustification: boolean;
   /** Rótulo curto para a tela/cupom. */
   label: "Conferido" | "Divergência — falta" | "Divergência — sobra";
@@ -73,4 +73,22 @@ export function isValidClosingJustification(
 ): boolean {
   if (!classification.requiresJustification) return true;
   return (justification ?? "").trim().length >= 3;
+}
+
+/**
+ * PIN do gerente no fechamento: só com divergência E interruptor
+ * "fechar_com_diferenca" ligado — idêntico ao servidor. Interruptor
+ * desligado ou diferença zero fecha sem PIN (justificativa continua
+ * obrigatória na divergência).
+ */
+export function closingManagerPinRequired(
+  classification: ClosingClassification,
+  managerPinForDifference: boolean,
+): boolean {
+  return classification.requiresJustification && managerPinForDifference;
+}
+
+/** PIN de gerente válido para avançar: 4 a 8 dígitos (regra do servidor). */
+export function isValidManagerPin(pin: string | null | undefined): boolean {
+  return /^[0-9]{4,8}$/.test((pin ?? "").trim());
 }
