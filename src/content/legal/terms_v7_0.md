@@ -3,10 +3,8 @@
 **Versão 7.0 — publicada em 19 de dezembro de 2026, vigente a partir de 18 de janeiro de 2027.** Para cadastros novos, esta versão vale desde o aceite no cadastro. Para quem já usa a plataforma, ela entra em vigor na data acima, com aviso prévio no painel; até lá, valem as condições da versão anterior nos pontos em que houver diferença.
 
 > Resumo honesto: hoje o ItaSuper vende o **PDV ItaSuper — frente de caixa
-> completa** (nome de apresentação do plano **Somente PDV**, ponto de venda de
-> balcão) por R$ 120/mês, com 7 dias de teste grátis sem cartão. É o mesmo
-> plano, com o mesmo preço e as mesmas condições; só o nome de apresentação
-> mudou. O delivery
+> completa** (ponto de venda de balcão) por R$ 120/mês, com 7 dias de teste
+> grátis sem cartão. O delivery
 > (plano Essencial) está **em breve**, com lista de espera — ainda não está
 > à venda. Pix, cartão e dinheiro no PDV são **registro manual** do que a
 > loja recebeu. O ItaSuper emite **cupom não fiscal**; não emite NFC-e,
@@ -23,7 +21,7 @@ O ItaSuper é operado por **Renner Vinicius Dias (MEI), CNPJ 66.155.289/0001-26,
 
 ## 2. O que está disponível hoje e o que é futuro
 
-- **Disponível hoje:** Somente PDV — venda de balcão, produtos, estoque,
+- **Disponível hoje:** PDV ItaSuper — venda de balcão, produtos, estoque,
   caixa (abertura, sangria, suprimento, fechamento cego), operadores com
   PIN, relatórios, financeiro da gaveta e do mês, código de barras.
 - **Em breve (não está à venda):** delivery pelo plano Essencial — vitrine,
@@ -51,7 +49,7 @@ O ItaSuper é operado por **Renner Vinicius Dias (MEI), CNPJ 66.155.289/0001-26,
   acima do limite) pedem PIN do gerente. Configurar operadores e PINs é
   responsabilidade da loja.
 
-## 4. Teste grátis (trial) do Somente PDV
+## 4. Teste grátis (trial) do PDV ItaSuper
 
 - **7 dias grátis, sem cartão** e sem cobrança automática ao fim.
 - Avisamos no **dia 5** e no **último dia** do teste.
@@ -66,7 +64,7 @@ O ItaSuper é operado por **Renner Vinicius Dias (MEI), CNPJ 66.155.289/0001-26,
 
 ## 5. Preços, taxa por entrega e o que "sem comissão" significa
 
-- **Somente PDV: R$ 120/mês fixos.** Sem taxa por venda e sem taxa por
+- **PDV ItaSuper: R$ 120/mês fixos.** Sem taxa por venda e sem taxa por
   entrega — no balcão não há entrega do ItaSuper.
 - **Essencial (quando lançar): R$ 89,90/mês + R$ 0,99 por entrega**
   concluída. A taxa de R$ 0,99 é paga **pelo cliente final por padrão** e
@@ -200,9 +198,9 @@ Nada nestes Termos limita direito que a lei não permite limitar.
 
 | Versão | Vigência | Principais alterações |
 |---|---|---|
-| 7.0 | 18/01/2027 (publicada em 19/12/2026) | Somente PDV como oferta atual, trial de 7 dias, Essencial em breve, Pix/cartão manuais, cupom não fiscal sem NFC-e |
+| 7.0 | 18/01/2027 (publicada em 19/12/2026) | PDV ItaSuper como oferta atual, trial de 7 dias, Essencial em breve, Pix/cartão manuais, cupom não fiscal sem NFC-e |
 | 6.9 | Servida no site em dezembro de 2026 | Remoção da taxa de Pix online extinta |
-| 6.8 | 21/10/2026 | Somente PDV a R$ 120/mês na tabela comercial |
+| 6.8 | 21/10/2026 | PDV ItaSuper a R$ 120/mês na tabela comercial |
 | 6.6 | 13/09/2026 | Software de coordenação lojista–motoboy; regra de alteração da taxa por entrega |
 
 ## 15. Lei e foro

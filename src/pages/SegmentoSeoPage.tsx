@@ -1001,7 +1001,7 @@ export default function SegmentoSeoPage({ slug }: { slug: string }) {
             </div>
 
             <div className="price-card reveal">
-              <span className="price-tag">Somente PDV</span>
+              <span className="price-tag">PDV ItaSuper</span>
               <div className="price-big">
                 <span className="cur">R$</span>
                 <span className="val" data-count="120">120</span>
