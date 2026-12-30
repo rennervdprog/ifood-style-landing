@@ -14,9 +14,12 @@ import type { PdvSession } from "@/pages/pdv/types";
 import {
   classifyClosing,
   closingManagerPinRequired,
+  isValidClosingDisposition,
   isValidClosingJustification,
   isValidManagerPin,
+  type ClosingDisposition,
 } from "@/pages/pdv/fechamentoCego";
+import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 
 /** TTL da query de pesagens do fechamento — Fase 4 item 4.8. */
 const FECHAMENTO_STALE_MS = 30_000;
@@ -30,7 +33,6 @@ interface Props {
   turnoSangrias: number;
   turnoSuprimentos: number;
   blindClose: boolean;
-  setBlindClose: (v: boolean | ((p: boolean) => boolean)) => void;
   setDenominationCounts: (v: Record<string, number>) => void;
   onBack: () => void;
   /** A3: recebe o PIN do gerente, já validado no diálogo, para que o
@@ -42,7 +44,15 @@ interface Props {
     managerPin: string,
     justification?: string,
     manager?: { id: string; name: string },
+    disposition?: ClosingDisposition,
   ) => void;
+  /** Trava de recontagem guardada no pai: voltar e reentrar não
+   * destrava a contagem já confirmada nesta sessão da página. */
+  countLock?: { sessionId: string; amount: string } | null;
+  onCountLocked?: (amount: string) => void;
+  onCountUnlocked?: () => void;
+  operatorId?: string | null;
+  operatorName?: string | null;
   loading: boolean;
   storeId?: string;
   /** Aba do gerente: fechar com diferença pede PIN (padrão: não). */
@@ -52,12 +62,13 @@ interface Props {
 export const PdvFechamentoScreen = ({
   currentSession, sessionSummary, closingAmount, setClosingAmount,
   saldoEsperado, turnoSangrias, turnoSuprimentos,
-  // blindClose/setBlindClose seguem na interface (o pai grava o método
-  // "blind" no fechamento), mas não há mais botão de revelar: a
-  // conferência é cega por padrão e o esperado só aparece depois que o
-  // operador confirma a contagem.
+  // blindClose segue na interface (o pai grava o método "blind" no
+  // fechamento), mas não há botão de revelar nem como desligar: a
+  // conferência é cega e o esperado só aparece depois que o operador
+  // confirma a contagem (PR 3 do P0).
   setDenominationCounts,
   onBack, onConfirm, loading, storeId: propStoreId, managerPinForDifference = false,
+  countLock, onCountLocked, onCountUnlocked, operatorId, operatorName,
 }: Props) => {
   const byPayment: Record<string, number> = sessionSummary?.by_payment || {};
   // Item 3: zero = conferido; qualquer centavo de diferença é
@@ -70,13 +81,23 @@ export const PdvFechamentoScreen = ({
   // Contagem confirmada = trava o valor contado e só então revela o
   // esperado/diferença. Sem a trava, bastava digitar qualquer valor,
   // ler o esperado e ajustar a contagem pra bater.
-  const [countConfirmed, setCountConfirmed] = useState(false);
+  const lockedForSession =
+    !!countLock && countLock.sessionId === currentSession?.id;
+  const [countConfirmed, setCountConfirmed] = useState(lockedForSession);
+  // Destino da divergência (obrigatório quando diferença ≠ 0).
+  const [disposition, setDisposition] = useState<ClosingDisposition | null>(null);
+  // Recontagem: só com PIN do gerente + motivo, auditada.
+  const [recountOpen, setRecountOpen] = useState(false);
+  const [recountPin, setRecountPin] = useState("");
+  const [recountReason, setRecountReason] = useState("");
+  const [recountBusy, setRecountBusy] = useState(false);
   // Justificativa da divergência (obrigatória quando a diferença ≠ 0).
   const [justification, setJustification] = useState("");
   const storeId = propStoreId || currentSession?.store_id;
   const hasAmount = !!closingAmount && !Number.isNaN(parseBRL(closingAmount));
   const isOk = hasAmount && closing.isOk;
   const justificationOk = isValidClosingJustification(closing, justification);
+  const dispositionOk = isValidClosingDisposition(closing, disposition);
   // Mesma regra do servidor: PIN só com divergência + interruptor ligado.
   const pinRequired = closingManagerPinRequired(closing, managerPinForDifference);
   const pinOk = !pinRequired || isValidManagerPin(managerPin);
@@ -88,6 +109,11 @@ export const PdvFechamentoScreen = ({
   const handleContinue = async () => {
     if (!closingAmount || Number.isNaN(parseBRL(closingAmount))) {
       toast.error("Informe o valor conferido no caixa antes de fechar.");
+      return;
+    }
+    if (!dispositionOk) {
+      toast.error("Escolha o destino da diferença para fechar: quebra de caixa ou pendência para o próximo turno.");
+      document.getElementById("fechamento-destino")?.focus();
       return;
     }
     if (!justificationOk) {
@@ -115,7 +141,66 @@ export const PdvFechamentoScreen = ({
       pinRequired ? managerPin.trim() : "",
       justification.trim() || undefined,
       undefined,
+      closing.requiresJustification ? disposition ?? undefined : undefined,
     );
+  };
+
+  const handleRecount = async () => {
+    if (!isValidManagerPin(recountPin)) {
+      toast.error("Digite o PIN do gerente para recontar.");
+      return;
+    }
+    if (recountReason.trim().length < 3) {
+      toast.error("Escreva o motivo da recontagem.");
+      return;
+    }
+    if (!storeId || !currentSession) return;
+    setRecountBusy(true);
+    try {
+      const { data, error } = await supabase.rpc(
+        "pdv_verify_manager_pin" as any,
+        { _store_id: storeId, _pin: recountPin.trim() } as any,
+      );
+      if (error) throw error;
+      const r = data as any;
+      if (!r?.ok) {
+        void logPdvAuditEvent({
+          storeId, eventType: "pin_recusado",
+          operatorId: operatorId ?? null,
+          operatorName: operatorName ?? null,
+          reason: r?.error || "pin_mismatch",
+          detail: "PIN recusado (recontagem do fechamento)",
+          referenceId: currentSession.id,
+          sessionId: currentSession.id,
+        });
+        toast.error(r?.error === "pin_locked"
+          ? "PIN bloqueado por tentativas erradas. Tente novamente depois."
+          : "PIN de gerente incorreto.");
+        return;
+      }
+      await logPdvAuditEvent({
+        storeId, eventType: "recontagem_caixa",
+        operatorId: operatorId ?? null,
+        operatorName: operatorName ?? "Dono da loja",
+        authorizedById: r.operator_id ?? null,
+        authorizedByName: r.operator_name ?? null,
+        amount: Math.abs(parseBRL(closingAmount)),
+        reason: recountReason.trim(),
+        detail: `Recontagem do fechamento autorizada · contado anterior ${formatBRL(parseBRL(closingAmount))} · motivo: ${recountReason.trim()}`,
+        referenceId: currentSession.id,
+        sessionId: currentSession.id,
+      });
+      setCountConfirmed(false);
+      setDisposition(null);
+      setRecountOpen(false);
+      setRecountPin("");
+      setRecountReason("");
+      onCountUnlocked?.();
+    } catch {
+      toast.error("Não foi possível validar o PIN agora. Tente de novo.");
+    } finally {
+      setRecountBusy(false);
+    }
   };
 
   // Vendas por peso — agrega gramas/valor a partir de order_items.metadata
@@ -267,7 +352,10 @@ export const PdvFechamentoScreen = ({
                   <button
                     type="button"
                     disabled={!hasAmount}
-                    onClick={() => setCountConfirmed(true)}
+                    onClick={() => {
+                      setCountConfirmed(true);
+                      onCountLocked?.(closingAmount);
+                    }}
                     className="w-full h-12 rounded-2xl border-2 border-primary text-primary font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-40"
                   >
                     <Check className="h-4 w-4" strokeWidth={3} />
@@ -279,7 +367,62 @@ export const PdvFechamentoScreen = ({
                 </div>
               )}
               {countConfirmed && (
-                <p className="text-2xl font-extrabold mt-2 tabular-nums">{formatBRL(parseBRL(closingAmount))}</p>
+                <>
+                  <p className="text-2xl font-extrabold mt-2 tabular-nums">{formatBRL(parseBRL(closingAmount))}</p>
+                  {!recountOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => setRecountOpen(true)}
+                      className="mt-2 text-sm font-bold text-primary underline underline-offset-2"
+                    >
+                      Recontar (pede PIN do gerente e motivo)
+                    </button>
+                  ) : (
+                    <div className="mt-3 space-y-2 rounded-2xl border-2 border-border bg-card p-3">
+                      <p className="text-sm text-muted-foreground">
+                        A contagem já foi confirmada e o esperado já apareceu.
+                        Recontar pede PIN do gerente e motivo, e fica na Auditoria.
+                      </p>
+                      <input
+                        id="fechamento-recontagem-motivo"
+                        type="text"
+                        placeholder="Motivo da recontagem *"
+                        value={recountReason}
+                        onChange={(e) => setRecountReason(e.target.value)}
+                        className="w-full bg-background border-2 border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary"
+                      />
+                      <input
+                        id="fechamento-recontagem-pin"
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={8}
+                        placeholder="PIN do gerente *"
+                        value={recountPin}
+                        onChange={(e) => setRecountPin(e.target.value.replace(/\D/g, ""))}
+                        className="w-full bg-background border-2 border-border rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em] focus:outline-none focus:border-primary"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={recountBusy}
+                          onClick={handleRecount}
+                          className="flex-1 h-11 rounded-xl bg-primary text-white text-sm font-extrabold disabled:opacity-50"
+                        >
+                          {recountBusy ? "Validando…" : "Autorizar recontagem"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={recountBusy}
+                          onClick={() => setRecountOpen(false)}
+                          className="h-11 px-4 rounded-xl border-2 border-border text-sm font-bold"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -322,6 +465,46 @@ export const PdvFechamentoScreen = ({
                         justificativa{pinRequired ? " e do PIN do gerente" : ""} para fechar.
                         A justificativa fica registrada na Auditoria.
                       </p>
+                      <div id="fechamento-destino" tabIndex={-1}>
+                        <span className="text-xs font-bold text-muted-foreground uppercase">
+                          Destino da diferença *
+                        </span>
+                        <div className="mt-1.5 grid grid-cols-1 gap-2">
+                          {([
+                            ["quebra_caixa", "Quebra de caixa", "Encerra aqui: a diferença fica registrada como quebra deste turno."],
+                            ["proximo_turno", "Deixar para o próximo turno", "Vira pendência nomeada ao lado da conta, sem mexer no esperado do próximo caixa."],
+                          ] as const).map(([value, label, hint]) => (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-pressed={disposition === value}
+                              onClick={() => setDisposition(value)}
+                              className={`text-left rounded-2xl border-2 px-4 py-3 transition-colors ${
+                                disposition === value
+                                  ? "border-primary bg-card"
+                                  : "border-border bg-card"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 text-sm font-extrabold">
+                                <span className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                                  disposition === value ? "border-primary" : "border-border"
+                                }`}>
+                                  {disposition === value && (
+                                    <span className="h-2 w-2 rounded-full bg-primary" />
+                                  )}
+                                </span>
+                                {label}
+                              </span>
+                              <span className="block mt-1 text-xs text-muted-foreground">{hint}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {!dispositionOk && (
+                          <p className="mt-1.5 text-xs text-muted-foreground">
+                            Escolha um destino: sem ele, o fechamento não avança.
+                          </p>
+                        )}
+                      </div>
                       <label className="block">
                         <span className="text-xs font-bold text-muted-foreground uppercase">
                           Justificativa da diferença *
@@ -537,7 +720,7 @@ export const PdvFechamentoScreen = ({
       >
         <button
           onClick={handleContinue}
-          disabled={loading || !hasAmount || !countConfirmed || !justificationOk || !pinOk}
+          disabled={loading || !hasAmount || !countConfirmed || !justificationOk || !dispositionOk || !pinOk}
           className="w-full h-14 bg-primary text-white font-extrabold text-base rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-5 w-5" />}

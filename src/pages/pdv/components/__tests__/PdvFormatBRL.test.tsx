@@ -74,8 +74,7 @@ function FechamentoHarness() {
         saldoEsperado={1234.56}
         turnoSangrias={0}
         turnoSuprimentos={0}
-        blindClose={false}
-        setBlindClose={() => {}}
+        blindClose={true}
         setDenominationCounts={() => {}}
         onBack={() => {}}
         onConfirm={() => {}}

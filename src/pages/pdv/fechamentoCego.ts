@@ -92,3 +92,55 @@ export function closingManagerPinRequired(
 export function isValidManagerPin(pin: string | null | undefined): boolean {
   return /^[0-9]{4,8}$/.test((pin ?? "").trim());
 }
+
+/** Destino da divergência (PR 3 do P0): quebra encerra ali;
+ * próximo turno vira pendência nomeada ao lado da conta. */
+export type ClosingDisposition = "quebra_caixa" | "proximo_turno";
+
+export const CLOSING_DISPOSITION_LABELS: Record<ClosingDisposition, string> = {
+  quebra_caixa: "Quebra de caixa",
+  proximo_turno: "Pendência para o próximo turno",
+};
+
+export function closingDispositionLabel(
+  disposition: string | null | undefined,
+): string | null {
+  if (disposition === "quebra_caixa" || disposition === "proximo_turno") {
+    return CLOSING_DISPOSITION_LABELS[disposition];
+  }
+  return null;
+}
+
+/** Destino obrigatório em toda divergência; zero não pede nada. */
+export function isValidClosingDisposition(
+  classification: ClosingClassification,
+  disposition: ClosingDisposition | null | undefined,
+): boolean {
+  if (!classification.requiresJustification) return true;
+  return disposition === "quebra_caixa" || disposition === "proximo_turno";
+}
+
+/**
+ * Valor efetivo da pendência em centavos: destino gravado (ou a
+ * diferença original) + ajustes pós-fechamento. Nunca entra no
+ * esperado do turno novo — vive ao lado da conta, nomeado.
+ */
+export function closingPendencyCents(session: any): number {
+  const base =
+    session?.closing_disposition_amount_cents != null
+      ? Number(session.closing_disposition_amount_cents)
+      : toCents(Number(session?.closing_difference) || 0);
+  return base + (Number(session?.closing_adjustment_cents) || 0);
+}
+
+/** Pendência aberta: próximo turno não resolvido, ou ajuste
+ * pós-fechamento sem destino ainda não resolvido. */
+export function isOpenClosingPendency(session: any): boolean {
+  if (!session || session.status !== "closed") return false;
+  if (session.closing_disposition_resolved_at) return false;
+  const adjustment = Number(session.closing_adjustment_cents) || 0;
+  const isPendency =
+    session.closing_disposition === "proximo_turno" ||
+    (session.closing_disposition == null && adjustment !== 0);
+  return isPendency && closingPendencyCents(session) !== 0;
+}

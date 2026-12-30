@@ -229,11 +229,15 @@ export function usePdvSession(params: {
       manager?: { id: string; name: string } | null;
       /** Operador do turno (auditoria do fechamento divergente). */
       operator?: { id: string; name: string } | null;
+      /** Nome de quem executa sem operador selecionado. */
+      operatorName?: string | null;
+      /** Destino da divergência (obrigatório se diferença ≠ 0). */
+      disposition?: "quebra_caixa" | "proximo_turno" | null;
     }) => {
       if (!currentSession || !storeId) return false;
       const {
         countedAmount, blindClose, denominationCounts, managerPin,
-        justification, manager, operator,
+        justification, manager, operator, operatorName, disposition,
       } = args;
       const closingJustification = justification?.trim() || null;
       // PIN só é exigido com divergência + interruptor
@@ -264,14 +268,16 @@ export function usePdvSession(params: {
         let { data, error } = await withPdvTimeout(
           supabase.rpc("pdv_close_session" as any, {
             ...baseArgs,
-            ...(closingJustification
-              ? { _justification: closingJustification }
-              : {}),
+            _justification: closingJustification,
+            _disposition: disposition ?? null,
+            _operator_id: operator?.id ?? null,
+            _operator_name: operator?.name ?? operatorName ?? "Dono da loja",
           } as any),
           "o fechamento do caixa",
         );
         if (
           error &&
+          !disposition &&
           closingJustification &&
           (error.code === "PGRST202" ||
             /could not find the function/i.test(error.message || ""))
@@ -303,6 +309,12 @@ export function usePdvSession(params: {
               sessionId: currentSession.id,
             });
             toast.error("PIN de gerente incorreto.");
+          } else if (r?.error === "disposition_required") {
+            toast.error(
+              "Diferença no caixa: escolha o destino (quebra de caixa ou pendência para o próximo turno).",
+            );
+          } else if (r?.error === "operator_required") {
+            toast.error("Operador do terminal inválido para fechar o caixa.");
           } else if (r?.error === "justification_required") {
             toast.error(
               "Diferença no caixa: escreva a justificativa para o gerente autorizar o fechamento.",
@@ -338,7 +350,7 @@ export function usePdvSession(params: {
         if (storeId) writeCachedSession(storeId, null);
         setCurrentSession(null);
         setScreen("abertura");
-        return true;
+        return r;
       } catch (e: any) {
         // Timeout/sem conexão: confere se o turno fechou no
         // servidor antes de pedir qualquer coisa — sem reload e
@@ -355,7 +367,7 @@ export function usePdvSession(params: {
               writeCachedSession(storeId, null);
               setCurrentSession(null);
               setScreen("abertura");
-              return true;
+              return { ok: true, recovered: true };
             }
           } catch { /* segue para o aviso recuperável */ }
           toast.error(

@@ -441,9 +441,16 @@ const PdvPageTeste = () => {
   // Fechamento
   const [closingAmount, setClosingAmount] = useState("");
   const [sessionSummary, setSessionSummary] = useState<any>(null);
-  // Fechamento cego por padrão (não vê o esperado até confirmar a
-  // contagem) — sem botão de revelar antes de contar.
-  const [blindClose, setBlindClose] = useState(true);
+  // Fechamento cego de verdade (PR 3 do P0): constante, sem botão de
+  // revelar e sem desligar depois do 1º fechamento — o 2º fechamento
+  // sem recarregar a página continua cego e grava método "blind".
+  const blindClose = true;
+  // Trava de recontagem no pai: voltar do fechamento e reentrar não
+  // destrava a contagem confirmada; recontar pede PIN + motivo na
+  // tela de fechamento e fica na Auditoria.
+  const [closingCountLock, setClosingCountLock] = useState<
+    { sessionId: string; amount: string } | null
+  >(null);
   const [denominationCounts, setDenominationCounts] = useState<Record<string, number>>({});
 
   // ── Admin: seletor de loja (super admin opera qualquer loja, ex.: lojas fake) ──
@@ -1602,6 +1609,7 @@ const PdvPageTeste = () => {
     managerPin: string,
     justification?: string,
     manager?: { id: string; name: string },
+    disposition?: "quebra_caixa" | "proximo_turno",
   ) => {
     if (!currentSession) return;
     // Snapshot dos dados ANTES de fechar (a sessão some do estado após ok).
@@ -1624,7 +1632,7 @@ const PdvPageTeste = () => {
       countedCash: parseBRL(closingAmount),
       blindClose,
     };
-    const ok = await closeSession({
+    const result = await closeSession({
       countedAmount: parseBRL(closingAmount),
       blindClose,
       denominationCounts,
@@ -1636,8 +1644,21 @@ const PdvPageTeste = () => {
       operator: pdvOperator
         ? { id: pdvOperator.id, name: pdvOperator.name }
         : null,
+      operatorName,
+      disposition: disposition ?? null,
     });
-    if (ok) {
+    if (result) {
+      // Z com os números do servidor quando ele respondeu (esperado
+      // recalculado lá, destino e executor gravados); no caminho de
+      // timeout recuperado, vale o snapshot da tela.
+      const serverExpected = Number((result as any)?.expected_amount);
+      const serverDifference = Number((result as any)?.closing_difference);
+      const zExpected = Number.isFinite(serverExpected)
+        ? serverExpected
+        : snapshot.expectedCash;
+      const zDifference = Number.isFinite(serverDifference)
+        ? serverDifference
+        : snapshot.countedCash - zExpected;
       // Relatório Z — cupom padrão do mercado. Best-effort (não bloqueia).
       const settingsObj = (store as any)?.settings || {};
       const paymentLabels = Object.fromEntries(
@@ -1650,7 +1671,10 @@ const PdvPageTeste = () => {
         sessionId: snapshot.sessionId,
         openedAt: snapshot.openedAt,
         closedAt: new Date().toISOString(),
-        operator: user?.email || null,
+        operator:
+          (result as any)?.closed_by_name ||
+          pdvOperator?.name ||
+          operatorName,
         openingAmount: snapshot.openingAmount,
         totalSales: snapshot.totalSales,
         totalOrders: snapshot.totalOrders,
@@ -1659,10 +1683,12 @@ const PdvPageTeste = () => {
         paymentLabels,
         sangrias: snapshot.sangrias,
         suprimentos: snapshot.suprimentos,
-        expectedCash: snapshot.expectedCash,
+        expectedCash: zExpected,
         countedCash: snapshot.countedCash,
-        difference: snapshot.countedCash - snapshot.expectedCash,
+        difference: zDifference,
         justification: justification?.trim() || null,
+        disposition:
+          (result as any)?.closing_disposition ?? disposition ?? null,
         blindClose: snapshot.blindClose,
       };
       try {
@@ -1685,7 +1711,7 @@ const PdvPageTeste = () => {
       clearSale();
       // Fase 3: fechar o caixa encerra a sessão do operador (exige novo PIN na próxima abertura).
       setPdvOperator(null);
-      setBlindClose(false);
+      setClosingCountLock(null);
       setDenominationCounts({});
       setClosingAmount("");
     }
@@ -2141,6 +2167,7 @@ const PdvPageTeste = () => {
           onOpen={handleAbrirCaixa}
           openingLimit={parseOpeningLimit((store as any)?.settings)}
           lastClosingAmount={lastClosingAmount}
+          managerPinForDifference={managerPinRequired((store as any)?.settings, "fechar_com_diferenca")}
           loading={sessionLoading || loading}
           onViewReports={() => { setSelectedSessionId(null); setReportsNoSession(true); }}
           onViewPlan={pdvAccess.source === "pdv_only" ? () => setPlanNoSession(true) : undefined}
@@ -2170,7 +2197,16 @@ const PdvPageTeste = () => {
       turnoSangrias={turnoSangrias}
       turnoSuprimentos={turnoSuprimentos}
       blindClose={blindClose}
-      setBlindClose={setBlindClose}
+      countLock={closingCountLock}
+      onCountLocked={(amount) => {
+        if (currentSession) {
+          setClosingCountLock({ sessionId: currentSession.id, amount });
+        }
+        setClosingAmount(amount);
+      }}
+      onCountUnlocked={() => setClosingCountLock(null)}
+      operatorId={pdvOperator?.id ?? null}
+      operatorName={pdvOperator?.name ?? operatorName}
       setDenominationCounts={setDenominationCounts}
       onBack={() => { setScreen("venda"); setTab("venda"); setMobileStep("cart"); }}
       onConfirm={handleFecharCaixa}

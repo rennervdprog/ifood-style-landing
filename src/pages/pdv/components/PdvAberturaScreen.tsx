@@ -18,6 +18,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { pdvErrorMessage } from "@/lib/pdvError";
 import { useManagerSession } from "@/pages/pdv/managerSession";
 import {
+  closingPendencyCents,
+  isOpenClosingPendency,
+  isValidManagerPin,
+} from "@/pages/pdv/fechamentoCego";
+import {
   operatorAdminErrorMessage,
   saveOperatorWithManagerPin,
   type OperatorAuthorizer,
@@ -48,6 +53,8 @@ interface Props {
   openingLimit?: number;
   /** Valor contado no último fechamento (null = sem fechamento). */
   lastClosingAmount?: number | null;
+  /** Interruptor "fechar com diferença": resolver pendência usa o mesmo. */
+  managerPinForDifference?: boolean;
   loading: boolean;
   /** Se fornecido, exibe botão secundário "Ver relatórios" abaixo do card. */
   onViewReports?: () => void;
@@ -72,7 +79,7 @@ const CHANGE_CHIPS = [
   { label: "R$ 200", value: 200 },
 ];
 
-export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, onViewProducts, onViewStock, onViewFinance, onViewSettings, showSignOut, isPdvOnly, openingLimit, lastClosingAmount }: Props) => {
+export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpeningAmount, onOpen, loading, onViewReports, onViewPlan, onViewProducts, onViewStock, onViewFinance, onViewSettings, showSignOut, isPdvOnly, openingLimit, lastClosingAmount, managerPinForDifference = false }: Props) => {
   const navigate = useNavigate();
   const { operator, setOperator } = usePdvOperator(storeId);
   const [pinOpen, setPinOpen] = useState(false);
@@ -246,6 +253,107 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
     setSaveGateOpen(true);
   };
 
+  // PR 3 do P0: pendências de fechamento do turno anterior, nomeadas
+  // ao lado da conta. Nunca somam/subtraem do troco inicial nem do
+  // esperado do turno novo; resolver é ato com motivo (e PIN conforme
+  // o mesmo interruptor de fechar com diferença) ou adiar explícito.
+  const [closingPendencies, setClosingPendencies] = useState<any[]>([]);
+  const [deferredPendencies, setDeferredPendencies] = useState<string[]>([]);
+  const [pendencyForms, setPendencyForms] = useState<
+    Record<string, { reason: string; pin: string; busy: boolean }>
+  >({});
+  useEffect(() => {
+    if (!storeId || typeof (supabase as any).from !== "function") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await (supabase.from("pdv_sessions" as any) as any)
+          .select("*")
+          .eq("store_id", storeId)
+          .eq("status", "closed")
+          .order("closed_at", { ascending: false })
+          .limit(50);
+        if (cancelled || error || !Array.isArray(data)) return;
+        setClosingPendencies(
+          data.filter(isOpenClosingPendency).reverse(),
+        );
+      } catch {
+        // Sem pendência legível, a abertura segue normal.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [storeId]);
+
+  const pendencyForm = (id: string) =>
+    pendencyForms[id] || { reason: "", pin: "", busy: false };
+  const setPendencyForm = (
+    id: string,
+    patch: Partial<{ reason: string; pin: string; busy: boolean }>,
+  ) =>
+    setPendencyForms((prev) => ({
+      ...prev,
+      [id]: { ...(prev[id] || { reason: "", pin: "", busy: false }), ...patch },
+    }));
+
+  const resolvePendency = async (pendency: any) => {
+    if (!storeId) return;
+    const form = pendencyForm(pendency.id);
+    if (form.reason.trim().length < 3) {
+      toast.error("Escreva o motivo da resolução da pendência.");
+      return;
+    }
+    if (managerPinForDifference && !isValidManagerPin(form.pin)) {
+      toast.error("Digite o PIN do gerente para resolver a pendência.");
+      return;
+    }
+    setPendencyForm(pendency.id, { busy: true });
+    try {
+      const { data, error } = await supabase.rpc(
+        "pdv_resolve_closing_pendency" as any,
+        {
+          _session_id: pendency.id,
+          _store_id: storeId,
+          _pin: managerPinForDifference ? form.pin.trim() : null,
+          _reason: form.reason.trim(),
+          _operator_id: operator?.id ?? null,
+          _operator_name: operator?.name ?? "Dono da loja",
+          _current_session_id: null,
+        } as any,
+      );
+      if (error) throw error;
+      const r = data as any;
+      if (!r?.ok) {
+        if (r?.error === "pendency_already_resolved") {
+          setClosingPendencies((prev) =>
+            prev.filter((item) => item.id !== pendency.id),
+          );
+          toast.error("Esta pendência já foi resolvida.");
+          return;
+        }
+        toast.error(
+          r?.error === "pin_locked"
+            ? "PIN bloqueado por tentativas erradas. Tente novamente depois."
+            : r?.error === "pin_mismatch" || r?.error === "not_manager"
+              ? "PIN de gerente incorreto."
+              : r?.error === "reason_required"
+                ? "Escreva o motivo da resolução da pendência."
+                : r?.error === "operator_required"
+                  ? "Operador do terminal inválido para resolver a pendência."
+                  : "Não foi possível resolver a pendência agora.",
+        );
+        return;
+      }
+      setClosingPendencies((prev) =>
+        prev.filter((item) => item.id !== pendency.id),
+      );
+      toast.success("Pendência de fechamento resolvida e registrada.");
+    } catch (e: any) {
+      toast.error(pdvErrorMessage(e, "Não foi possível resolver a pendência agora."));
+    } finally {
+      setPendencyForm(pendency.id, { busy: false });
+    }
+  };
+
   const storeLabel = storeName || "";
 
   return (
@@ -396,6 +504,137 @@ export const PdvAberturaScreen = ({ storeName, storeId, openingAmount, setOpenin
                 </p>
               </div>
             </button>
+          )}
+
+          {closingPendencies.length > 0 && (
+            <section
+              aria-label="Pendências de fechamento"
+              className="w-full rounded-2xl border border-border border-l-4 border-l-primary bg-card p-4 space-y-3"
+            >
+              <div>
+                <p className="text-sm font-extrabold text-foreground">
+                  Pendência do fechamento anterior
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Fica ao lado da conta, nomeada: não entra no troco inicial
+                  nem no esperado deste turno. Resolva com motivo ou deixe
+                  para depois, de forma explícita.
+                </p>
+              </div>
+              {closingPendencies.map((pendency) => {
+                const cents = closingPendencyCents(pendency);
+                const deferred = deferredPendencies.includes(pendency.id);
+                const form = pendencyForm(pendency.id);
+                const closedLabel = pendency.closed_at
+                  ? new Date(pendency.closed_at).toLocaleString("pt-BR", {
+                      day: "2-digit", month: "2-digit", year: "numeric",
+                      hour: "2-digit", minute: "2-digit",
+                    })
+                  : null;
+                return (
+                  <div
+                    key={pendency.id}
+                    className="rounded-xl border border-border bg-background p-3 space-y-2"
+                  >
+                    <p className="text-sm font-extrabold text-foreground">
+                      {cents < 0 ? "Falta" : "Sobra"} de{" "}
+                      {formatBRL(Math.abs(cents) / 100)}
+                      {closedLabel ? ` · turno fechado em ${closedLabel}` : ""}
+                    </p>
+                    {pendency.closing_justification && (
+                      <p className="text-xs text-muted-foreground">
+                        Justificativa: {pendency.closing_justification}
+                      </p>
+                    )}
+                    {pendency.closed_by_name && (
+                      <p className="text-xs text-muted-foreground">
+                        Fechado por {pendency.closed_by_name}
+                      </p>
+                    )}
+                    {Number(pendency.closing_adjustment_cents) !== 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Inclui ajuste pós-fechamento de{" "}
+                        {formatBRL(Math.abs(Number(pendency.closing_adjustment_cents)) / 100)}.
+                      </p>
+                    )}
+                    {deferred ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-muted-foreground">
+                          Deixada para depois — continua pendente.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeferredPendencies((prev) =>
+                              prev.filter((id) => id !== pendency.id),
+                            )
+                          }
+                          className="text-xs font-extrabold text-primary underline underline-offset-2"
+                        >
+                          Resolver agora
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          aria-label="Motivo da resolução da pendência"
+                          placeholder="Motivo da resolução *"
+                          value={form.reason}
+                          onChange={(e) =>
+                            setPendencyForm(pendency.id, { reason: e.target.value })
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.preventDefault();
+                          }}
+                          className="w-full bg-card border-2 border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary"
+                        />
+                        {managerPinForDifference && (
+                          <input
+                            type="password"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            maxLength={8}
+                            aria-label="PIN do gerente para resolver a pendência"
+                            placeholder="PIN do gerente *"
+                            value={form.pin}
+                            onChange={(e) =>
+                              setPendencyForm(pendency.id, {
+                                pin: e.target.value.replace(/\D/g, ""),
+                              })
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") e.preventDefault();
+                            }}
+                            className="w-full bg-card border-2 border-border rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em] focus:outline-none focus:border-primary"
+                          />
+                        )}
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={form.busy}
+                            onClick={() => resolvePendency(pendency)}
+                            className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground text-sm font-extrabold disabled:opacity-50"
+                          >
+                            {form.busy ? "Resolvendo…" : "Resolver pendência"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={form.busy}
+                            onClick={() =>
+                              setDeferredPendencies((prev) => [...prev, pendency.id])
+                            }
+                            className="h-11 px-4 rounded-xl border-2 border-border text-sm font-bold disabled:opacity-50"
+                          >
+                            Deixar para depois
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </section>
           )}
 
           <div className="bg-card rounded-2xl border border-border p-5 space-y-4">

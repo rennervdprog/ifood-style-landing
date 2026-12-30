@@ -606,6 +606,8 @@ interface PrintZReportInput {
   difference: number;
   /** Item 3: justificativa escrita quando a diferença ≠ R$ 0,00. */
   justification?: string | null;
+  /** PR 3 do P0: destino gravado da divergência. */
+  disposition?: "quebra_caixa" | "proximo_turno" | string | null;
   blindClose: boolean;
 }
 
@@ -640,9 +642,19 @@ export function printZReport(
       ? formatBRL(0)
       : `${diffCents > 0 ? "+" : "−"}${formatBRL(Math.abs(diffCents) / 100)}`;
 
-  const cashBlock = z.blindClose
-    ? `<div style="font-size:12px;text-align:center;margin:6px 0">** Fechamento CEGO — esperado oculto para o operador **</div>`
-    : `<div style="display:flex;justify-content:space-between;font-size:13px"><span>Dinheiro esperado:</span><span>${formatBRL(z.expectedCash)}</span></div>`;
+  // PR 3 do P0: o Z final é documento do fechamento já feito — mostra
+  // esperado, contado, falta/sobra e destino. O cego vale antes da
+  // contagem na tela; esconder o esperado aqui não protegia nada,
+  // porque contado + diferença já o revelavam por aritmética.
+  const dispositionLabel =
+    z.disposition === "quebra_caixa"
+      ? "Quebra de caixa"
+      : z.disposition === "proximo_turno"
+        ? "Pendência para o próximo turno"
+        : null;
+  const cashBlock = `
+<div style="display:flex;justify-content:space-between;font-size:13px"><span>Dinheiro esperado:</span><span>${formatBRL(z.expectedCash)}</span></div>
+${z.blindClose ? `<div style="font-size:11px;text-align:center;margin:2px 0">Contagem cega: esperado revelado só depois de contar</div>` : ""}`;
 
   const body = `
 ${storeHeader(storeName, options)}
@@ -666,6 +678,7 @@ ${paymentRows || `<div style="font-size:12px;color:#666">Sem vendas no turno.</d
 ${cashBlock}
 <div style="display:flex;justify-content:space-between;font-size:13px"><span>Dinheiro contado:</span><span>${formatBRL(z.countedCash)}</span></div>
 <div class="tp-total-big" style="display:flex;justify-content:space-between;font-weight:bold;font-size:18px;margin-top:4px"><span>${diffLabel.toUpperCase()}:</span><span>${diffValue}</span></div>
+${diffCents !== 0 && dispositionLabel ? `<div class="tp-info"><b>Destino da diferença:</b> ${esc(dispositionLabel)}</div>` : ""}
 ${diffCents !== 0 && z.justification ? `<div class="tp-info"><b>Justificativa da diferença:</b> ${esc(z.justification)}</div>` : ""}
 <div class="tp-divider"></div>
 <div style="font-size:11px;margin-top:8px">Assinatura do operador:</div>
