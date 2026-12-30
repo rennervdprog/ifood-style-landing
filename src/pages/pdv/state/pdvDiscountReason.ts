@@ -71,3 +71,25 @@ export function discountReasonPayload(
     text: reason?.text.trim() ? reason.text.trim() : null,
   };
 }
+
+/**
+ * Texto do desconto no detalhe da venda (Histórico): motivo e, quando
+ * houve PIN, quem autorizou — "Negociação · autorizado por Gerente".
+ * Venda legada sem motivo e sem autorizador: null (linha como antes).
+ */
+export function discountDetailText(
+  category: string | null | undefined,
+  text: string | null | undefined,
+  authorizerName?: string | null,
+): string | null {
+  const label = discountReasonLabel(category);
+  const reason = label
+    ? text?.trim()
+      ? `${label}: ${text.trim()}`
+      : label
+    : null;
+  const authorizer = authorizerName?.trim()
+    ? `autorizado por ${authorizerName.trim()}`
+    : null;
+  return [reason, authorizer].filter(Boolean).join(" · ") || null;
+}

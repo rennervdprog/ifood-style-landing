@@ -435,6 +435,22 @@ export interface PdvAuditEventInput {
 const inFlight = new Map<string, Promise<void>>();
 
 /**
+ * Executor de um gesto autorizado por PIN: quem está operando o
+ * terminal. Sem operador selecionado por PIN, quem executa é o dono
+ * autenticado ("Dono da loja", mesma regra da venda/cancelamento) —
+ * nunca o gerente do PIN nem quem abriu o turno. Mandar o nome
+ * explícito importa: sem ele, o servidor resolve o executor pela
+ * sessão aberta e o gerente que abriu o turno vira executor
+ * (bug do teste do PR 2, 30/12/2026, remoção de item).
+ */
+export function terminalExecutorName(
+  operator: { name: string } | null | undefined,
+  terminalName?: string | null,
+): string {
+  return operator?.name?.trim() || terminalName?.trim() || "Dono da loja";
+}
+
+/**
  * Grava o evento sensível. Fire-and-forget tolerante: sem a migration
  * aplicada (RPC inexistente) ou sem rede, resolve sem lançar — nunca
  * bloqueia nem desfaz a ação autorizada no caixa.
