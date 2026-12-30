@@ -46,6 +46,7 @@ export interface StoreReceivable {
   entrega_fee: number;
   pdv_fee: number;
   total: number;
+  pending_invoice_reference?: string | null;
 }
 
 /**
@@ -79,6 +80,7 @@ export function receivableKindOrigin(row: StoreReceivable, kind: ReceivableKind)
         : "Saldo acumulado da taxa";
     }
     case "mensalidade":
+      if (row.pending_invoice_reference) return row.pending_invoice_reference;
       return row.mensalidade_overdue_days > 0
         ? `Vencida há ${row.mensalidade_overdue_days}d`
         : "Mensalidade do plano";

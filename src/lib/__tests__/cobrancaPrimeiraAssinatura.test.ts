@@ -127,9 +127,11 @@ describe("migration — liquidação e duplicidade", () => {
 });
 
 describe("baixa manual do super admin também é pagamento", () => {
-  it("AReceber e AReceberTeste gravam last_billed_at", () => {
-    expect(aReceber).toContain("last_billed_at: settledAt.toISOString()");
-    expect(aReceberTeste).toContain("last_billed_at: settledAt.toISOString()");
+  it("AReceber e AReceberTeste baixam mensalidade pela edge segura, sem update direto", () => {
+    expect(aReceber).toContain('"admin-manual-monthly-settlement"');
+    expect(aReceberTeste).toContain('"admin-manual-monthly-settlement"');
+    expect(aReceber).not.toContain("manual_settlement:");
+    expect(aReceberTeste).not.toContain("manual_settlement:");
   });
 });
 

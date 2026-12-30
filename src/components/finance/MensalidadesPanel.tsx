@@ -26,7 +26,9 @@ const MensalidadesPanel = () => {
         supabase
           .from("store_plans")
           .select("store_id, plan_type, monthly_fee, next_billing_date, last_billed_at, trial_ends_at, started_at, is_active")
-          .in("plan_type", ["fixed", "supporter", "autonomy"]),
+          // pdv_only existe no banco ao vivo, mas o types.ts gerado não
+          // conhece o valor no enum — cast como no MensalidadesPanelTeste.
+          .in("plan_type", ["fixed", "supporter", "autonomy", "pdv_only"] as any),
         supabase.from("stores").select("id, name, is_test, status"),
       ]);
       const plans = plansRes.data || [];
