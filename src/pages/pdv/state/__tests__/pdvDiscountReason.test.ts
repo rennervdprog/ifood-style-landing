@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  discountDetailText,
   discountReasonAuditText,
   discountReasonLabel,
   discountReasonPayload,
@@ -35,6 +36,22 @@ describe("motivo do desconto (P0 PR2)", () => {
       "Outro: brinde",
     );
     expect(discountReasonAuditText({ category: null, text: "" })).toBeNull();
+  });
+
+  it("detalhe da venda: motivo dentro do limite, motivo + autorizador acima", () => {
+    expect(discountDetailText("negociacao", null, null)).toBe("Negociação");
+    expect(discountDetailText("negociacao", null, "Gerente Teste")).toBe(
+      "Negociação · autorizado por Gerente Teste",
+    );
+    expect(discountDetailText("outro", "brinde", "Gerente Teste")).toBe(
+      "Outro: brinde · autorizado por Gerente Teste",
+    );
+    // Legada sem motivo: só o autorizador, sem inventar motivo.
+    expect(discountDetailText(null, null, "Gerente Teste")).toBe(
+      "autorizado por Gerente Teste",
+    );
+    // Sem desconto auditável: linha como antes.
+    expect(discountDetailText(null, null, null)).toBeNull();
   });
 
   it("payload normaliza texto vazio para null", () => {
