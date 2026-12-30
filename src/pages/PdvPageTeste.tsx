@@ -139,6 +139,18 @@ import {
 import { PdvNowCard } from "@/pages/pdv/components/PdvNowCard";
 import { PdvFavoritesBar } from "@/pages/pdv/components/PdvFavoritesBar";
 import { PdvAberturaScreen } from "@/pages/pdv/components/PdvAberturaScreen";
+import { PdvOnboardingModal } from "@/pages/pdv/components/PdvOnboardingModal";
+import { PdvImplantacaoChecklist } from "@/pages/pdv/components/PdvImplantacaoChecklist";
+import {
+  buildImplantacaoChecklist,
+  claimOnboardingSeed,
+  onboardingErrorMessage,
+  parsePdvOnboarding,
+  shouldShowImplantacaoChecklist,
+  shouldShowPdvOnboarding,
+  type PdvOnboardingState,
+  type PdvOnboardingStepId,
+} from "@/pages/pdv/onboarding";
 import { PdvFechamentoScreen } from "@/pages/pdv/components/PdvFechamentoScreen";
 import { PdvManagerTutorial } from "@/pages/pdv/components/PdvManagerTutorial";
 import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
@@ -900,6 +912,300 @@ const PdvPageTeste = () => {
     staleTime: PDV_STORES_STALE_MS,
   });
   hasManagerRef.current = hasManager;
+
+  // ── Onboarding de uma tela + checklist (PR 4 do pacote P0) ──
+  // Modal pós-cadastro só para loja Somente PDV recém-nascida
+  // (dado fresco, 0 produtos, nenhuma sessão, não dispensado).
+  // Loja antiga nunca vê. Checklist derivado + marcação manual
+  // persistida na loja; nada obrigatório.
+  const [onboardingOverride, setOnboardingOverride] =
+    useState<PdvOnboardingState | null>(null);
+  const [onboardingBusy, setOnboardingBusy] = useState(false);
+  const [onboardingError, setOnboardingError] = useState<string | null>(null);
+  const [onboardingHiddenLocal, setOnboardingHiddenLocal] = useState(false);
+  const onboardingSeededRef = useRef(false);
+  const onboardingState =
+    onboardingOverride ?? parsePdvOnboarding((store as any)?.settings);
+  const onboardingSignalsEnabled =
+    !!store?.id &&
+    pdvAccess.source === "pdv_only" &&
+    ((!onboardingState.completed_at && !onboardingState.dismissed_at) ||
+      (!!onboardingState.completed_at &&
+        !onboardingState.checklist_dismissed_at));
+  const {
+    data: onboardingSignals,
+    isFetched: onboardingSignalsFetched,
+    isError: onboardingSignalsError,
+  } = useQuery({
+    queryKey: ["pdv-onboarding-signals", store?.id],
+    queryFn: async () => {
+      const storeId = store!.id;
+      const [productsRes, sessionsRes, storeRes, operatorsRes, saleRes] =
+        await Promise.all([
+          supabase
+            .from("products")
+            .select("id", { count: "exact", head: true })
+            .eq("store_id", storeId),
+          (supabase.from("pdv_sessions" as any) as any)
+            .select("id")
+            .eq("store_id", storeId)
+            .limit(1),
+          supabase
+            .from("stores")
+            .select("pix_direto_key" as any)
+            .eq("id", storeId)
+            .maybeSingle(),
+          supabase.rpc("pdv_list_operators" as any, {
+            _store_id: storeId,
+          } as any),
+          (supabase.from("orders" as any) as any)
+            .select("id")
+            .eq("store_id", storeId)
+            .not("pdv_session_id", "is", null)
+            .limit(1),
+        ]);
+      if (productsRes.error) throw productsRes.error;
+      if (sessionsRes.error) throw sessionsRes.error;
+      return {
+        productCount: productsRes.count ?? 0,
+        hasAnySession: ((sessionsRes.data as any[]) || []).length > 0,
+        hasPixKey: !!(storeRes.data as any)?.pix_direto_key,
+        hasOperator: (((operatorsRes.data as any[]) || []) as any[]).some(
+          (o: any) => o?.active,
+        ),
+        hasFirstSale: ((saleRes.data as any[]) || []).length > 0,
+      };
+    },
+    enabled: onboardingSignalsEnabled,
+    staleTime: 0,
+  });
+  const showOnboardingModal =
+    !onboardingHiddenLocal &&
+    shouldShowPdvOnboarding({
+      pdvSource: pdvAccess.source,
+      fresh:
+        storeFetched &&
+        !pdvAccess.isLoading &&
+        onboardingSignalsFetched &&
+        !onboardingSignalsError &&
+        screen !== "loading",
+      productCount: onboardingSignals?.productCount ?? null,
+      hasAnySession: onboardingSignals?.hasAnySession ?? null,
+      onboarding: onboardingState,
+    });
+  const implantacaoItems = buildImplantacaoChecklist(
+    {
+      productCount: onboardingSignals?.productCount ?? null,
+      hasPixKey: onboardingSignals?.hasPixKey ?? null,
+      hasOperator: onboardingSignals?.hasOperator ?? null,
+      hasFirstSale: onboardingSignals?.hasFirstSale ?? null,
+    },
+    onboardingState,
+  );
+  const showImplantacaoChecklist =
+    pdvAccess.source === "pdv_only" &&
+    shouldShowImplantacaoChecklist(onboardingState, implantacaoItems);
+
+  const refreshOnboardingData = () => {
+    queryClient.invalidateQueries({ queryKey: ["pdv-store"] });
+    queryClient.invalidateQueries({ queryKey: ["pdv-products", store?.id] });
+    queryClient.invalidateQueries({
+      queryKey: ["pdv-onboarding-signals", store?.id],
+    });
+    invalidatePdvFreshData(queryClient);
+  };
+
+  const handleOnboardingSubmit = async (input: {
+    storeName: string;
+    productName: string | null;
+    price: number | null;
+  }) => {
+    if (!store?.id || onboardingBusy) return;
+    setOnboardingBusy(true);
+    setOnboardingError(null);
+    try {
+      const { data, error } = await supabase.rpc(
+        "pdv_onboarding_complete" as any,
+        {
+          _store_id: store.id,
+          _product_name: input.productName,
+          _price: input.price,
+          _opening_amount: 0,
+          _store_name: input.storeName,
+        } as any,
+      );
+      if (error) {
+        setOnboardingError(
+          isMissingRpcError(error)
+            ? "Este primeiro passo ainda aguarda a atualização do banco. Toque em Pular por agora e abra o caixa do jeito de sempre."
+            : pdvErrorMessage(error, onboardingErrorMessage(null)),
+        );
+        return;
+      }
+      const r = data as any;
+      if (!r?.ok) {
+        setOnboardingError(onboardingErrorMessage(r?.error));
+        if (r?.error === "already_operating" || r?.error === "store_has_products") {
+          setOnboardingHiddenLocal(true);
+          refreshOnboardingData();
+        }
+        return;
+      }
+      if (r.onboarding) setOnboardingOverride(r.onboarding);
+      setOnboardingHiddenLocal(true);
+      refreshOnboardingData();
+      if (r.cash_blocked) {
+        // Sem trial/assinatura: produto e checklist ficaram, o
+        // caixa não fingiu abrir — a tela de assinar assume daqui.
+        toast.success(
+          r.product?.name
+            ? `Produto cadastrado: ${r.product.name}.`
+            : "Primeiros passos salvos.",
+        );
+        toast.error(onboardingErrorMessage(r.cash_blocked));
+        return;
+      }
+      if (r.session) {
+        setCurrentSession(r.session as PdvSession);
+        setScreen("venda");
+        setTab("venda");
+        setCheckoutStep("cart");
+        if (isMobile) setMobileStep("cart");
+        // Semeadura única: flag consumível por loja:sessão +
+        // carrinho vazio. Reload mantém pelo rascunho do turno.
+        if (
+          r.product &&
+          !onboardingSeededRef.current &&
+          cart.length === 0 &&
+          claimOnboardingSeed(sessionStorage, store.id, r.session.id)
+        ) {
+          onboardingSeededRef.current = true;
+          addScannedProduct(r.product as Product);
+        }
+        toast.success(
+          r.boutique
+            ? "Caixa aberto com troco inicial de R$ 0,00. Cadastre seus modelos na grade para vender."
+            : "Caixa aberto com troco inicial de R$ 0,00. Já pode vender!",
+        );
+      }
+    } catch (e: any) {
+      setOnboardingError(
+        pdvErrorMessage(e, onboardingErrorMessage(null)),
+      );
+    } finally {
+      setOnboardingBusy(false);
+    }
+  };
+
+  const handleOnboardingSkip = async () => {
+    if (!store?.id || onboardingBusy) return;
+    setOnboardingBusy(true);
+    try {
+      const { data, error } = await supabase.rpc(
+        "pdv_onboarding_set_step" as any,
+        { _store_id: store.id, _step: "modal", _done: true } as any,
+      );
+      if (!error && (data as any)?.onboarding) {
+        setOnboardingOverride((data as any).onboarding);
+      } else if (error && !isMissingRpcError(error)) {
+        toast.error(
+          "Não deu para salvar o pular agora; ele pode aparecer de novo na próxima entrada.",
+        );
+      }
+    } catch {
+      toast.error(
+        "Não deu para salvar o pular agora; ele pode aparecer de novo na próxima entrada.",
+      );
+    } finally {
+      // Pular nunca trava: mesmo sem persistir, a abertura normal assume.
+      setOnboardingHiddenLocal(true);
+      setOnboardingBusy(false);
+    }
+  };
+
+  const handleImplantacaoToggle = async (
+    id: PdvOnboardingStepId,
+    done: boolean,
+  ) => {
+    if (!store?.id) return;
+    const previous = onboardingState;
+    setOnboardingOverride({
+      ...previous,
+      checklist: { ...(previous.checklist ?? {}), [id]: done },
+    });
+    try {
+      const { data, error } = await supabase.rpc(
+        "pdv_onboarding_set_step" as any,
+        { _store_id: store.id, _step: id, _done: done } as any,
+      );
+      if (error) throw error;
+      if ((data as any)?.onboarding) {
+        setOnboardingOverride((data as any).onboarding);
+      }
+    } catch (e: any) {
+      setOnboardingOverride(previous);
+      toast.error(
+        isMissingRpcError(e)
+          ? "Marcar o checklist ainda aguarda a atualização do banco."
+          : pdvErrorMessage(e, "Não deu para salvar a marcação."),
+      );
+    }
+  };
+
+  const handleImplantacaoDismiss = async () => {
+    if (!store?.id) return;
+    const previous = onboardingState;
+    setOnboardingOverride({
+      ...previous,
+      checklist_dismissed_at: new Date().toISOString(),
+    });
+    try {
+      const { data, error } = await supabase.rpc(
+        "pdv_onboarding_set_step" as any,
+        { _store_id: store.id, _step: "checklist", _done: true } as any,
+      );
+      if (error) throw error;
+      if ((data as any)?.onboarding) {
+        setOnboardingOverride((data as any).onboarding);
+      }
+    } catch {
+      // Esconder nesta sessão vale mesmo se não persistiu.
+    }
+  };
+
+  const handleImplantacaoAction = (id: PdvOnboardingStepId) => {
+    if (id === "mais_produtos") navigate("/admin/cardapio");
+    else if (id === "pix_loja") {
+      if (currentSession) setTab("configuracoes");
+      else setNoSessionView("configuracoes");
+    } else if (id === "operador") {
+      if (currentSession) setTab("operadores");
+      else toast.info("Abra o caixa e cadastre o operador na aba Operadores.");
+    } else {
+      setTab("venda");
+      if (isMobile) setMobileStep("cart");
+    }
+  };
+
+  const onboardingModalEl = showOnboardingModal ? (
+    <PdvOnboardingModal
+      storeName={store?.name || "Minha loja"}
+      isBoutique={isApparel}
+      loading={onboardingBusy}
+      error={onboardingError}
+      onSubmit={handleOnboardingSubmit}
+      onSkip={handleOnboardingSkip}
+    />
+  ) : null;
+
+  const implantacaoChecklistEl = showImplantacaoChecklist ? (
+    <PdvImplantacaoChecklist
+      items={implantacaoItems}
+      onToggle={handleImplantacaoToggle}
+      onAction={handleImplantacaoAction}
+      onDismiss={handleImplantacaoDismiss}
+    />
+  ) : null;
 
   // Cart, derivados e ações foram extraídos para `usePdvCart`.
   // Mantemos só o wrapper `clearSale` para que ele também resete o passo mobile.
@@ -2033,10 +2339,16 @@ const PdvPageTeste = () => {
     storePlan.monthlyFee > 0 &&
     !storePlan.lastBilledAt;
   if (isPdvTrialExpired && store?.id) {
+    // Loja nova sem trial (documento que já usou o teste) faz o
+    // primeiro passo antes da trava: produto e checklist nascem,
+    // o caixa não finge abrir e a tela de assinar assume depois.
     return (
-      <TrialExpiredGuard storePlan={storePlan} storeId={store.id}>
-        <></>
-      </TrialExpiredGuard>
+      <>
+        {onboardingModalEl}
+        <TrialExpiredGuard storePlan={storePlan} storeId={store.id}>
+          <></>
+        </TrialExpiredGuard>
+      </>
     );
   }
 
@@ -2160,6 +2472,8 @@ const PdvPageTeste = () => {
             </div>
           </div>
         )}
+        {implantacaoChecklistEl}
+        {onboardingModalEl}
         <PdvAberturaScreen
           storeName={store?.name}
           storeId={store?.id}
@@ -2498,6 +2812,9 @@ const PdvPageTeste = () => {
         isPdvOnlyStore={pdvAccess.source === "pdv_only"}
         isBoutique={isApparel}
       />
+
+      {onboardingModalEl}
+      {tab === "venda" && !tabCheckoutId && implantacaoChecklistEl}
 
       {/* Item 7: alerta de teto de gaveta — faixa no fluxo (empurra o
           conteúdo, nunca cobre busca/carrinho/finalizar no mobile). */}
