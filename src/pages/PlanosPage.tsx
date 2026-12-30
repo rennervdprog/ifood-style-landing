@@ -1,33 +1,21 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Check,
-  Zap,
   ArrowRight,
   MessageCircle,
   Smartphone,
   QrCode,
-  Clock,
-  TrendingUp,
-  Utensils,
   Bell,
   Shield,
   ChevronDown,
-  Users,
   CreditCard,
   BarChart3,
-  Gift,
   Truck,
-  X,
-   BadgePercent,
-   Crown,
-   Rocket,
-   Package,
-   Globe,
-   Loader2,
-   Info,
- } from "lucide-react";
- import { Button } from "@/components/ui/button";
- import { supabase } from "@/integrations/supabase/client";
+  Package,
+  Globe,
+  Info,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { useNavigate } from "react-router-dom";
@@ -69,6 +57,18 @@ function useInView(threshold = 0.3) {
 /* ─── plan data centralizado em src/lib/plansInfo.ts ─── */
 const plans: PlanInfo[] = PLANS_ORDER.map((id) => PLANS[id]);
 
+/* Tradução do jargão dos bullets de plansInfo na 1ª aparição nesta página. */
+const FEATURE_GLOSS: Record<string, string> = {
+  "PDV completo (vendas, sangria, fechamento)":
+    "PDV completo (vendas, sangria — tirada de dinheiro do caixa, com registro — e fechamento)",
+  "Pix manual e cartão manual — sem conciliação automática":
+    "Pix manual e cartão manual — sem conciliação automática (o sistema não confere sozinho se caiu; você confere na maquininha ou no seu Pix)",
+  "Cupom não fiscal (sem nota fiscal nem NFC-e)":
+    "Cupom não fiscal (sem nota fiscal nem NFC-e, a nota fiscal eletrônica do varejo)",
+  "Sem vitrine pública, sem delivery":
+    "Sem vitrine pública (página pública da loja), sem delivery",
+};
+
 // Plano Essencial em breve (estratégia PDV primeiro, 14/12/2026).
 const WAITLIST_WHATSAPP_URL =
   "https://wa.me/5522992796291?text=" +
@@ -78,35 +78,37 @@ const painPoints = [
   { emoji: "📸", pain: "Manda foto do cardápio pelo WhatsApp", solution: "Link profissional com fotos e preços atualizados" },
   { emoji: "📝", pain: "Anota pedido na mão e erra", solution: "Pedidos organizados e detalhados automaticamente" },
   { emoji: "💸", pain: "Confere comprovantes e pedidos manualmente", solution: "Pagamentos e pedidos organizados no painel" },
-  { emoji: "🔇", pain: "Perde pedido porque não ouviu a mensagem", solution: "Alerta sonoro + notificação push no celular" },
+  { emoji: "🔇", pain: "Perde pedido porque não ouviu a mensagem", solution: "Alerta sonoro + aviso no celular" },
 ];
 
 const features = [
   { icon: Package, title: "Gestão de pedidos", desc: "Cupom não fiscal do pedido e mensagem de atualização pro WhatsApp (abre o WhatsApp para envio manual). Não emitimos nota fiscal." },
   { icon: BarChart3, title: "Finanças e Relatórios", desc: "Tudo 100% detalhado: saiba qual produto mais vende, qual dia vendeu mais e tenha relatórios de todos os dias." },
-  { icon: Truck, title: "Motoboy Integrado", desc: "Ao marcar pedido como pronto, um alerta sonoro avisa instantaneamente o motoboy no aplicativo." },
-  { icon: CreditCard, title: "Pagamentos claros", desc: "Pix Direto com comprovante, cartão ou dinheiro no checkout, conforme a operação da loja." },
+  { icon: Truck, title: "Aviso pro seu motoboy", desc: "Ao marcar o pedido como pronto, um alerta sonoro avisa o motoboy da sua loja no aplicativo dele." },
+  { icon: CreditCard, title: "Pagamentos claros", desc: "Pix Direto (o Pix que vai direto pra chave da loja) com comprovante, cartão ou dinheiro na hora de pagar, conforme a operação da loja." },
   { icon: Smartphone, title: "Cardápio no Celular", desc: "Link profissional com fotos em HD. O cliente abre e já pede, sem baixar nenhum app." },
   { icon: QrCode, title: "QR Code Exclusivo", desc: "O cliente aponta a câmera para o QR Code e faz o pedido digital sozinho." },
-  { icon: Bell, title: "Alerta Instantâneo", desc: "Notificação push e alerta sonoro no celular para você nunca perder um pedido novo." },
+  { icon: Bell, title: "Alerta Instantâneo", desc: "Aviso no celular e alerta sonoro para você nunca perder um pedido novo." },
   { icon: Globe, title: "Disponível por cidade", desc: "Confira as cidades e lojas disponíveis na plataforma antes de começar a operar." },
 ];
 
 const steps = [
-  { step: "01", title: "Cadastre sua loja", desc: "Preencha os dados básicos e escolha o Somente PDV." },
+  { step: "01", title: "Cadastre sua loja", desc: "Preencha os dados básicos e escolha o PDV ItaSuper." },
   { step: "02", title: "Use 7 dias grátis", desc: "Teste o caixa completo, sem cadastrar cartão." },
-  { step: "03", title: "Configure com a gente", desc: "A gente ajuda a cadastrar produtos, operadores e formas de pagamento." },
-  { step: "04", title: "Venda no caixa", desc: "Registre vendas, sangrias e fechamento com tudo organizado." },
+  { step: "03", title: "Configure com a gente", desc: "A gente ajuda a cadastrar produtos, operadores (quem usa o caixa, cada um com sua senha) e formas de pagamento." },
+  { step: "04", title: "Venda no caixa", desc: "Registre vendas, sangrias (tirada de dinheiro do caixa, com registro) e fechamento com tudo organizado." },
 ];
 
 const faqs = [
   { q: "Como funciona o teste grátis do PDV?", a: "Você cria a conta e usa o PDV completo por 7 dias, sem cadastrar cartão. A gente avisa no painel quando estiver acabando. No fim dos 7 dias, você escolhe: assina por Pix por R$ 120/mês e continua de onde parou, ou para por aí — sem dever nada e sem multa. Seus dados ficam guardados." },
   { q: "Preciso baixar algum aplicativo?", a: "Não. O PDV abre no navegador do celular ou computador, sem instalar nada." },
-  { q: "Como funciona o Pix?", a: "O cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja, sem taxa e sem divisão automática, com envio de comprovante conforme a configuração. Não há divisão automática do Pix: o acerto dos R$ 0,99 por entrega do Essencial é separado, pelo fluxo de repasse." },
-  { q: "No PDV, o Pix e o cartão são automáticos? Emite nota fiscal?", a: "Não. No balcão é Pix manual e cartão manual: o cliente paga no Pix ou na maquininha da loja, você confere o recebimento lá e o PDV só registra a venda — sem gerar QR Code de Pix e sem conciliação automática. O cupom é não fiscal: o ItaSuper não emite nota fiscal nem NFC-e." },
-  { q: "Posso trocar de plano depois?", a: "Hoje, o plano disponível para novas lojas é o Somente PDV. O Essencial (delivery) está em breve, com lista de espera; quando ele liberar, as condições de migração serão apresentadas antes de qualquer mudança. Quem já usa o Essencial não é afetado." },
-  { q: "O plano Essencial cobra alguma comissão?", a: "Quando liberar, o Essencial terá preço de referência de R$ 89,90/mês, sem comissão sobre pedidos, mais R$ 0,99 por entrega. Ele ficará grátis enquanto o GMV de 60 dias estiver abaixo de R$ 5.000; para virar pago, haverá aviso de 30 dias e aceite da loja. Hoje ele está em breve, só com lista de espera." },
-  { q: "Como funciona a taxa de R$ 0,99 por entrega?", a: "Ela vale para o Essencial. Por padrão, o cliente paga os R$ 0,99 somados à taxa de entrega da loja: se a loja cobra R$ 5, o cliente paga R$ 5,99 e os R$ 5 continuam da loja. A loja pode configurar meio a meio ou absorver. Os R$ 0,99 acumulam no repasse e são cobrados por Pix na segunda de manhã quando o saldo passa de R$ 150. Saldo de R$ 500 ou mais, ou mais de 30 dias sem pagar, bloqueia novos pedidos. Exemplo: 20 entregas por dia durante 30 dias são 600 entregas; com o cliente pagando, são R$ 594 acumulados no mês, cobrados em parcelas semanais conforme o saldo." },
+  { q: "Como funciona o Pix?", a: "O cliente paga 100% à loja. No Pix Direto (o Pix que vai direto pra chave da loja), o valor cai na chave da loja, sem taxa e sem divisão automática, com envio de comprovante conforme a configuração. O acerto da taxa por entrega do Essencial é separado — está explicado na seção sobre essa taxa, nesta página." },
+  { q: "No PDV, o Pix e o cartão são automáticos? Emite nota fiscal?", a: "Não. No balcão é Pix manual e cartão manual: o cliente paga no Pix ou na maquininha da loja, você confere o recebimento lá e o PDV só registra a venda — sem gerar QR Code de Pix e sem conciliação automática (o sistema não confere sozinho se caiu). O cupom é não fiscal: o ItaSuper não emite nota fiscal nem NFC-e (a nota fiscal eletrônica do varejo)." },
+  { q: "Posso trocar de plano depois?", a: "Hoje, o plano disponível para novas lojas é o PDV ItaSuper. O Essencial (delivery) está em breve, com lista de espera; quando ele liberar, as condições de migração serão apresentadas antes de qualquer mudança. Quem já usa o Essencial não é afetado." },
+  { q: "O plano Essencial cobra alguma comissão?", a: "Quando liberar, o Essencial terá preço de referência de R$ 89,90/mês, sem comissão sobre pedidos, mais a taxa por entrega explicada na seção sobre essa taxa, nesta página. Ele ficará grátis enquanto as vendas de 60 dias da loja estiverem abaixo de R$ 5.000; para virar pago, haverá aviso de 30 dias e aceite da loja. Hoje ele está em breve, só com lista de espera." },
+  { q: "Como funciona a taxa por entrega do Essencial?", a: "Ela vale só para o Essencial, que está em breve — o PDV ItaSuper não tem taxa por venda nem por entrega. A explicação completa, com exemplo numérico, está na seção sobre essa taxa, logo acima destas perguntas." },
+  { q: "Precisa de internet pra vender no PDV?", a: "Sim. O PDV abre no navegador e precisa de internet pra vender (Wi-Fi ou dados do celular)." },
+  { q: "Tem suporte?", a: "Tem, pelo WhatsApp, falando com gente, em horário comercial." },
   { q: "O ItaSuper traz clientes novos ou motoboy?", a: "Não. O ItaSuper organiza a operação e os clientes da sua loja; ele não promete trazer cliente novo. A entrega também é sempre própria da loja: você contrata e paga o seu motoboy." },
 ];
 
@@ -129,7 +131,7 @@ const faqs = [
       if (!el) { el = document.createElement("meta"); el.setAttribute(attr, name); document.head.appendChild(el); }
       el.setAttribute("content", content);
     };
-    const desc = "Planos do ItaSuper: Somente PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.";
+    const desc = "Planos do ItaSuper: PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.";
     setMeta("description", desc);
     setMeta("og:title", "Planos e Preços — ItaSuper", "property");
     setMeta("og:description", desc, "property");
@@ -169,22 +171,18 @@ const faqs = [
         <div className="relative mx-auto max-w-5xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-semibold text-primary mb-8 animate-fade-in">
             <Smartphone className="h-4 w-4" />
-            Seu cardápio digital profissional em minutos
+            PDV ItaSuper disponível agora · Essencial (delivery) em breve
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.1] mb-6 animate-fade-in">
-            Planos e preços do{" "}
-            <span className="relative inline-block">
-              <span className="relative z-10 text-primary">ItaSuper</span>
-              <span className="absolute bottom-1 left-0 w-full h-3 bg-primary/15 -z-0 rounded" />
-            </span>
-            <span className="block text-2xl sm:text-3xl lg:text-4xl mt-2 text-muted-foreground font-bold">Cardápio digital, pagamentos e PDV com regras claras por plano</span>
+            Um plano pra vender hoje.
+            <span className="block text-primary mt-2">Outro, em breve.</span>
+            <span className="block text-xl sm:text-2xl lg:text-3xl mt-4 text-muted-foreground font-bold">O PDV ItaSuper — frente de caixa completa: registra a venda no balcão e organiza o fechamento do caixa da sua loja física.</span>
           </h1>
 
           <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 animate-fade-in leading-relaxed">
-            Escolha o plano adequado para sua operação: <strong className="text-foreground">cardápio digital, pedidos e PDV</strong> conforme a opção contratada.
-            Confira custos, recursos e condições antes de finalizar.
-            <span className="block mt-2 text-primary font-semibold">O Somente PDV tem 7 dias grátis, depois R$ 120/mês fixos, sem taxa por venda. O Essencial (delivery) está em breve.</span>
+            <strong className="text-foreground">7 dias grátis, sem cartão pra começar.</strong> Depois, R$ 120/mês fixos, sem taxa por venda.
+            <span className="block mt-2">O Essencial (delivery) está em breve, com lista de espera — ele aparece depois do PDV, mais abaixo nesta página.</span>
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in">
@@ -196,33 +194,15 @@ const faqs = [
             </Button>
           </div>
 
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-muted-foreground animate-fade-in">
+          <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-border bg-card p-4 text-left text-sm leading-relaxed text-muted-foreground animate-fade-in">
+            <p><strong className="text-foreground">Cupom não fiscal</strong> — o ItaSuper não emite nota fiscal nem NFC-e (a nota fiscal eletrônica do varejo). Você recebe na sua maquininha ou no seu Pix, direto.</p>
+            <p className="mt-2"><strong className="text-foreground">Precisa de internet pra vender</strong> (Wi-Fi ou dados do celular).</p>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-muted-foreground animate-fade-in">
             <span>Planos transparentes, custos apresentados antes da contratação</span>
             <span aria-hidden="true">·</span>
             <button type="button" onClick={handleLogin} className="font-bold text-primary underline underline-offset-4 hover:text-primary/80">Já tenho uma conta — entrar</button>
-          </div>
-        </div>
-      </section>
-
-      {/* ══════ PAIN POINTS ══════ */}
-      <section className="py-16 px-4 border-y border-border bg-muted/30">
-        <div className="mx-auto max-w-5xl">
-          <h2 className="text-2xl md:text-3xl font-bold text-center text-foreground mb-4">
-            Problemas que o Essencial vai organizar
-          </h2>
-          <p className="text-center text-muted-foreground mb-10 max-w-xl mx-auto">
-            O Essencial (delivery) está em breve. Hoje, o Somente PDV organiza o caixa da loja física.
-          </p>
-          <div className="grid sm:grid-cols-2 gap-4">
-            {painPoints.map((item) => (
-              <div key={item.pain} className="group flex gap-4 items-start rounded-2xl border border-border bg-card p-5 hover:shadow-md transition-shadow">
-                <span className="text-3xl flex-shrink-0">{item.emoji}</span>
-                <div>
-                  <p className="text-sm text-muted-foreground line-through mb-1">{item.pain}</p>
-                  <p className="text-sm font-semibold text-primary">{item.solution}</p>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
@@ -253,37 +233,14 @@ const faqs = [
         </div>
       </section>
 
-      {/* ══════ FEATURES GRID ══════ */}
-      <section className="py-20 px-4 bg-muted/20">
-        <div className="mx-auto max-w-5xl">
-          <h2 className="text-3xl font-bold text-center text-foreground mb-4">
-            O que vem com o Essencial (em breve)
-          </h2>
-          <p className="text-center text-muted-foreground mb-14 max-w-xl mx-auto">
-            Recursos de delivery previstos para quando o Essencial liberar. Quem já usa não é afetado.
-          </p>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {features.map((f) => (
-              <div key={f.title} className="rounded-2xl border border-border bg-card p-5 hover:shadow-md hover:-translate-y-1 transition-all">
-                <div className="rounded-xl bg-primary/10 w-11 h-11 flex items-center justify-center mb-4">
-                  <f.icon className="h-5 w-5 text-primary" />
-                </div>
-                <h3 className="font-bold text-foreground mb-1">{f.title}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ══════ STATS ══════ */}
       <section ref={statsRef.ref} className="py-14 border-y border-border">
         <div className="mx-auto max-w-4xl grid grid-cols-2 md:grid-cols-4 gap-8 text-center px-4">
           {[
             { value: "1", label: "Plano disponível agora" },
-            { value: "7 dias", label: "Grátis no Somente PDV" },
-            { value: "0%", label: "Comissão no Essencial" },
-            { value: "WhatsApp", label: "Suporte disponível" },
+            { value: "7 dias", label: "Grátis no PDV ItaSuper" },
+            { value: "R$ 120", label: "Por mês fixos no PDV ItaSuper, sem taxa por venda" },
+            { value: "WhatsApp", label: "Suporte em horário comercial" },
           ].map((s) => (
             <div key={s.label}>
               <p className="text-3xl md:text-4xl font-extrabold text-primary">{s.value}</p>
@@ -297,13 +254,13 @@ const faqs = [
       <section className="py-20 px-4" id="planos">
         <div className="mx-auto max-w-6xl">
           <h2 className="text-3xl md:text-4xl font-bold text-center text-foreground mb-4">
-            Escolha o plano ideal para sua loja
+            Um plano pra vender hoje. Outro, em breve.
           </h2>
           <p className="text-center text-muted-foreground mb-14 max-w-2xl mx-auto">
-            O Somente PDV está disponível agora. O Essencial (delivery) está em breve — entre na lista de espera e acompanhe todos os custos antes da contratação.
+            O PDV ItaSuper está disponível agora e vem primeiro. O Essencial (delivery) está em breve, menor, ao lado — entre na lista de espera e acompanhe todos os custos antes da contratação.
           </p>
 
-          <div className="grid gap-6 md:grid-cols-2 items-start">
+          <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-5 items-start">
              {plans.map((plan) => {
                const Icon = plan.icon;
                const trialNote = plan.id === "pdv_only"
@@ -311,15 +268,15 @@ const faqs = [
                  : null;
                const isEssential = plan.id === "fixed";
                const isHighlighted = !isEssential;
-               const planBadge = isEssential ? "Em breve" : "Disponível agora";
+               const planBadge = isEssential ? "Em breve — lista de espera" : "Disponível agora";
  
                return (
                  <Card
                    key={plan.id}
                    className={`relative flex flex-col rounded-3xl transition-all hover:shadow-xl ${
                      isHighlighted
-                       ? "border-2 border-primary shadow-lg shadow-primary/10 ring-2 ring-primary/10 scale-[1.02]"
-                       : "border-border hover:border-primary/30"
+                       ? "border-2 border-primary shadow-lg shadow-primary/10 ring-2 ring-primary/10 md:col-span-3"
+                       : "border-border bg-muted/30 md:col-span-2"
                    }`}
                  >
                   {planBadge && (
@@ -328,20 +285,23 @@ const faqs = [
                     </div>
                   )}
 
-                  <CardContent className="flex flex-col flex-1 p-6 pt-8">
+                  <CardContent className={`flex flex-col flex-1 ${isEssential ? "p-5 pt-7" : "p-6 pt-8"}`}>
                     {/* Header */}
-                    <div className={`w-12 h-12 rounded-2xl ${plan.accentBg} flex items-center justify-center mb-4`}>
-                      <Icon className={`h-6 w-6 ${plan.accent}`} />
+                    <div className={`${isEssential ? "w-10 h-10" : "w-12 h-12"} rounded-2xl ${plan.accentBg} flex items-center justify-center mb-4`}>
+                      <Icon className={`${isEssential ? "h-5 w-5" : "h-6 w-6"} ${plan.accent}`} />
                     </div>
-                    <h3 className="text-xl font-bold text-foreground">{plan.name}</h3>
+                    <h3 className={`${isEssential ? "text-lg" : "text-xl"} font-bold text-foreground`}>{plan.name}</h3>
                     <p className="text-xs text-muted-foreground mt-1 mb-4">{plan.tagline}</p>
 
                     {/* Price */}
                     <div className="mb-3">
-                      <span className="text-4xl font-extrabold text-foreground">
+                      <span className={`${isEssential ? "text-2xl" : "text-4xl"} font-extrabold text-foreground`}>
                         R$ {plan.monthlyFee.toFixed(2).replace(".", ",")}
                       </span>
                       <span className="text-muted-foreground text-sm">/mês</span>
+                      {isEssential && (
+                        <p className="mt-1 text-xs text-muted-foreground">Preço de referência, pra quando liberar — hoje é só lista de espera.</p>
+                      )}
                     </div>
 
                     {trialNote && (
@@ -365,9 +325,6 @@ const faqs = [
                             <span className="text-muted-foreground">Mensalidade</span>
                             <span className="font-bold text-foreground">R$ 120 fixos após os 7 dias grátis</span>
                           </div>
-                          <p className="text-[10px] text-muted-foreground italic leading-snug pt-1">
-                            Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa. Pix manual e cartão manual, sem conciliação automática; cupom não fiscal, sem nota fiscal nem NFC-e.
-                          </p>
                         </>
                       ) : (
                         <>
@@ -387,10 +344,8 @@ const faqs = [
                           <PopoverContent side="top" align="end" className="w-72 text-xs space-y-2">
                             {plan.deliveryFee > 0 ? (
                               <>
-                                <p className="font-bold text-foreground">Taxa de {formatBRL(plan.deliveryFee)} por entrega</p>
-                                <p className="text-muted-foreground leading-relaxed"><strong className="text-foreground">Paga pelo cliente</strong>, somada à taxa de entrega informada pela loja no checkout.</p>
-                                <p className="text-muted-foreground leading-relaxed">Em vendas pagas em dinheiro, cartão na entrega ou PIX maquininha, a parte da plataforma é acompanhada no Financeiro.</p>
-                                <p className="text-muted-foreground leading-relaxed pt-1 border-t border-border">Em pedidos recebidos diretamente pelo Lojista em dinheiro ou PIX, a parte da plataforma acumula no Financeiro. A cobrança do acumulado é gerada via PIX às segundas-feiras, conforme o ciclo e as regras exibidas no painel.</p>
+                                <p className="font-bold text-foreground">Taxa por entrega do Essencial</p>
+                                <p className="text-muted-foreground leading-relaxed">Quem paga, como acumula e quando é cobrada: explicado uma única vez na <a href="#taxa-entrega" className="font-bold text-primary underline underline-offset-2">seção sobre essa taxa</a>, mais abaixo nesta página.</p>
                               </>
                             ) : (
                               <p className="text-muted-foreground leading-relaxed">Este plano não adiciona taxa da plataforma à entrega. A loja recebe integralmente a taxa de entrega que definir.</p>
@@ -398,8 +353,8 @@ const faqs = [
                           </PopoverContent>
                         </Popover>
                       </div>
-                      <p className="text-[10px] text-muted-foreground italic leading-snug pt-1">
-                        No Essencial, por padrão o cliente paga os R$ 0,99 somados à taxa da loja; a loja pode dividir meio a meio ou absorver. <a href="#taxa-entrega" className="font-bold text-primary underline underline-offset-2">Fluxo completo</a>.
+                      <p className="text-xs text-muted-foreground leading-snug pt-1">
+                        A taxa por entrega está explicada uma única vez, na <a href="#taxa-entrega" className="font-bold text-primary underline underline-offset-2">seção sobre essa taxa</a>, mais abaixo.
                       </p>
                         </>
                       )}
@@ -417,14 +372,22 @@ const faqs = [
                     </div>
 
                     {/* Features */}
-                    <ul className="space-y-2.5 flex-1 mb-6">
+                    <ul className="space-y-2.5 flex-1 mb-4">
                       {plan.features.map((f) => (
                         <li key={f} className="flex items-start gap-2 text-sm text-foreground">
                           <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                          {f}
+                          {FEATURE_GLOSS[f] ?? f}
                         </li>
                       ))}
                     </ul>
+
+                    {!isEssential && (
+                      <div className="mb-4 space-y-1.5 rounded-xl border border-border p-3 text-sm leading-relaxed text-muted-foreground">
+                        <p><strong className="text-foreground">Cupom não fiscal</strong> — sem nota fiscal nem NFC-e.</p>
+                        <p><strong className="text-foreground">Precisa de internet pra vender</strong> (Wi-Fi ou dados do celular).</p>
+                        <p>Você recebe na sua maquininha ou no seu Pix — o PDV registra a forma de pagamento e fecha o caixa.</p>
+                      </div>
+                    )}
 
                      {isEssential ? (
                        <>
@@ -472,24 +435,70 @@ const faqs = [
         </div>
       </section>
 
+      {/* ══════ PAIN POINTS ══════ */}
+      <section className="py-12 px-4 border-y border-border bg-muted/30">
+        <div className="mx-auto max-w-5xl">
+          <h2 className="text-xl md:text-2xl font-bold text-center text-foreground mb-4">
+            Problemas que o Essencial vai organizar
+          </h2>
+          <p className="text-center text-muted-foreground mb-10 max-w-xl mx-auto">
+            O Essencial (delivery) está em breve. Hoje, o PDV ItaSuper organiza o caixa da loja física.
+          </p>
+          <div className="grid sm:grid-cols-2 gap-4">
+            {painPoints.map((item) => (
+              <div key={item.pain} className="group flex gap-4 items-start rounded-2xl border border-border bg-card p-5 hover:shadow-md transition-shadow">
+                <span className="text-3xl flex-shrink-0">{item.emoji}</span>
+                <div>
+                  <p className="text-sm text-muted-foreground line-through mb-1">{item.pain}</p>
+                  <p className="text-sm font-semibold text-primary">{item.solution}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══════ FEATURES GRID ══════ */}
+      <section className="py-12 px-4 bg-muted/20">
+        <div className="mx-auto max-w-5xl">
+          <h2 className="text-xl md:text-2xl font-bold text-center text-foreground mb-4">
+            O que vem com o Essencial (em breve)
+          </h2>
+          <p className="text-center text-muted-foreground mb-10 max-w-xl mx-auto">
+            Recursos de delivery previstos para quando o Essencial liberar. Quem já usa não é afetado.
+          </p>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {features.map((f) => (
+              <div key={f.title} className="rounded-2xl border border-border bg-card p-5 hover:shadow-md hover:-translate-y-1 transition-all">
+                <div className="rounded-xl bg-primary/10 w-11 h-11 flex items-center justify-center mb-4">
+                  <f.icon className="h-5 w-5 text-primary" />
+                </div>
+                <h3 className="font-bold text-foreground mb-1">{f.title}</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ══════ TAXA DE ENTREGA DO ESSENCIAL ══════ */}
-      <section id="taxa-entrega" className="py-20 px-4 scroll-mt-20">
+      <section id="taxa-entrega" className="py-14 px-4 scroll-mt-20">
         <div className="mx-auto max-w-4xl">
-          <h2 className="text-3xl font-bold text-center text-foreground mb-4">
-            Como funciona a taxa de R$ 0,99 por entrega
+          <h2 className="text-2xl font-bold text-center text-foreground mb-4">
+            Como funciona a taxa de R$ 0,99 por entrega do Essencial (em breve)
           </h2>
           <p className="text-center text-muted-foreground mb-10 max-w-2xl mx-auto">
-            Ela vale para o Essencial, que está em breve. O Somente PDV não tem taxa por venda nem por entrega: são R$ 120/mês fixos, depois dos 7 dias grátis.
+            Ela vale para o Essencial, que está em breve. O PDV ItaSuper não tem taxa por venda nem por entrega: são R$ 120/mês fixos, depois dos 7 dias grátis.
           </p>
           <div className="rounded-3xl border border-border bg-card p-6 md:p-8 space-y-5 text-sm leading-relaxed text-muted-foreground">
             <p>
-              <strong className="text-foreground">Quem paga:</strong> por padrão, o cliente. Os R$ 0,99 são somados à taxa de entrega definida pela loja. Se a loja cobra R$ 5 de entrega, o cliente paga R$ 5,99 e os R$ 5 continuam da loja. A loja pode configurar o rateio meio a meio ou absorver os R$ 0,99.
+              <strong className="text-foreground">Quem paga:</strong> por padrão, o cliente. Os R$ 0,99 são somados à taxa de entrega definida pela loja. Se a loja cobra R$ 5 de entrega, o cliente paga R$ 5,99 e os R$ 5 continuam da loja. A loja pode configurar a divisão meio a meio ou absorver esse valor.
             </p>
             <p>
-              <strong className="text-foreground">Pagamento do pedido:</strong> o cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja, sem taxa e sem divisão automática; o acerto dos R$ 0,99 é separado.
+              <strong className="text-foreground">Pagamento do pedido:</strong> o cliente paga 100% à loja. No Pix Direto (o Pix que vai direto pra chave da loja), o valor cai na chave da loja, sem taxa e sem divisão automática; o acerto dessa taxa é separado.
             </p>
             <p>
-              <strong className="text-foreground">Acúmulo e cobrança:</strong> os R$ 0,99 de cada entrega acumulam no repasse. A cobrança é feita por Pix na segunda de manhã quando o saldo passa de R$ 150.
+              <strong className="text-foreground">Acúmulo e cobrança:</strong> esse valor de cada entrega acumula no repasse (a conta do que a loja deve ao ItaSuper por essa taxa). A cobrança é feita por Pix na segunda de manhã quando o saldo passa de R$ 150.
             </p>
             <p>
               <strong className="text-foreground">Bloqueio:</strong> saldo de R$ 500 ou mais, ou mais de 30 dias sem pagar, bloqueia novos pedidos até a regularização.
@@ -497,7 +506,7 @@ const faqs = [
             <div className="rounded-2xl bg-muted/40 p-4">
               <p className="font-bold text-foreground mb-1">Exemplo numérico</p>
               <p>
-                Uma loja com 20 entregas por dia, durante 30 dias, faz 600 entregas. Com o cliente pagando os R$ 0,99, são R$ 0,99 a mais por pedido e R$ 594 acumulados no mês, cobrados em parcelas semanais conforme o saldo passa de R$ 150.
+                Uma loja com 20 entregas por dia, durante 30 dias, faz 600 entregas. Com o cliente pagando essa taxa, são R$ 594 acumulados no mês, cobrados em parcelas semanais conforme o saldo passa de R$ 150.
               </p>
             </div>
             <p>
@@ -554,7 +563,7 @@ const faqs = [
             Comece com clareza.
           </h2>
           <p className="text-muted-foreground max-w-lg mx-auto leading-relaxed">
-            Comece pelo Somente PDV e organize o caixa da sua loja hoje. O Essencial (delivery) está em breve — entre na lista de espera para ser avisado. As condições de cancelamento e valores devidos aparecem antes da confirmação.
+            Comece pelo PDV ItaSuper e organize o caixa da sua loja hoje. O Essencial (delivery) está em breve — entre na lista de espera para ser avisado. As condições de cancelamento e valores devidos aparecem antes da confirmação.
           </p>
         </div>
       </section>
@@ -578,6 +587,9 @@ const faqs = [
               <MessageCircle className="mr-2 h-5 w-5" /> Falar no WhatsApp
             </Button>
           </div>
+          <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
+            Precisa de internet pra vender (Wi-Fi ou dados do celular). Cupom não fiscal, sem nota fiscal nem NFC-e.
+          </p>
         </div>
       </section>
 

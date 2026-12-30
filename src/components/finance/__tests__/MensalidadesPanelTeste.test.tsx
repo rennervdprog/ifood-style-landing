@@ -74,7 +74,7 @@ describe("MensalidadesPanelTeste", () => {
     // Herói + cartão Resumo mostram o mesmo MRR.
     expect(screen.getAllByText(/357,90/)).toHaveLength(2);
     expect(screen.getByText("Restaurante Cantinho da Silvia")).toBeInTheDocument();
-    expect(screen.getByText("Somente PDV")).toBeInTheDocument();
+    expect(screen.getByText("PDV ItaSuper — frente de caixa completa")).toBeInTheDocument();
     // Herói + cartão Resumo do MRR mostram "5 lojas ativas".
     expect(screen.getAllByText(/5 lojas ativas/)).toHaveLength(2);
     expect(screen.getByText(/4 com mensalidade acima de R\$ 0,00/)).toBeInTheDocument();
