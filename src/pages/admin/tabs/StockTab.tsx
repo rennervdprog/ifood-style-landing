@@ -39,7 +39,8 @@ import {
   ArrowUpCircle,
   ArrowDownCircle,
   Info,
-  X
+  X,
+  CalendarClock
 } from "lucide-react";
 import { toast } from "sonner";
 import BarcodeScanner from "@/components/BarcodeScanner";
@@ -75,6 +76,19 @@ import {
   useManagerSession,
 } from "@/pages/pdv/managerSession";
 import { usePdvOperator } from "@/hooks/usePdvOperator";
+import { parseBRL } from "@/hooks/useBRLInput";
+import {
+  EXPIRY_WINDOWS,
+  countStockAlerts,
+  daysUntilExpiry,
+  expiryBadgeLabel,
+  formatExpiryDate,
+  hasNoCost,
+  isExpiring,
+  isLowStock,
+  type ExpiryWindow,
+  type StockAlertFilter,
+} from "@/pages/pdv/state/stockAlerts";
 
 interface Props {
   storeId: string;
@@ -113,6 +127,8 @@ interface StockItem {
   // boutique final estiver aplicada; senão metadata/variantes).
   pdv_product_type?: string | null;
   metadata?: Record<string, unknown> | null;
+  // Pacote P0 PR 1: validade simples do produto (a mais próxima).
+  expiry_date?: string | null;
 }
 
 /** true quando a quantidade do item é peso (kg), não unidade. */
@@ -158,7 +174,18 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   const actorOperatorId = operatorId ?? sessionOperator?.id ?? null;
   const actorOperatorName = operatorName ?? sessionOperator?.name ?? null;
   const [search, setSearch] = useState("");
-  const [showOnlyLow, setShowOnlyLow] = useState(false);
+  // Pacote P0 PR 1: filtro único de alertas (chips) + janela de
+  // validade escolhida na tela, sem persistir.
+  const [alertFilter, setAlertFilter] = useState<StockAlertFilter>("todos");
+  const [expiryWindow, setExpiryWindow] = useState<ExpiryWindow>(7);
+  const [expiryDialog, setExpiryDialog] = useState<StockItem | null>(null);
+  const [expiryInput, setExpiryInput] = useState("");
+  const [expiryPin, setExpiryPin] = useState("");
+  const [expirySaving, setExpirySaving] = useState(false);
+  const [costDialog, setCostDialog] = useState<StockItem | null>(null);
+  const [costInput, setCostInput] = useState("");
+  const [costPin, setCostPin] = useState("");
+  const [costSaving, setCostSaving] = useState(false);
 
   // Dialogs
   const [activateDialog, setActivateDialog] = useState<StockItem | null>(null);
@@ -197,7 +224,10 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   // segmento invalida o cache e nunca pinta total do segmento velho.
   const storeSegmentQuery = useQuery({
     queryKey: ["stock-store-segment", storeId],
-    enabled: !segmentProp,
+    // Sempre lê a loja: além do segmento (painel), as settings dizem
+    // se ajustar estoque/validade/custo pede PIN nesta loja — sem
+    // isso o PDV, que passa o segmento pronto, assumia o padrão.
+    enabled: true,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("stores")
@@ -251,7 +281,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
         "id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code";
       let productsRes: any = await supabase
         .from("products")
-        .select(`${baseFields}, pdv_product_type` as any)
+        .select(`${baseFields}, pdv_product_type, expiry_date` as any)
         .eq("store_id", storeId)
         .eq("is_available", true)
         .order("name");
@@ -298,6 +328,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
           pdv_short_code: p.pdv_short_code ?? null,
           pdv_product_type: p.pdv_product_type ?? null,
           metadata: p.metadata ?? null,
+          expiry_date: p.expiry_date ?? null,
         } as StockItem;
       });
     },
@@ -524,11 +555,20 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
     queryKey: ["stock-insumos", storeId, segment],
     enabled: segmentReady,
     queryFn: async () => {
-      const { data: prods } = await supabase
+      let prodsRes: any = await supabase
         .from("products")
-        .select("id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code")
+        .select("id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code, expiry_date" as any)
         .eq("store_id", storeId)
         .order("name");
+      if (prodsRes.error) {
+        // Pré-migration (sem expiry_date): repete sem a coluna.
+        prodsRes = await supabase
+          .from("products")
+          .select("id, name, price, image_url, barcode, internal_code, metadata, sold_by_weight, price_per_kg, section_id, pdv_short_code")
+          .eq("store_id", storeId)
+          .order("name");
+      }
+      const prods = prodsRes.data;
       const { data: stocks } = await supabase
         .from("product_stock")
         .select("*")
@@ -564,6 +604,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
           section_id: p.section_id ?? null,
           pdv_short_code: p.pdv_short_code ?? null,
             is_ingredient: true,
+            expiry_date: p.expiry_date ?? null,
           } as StockItem;
         });
     },
@@ -602,6 +643,27 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   });
   const lowStock = lowStockQuery.data ?? [];
 
+  // Pacote P0 PR 1: vencendo/vencidos pela RPC (fonte nova, com
+  // dono). A tela recorta ao segmento atual e compõe com a busca;
+  // a derivação local por expiry_date é a mesma regra e cobre o
+  // produto que a RPC ainda não conhece pré-migration.
+  const expiringQuery = useQuery({
+    queryKey: ["expiring-products", storeId, segment, expiryWindow],
+    enabled: segmentReady,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc(
+        "get_expiring_products",
+        { _store_id: storeId, _days: expiryWindow },
+      );
+      if (error) throw error;
+      return (data || []) as any[];
+    },
+    ...PDV_FRESH_QUERY_OPTIONS,
+  });
+  const expiringIds = new Set(
+    (expiringQuery.data ?? []).map((r: any) => r.product_id),
+  );
+
   const historyQuery = useQuery({
     queryKey: ["stock-history", historyProduct?.product_id],
     queryFn: async () => {
@@ -631,6 +693,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
     queryClient.invalidateQueries({ queryKey: ["stock-insumos", storeId] });
     queryClient.invalidateQueries({ queryKey: ["low-stock", storeId] });
     queryClient.invalidateQueries({ queryKey: ["stock-costs", storeId] });
+    queryClient.invalidateQueries({ queryKey: ["expiring-products", storeId] });
     queryClient.invalidateQueries({ queryKey: ["stock-store-segment", storeId] });
   };
 
@@ -646,7 +709,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
     prevSegmentRef.current = segment;
     if (isFirstResolution) return;
     setStockView("atual");
-    setShowOnlyLow(false);
+    setAlertFilter("todos");
     if (segment) {
       queryClient.invalidateQueries({ queryKey: ["stock-list", storeId] });
       queryClient.invalidateQueries({ queryKey: ["apparel-variants", storeId] });
@@ -799,6 +862,83 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
     onError: (e: any) => toast.error(pdvErrorMessage(e)),
   });
 
+
+  // Pacote P0 PR 1: ações diretas de validade e custo. PIN só
+  // quando a configuração da loja pede para ajustar estoque e há
+  // gerente ativo; o servidor reverifica e audita com identidades.
+  const openExpiryDialog = (item: StockItem) => {
+    setExpiryDialog(item);
+    setExpiryInput(item.expiry_date ? String(item.expiry_date).slice(0, 10) : "");
+    setExpiryPin("");
+  };
+  const saveExpiry = async (clear: boolean) => {
+    if (!expiryDialog || expirySaving) return;
+    if (!clear && !expiryInput) {
+      toast.error("Escolha a data de validade ou toque em Sem validade.");
+      return;
+    }
+    setExpirySaving(true);
+    try {
+      const { error } = await (supabase as any).rpc("pdv_set_product_expiry", {
+        _product_id: expiryDialog.product_id,
+        _expiry_date: clear ? null : expiryInput,
+        _manager_pin: stockPinRequired && managers.length > 0 ? expiryPin : null,
+        _operator_id: actorOperatorId,
+      });
+      if (error) throw error;
+      toast.success(
+        clear
+          ? `Validade removida de ${expiryDialog.product_name}.`
+          : `Validade de ${expiryDialog.product_name}: ${formatExpiryDate(expiryInput)}.`,
+      );
+      setExpiryDialog(null);
+      setExpiryPin("");
+      refresh();
+    } catch (e: any) {
+      setExpiryPin("");
+      toast.error(pdvErrorMessage(e, "Falha ao salvar a validade."));
+    } finally {
+      setExpirySaving(false);
+    }
+  };
+  const openCostDialog = (item: StockItem) => {
+    setCostDialog(item);
+    const current = costMap?.get(item.product_id);
+    setCostInput(
+      current != null
+        ? current.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : "",
+    );
+    setCostPin("");
+  };
+  const saveCost = async () => {
+    if (!costDialog || costSaving) return;
+    const value = parseBRL(costInput);
+    if (!costInput.trim() || !(value >= 0)) {
+      toast.error("Digite o custo do produto.");
+      return;
+    }
+    setCostSaving(true);
+    try {
+      const { error } = await (supabase as any).rpc("pdv_set_product_cost", {
+        _product_id: costDialog.product_id,
+        _cost_price: value,
+        _manager_pin: stockPinRequired && managers.length > 0 ? costPin : null,
+        _operator_id: actorOperatorId,
+      });
+      if (error) throw error;
+      toast.success(`Custo de ${costDialog.product_name}: ${formatBRL(value)}.`);
+      setCostDialog(null);
+      setCostPin("");
+      refresh();
+    } catch (e: any) {
+      setCostPin("");
+      toast.error(pdvErrorMessage(e, "Falha ao salvar o custo."));
+    } finally {
+      setCostSaving(false);
+    }
+  };
+
   // Busca por nome (parcial), código de barras (EAN) e código interno —
   // mesmo critério da venda e da lista de produtos.
   const matchesSearch = (item: StockItem) =>
@@ -839,16 +979,103 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   // Alerta recortado ao segmento atual (a RPC devolve a loja inteira).
   const lowStockCurrent = filterLowStockToCurrent(lowStock, currentProductIds);
 
+  // Pacote P0 PR 1: derivação única dos alertas do segmento atual.
+  const itemIsExpiring = (item: StockItem) =>
+    isExpiring(item, expiryWindow) || expiringIds.has(item.product_id);
+  const itemMatchesAlert = (item: StockItem) => {
+    switch (alertFilter) {
+      case "baixo":
+        return isLowStock(item);
+      case "vencendo":
+        return itemIsExpiring(item);
+      case "sem_custo":
+        return hasNoCost(item, costMap);
+      default:
+        return true;
+    }
+  };
+  const alertCounts = countStockAlerts(
+    [...currentItems, ...currentInsumos],
+    {
+      windowDays: expiryWindow,
+      costMap,
+      // Baixo soma produto + variante boutique, como o KPI de hoje.
+      lowOverride: lowStockCurrent.length + lowVariants.length,
+    },
+  );
+  // Vencendo conta também o que só a RPC conhece, recortado ao
+  // segmento atual (produto guardado não entra no alerta).
+  const expiringCount = new Set([
+    ...[...currentItems, ...currentInsumos]
+      .filter((i) => isExpiring(i, expiryWindow))
+      .map((i) => i.product_id),
+    ...[...expiringIds].filter((id) => currentProductIds.has(id)),
+  ]).size;
+
+  // Selos e ações diretas de validade/custo, iguais nas listas de
+  // controlados, sem controle e insumos.
+  const renderAlertBadges = (item: StockItem) => {
+    const days = daysUntilExpiry(item.expiry_date);
+    const showExpiry = days !== null && days <= expiryWindow;
+    const noCost = hasNoCost(item, costMap);
+    if (!showExpiry && !noCost && !item.expiry_date) return null;
+    return (
+      <div className="mt-1 flex flex-wrap gap-1">
+        {showExpiry && days !== null && (
+          <Badge className={days < 0 ? "bg-red-600 text-white font-bold" : "bg-primary text-primary-foreground font-bold"}>
+            {expiryBadgeLabel(days)}
+            {item.expiry_date ? ` · ${formatExpiryDate(item.expiry_date)}` : ""}
+          </Badge>
+        )}
+        {!showExpiry && item.expiry_date && (
+          <Badge variant="secondary" className="font-bold">
+            Validade {formatExpiryDate(item.expiry_date)}
+          </Badge>
+        )}
+        {noCost && (
+          <Badge variant="outline" className="border-primary font-bold text-primary">
+            Sem custo
+          </Badge>
+        )}
+      </div>
+    );
+  };
+  const renderAlertActions = (item: StockItem, withCost = true) => (
+    <div className="mt-2 flex flex-wrap gap-1">
+      <Button
+        size="sm"
+        variant="outline"
+        className="min-h-11 font-bold"
+        onClick={() => openExpiryDialog(item)}
+      >
+        <CalendarClock className="h-4 w-4 mr-1" /> Validade
+      </Button>
+      {withCost && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="min-h-11 font-bold"
+          onClick={() => openCostDialog(item)}
+        >
+          <CircleDollarSign className="h-4 w-4 mr-1" /> Custo
+        </Button>
+      )}
+    </div>
+  );
+
   const filtered = currentItems.filter((item) => {
     // Modelo com variante aparece na seção de variantes, nunca em
-    // "Sem controle" nem duplicado na lista comum.
-    if (variantProductIds.has(item.product_id)) return false;
+    // "Sem controle" nem duplicado na lista comum. Nos filtros de
+    // validade/sem custo ele entra na lista comum, porque a ação
+    // direta (validade/custo) é do produto, não da variante.
+    if (
+      variantProductIds.has(item.product_id) &&
+      alertFilter !== "vencendo" &&
+      alertFilter !== "sem_custo"
+    )
+      return false;
     if (!matchesSearch(item)) return false;
-    if (showOnlyLow) {
-      // Usa a mesma lógica do RPC: track ativo E quantidade <= mínimo
-      return item.track_stock && Number(item.quantity) <= Number(item.min_quantity);
-    }
-    return true;
+    return itemMatchesAlert(item);
   });
   // Busca na aba Guardados respeita o recorte guardado (nunca mistura).
   const guardedFiltered = [...guardedItems, ...guardedInsumos]
@@ -871,7 +1098,9 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
     (i) => !i.track_stock && !variantProductIds.has(i.product_id),
   );
   const trackedInsumos = currentInsumos.filter((i) => i.track_stock);
-  const insumosFiltrados = currentInsumos.filter(matchesSearch);
+  const insumosFiltrados = currentInsumos.filter(
+    (i) => matchesSearch(i) && itemMatchesAlert(i),
+  );
 
   // KPIs do estoque (produtos controlados + insumos)
   const allTracked = [...trackedItems, ...trackedInsumos];
@@ -903,7 +1132,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
   // antes da venda como se fosse atual.
   const fresh = pdvFreshGateAll([
     ...(segmentProp ? [] : [storeSegmentQuery]),
-    itemsQuery, insumosQuery, lowStockQuery, costsQuery, variantsQuery,
+    itemsQuery, insumosQuery, lowStockQuery, costsQuery, variantsQuery, expiringQuery,
   ]);
   const isLoading = fresh.showSkeleton;
   if (isLoading) {
@@ -997,8 +1226,8 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
           <Card className="bg-white">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-1">
-                <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center">
-                  <TrendingDown className="h-4 w-4 text-orange-600" />
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                  <TrendingDown className="h-4 w-4 text-primary-foreground" />
                 </div>
                 <span className="text-xs text-muted-foreground font-medium">Estoque baixo</span>
               </div>
@@ -1068,13 +1297,93 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
         </Card>
       )}
 
+      {/* Pacote P0 PR 1: resumo de alertas com chips filtráveis.
+          Branco + laranja sólido; compõe com a busca abaixo. */}
+      {stockView === "atual" && (
+        <Card className="bg-white">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-2 text-sm font-black">
+                <CalendarClock className="h-4 w-4 text-primary" />
+                Alertas
+              </span>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por alerta">
+                <Button
+                  size="sm"
+                  variant={alertFilter === "todos" ? "default" : "outline"}
+                  className="min-h-11 font-bold"
+                  aria-pressed={alertFilter === "todos"}
+                  onClick={() => setAlertFilter("todos")}
+                >
+                  Todos
+                </Button>
+                <Button
+                  size="sm"
+                  variant={alertFilter === "baixo" ? "default" : "outline"}
+                  className="min-h-11 font-bold"
+                  aria-pressed={alertFilter === "baixo"}
+                  onClick={() => setAlertFilter("baixo")}
+                >
+                  Estoque baixo ({alertCounts.baixo})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={alertFilter === "vencendo" ? "default" : "outline"}
+                  className="min-h-11 font-bold"
+                  aria-pressed={alertFilter === "vencendo"}
+                  onClick={() => setAlertFilter("vencendo")}
+                >
+                  Vencendo ({expiringCount})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={alertFilter === "sem_custo" ? "default" : "outline"}
+                  className="min-h-11 font-bold"
+                  aria-pressed={alertFilter === "sem_custo"}
+                  onClick={() => setAlertFilter("sem_custo")}
+                >
+                  Sem custo ({alertCounts.semCusto})
+                </Button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-muted-foreground">
+                Avisar validade em até
+              </span>
+              <div className="flex gap-1" role="group" aria-label="Janela de validade">
+                {EXPIRY_WINDOWS.map((w) => (
+                  <Button
+                    key={w}
+                    size="sm"
+                    variant={expiryWindow === w ? "default" : "outline"}
+                    className="min-h-11 font-bold"
+                    aria-pressed={expiryWindow === w}
+                    onClick={() => setExpiryWindow(w)}
+                  >
+                    {w} dias
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              A validade é a mais próxima do produto. Produto vencido
+              só alerta aqui, não bloqueia a venda. Toque em Validade
+              ou Custo no produto para cadastrar sem sair da lista.
+              {costsQuery.isError
+                ? " Os custos não carregaram agora, então o alerta de sem custo pode estar incompleto."
+                : ""}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Alerta estoque baixo - design claro */}
       {stockView === "atual" && lowStockCurrent.length > 0 && (
         <Card className="bg-white border-l-4 border-l-orange-500">
           <CardContent className="pt-4">
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center">
-                <AlertTriangle className="h-5 w-5 text-orange-600" />
+              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                <AlertTriangle className="h-5 w-5 text-primary-foreground" />
               </div>
               <span className="font-bold text-base">
                 {lowStockCurrent.length} produto{lowStockCurrent.length > 1 ? "s" : ""} precisando repor
@@ -1084,7 +1393,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
               {lowStockCurrent.map((p: any) => {
                 const item = currentItems.find((i) => i.product_id === p.product_id);
                 return (
-                  <div key={p.product_id} className="flex items-center gap-2 bg-orange-50 rounded-lg px-3 py-2">
+                  <div key={p.product_id} className="flex items-center gap-2 bg-white border border-border rounded-lg px-3 py-2">
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{p.product_name}</p>
                       <span className={`font-bold text-xs px-2 py-0.5 rounded inline-block mt-1 ${Number(p.quantity) <= 0 ? "bg-red-600 text-white" : "bg-orange-500 text-white"}`}>
@@ -1156,21 +1465,11 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
         />
       )}
 
-      {stockView === "atual" && lowStockCurrent.length > 0 && (
-        <Button
-          variant={showOnlyLow ? "default" : "outline"}
-          size="sm"
-          onClick={() => setShowOnlyLow(!showOnlyLow)}
-        >
-          {showOnlyLow ? "Mostrar todos" : `Ver só os ${lowStockCurrent.length} com estoque baixo`}
-        </Button>
-      )}
-
 
       {/* Item 3: modelos boutique por variante — mesmo saldo da grade
           de venda (product_variants.stock_qty), com mínimo/alerta,
           valor e ajuste com PIN de gerente + Auditoria. */}
-      {stockView === "atual" && currentVariants.length > 0 && (
+      {stockView === "atual" && currentVariants.length > 0 && (alertFilter === "todos" || alertFilter === "baixo") && (
         <div className="min-w-0">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-black">
             <Shirt className="h-4 w-4 text-primary" />
@@ -1179,7 +1478,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
           <div className="space-y-3">
             {[...currentVariantsByProduct.entries()]
               .filter(([productId, vars]) => {
-                if (showOnlyLow && !vars.some((v: any) => Number(v.stock_qty || 0) <= variantMinQty(v))) return false;
+                if (alertFilter === "baixo" && !vars.some((v: any) => Number(v.stock_qty || 0) <= variantMinQty(v))) return false;
                 if (!search.trim()) return true;
                 const q = search.trim().toLowerCase();
                 return vars.some((v: any) =>
@@ -1247,7 +1546,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
       )}
 
       {/* Produtos COM controle */}
-      {stockView === "atual" && trackedItems.length > 0 && (
+      {stockView === "atual" && filtered.some((i) => i.track_stock) && (
         <div>
           <h3 className="font-semibold text-sm text-muted-foreground mb-2">
             ✅ Com controle de estoque ({filtered.filter((i) => i.track_stock).length})
@@ -1286,6 +1585,8 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
                             <Badge className="bg-green-600 text-white">Em estoque</Badge>
                           )}
                         </div>
+                        {renderAlertBadges(item)}
+                        {renderAlertActions(item)}
                       </div>
                       <div className="flex flex-col gap-1">
                         <div className="flex gap-1">
@@ -1398,8 +1699,10 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
                         {item.pdv_short_code ? ` · Cód. ${item.pdv_short_code}` : ""}
                         {item.internal_code ? ` · Interno ${item.internal_code}` : ""}
                       </p>
+                      {renderAlertBadges(item)}
+                      {renderAlertActions(item)}
                     </div>
-                    <Button size="sm" onClick={() => openActivate(item)}>
+                    <Button size="sm" className="min-h-11 shrink-0" onClick={() => openActivate(item)}>
                       Ativar controle
                     </Button>
                   </div>
@@ -1431,8 +1734,10 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
                         <div className="flex-1 min-w-0">
                           <p className="font-medium truncate">{item.product_name}</p>
                           <p className="text-xs text-muted-foreground">Insumo</p>
+                          {renderAlertBadges(item)}
+                          {renderAlertActions(item, false)}
                         </div>
-                        <Button size="sm" onClick={() => openActivate(item)}>
+                        <Button size="sm" className="min-h-11 shrink-0" onClick={() => openActivate(item)}>
                           Ativar controle
                         </Button>
                       </div>
@@ -1472,6 +1777,8 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
                             <Badge className="bg-green-600 text-white">Em estoque</Badge>
                           )}
                         </div>
+                        {renderAlertBadges(item)}
+                        {renderAlertActions(item, false)}
                       </div>
                       <div className="flex flex-col gap-1">
                         <div className="flex gap-1">
@@ -1807,6 +2114,144 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
               }}
             >
               Desativar controle deste produto
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* Pacote P0 PR 1: validade simples do produto (a mais
+          próxima). Vencido só alerta, não bloqueia a venda. */}
+      <Dialog open={!!expiryDialog} onOpenChange={(v) => !v && setExpiryDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Validade: {expiryDialog?.product_name}</DialogTitle>
+            <DialogDescription>
+              Informe a validade mais próxima deste produto. Quando
+              estiver perto de vencer, ele aparece no alerta
+              Vencendo. Produto vencido não bloqueia a venda.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="block text-xs font-bold" htmlFor="stock-expiry-date">
+              Data de validade
+              <Input
+                id="stock-expiry-date"
+                type="date"
+                value={expiryInput}
+                onChange={(e) => setExpiryInput(e.target.value)}
+                className="mt-1 min-h-11"
+              />
+            </label>
+            {stockPinRequired && managers.length > 0 ? (
+              <label className="block text-xs font-bold" htmlFor="stock-expiry-pin">
+                PIN do gerente
+                <Input
+                  id="stock-expiry-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={expiryPin}
+                  onChange={(e) => setExpiryPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  placeholder="PIN do gerente que autoriza"
+                  className="mt-1 min-h-11"
+                  aria-label="PIN do gerente"
+                />
+              </label>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {stockPinRequired
+                  ? "Sem gerente cadastrado nesta loja: quem está na conta da loja confirma sem PIN. Fica registrado na Auditoria."
+                  : "A configuração da loja não pede PIN para ajustar estoque. Fica registrado na Auditoria."}
+              </p>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => saveExpiry(true)}
+              disabled={expirySaving || !expiryDialog?.expiry_date}
+            >
+              Sem validade
+            </Button>
+            <Button variant="outline" onClick={() => setExpiryDialog(null)} disabled={expirySaving}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => saveExpiry(false)}
+              disabled={
+                expirySaving ||
+                !expiryInput ||
+                (stockPinRequired && managers.length > 0 && expiryPin.length < 4)
+              }
+            >
+              {expirySaving ? "Salvando…" : "Salvar validade"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pacote P0 PR 1: custo direto da lista (alerta Sem custo).
+          O custo nunca aparece para o cliente. */}
+      <Dialog open={!!costDialog} onOpenChange={(v) => !v && setCostDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Custo: {costDialog?.product_name}</DialogTitle>
+            <DialogDescription>
+              Quanto você paga por este produto. É daqui que saem o
+              valor em estoque a custo e o lucro. O custo nunca
+              aparece para o cliente.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="block text-xs font-bold" htmlFor="stock-cost-value">
+              Custo (R$)
+              <Input
+                id="stock-cost-value"
+                type="text"
+                inputMode="decimal"
+                value={costInput}
+                onChange={(e) => setCostInput(e.target.value)}
+                placeholder="Ex.: 12,50"
+                className="mt-1 min-h-11"
+              />
+            </label>
+            {stockPinRequired && managers.length > 0 ? (
+              <label className="block text-xs font-bold" htmlFor="stock-cost-pin">
+                PIN do gerente
+                <Input
+                  id="stock-cost-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={costPin}
+                  onChange={(e) => setCostPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  placeholder="PIN do gerente que autoriza"
+                  className="mt-1 min-h-11"
+                  aria-label="PIN do gerente"
+                />
+              </label>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {stockPinRequired
+                  ? "Sem gerente cadastrado nesta loja: quem está na conta da loja confirma sem PIN. Fica registrado na Auditoria."
+                  : "A configuração da loja não pede PIN para ajustar estoque. Fica registrado na Auditoria."}
+              </p>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setCostDialog(null)} disabled={costSaving}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={saveCost}
+              disabled={
+                costSaving ||
+                !costInput.trim() ||
+                (stockPinRequired && managers.length > 0 && costPin.length < 4)
+              }
+            >
+              {costSaving ? "Salvando…" : "Salvar custo"}
             </Button>
           </DialogFooter>
         </DialogContent>
