@@ -111,7 +111,7 @@ describe("estoque baixo e sem custo", () => {
     expect(items.filter((i) => matchesAlertFilter(i, "vencendo", ctx)).map((i) => i.product_id)).toEqual(["b", "d"]);
     expect(items.filter((i) => matchesAlertFilter(i, "sem_custo", ctx)).map((i) => i.product_id)).toEqual(["c"]);
     expect(items.filter((i) => matchesAlertFilter(i, "todos", ctx))).toHaveLength(4);
-    expect(countStockAlerts(items, ctx)).toEqual({ baixo: 1, vencendo: 2, semCusto: 1 });
+    expect(countStockAlerts(items, ctx)).toEqual({ todos: 4, baixo: 1, vencendo: 2, semCusto: 1 });
     // Baixo com variantes boutique entra pelo override da tela.
     expect(countStockAlerts(items, { ...ctx, lowOverride: 4 }).baixo).toBe(4);
   });
@@ -119,6 +119,7 @@ describe("estoque baixo e sem custo", () => {
 
 describe("guarda de fonte — tela de Estoque", () => {
   it("chips filtráveis dos 3 alertas + janela 7/15/30 sem persistir", () => {
+    expect(stockTab).toContain("Todos ({alertCounts.todos})");
     expect(stockTab).toContain("Estoque baixo (");
     expect(stockTab).toContain("Vencendo (");
     expect(stockTab).toContain("Sem custo (");
