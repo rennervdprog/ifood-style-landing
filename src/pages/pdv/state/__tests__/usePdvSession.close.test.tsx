@@ -102,6 +102,10 @@ describe("usePdvSession.closeSession — fechamento por RPC com PIN (A3)", () =>
       // Bloco 4 M2: sem _expected_amount — o servidor recalcula.
       _closing_method: "open",
       _denomination_count: null,
+      _justification: null,
+      _disposition: null,
+      _operator_id: null,
+      _operator_name: "Dono da loja",
     });
     expect(await screen.findByText("resultado:ok")).toBeInTheDocument();
     expect(screen.getByText("sessao:nenhuma")).toBeInTheDocument();

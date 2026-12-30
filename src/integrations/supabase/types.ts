@@ -2405,14 +2405,26 @@ export type Database = {
         Row: {
           closed_at: string | null
           closed_by: string | null
+          closed_by_name: string | null
+          closed_by_operator_id: string | null
+          closing_adjustment_cents: number
           closing_amount: number | null
           closing_difference: number | null
+          closing_disposition: string | null
+          closing_disposition_amount_cents: number | null
+          closing_disposition_resolved_at: string | null
+          closing_disposition_resolved_by_name: string | null
+          closing_disposition_resolved_by_operator_id: string | null
+          closing_disposition_resolved_by_session_id: string | null
+          closing_disposition_resolution_reason: string | null
+          closing_justification: string | null
           closing_method: string | null
           denomination_count: Json | null
           id: string
           notes: string | null
           opened_at: string
           opened_by: string
+          opened_by_operator_id: string | null
           opening_amount: number
           status: string
           store_id: string
@@ -2420,14 +2432,26 @@ export type Database = {
         Insert: {
           closed_at?: string | null
           closed_by?: string | null
+          closed_by_name?: string | null
+          closed_by_operator_id?: string | null
+          closing_adjustment_cents?: number
           closing_amount?: number | null
           closing_difference?: number | null
+          closing_disposition?: string | null
+          closing_disposition_amount_cents?: number | null
+          closing_disposition_resolved_at?: string | null
+          closing_disposition_resolved_by_name?: string | null
+          closing_disposition_resolved_by_operator_id?: string | null
+          closing_disposition_resolved_by_session_id?: string | null
+          closing_disposition_resolution_reason?: string | null
+          closing_justification?: string | null
           closing_method?: string | null
           denomination_count?: Json | null
           id?: string
           notes?: string | null
           opened_at?: string
           opened_by: string
+          opened_by_operator_id?: string | null
           opening_amount?: number
           status?: string
           store_id: string
@@ -2435,14 +2459,26 @@ export type Database = {
         Update: {
           closed_at?: string | null
           closed_by?: string | null
+          closed_by_name?: string | null
+          closed_by_operator_id?: string | null
+          closing_adjustment_cents?: number
           closing_amount?: number | null
           closing_difference?: number | null
+          closing_disposition?: string | null
+          closing_disposition_amount_cents?: number | null
+          closing_disposition_resolved_at?: string | null
+          closing_disposition_resolved_by_name?: string | null
+          closing_disposition_resolved_by_operator_id?: string | null
+          closing_disposition_resolved_by_session_id?: string | null
+          closing_disposition_resolution_reason?: string | null
+          closing_justification?: string | null
           closing_method?: string | null
           denomination_count?: Json | null
           id?: string
           notes?: string | null
           opened_at?: string
           opened_by?: string
+          opened_by_operator_id?: string | null
           opening_amount?: number
           status?: string
           store_id?: string

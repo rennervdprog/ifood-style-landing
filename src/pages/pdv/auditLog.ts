@@ -36,6 +36,9 @@ export type PdvAuditEventType =
   | "cancelar_venda"
   | "abrir_caixa"
   | "fechar_caixa"
+  | "pendencia_caixa_resolvida"
+  | "ajuste_fechamento"
+  | "recontagem_caixa"
   | "alterar_preco"
   | "ajustar_estoque"
   | "produto_criado"
@@ -68,6 +71,9 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   cancelar_venda: "Venda cancelada",
   abrir_caixa: "Caixa aberto",
   fechar_caixa: "Caixa fechado",
+  pendencia_caixa_resolvida: "Pendência de fechamento resolvida",
+  ajuste_fechamento: "Ajuste pós-fechamento",
+  recontagem_caixa: "Recontagem do fechamento",
   alterar_preco: "Preço alterado",
   ajustar_estoque: "Estoque ajustado",
   produto_criado: "Produto criado",
@@ -130,6 +136,9 @@ export const AUDIT_AUTHORIZER_KINDS = new Set([
   "limpar_venda",
   "cancelar_venda",
   "fechar_caixa",
+  "pendencia_caixa_resolvida",
+  "ajuste_fechamento",
+  "recontagem_caixa",
   "operador_criado",
   "operador_editado",
   "operador_desativado",
@@ -653,7 +662,17 @@ export function mergeAuditItems(sources: AuditItem[][]): AuditItem[] {
         loose.push(item);
         continue;
       }
-      const key = `${item.kind}:${item.referenceId}`;
+      // PR 3 do P0: recontagem, ajuste pós-fechamento e PIN recusado
+      // são fatos repetíveis na mesma referência — cada linha é um
+      // fato novo, nunca dedup por tipo+referência (só a mesma linha,
+      // pelo id, colapsa se vier de duas fontes).
+      const repeatable =
+        item.kind === "recontagem_caixa" ||
+        item.kind === "ajuste_fechamento" ||
+        item.kind === "pin_recusado";
+      const key = repeatable
+        ? `${item.kind}:${item.referenceId}:${item.id}`
+        : `${item.kind}:${item.referenceId}`;
       const prev = byKey.get(key);
       byKey.set(key, prev ? mergePair(prev, item) : item);
     }
