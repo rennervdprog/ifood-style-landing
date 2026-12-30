@@ -38,7 +38,11 @@ export function PdvCancelSaleDialog({
   if (!open || !orderId) return null;
 
   const submit = async () => {
-    if (!operatorId) { toast.error("Selecione o operador do terminal antes de cancelar."); return; }
+    // Bug 30/12/2026: turno sem operador selecionado por PIN opera
+    // como "Dono da loja" e nao ha tela de selecao de operador do
+    // terminal — bloquear aqui tornava o cancelamento impossivel.
+    // Sem operatorId, o servidor registra o dono como executor e o
+    // gerente do PIN como autorizador (papeis separados).
     const finalReason = reason === "Outro" ? custom.trim() : reason;
     if (finalReason.length < 3) { toast.error("Descreva o motivo"); return; }
     if (managerPinRequired && !/^[0-9]{4,8}$/.test(pin)) { toast.error("PIN de 4 a 8 dígitos"); return; }
@@ -118,7 +122,7 @@ export function PdvCancelSaleDialog({
             <p className="font-bold text-red-600">Valor: {formatBRL(orderTotal)}</p>
             <p className="text-muted-foreground mt-1">Ação registrada na auditoria com operador e motivo.</p>
             <p className="text-muted-foreground mt-1">
-              {`${operatorName ? `Operador: ${operatorName}. ` : ""}Gerente que autoriza também fica registrado. Estoque retorna como retorno de cancelamento.`}
+              {`Operador: ${operatorName || "Dono da loja"}. Gerente que autoriza também fica registrado. Estoque retorna como retorno de cancelamento.`}
             </p>
           </div>
           <div className="space-y-2">

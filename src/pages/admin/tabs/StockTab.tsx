@@ -1315,7 +1315,7 @@ export default function StockTab({ storeId, isPdvOnlyStore, segment: segmentProp
                   aria-pressed={alertFilter === "todos"}
                   onClick={() => setAlertFilter("todos")}
                 >
-                  Todos
+                  Todos ({alertCounts.todos})
                 </Button>
                 <Button
                   size="sm"

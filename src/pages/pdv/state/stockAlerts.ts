@@ -103,6 +103,7 @@ export function matchesAlertFilter(
 }
 
 export interface StockAlertCounts {
+  todos: number;
   baixo: number;
   vencendo: number;
   semCusto: number;
@@ -123,6 +124,7 @@ export function countStockAlerts(
   },
 ): StockAlertCounts {
   return {
+    todos: items.length,
     baixo:
       ctx.lowOverride ??
       items.filter((i) => isLowStock(i)).length,
