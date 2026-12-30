@@ -107,6 +107,19 @@ export const publicRoutes = (
       path={ROUTES.public.pdvVarejo}
       element={<><RouteMeta path={ROUTES.public.pdvVarejo} /><SegmentoSeoPage slug="sistema-pdv-para-varejo" /></>}
     />
+    {/* Paginas de dor (SEO 29/12/2026): mesmo modelo das de segmento. */}
+    <Route
+      path={ROUTES.public.fechamentoCaixaCego}
+      element={<><RouteMeta path={ROUTES.public.fechamentoCaixaCego} /><SegmentoSeoPage slug="fechamento-de-caixa-cego" /></>}
+    />
+    <Route
+      path={ROUTES.public.controleGrade}
+      element={<><RouteMeta path={ROUTES.public.controleGrade} /><SegmentoSeoPage slug="controle-de-grade-tamanho-cor" /></>}
+    />
+    <Route
+      path={ROUTES.public.pdvSemNotaFiscal}
+      element={<><RouteMeta path={ROUTES.public.pdvSemNotaFiscal} /><SegmentoSeoPage slug="pdv-sem-nota-fiscal" /></>}
+    />
     <Route path="/blog" element={<><RouteMeta path={ROUTES.public.blog} /><BlogIndex /></>} />
     <Route path="/blog/:slug" element={<BlogPost />} />
     <Route path="/kds/:token" element={<KdsPage />} />

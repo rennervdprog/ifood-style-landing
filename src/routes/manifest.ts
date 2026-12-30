@@ -26,6 +26,9 @@ export const ROUTES = {
     pdvLojaDeRoupa: "/sistema-pdv-para-loja-de-roupa",
     pdvMarmitaria: "/sistema-pdv-para-marmitaria",
     pdvVarejo: "/sistema-pdv-para-varejo",
+    fechamentoCaixaCego: "/fechamento-de-caixa-cego",
+    controleGrade: "/controle-de-grade-tamanho-cor",
+    pdvSemNotaFiscal: "/pdv-sem-nota-fiscal",
   },
   auth: {
     login: "/auth",

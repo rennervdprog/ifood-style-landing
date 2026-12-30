@@ -15,6 +15,9 @@ O Somente PDV oferece frente de caixa no navegador, operadores com PIN, sangria/
 - [PDV para loja de roupa e boutique](/sistema-pdv-para-loja-de-roupa): Grade tamanho × cor, etiqueta, troca e vale-crédito.
 - [PDV para marmitaria](/sistema-pdv-para-marmitaria): Venda rápida no balcão, troco automático e fechamento por forma de pagamento.
 - [PDV para varejo e loja pequena](/sistema-pdv-para-varejo): Venda, estoque e fechamento de caixa num lugar só, sem instalar programa.
+- [Fechamento de caixa cego](/fechamento-de-caixa-cego): Contagem da gaveta sem ver o esperado, diferença registrada e PIN do gerente.
+- [Controle de grade tamanho e cor](/controle-de-grade-tamanho-cor): Estoque por variante, etiqueta, troca e vale-crédito.
+- [PDV sem nota fiscal](/pdv-sem-nota-fiscal): Cupom não fiscal, para quem não emite NFC-e; confirme com seu contador.
 - [Cadastrar minha loja](/cadastro-lojista): Cadastro gratuito de lojista (18+).
 - [Cadastrar como entregador](/cadastro-motoboy-loja): Cadastro de motoboy vinculado a uma loja (18+).
 - [Portal do parceiro](/portal-parceiro): Login para lojistas e entregadores.

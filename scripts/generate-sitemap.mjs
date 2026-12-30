@@ -5,35 +5,25 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const SITE = "https://www.itasuper.com.br";
-// Bloco 6 (E2E 18/12): /pdv entra; área logada (/cliente,
-// /portal-parceiro) sai. Cidades/lojas seguem derivadas do banco.
+// SEO 29/12/2026: sitemap só com página comercial/legal e post real
+// do blog. Fora: lojas e cidades (delivery em breve; loja demo/teste
+// nunca entra como cliente), cadastro, /download e /links.
+// lastmod é a data real da última alteração do conteúdo da página
+// (não data de build): ao mexer no conteúdo de uma rota, atualize a
+// data dela aqui. /blog usa o updated_at mais recente dos posts.
 const STATIC_PATHS = [
-  "/",
-  "/pdv",
-  "/sistema-pdv-para-loja-de-roupa",
-  "/sistema-pdv-para-marmitaria",
-  "/sistema-pdv-para-varejo",
-  "/planos",
-  "/cadastro-lojista",
-  "/cadastro-entregador",
-  "/cadastro-motoboy-loja",
-  "/download",
-  "/links",
-  "/termos-de-uso",
-  "/politica-de-privacidade",
-  "/blog",
+  { path: "/", lastmod: "2026-12-29" },
+  { path: "/pdv", lastmod: "2026-12-20" },
+  { path: "/sistema-pdv-para-loja-de-roupa", lastmod: "2026-12-29" },
+  { path: "/sistema-pdv-para-marmitaria", lastmod: "2026-12-29" },
+  { path: "/sistema-pdv-para-varejo", lastmod: "2026-12-29" },
+  { path: "/fechamento-de-caixa-cego", lastmod: "2026-12-29" },
+  { path: "/controle-de-grade-tamanho-cor", lastmod: "2026-12-29" },
+  { path: "/pdv-sem-nota-fiscal", lastmod: "2026-12-29" },
+  { path: "/planos", lastmod: "2026-12-20" },
+  { path: "/termos-de-uso", lastmod: "2026-12-20" },
+  { path: "/politica-de-privacidade", lastmod: "2026-12-20" },
 ];
-
-function citySlug(raw) {
-  if (!raw) return "";
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\(.*?\)/g, " ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 function xmlEscape(s) {
   return String(s ?? "")
@@ -72,20 +62,17 @@ async function main() {
     "blog_posts?select=slug,title,seo_description,content_md,published_at,updated_at" +
       `&published=eq.true&published_at=lte.${encodeURIComponent(nowIso)}&order=published_at.desc&limit=500`,
   );
-  const stores = await get(
-    "stores_public?select=slug,address_city&is_matriz=eq.false&status=eq.ativo&limit=500",
-  );
   if (!Array.isArray(posts) || posts.length === 0) throw new Error("0 posts — abortando");
-  if (!Array.isArray(stores) || stores.length === 0) throw new Error("0 lojas — abortando");
 
   // ---------- sitemap.xml ----------
   const urls = [];
-  for (const p of STATIC_PATHS) urls.push({ loc: SITE + p });
-  const cities = [...new Set(stores.map((s) => citySlug(s.address_city)).filter(Boolean))].sort();
-  for (const c of cities) urls.push({ loc: `${SITE}/lojas/${c}` });
-  for (const s of [...stores].sort((a, b) => a.slug.localeCompare(b.slug))) {
-    urls.push({ loc: `${SITE}/${s.slug}` });
-  }
+  for (const p of STATIC_PATHS) urls.push({ loc: SITE + p.path, lastmod: p.lastmod });
+  const blogLastmod = posts
+    .map((p) => (p.updated_at || p.published_at || "").slice(0, 10))
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  urls.push({ loc: `${SITE}/blog`, lastmod: blogLastmod });
   for (const p of posts) {
     const lastmod = (p.updated_at || p.published_at || "").slice(0, 10);
     urls.push({ loc: `${SITE}/blog/${p.slug}`, lastmod: lastmod || undefined });
@@ -127,7 +114,7 @@ async function main() {
   writeFileSync("public/feed.xml", feed);
 
   console.log(
-    `[sitemap] gerados: ${urls.length} URLs (${posts.length} posts, ${stores.length} lojas, ${cities.length} cidades) + feed com ${items.length} itens`,
+    `[sitemap] gerados: ${urls.length} URLs (${posts.length} posts) + feed com ${items.length} itens`,
   );
 }
 

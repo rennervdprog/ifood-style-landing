@@ -264,9 +264,9 @@ async function indexHtml(): Promise<Response> {
     .join("\n");
 
   const pageUrl = `${SITE}/blog`;
-  const title = "Blog ItaSuper — delivery, lojistas e Itatinga";
+  const title = "Blog ItaSuper — gestão, PDV e delivery para lojistas";
   const description =
-    "Guias, comparativos e dicas para restaurantes, lanchonetes e mercados venderem mais no delivery em Itatinga e região.";
+    "Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery.";
 
   const html = `<!doctype html>
 <html lang="pt-BR">

@@ -1809,6 +1809,9 @@ export default function PdvHomePage() {
               <Link to="/sistema-pdv-para-loja-de-roupa">PDV para loja de roupa</Link>
               <Link to="/sistema-pdv-para-marmitaria">PDV para marmitaria</Link>
               <Link to="/sistema-pdv-para-varejo">PDV para varejo</Link>
+              <Link to="/fechamento-de-caixa-cego">Fechamento de caixa cego</Link>
+              <Link to="/controle-de-grade-tamanho-cor">Controle de grade tamanho e cor</Link>
+              <Link to="/pdv-sem-nota-fiscal">PDV sem nota fiscal</Link>
               <Link to="/termos-de-uso">Termos</Link>
               <Link to="/politica-de-privacidade">Privacidade</Link>
               <Link to="/cookies">Cookies</Link>
