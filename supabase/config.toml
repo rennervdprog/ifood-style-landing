@@ -90,3 +90,6 @@ verify_jwt = false
 
 [functions.woovi-webhook]
 verify_jwt = false
+
+[functions.admin-manual-monthly-settlement]
+verify_jwt = true

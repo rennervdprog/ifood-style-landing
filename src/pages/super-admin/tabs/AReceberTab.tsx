@@ -31,6 +31,7 @@ interface StoreReceivable {
   entrega_fee: number;
   pdv_fee: number;
   total: number;
+  pending_invoice_reference?: string | null;
 }
 
 const AReceberTab = () => {
@@ -61,6 +62,7 @@ const AReceberTab = () => {
             entrega_fee: Number(r.entrega_fee || 0),
             pdv_fee: Number(r.pdv_fee || 0),
             total: Number(r.total || 0),
+            pending_invoice_reference: r.pending_invoice_reference || null,
           };
         })
         .filter((r: StoreReceivable) => r.total > 0)
@@ -86,6 +88,28 @@ const AReceberTab = () => {
     if (amount <= 0) return;
     setPaying(`${row.store_id}:${kind}`);
     try {
+      if (kind === "mensalidade") {
+        // Baixa manual segura no servidor: a edge cancela a cobrança
+        // na Woovi antes de gravar e a RPC baixa atomicamente com o
+        // marcador que o webhook reconhece. Nada de update direto.
+        const { data, error } = await supabase.functions.invoke(
+          "admin-manual-monthly-settlement",
+          { body: { store_id: row.store_id, amount } },
+        );
+        if (error) {
+          let message = error.message;
+          try {
+            const body = await (error as any).context?.json?.();
+            if (body?.error) message = body.error;
+          } catch { /* mantém a mensagem original */ }
+          throw new Error(message);
+        }
+        if ((data as any)?.error) throw new Error((data as any).error);
+        toast.success(`${KIND_META[kind].label} de ${row.name} marcada como paga`);
+        qc.invalidateQueries({ queryKey: ["areceber-platform"] });
+        qc.invalidateQueries({ queryKey: ["historico-repasses"] });
+        return;
+      }
       const { data: u } = await supabase.auth.getUser();
       const adminId = u.user?.id;
       if (!adminId) throw new Error("Sem usuário");
@@ -118,84 +142,6 @@ const AReceberTab = () => {
           .update({ pdv_commission_pending: 0 })
           .eq("store_id", row.store_id)
           .eq("is_active", true);
-      } else if (kind === "mensalidade") {
-        // Baixa as faturas #MENS/#ASSIN pendentes junto (precedente Pastelão
-        // 10/11): sem isso o TrialExpiredGuard segue bloqueando o painel,
-        // pois hasUnpaidBill lê as faturas pendentes, não a data do plano.
-        // A mais recente vira 'paid' (recebido por fora); as mais antigas
-        // são canceladas como duplicadas do mesmo ciclo. A RPC
-        // settle_monthly_subscription_payment é service_role-only, por isso
-        // a baixa é direta (RLS permite UPDATE ao platform admin) espelhando
-        // a semântica da RPC: +30 dias, zera a tentativa e desconta só a
-        // comissão PDV que estava na fatura baixada.
-        const { data: pendingInvoices } = await supabase
-          .from("financial_transactions")
-          .select("id, reference_code, created_at, metadata")
-          .eq("store_id", row.store_id)
-          .eq("transaction_kind", "commission_charge")
-          .eq("status", "pending")
-          .or("reference_code.like.#MENS-*,reference_code.like.#ASSIN-*")
-          .order("created_at", { ascending: false });
-        const settledAt = new Date();
-        if (pendingInvoices && pendingInvoices.length > 0) {
-          const [newest, ...older] = pendingInvoices as any[];
-          const pdvBilled = Math.max(0, Number((newest.metadata as any)?.pdv_pending_billed || 0));
-          const { error: settleErr } = await supabase
-            .from("financial_transactions")
-            .update({
-              status: "paid",
-              settled_at: settledAt.toISOString(),
-              metadata: {
-                ...((newest.metadata as any) || {}),
-                manual_settlement: `recebido por fora (fora da Woovi); baixa manual super admin ${settledAt.toISOString().slice(0, 10)}`,
-              },
-            } as any)
-            .eq("id", newest.id)
-            .eq("status", "pending");
-          if (settleErr) throw settleErr;
-          for (const old of older) {
-            const { error: cancelErr } = await supabase
-              .from("financial_transactions")
-              .update({
-                status: "cancelled",
-                metadata: {
-                  ...((old.metadata as any) || {}),
-                  cancelled_reason: `duplicada do mesmo ciclo; mensalidade baixada na ${newest.reference_code}`,
-                },
-              } as any)
-              .eq("id", old.id)
-              .eq("status", "pending");
-            if (cancelErr) throw cancelErr;
-          }
-          const { data: planRow } = await supabase
-            .from("store_plans")
-            .select("pdv_commission_pending")
-            .eq("store_id", row.store_id)
-            .eq("is_active", true)
-            .maybeSingle();
-          const next = new Date(settledAt.getTime() + 30 * 24 * 60 * 60 * 1000);
-          await supabase
-            .from("store_plans")
-            .update({
-              next_billing_date: next.toISOString(),
-              // Baixa manual também é pagamento: sem last_billed_at a
-              // loja segue "nunca pagou" para o guard, para a trava de
-              // venda do servidor e para o gate do cron.
-              last_billed_at: settledAt.toISOString(),
-              last_billing_attempt_at: null,
-              pdv_commission_pending: Math.max(0, Number((planRow as any)?.pdv_commission_pending || 0) - pdvBilled),
-            })
-            .eq("store_id", row.store_id)
-            .eq("is_active", true);
-        } else {
-          const next = new Date();
-          next.setMonth(next.getMonth() + 1);
-          await supabase
-            .from("store_plans")
-            .update({ next_billing_date: next.toISOString(), last_billed_at: new Date().toISOString() })
-            .eq("store_id", row.store_id)
-            .eq("is_active", true);
-        }
       }
 
       toast.success(`${KIND_META[kind].label} de ${row.name} marcada como paga`);
@@ -283,6 +229,9 @@ const AReceberTab = () => {
                           <div className="min-w-0">
                             <p className="text-[11px] text-muted-foreground leading-tight">{meta.label}</p>
                             <p className="text-sm font-bold leading-tight tabular-nums">{brl(v)}</p>
+                            {k === "mensalidade" && r.pending_invoice_reference && (
+                              <p className="text-[11px] text-muted-foreground leading-tight">{r.pending_invoice_reference}</p>
+                            )}
                           </div>
                         </div>
                         <Button
