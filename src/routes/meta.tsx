@@ -48,7 +48,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.planos]: {
     title: "Planos e Preços — ItaSuper",
     description:
-      "Somente PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
+      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
   },
   [ROUTES.lojista.cadastroLojista]: {
     title: "Cadastro de lojista — ItaSuper PDV",

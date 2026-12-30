@@ -125,7 +125,7 @@ export default function PlansComparisonTable({
         )}
         <p>💡 {DELIVERY_FEE_NOTE}</p>
         <p>No checkout, o cliente paga com Pix Direto e comprovante, cartão ou dinheiro, conforme a configuração da loja. O Pix é 100% da loja, sem taxa.</p>
-        <p>💡 O Somente PDV é voltado ao balcão: não possui vitrine, pedidos online nem entregas.</p>
+        <p>💡 O PDV ItaSuper é voltado ao balcão: não possui vitrine, pedidos online nem entregas.</p>
       </div>
     </div>
   );

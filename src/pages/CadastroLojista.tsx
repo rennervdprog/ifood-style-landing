@@ -251,7 +251,7 @@ const CadastroLojista = () => {
 
     setLoading(true);
     try {
-      // Trial de 7 dias do Somente PDV — anti-abuso: o mesmo CPF/CNPJ não
+      // Trial de 7 dias do PDV ItaSuper — anti-abuso: o mesmo CPF/CNPJ não
       // ganha o teste grátis duas vezes. A checagem é só um AVISO gentil:
       // nunca trava nem atrasa o cadastro. Se a RPC ainda não existir no
       // banco (migration em PR separado), falhar ou demorar, segue normal.
@@ -529,7 +529,7 @@ const CadastroLojista = () => {
               : {}),
           } as any).eq("id", storeRow.id);
 
-          // Plano Somente PDV: a RPC register_as_lojista já grava
+          // Plano PDV ItaSuper: a RPC register_as_lojista já grava
           // plan_type='pdv_only' e is_visible=false (e o store_plans de
           // R$ 120 com trial). Blocos 1/2 (E2E 18/12): patch direto em
           // stores.plan_type/store_plans/store_addons está fechado no
@@ -543,7 +543,7 @@ const CadastroLojista = () => {
             } catch (e) {
               console.warn("[CadastroLojista] pdv_only setup falhou:", e);
             }
-            // Telemetria: conversão finalizada do plano Somente PDV
+            // Telemetria: conversão finalizada do plano PDV ItaSuper
             try {
               const m = await import("@/lib/pageView");
               await m.trackPageView("cadastro_pdv_only_created", { storeId: storeRow.id });
