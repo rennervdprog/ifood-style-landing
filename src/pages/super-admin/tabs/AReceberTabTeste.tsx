@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,18 +9,8 @@ import { Wallet, Crown, Truck, Percent, ShoppingCart, CheckCircle2, MessageCircl
 import { brl } from "@/components/finance/financeExport";
 import { planLabel } from "@/lib/plansInfo";
 import { toast } from "sonner";
+import MarkPaidConfirmDialog, { type PendingMarkPaid } from "../components/MarkPaidConfirmDialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
-  buildMarkPaidConfirm,
   buildWhatsAppMessage,
   receivableKindOrigin,
   DELIVERY_FEE_LABEL,
@@ -34,10 +24,10 @@ import FailedChargesCard from "../components/FailedChargesCard";
  * AReceberTabTeste — A Receber redesenhado (Fase 5).
  *
  * Cópia TESTE do AReceberTab: MESMOS números de hoje, novo visual
- * do protótipo aprovado pelo Renner (28/10 ~06:33), com UMA mudança
- * pedida por ele: o botão "Pago" (baixa manual) pede confirmação
- * antes de zerar a dívida — um toque sem confirmação zerava o valor
- * inteiro do tipo. O resto vai como está: o total soma os 4 tipos
+ * do protótipo aprovado pelo Renner (28/10 ~06:33). O botão "Pago"
+ * (baixa manual) abre o modal de confirmação aprovado em 30/12/2026
+ * (MarkPaidConfirmDialog, o mesmo nas duas cópias) e só baixa no
+ * "Confirmar baixa". O resto vai como está: o total soma os 4 tipos
  * (R$ 64,60 em 27/10/2026), sem busca/filtro (não existe hoje).
  *
  * Correção de rótulo (só no Teste): a tela original escreve
@@ -48,7 +38,7 @@ import FailedChargesCard from "../components/FailedChargesCard";
  * IMPORTANTE: o fluxo de repasse é LOJA → PLATAFORMA. A baixa manual
  * ("Pago") zera o saldo inteiro daquele tipo (tudo ou nada, sem
  * baixa parcial) e registra em `payout_history` — comportamento
- * idêntico ao de hoje, só ganhou a confirmação antes.
+ * idêntico ao de hoje, com a confirmação antes.
  * ─────────────────────────────────────────────────────────── */
 
 const KIND_META: Record<ReceivableKind, { label: string; icon: typeof Crown; color: string }> = {
@@ -61,8 +51,11 @@ const KIND_META: Record<ReceivableKind, { label: string; icon: typeof Crown; col
 const AReceberTabTeste = () => {
   const qc = useQueryClient();
   const [paying, setPaying] = useState<string | null>(null);
-  // Baixa aguardando confirmação no diálogo (null = sem diálogo aberto).
-  const [pending, setPending] = useState<{ row: StoreReceivable; kind: ReceivableKind; amount: number } | null>(null);
+  // Baixa aguardando confirmação no modal (null = modal fechado).
+  // "Pago" só abre o modal; quem baixa é o "Confirmar baixa".
+  const [pending, setPending] = useState<PendingMarkPaid | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["areceber-platform"],
@@ -110,7 +103,6 @@ const AReceberTabTeste = () => {
     [rows],
   );
   const overdueCount = rows.filter((r) => r.mensalidade_overdue_days > 0).length;
-  const confirm = pending ? buildMarkPaidConfirm(pending.row, pending.kind, pending.amount) : null;
 
   async function markPaid(row: StoreReceivable, kind: ReceivableKind, amount: number) {
     if (amount <= 0) return;
@@ -175,11 +167,31 @@ const AReceberTabTeste = () => {
       toast.success(`${KIND_META[kind].label} de ${row.name} marcada como paga`);
       qc.invalidateQueries({ queryKey: ["areceber-platform"] });
       qc.invalidateQueries({ queryKey: ["historico-repasses"] });
-    } catch (e: any) {
-      toast.error("Falha ao marcar pago", { description: e.message });
     } finally {
       setPaying(null);
     }
+  }
+
+  async function confirmMarkPaid() {
+    if (!pending || submittingRef.current) return;
+    submittingRef.current = true;
+    setConfirmError(null);
+    try {
+      await markPaid(pending.row, pending.kind, pending.amount);
+      setPending(null);
+    } catch (e: any) {
+      setConfirmError(
+        `Não deu para baixar: ${e.message}. Nada foi baixado — confira e tente de novo.`,
+      );
+    } finally {
+      submittingRef.current = false;
+    }
+  }
+
+  function closeConfirm() {
+    if (submittingRef.current) return;
+    setPending(null);
+    setConfirmError(null);
   }
 
   function cobrarWhatsApp(row: StoreReceivable) {
@@ -272,7 +284,7 @@ const AReceberTabTeste = () => {
                             size="sm"
                             variant="outline"
                             disabled={paying === key}
-                            onClick={() => setPending({ row: r, kind: k, amount: v })}
+                            onClick={() => { setConfirmError(null); setPending({ row: r, kind: k, amount: v }); }}
                             className="h-7 text-[11px] gap-1 shrink-0"
                           >
                             <CheckCircle2 className="w-3 h-3" /> Pago
@@ -297,29 +309,14 @@ const AReceberTabTeste = () => {
       {/* Fase 5 do pacote Repasse — cobranças com falha (antes invisíveis). */}
       <FailedChargesCard />
 
-      {/* Fase 5 — confirmação antes da baixa manual (decisão do Renner, 28/10). */}
-      <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirm?.title ?? "Dar baixa como pago?"}</AlertDialogTitle>
-            <AlertDialogDescription>{confirm?.description}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={paying !== null}
-              onClick={() => {
-                if (!pending) return;
-                const p = pending;
-                setPending(null);
-                markPaid(p.row, p.kind, p.amount);
-              }}
-            >
-              Dar baixa
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Confirmação antes da baixa manual (preview aprovado 30/12/2026). */}
+      <MarkPaidConfirmDialog
+        pending={pending}
+        submitting={paying !== null}
+        error={confirmError}
+        onClose={closeConfirm}
+        onConfirm={confirmMarkPaid}
+      />
     </div>
   );
 };

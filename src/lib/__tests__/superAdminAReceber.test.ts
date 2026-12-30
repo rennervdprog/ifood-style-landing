@@ -73,18 +73,75 @@ describe("buildWhatsAppMessage", () => {
 });
 
 describe("buildMarkPaidConfirm", () => {
-  it("mostra loja, tipo e valor — ex.: 'Dar baixa de R$ 29,70 da taxa de entrega da Duda'", () => {
-    const c = buildMarkPaidConfirm(DUDA, "entrega_fee", 29.7);
-    expect(c.title).toBe("Dar baixa como pago?");
-    expect(norm(c.description)).toContain("R$ 29,70");
-    expect(c.description).toContain("taxa de entrega");
-    expect(c.description).toContain("Duda lanches Teste");
+  // Modal aprovado pelo Renner em 30/12/2026: título por tipo, loja,
+  // tipo, valor, referência (só mensalidade com fatura) e as
+  // consequências da baixa antes de confirmar.
+  const LOJA: StoreReceivable = {
+    ...DUDA,
+    name: "Loja Completa",
+    mensalidade: 120,
+    comissao: 10,
+    entrega_fee: 9.9,
+    pdv_fee: 5,
+    total: 144.9,
+    pending_invoice_reference: "#ASSIN-573E6D95",
+  };
+
+  it("mensalidade com fatura: referência e as 4 consequências", () => {
+    const c = buildMarkPaidConfirm(LOJA, "mensalidade", 120);
+    expect(c.title).toBe("Baixar mensalidade?");
+    expect(c.storeName).toBe("Loja Completa");
+    expect(c.kindLabel).toBe("Mensalidade");
+    expect(norm(c.amountLabel)).toBe("R$ 120,00");
+    expect(c.reference).toBe("#ASSIN-573E6D95");
+    expect(c.consequences).toHaveLength(4);
+    expect(norm(c.consequences[0])).toContain("já recebeu R$ 120,00 por fora do Pix");
+    expect(c.consequences[1]).toBe(
+      "A cobrança Pix #ASSIN-573E6D95 será cancelada e deixa de ser pagável."
+    );
+    expect(c.consequences[2]).toBe("O vencimento anda um mês.");
+    expect(c.consequences[3]).toContain("pago depois, o valor vira crédito");
   });
 
-  it("PDV usa 'do PDV', não 'da pdv'", () => {
-    const c = buildMarkPaidConfirm(PASTELAO, "pdv_fee", 1);
-    expect(c.description).toContain("do PDV");
-    expect(c.description).toContain("Pastelão Carioca");
+  it("mensalidade sem referência: honesto, sem inventar ref nem prometer cancelamento", () => {
+    const c = buildMarkPaidConfirm(
+      { ...LOJA, pending_invoice_reference: null },
+      "mensalidade",
+      120
+    );
+    expect(c.title).toBe("Baixar mensalidade?");
+    expect(c.reference).toBeNull();
+    expect(c.consequences).toHaveLength(2);
+    expect(norm(c.consequences[0])).toContain("por fora do Pix");
+    expect(c.consequences[1]).toBe("O vencimento anda um mês.");
+    expect(c.consequences.join(" ")).not.toContain("cancelada");
+    expect(c.consequences.join(" ")).not.toContain("#");
+  });
+
+  it("comissão, taxa e PDV: mesmo modal, saldo do tipo zera e registro por fora", () => {
+    const comissao = buildMarkPaidConfirm(LOJA, "comissao", 10);
+    expect(comissao.title).toBe("Baixar comissão?");
+    expect(comissao.kindLabel).toBe("Comissão");
+    expect(comissao.reference).toBeNull();
+    expect(comissao.consequences).toContain("O saldo da comissão zera.");
+
+    const taxa = buildMarkPaidConfirm(LOJA, "entrega_fee", 9.9);
+    expect(taxa.title).toBe("Baixar taxa de entrega?");
+    expect(taxa.kindLabel).toBe("Taxa de entrega");
+    expect(taxa.consequences).toContain("O saldo da taxa de entrega zera.");
+
+    const pdv = buildMarkPaidConfirm(LOJA, "pdv_fee", 5);
+    expect(pdv.title).toBe("Baixar PDV?");
+    expect(pdv.kindLabel).toBe("PDV");
+    expect(pdv.consequences).toContain("O saldo do PDV zera.");
+
+    for (const c of [comissao, taxa, pdv]) {
+      expect(norm(c.consequences[0])).toContain("já recebeu");
+      expect(c.consequences[0]).toContain("por fora do Pix");
+      expect(c.consequences).toContain(
+        "A baixa fica registrada como recebido por fora do Pix."
+      );
+    }
   });
 });
 

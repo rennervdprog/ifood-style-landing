@@ -35,6 +35,14 @@ const KIND_ARTICLE: Record<ReceivableKind, string> = {
   pdv_fee: "do PDV",
 };
 
+/** Título do modal de confirmação por tipo ("Baixar PDV?" maiúsculo). */
+const KIND_CONFIRM_TITLE: Record<ReceivableKind, string> = {
+  mensalidade: "Baixar mensalidade?",
+  comissao: "Baixar comissão?",
+  entrega_fee: "Baixar taxa de entrega?",
+  pdv_fee: "Baixar PDV?",
+};
+
 export interface StoreReceivable {
   store_id: string;
   name: string;
@@ -49,19 +57,61 @@ export interface StoreReceivable {
   pending_invoice_reference?: string | null;
 }
 
+export interface MarkPaidConfirm {
+  title: string;
+  storeName: string;
+  kindLabel: string;
+  amountLabel: string;
+  /** Referência da fatura Pix pendente — só mensalidade com fatura. */
+  reference: string | null;
+  /** Consequências da baixa, uma por linha do modal. */
+  consequences: string[];
+}
+
 /**
- * Texto da confirmação antes da baixa manual ("Pago") — decisão do
- * Renner (28/10 ~06:33). Um toque sem confirmação zerava a dívida
- * inteira do tipo; agora o diálogo mostra loja, tipo e valor.
+ * Texto do modal de confirmação antes da baixa manual ("Pago") —
+ * preview aprovado pelo Renner em 30/12/2026 ("Aprovado, implementa
+ * assim"). O toque em "Pago" só abre o modal; a baixa só acontece no
+ * "Confirmar baixa". O modal mostra loja, tipo, valor e — na
+ * mensalidade com fatura pendente — a referência, e lista o que a
+ * baixa faz antes de acontecer.
+ *
+ * Mensalidade SEM referência pendente: texto honesto, sem inventar
+ * referência e sem prometer cancelamento de Pix que não existe —
+ * só o recebido por fora e o vencimento andando um mês.
  */
 export function buildMarkPaidConfirm(
   row: StoreReceivable,
   kind: ReceivableKind,
   amount: number
-): { title: string; description: string } {
+): MarkPaidConfirm {
+  const received = `Você confirma que já recebeu ${brl(amount)} por fora do Pix.`;
+  const reference =
+    kind === "mensalidade" ? row.pending_invoice_reference || null : null;
+  let consequences: string[];
+  if (kind === "mensalidade") {
+    consequences = reference
+      ? [
+          received,
+          `A cobrança Pix ${reference} será cancelada e deixa de ser pagável.`,
+          "O vencimento anda um mês.",
+          "Se esse Pix for pago depois, o valor vira crédito para a loja.",
+        ]
+      : [received, "O vencimento anda um mês."];
+  } else {
+    consequences = [
+      received,
+      `O saldo ${KIND_ARTICLE[kind]} zera.`,
+      "A baixa fica registrada como recebido por fora do Pix.",
+    ];
+  }
   return {
-    title: "Dar baixa como pago?",
-    description: `Dar baixa de ${brl(amount)} ${KIND_ARTICLE[kind]} da ${row.name}? O valor inteiro desse tipo será zerado e registrado no histórico de repasses.`,
+    title: KIND_CONFIRM_TITLE[kind],
+    storeName: row.name,
+    kindLabel: KIND_LABEL[kind],
+    amountLabel: brl(amount),
+    reference,
+    consequences,
   };
 }
 
