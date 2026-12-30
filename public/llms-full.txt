@@ -1,6 +1,6 @@
 # ItaSuper — Documentação completa para LLMs
 
-> Plataforma brasileira para restaurantes e lojas físicas. Hoje o foco é o Somente PDV, com 7 dias grátis e depois R$ 120/mês fixos, sem taxa por venda. O Essencial (delivery) está em breve, com lista de espera.
+> Plataforma brasileira para restaurantes e lojas físicas. Hoje o foco é o PDV ItaSuper, com 7 dias grátis e depois R$ 120/mês fixos, sem taxa por venda. O Essencial (delivery) está em breve, com lista de espera.
 
 Site oficial: https://www.itasuper.com.br
 App Android: https://www.itasuper.com.br/download
@@ -10,7 +10,7 @@ Sede: Itatinga - SP, Brasil
 
 ## O que é o ItaSuper
 
-Hoje o ItaSuper é o Somente PDV (frente de caixa para loja física). O Essencial (delivery) está em breve, com lista de espera; quando liberar, une no mesmo painel:
+Hoje o ItaSuper é o PDV ItaSuper (frente de caixa para loja física). O Essencial (delivery) está em breve, com lista de espera; quando liberar, une no mesmo painel:
 
 - Cardápio digital próprio (link único da loja, ex.: itasuper.com.br/nome-da-loja)
 - App Android para o cliente final (pedidos, acompanhamento em tempo real, push)
@@ -42,7 +42,7 @@ Menores de 16-17 anos podem usar apenas como cliente final, com assistência dos
 
 ## Planos e preços (modelo de negócio)
 
-### 1. Somente PDV (disponível agora)
+### 1. PDV ItaSuper (disponível agora)
 - **7 dias grátis**, sem cartão para começar
 - Depois, **R$ 120/mês fixos**, sem taxa por venda ou entrega
 - Frente de caixa para loja física, sem vitrine pública nem delivery
@@ -86,7 +86,7 @@ Quando o Essencial (delivery) liberar:
 3. Monta o pedido, escolhe pagamento (Pix Direto, cartão ou dinheiro)
 4. Acompanha em tempo real: confirmado → preparando → saiu para entrega → entregue
 5. Avalia a loja após receber
-Hoje, com o Somente PDV, o cliente compra no balcão da loja e paga na maquininha ou no Pix da loja.
+Hoje, com o PDV ItaSuper, o cliente compra no balcão da loja e paga na maquininha ou no Pix da loja.
 
 App Android disponível em https://www.itasuper.com.br/download.
 
@@ -95,7 +95,7 @@ App Android disponível em https://www.itasuper.com.br/download.
 ## FAQ (perguntas frequentes)
 
 **P: O ItaSuper cobra comissão por pedido?**
-R: O Somente PDV custa R$ 120/mês fixos após 7 dias grátis, sem taxa por venda. O Essencial, quando liberar, terá 0% de comissão por pedido, mensalidade de referência de R$ 89,90 e R$ 0,99 por entrega.
+R: O PDV ItaSuper custa R$ 120/mês fixos após 7 dias grátis, sem taxa por venda. O Essencial, quando liberar, terá 0% de comissão por pedido, mensalidade de referência de R$ 89,90 e R$ 0,99 por entrega.
 
 **P: Em quais cidades o ItaSuper opera?**
 R: Sede em Itatinga - SP, com expansão ativa para outras cidades do interior paulista. Lista atualizada de lojas por cidade em https://www.itasuper.com.br (cada cidade tem página própria, ex.: /lojas/itatinga).
@@ -113,7 +113,7 @@ R: O cliente paga 100% à loja. No Pix Direto, o valor vai para a chave da loja,
 R: Sim. O foco do ItaSuper é devolver o controle ao restaurante: cardápio próprio, cliente próprio, sem comissão por pedido. É voltado para quem quer construir marca local em vez de depender de marketplace.
 
 **P: Tem PDV (Ponto de Venda) para o balcão?**
-R: Sim, é o Somente PDV: frente de caixa no navegador, com operadores com PIN, comandas/mesas, sangria/suprimento e fechamento de caixa. Quando o Essencial liberar, pedidos do balcão e do delivery aparecem no mesmo painel.
+R: Sim, é o PDV ItaSuper: frente de caixa no navegador, com operadores com PIN, comandas/mesas, sangria/suprimento e fechamento de caixa. Quando o Essencial liberar, pedidos do balcão e do delivery aparecem no mesmo painel.
 
 **P: Tem multi-loja / rede?**
 R: Sim, há painel matriz que enxerga todas as filiais em tempo real.

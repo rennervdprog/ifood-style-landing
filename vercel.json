@@ -9,6 +9,8 @@
       "permanent": true
     }
 ,
+    { "source": "/cadastro", "destination": "/cadastro-lojista", "permanent": true },
+    { "source": "/cadastro/", "destination": "/cadastro-lojista", "permanent": true },
     { "source": "/planos/", "destination": "/planos", "permanent": true },
     { "source": "/sistema-pdv-para-loja-de-roupa/", "destination": "/sistema-pdv-para-loja-de-roupa", "permanent": true },
     { "source": "/sistema-pdv-para-marmitaria/", "destination": "/sistema-pdv-para-marmitaria", "permanent": true },

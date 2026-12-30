@@ -1,4 +1,4 @@
-import { Route, Navigate } from "react-router-dom";
+import { Route, Navigate, useLocation } from "react-router-dom";
 import { RouteMeta } from "@/routes/meta";
 import { ROUTES } from "@/routes/manifest";
 import {
@@ -20,6 +20,13 @@ import {
   KdsPage,
   GarcomPage,
 } from "@/routes/lazyPages";
+
+
+/** Link antigo /cadastro cai no cadastro real, preservando query e hash. */
+const CadastroRedirect = () => {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/cadastro-lojista${search}${hash}`} replace />;
+};
 
 /**
  * Rotas públicas de baixa autenticação (landing, blog, docs legais, promo).
@@ -43,6 +50,7 @@ export const publicRoutes = (
         </>
       }
     />
+    <Route path="/cadastro" element={<CadastroRedirect />} />
     <Route path="/lojas" element={<Navigate to="/" replace />} />
     <Route path="/lojas/:cidade" element={<CityStoresPage />} />
     <Route path="/termos-de-uso" element={<><RouteMeta path={ROUTES.public.termos} /><TermosDeUso /></>} />

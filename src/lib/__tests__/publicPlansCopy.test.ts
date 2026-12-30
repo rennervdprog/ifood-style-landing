@@ -1,6 +1,6 @@
 /**
  * Guarda de copy pública dos planos (auditoria 15/12/2026, itens P1 5–9).
- * A vitrine vende o Somente PDV agora; o Essencial fica em breve, sem
+ * A vitrine vende o PDV ItaSuper agora; o Essencial fica em breve, sem
  * simulador comparativo, sem módulo PDV e sem promessa de divisão do Pix.
  */
 import { describe, it, expect } from "vitest";
@@ -51,7 +51,7 @@ describe("copy pública dos planos", () => {
   });
 });
 
-describe("card do Somente PDV sem linguagem de delivery", () => {
+describe("card do PDV ItaSuper sem linguagem de delivery", () => {
   const cadastro = read("src", "pages", "CadastroLojista.tsx");
 
   it("cadastro: selos e exemplo de pedido online só no Essencial", () => {
@@ -84,7 +84,7 @@ describe("card do Somente PDV sem linguagem de delivery", () => {
 describe("nova home do PDV (aprovada em 17/12/2026)", () => {
   const home = read("src", "pages", "PdvHomePage.tsx");
 
-  it("vende o Somente PDV com preço, trial e sem taxa por venda", () => {
+  it("vende o PDV ItaSuper com preço, trial e sem taxa por venda", () => {
     expect(home).toContain("R$ 120/mês fixos, sem taxa por venda");
     expect(home).toContain("Testar 7 dias grátis");
     expect(home).toContain("Sem cartão");
@@ -167,5 +167,40 @@ describe("sem nome de concorrente na copy pública (regra permanente)", () => {
         expect(lower, `${nome} cita "${concorrente}"`).not.toContain(concorrente);
       }
     }
+  });
+});
+
+describe("ajustes finais 30/12/2026 — nome público e /cadastro", () => {
+  const nomeAntigo = ["Somente", "PDV"].join(" ");
+  const publicos: Array<[string, string]> = [
+    ["index.html (JSON-LD)", read("index.html")],
+    ["meta das rotas", read("src", "routes", "meta.tsx")],
+    ["prerender SEO", read("scripts", "prerender-seo.mjs")],
+    ["tabela comparativa", read("src", "components", "PlansComparisonTable.tsx")],
+    ["páginas de segmento/dor", read("src", "pages", "SegmentoSeoPage.tsx")],
+    ["home guardada", read("src", "pages", "Index.tsx")],
+    ["cadastro", read("src", "pages", "CadastroLojista.tsx")],
+    ["termos vigentes", read("src", "content", "legal", "terms_v7_0.md")],
+    ["llms.txt", llms],
+    ["llms-full.txt", llmsFull],
+  ];
+
+  it("zero nome antigo do plano nas superfícies públicas", () => {
+    for (const [nome, conteudo] of publicos) {
+      expect(conteudo, `${nome} ainda cita o nome antigo`).not.toContain(nomeAntigo);
+    }
+  });
+
+  it("/cadastro redireciona permanente e a SPA preserva query/hash", () => {
+    const vercel = read("vercel.json");
+    expect(vercel).toContain(
+      '{ "source": "/cadastro", "destination": "/cadastro-lojista", "permanent": true }',
+    );
+    const rotas = read("src", "routes", "domains", "public.routes.tsx");
+    expect(rotas).toContain('path="/cadastro"');
+    expect(rotas).toContain("`/cadastro-lojista${search}${hash}`");
+    const sitemap = read("public", "sitemap.xml");
+    expect(sitemap).not.toContain("itasuper.com.br/cadastro</loc>");
+    expect(sitemap).not.toContain("itasuper.com.br/cadastro?");
   });
 });

@@ -209,13 +209,13 @@ function rotas() {
     // Espelha ROUTE_META de /planos em src/routes/meta.tsx.
     title: "Planos e Preços — ItaSuper",
     description:
-      "Somente PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
+      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
     h1: "Planos e preços do ItaSuper",
     intro:
-      "O plano disponível hoje é o Somente PDV: 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda e sem fidelidade. O plano Essencial, de delivery, está em breve, com lista de espera.",
+      "O plano disponível hoje é o PDV ItaSuper: 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda e sem fidelidade. O plano Essencial, de delivery, está em breve, com lista de espera.",
     ogImage: "/og-cover.webp",
     incluido: [
-      "Somente PDV: frente de caixa, estoque e fechamento por R$ 120/mês fixos",
+      "PDV ItaSuper: frente de caixa, estoque e fechamento por R$ 120/mês fixos",
       "7 dias grátis, sem cadastrar cartão",
       "Sem taxa por venda e sem multa para cancelar",
       "Essencial (delivery) em breve: preço de referência de R$ 89,90/mês mais R$ 0,99 por entrega, com lista de espera",
@@ -333,7 +333,7 @@ function jsonLd(rota) {
         priceCurrency: "BRL",
         url: `${SITE}/planos`,
         description:
-          "Somente PDV: 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda e sem fidelidade.",
+          "PDV ItaSuper: 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda e sem fidelidade.",
       },
       publisher: { "@id": `${SITE}/#organization` },
     },

@@ -1,8 +1,8 @@
 # ItaSuper
 
-> Plataforma brasileira para restaurantes e lojas físicas. Hoje o foco é o Somente PDV, com 7 dias grátis e depois R$ 120/mês fixos, sem taxa por venda. O plano Essencial (delivery) está em breve, com lista de espera.
+> Plataforma brasileira para restaurantes e lojas físicas. Hoje o foco é o PDV ItaSuper, com 7 dias grátis e depois R$ 120/mês fixos, sem taxa por venda. O plano Essencial (delivery) está em breve, com lista de espera.
 
-O Somente PDV oferece frente de caixa no navegador, operadores com PIN, sangria/suprimento, fechamento de caixa e relatórios. Quando o Essencial liberar, o cliente pagará 100% à loja, com Pix Direto sem taxa; a entrega será sempre própria da loja. Sede operacional em Itatinga - SP, com expansão para outras cidades do interior paulista.
+O PDV ItaSuper oferece frente de caixa no navegador, operadores com PIN, sangria/suprimento, fechamento de caixa e relatórios. Quando o Essencial liberar, o cliente pagará 100% à loja, com Pix Direto sem taxa; a entrega será sempre própria da loja. Sede operacional em Itatinga - SP, com expansão para outras cidades do interior paulista.
 
 ## Documentação (LLM-friendly)
 
@@ -10,8 +10,8 @@ O Somente PDV oferece frente de caixa no navegador, operadores com PIN, sangria/
 
 ## Páginas principais
 
-- [Início](/): Página do Somente PDV e lista de espera do Essencial.
-- [Planos e preços](/planos): Somente PDV disponível agora; Essencial (delivery) em breve.
+- [Início](/): Página do PDV ItaSuper e lista de espera do Essencial.
+- [Planos e preços](/planos): PDV ItaSuper disponível agora; Essencial (delivery) em breve.
 - [PDV para loja de roupa e boutique](/sistema-pdv-para-loja-de-roupa): Grade tamanho × cor, etiqueta, troca e vale-crédito.
 - [PDV para marmitaria](/sistema-pdv-para-marmitaria): Venda rápida no balcão, troco automático e fechamento por forma de pagamento.
 - [PDV para varejo e loja pequena](/sistema-pdv-para-varejo): Venda, estoque e fechamento de caixa num lugar só, sem instalar programa.
@@ -26,7 +26,7 @@ O Somente PDV oferece frente de caixa no navegador, operadores com PIN, sangria/
 
 ## Produtos e categorias de PDV
 
-- **Somente PDV** (R$ 120/mês, com 7 dias grátis): Frente de caixa para lojas físicas sem delivery. Inclui operadores com PIN, gerente, sangria/suprimento, fechamento de caixa, comandas/mesas e histórico.
+- **PDV ItaSuper** (R$ 120/mês, com 7 dias grátis): Frente de caixa para lojas físicas sem delivery. Inclui operadores com PIN, gerente, sangria/suprimento, fechamento de caixa, comandas/mesas e histórico.
 - **PDV Boutique** (roupas): Grade de tamanho × cor, controle de SKU, devoluções/vale-crédito e impressão de etiquetas.
 - **PDV Pizzaria**: Montador de pizza meio-a-meio com bordas e sabores integrados ao cardápio.
 - **PDV Restaurante/Marmitaria**: Cardápio do dia (executivo) com atalho na tela de venda.

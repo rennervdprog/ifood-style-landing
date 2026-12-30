@@ -12,16 +12,16 @@ const SITE = "https://www.itasuper.com.br";
 // (não data de build): ao mexer no conteúdo de uma rota, atualize a
 // data dela aqui. /blog usa o updated_at mais recente dos posts.
 const STATIC_PATHS = [
-  { path: "/", lastmod: "2026-12-29" },
+  { path: "/", lastmod: "2026-12-30" },
   { path: "/pdv", lastmod: "2026-12-20" },
-  { path: "/sistema-pdv-para-loja-de-roupa", lastmod: "2026-12-29" },
-  { path: "/sistema-pdv-para-marmitaria", lastmod: "2026-12-29" },
-  { path: "/sistema-pdv-para-varejo", lastmod: "2026-12-29" },
-  { path: "/fechamento-de-caixa-cego", lastmod: "2026-12-29" },
-  { path: "/controle-de-grade-tamanho-cor", lastmod: "2026-12-29" },
-  { path: "/pdv-sem-nota-fiscal", lastmod: "2026-12-29" },
-  { path: "/planos", lastmod: "2026-12-20" },
-  { path: "/termos-de-uso", lastmod: "2026-12-20" },
+  { path: "/sistema-pdv-para-loja-de-roupa", lastmod: "2026-12-30" },
+  { path: "/sistema-pdv-para-marmitaria", lastmod: "2026-12-30" },
+  { path: "/sistema-pdv-para-varejo", lastmod: "2026-12-30" },
+  { path: "/fechamento-de-caixa-cego", lastmod: "2026-12-30" },
+  { path: "/controle-de-grade-tamanho-cor", lastmod: "2026-12-30" },
+  { path: "/pdv-sem-nota-fiscal", lastmod: "2026-12-30" },
+  { path: "/planos", lastmod: "2026-12-30" },
+  { path: "/termos-de-uso", lastmod: "2026-12-30" },
   { path: "/politica-de-privacidade", lastmod: "2026-12-20" },
 ];
 
