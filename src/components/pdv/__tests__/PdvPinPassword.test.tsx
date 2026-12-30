@@ -156,10 +156,10 @@ describe("F10 — PINs com type=password", () => {
     const pin = await screen.findByPlaceholderText("••••");
     await typePinAndAssertMasked(user, pin);
     // Item 1 do reteste: o campo "sangria sem PIN até R$ 200" saiu —
-    // sangria/suprimento sempre pedem PIN do gerente, qualquer valor.
+    // sangria/suprimento: PIN conforme configuração do gerente (QA 30/12).
     expect(screen.queryByPlaceholderText("200")).toBeNull();
     expect(
-      screen.getByText(/sempre pedem o PIN do gerente, qualquer/),
+      screen.getByText(/conforme a configuração do gerente/),
     ).toBeInTheDocument();
   });
 });

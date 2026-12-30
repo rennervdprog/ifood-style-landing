@@ -45,6 +45,7 @@ const categoryEmoji: Record<string, string> = {
   pizzas: "🍕",
   lanches: "🍔",
   farmacias: "💊",
+  farmacia: "💊",
   japonesa: "🍣",
   cafeteria: "☕",
   churrasco: "🥩",
@@ -52,7 +53,30 @@ const categoryEmoji: Record<string, string> = {
   sobremesas: "🍰",
   docerias: "🧁",
   saudavel: "🥗",
+  restaurante: "🍽️",
+  pasteis: "🥟",
+  marmitaria: "🍱",
+  padaria: "🥖",
+  // QA7: varejo/mercado (e demais segmentos sem comida) com emoji
+  // neutro — nunca hambúrguer/talher num produto de mercado.
+  varejo: "🛒",
+  mercado: "🛒",
+  mercados: "🛒",
+  minimercado: "🛒",
+  supermercado: "🛒",
+  roupas: "👕",
+  boutique: "👕",
+  pet: "🐾",
+  oficina: "🔧",
 };
+
+/** Categorias de comida: só nelas o placeholder de observação fala
+ *  de preparo ("sem cebola, bem passado"). Fora delas, genérico. */
+const FOOD_CATEGORIES = new Set([
+  "pizzas", "lanches", "japonesa", "cafeteria", "churrasco",
+  "adegas", "sobremesas", "docerias", "saudavel", "restaurante",
+  "pasteis", "marmitaria", "padaria",
+]);
 
 const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = false, pdvMode = false, storeSettings, closedNotice, open, onClose, onAdd }: Props) => {
   // itemId → quantidade (0 = não selecionado)
@@ -91,9 +115,16 @@ const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = fa
   }, [open, product?.id]);
 
   const meta = product?.metadata || {};
-  const cat = storeCategory || "";
+  // Normaliza caixa/acento: "Varejo"/"farmácias" caem na mesma chave.
+  const cat = (storeCategory || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
   const isBeverage = !!meta.is_beverage;
-  const emoji = categoryEmoji[cat] || "🍴";
+  // QA7: categoria desconhecida/sem comida = caixa neutra, não talher.
+  const emoji = categoryEmoji[cat] || "📦";
+  const isFoodCategory = FOOD_CATEGORIES.has(cat);
 
   const isPizza = cat === "pizzas" && !isBeverage;
   const pizzaCatalogConfig = useMemo(() => readPizzaCatalogConfig(storeSettings || {}), [storeSettings]);
@@ -162,8 +193,39 @@ const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = fa
     gcTime: 1000 * 60 * 10,
   });
 
-  const addonGroups = addonData?.groups || [];
-  const addonItems = addonData?.items || [];
+  const rawAddonGroups = addonData?.groups || [];
+  const rawAddonItems = addonData?.items || [];
+  // QA7: produto nunca é acompanhamento de si mesmo. Item de adicional
+  // cujo id (ou product_id vinculado) é o próprio produto sai da lista
+  // — e do preço/carrinho, que derivam de addonItems. Exceção: grupo
+  // que substitui o preço base (sabor da pizza), onde escolher o
+  // próprio sabor é a escolha legítima e define o preço.
+  const addonItems = useMemo(() => {
+    if (!product?.id) return rawAddonItems;
+    const groupById = new Map(rawAddonGroups.map((g) => [g.id, g]));
+    return rawAddonItems.filter((item) => {
+      const isSelf =
+        item.id === product.id ||
+        (item as any).product_id === product.id;
+      if (!isSelf) return true;
+      return !!groupById.get(item.group_id)?.price_replaces_base;
+    });
+  }, [rawAddonGroups, rawAddonItems, product?.id]);
+  const addonGroups = useMemo(() => {
+    // Grupo que só tinha o próprio produto some junto: grupo
+    // obrigatório vazio travaria o "Adicionar" sem opção pra escolher.
+    const rawCount = new Map<string, number>();
+    rawAddonItems.forEach((item) =>
+      rawCount.set(item.group_id, (rawCount.get(item.group_id) || 0) + 1),
+    );
+    const keptCount = new Map<string, number>();
+    addonItems.forEach((item) =>
+      keptCount.set(item.group_id, (keptCount.get(item.group_id) || 0) + 1),
+    );
+    return rawAddonGroups.filter(
+      (g) => !rawCount.get(g.id) || (keptCount.get(g.id) || 0) > 0,
+    );
+  }, [rawAddonGroups, rawAddonItems, addonItems]);
   const addonsPending = !!product?.id && open && !addonData && (addonsLoading || addonsFetching);
 
   const requiredAddonGroups = useMemo(() => addonGroups.filter((g) => g.min_select > 0), [addonGroups]);
@@ -847,7 +909,13 @@ const ProductDetailModal = ({ product, storeName, storeCategory, singleSize = fa
         <section>
           <label className="mb-2 block text-sm font-bold text-foreground">Observações</label>
           <Textarea
-            placeholder={isPharmacy ? "Informações adicionais..." : "Ex: Sem cebola, bem passado..."}
+            placeholder={
+              isPharmacy
+                ? "Informações adicionais..."
+                : isFoodCategory
+                  ? "Ex: Sem cebola, bem passado..."
+                  : "Ex: Alguma observação sobre este item..."
+            }
             value={observations}
             onChange={(e) => setObservations(e.target.value)}
             className="min-h-24 resize-none rounded-2xl border-border bg-card text-base"

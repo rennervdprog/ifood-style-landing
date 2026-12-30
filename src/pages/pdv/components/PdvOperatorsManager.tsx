@@ -11,6 +11,7 @@ import { logPdvAuditEvent } from "@/pages/pdv/auditLog";
 import { useManagerSession } from "@/pages/pdv/managerSession";
 import { PdvManagerSessionBanner } from "@/pages/pdv/components/PdvManagerSessionBanner";
 import { PdvWaiterSettingsCard } from "@/pages/pdv/components/PdvWaiterSettingsCard";
+import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
 import {
   operatorAdminErrorMessage,
   saveOperatorWithManagerPin,
@@ -50,6 +51,11 @@ export function PdvOperatorsManager({ storeId, storeSlug, storeSettings, operato
     setTtlMinutes,
   } = useManagerSession(storeId, operator?.id ?? null);
   const authorized = isManagerOperator || sessionValid;
+  // QA2: sangria/suprimento seguem a configuração do gerente
+  // (padrão: sangria pede PIN, suprimento não) — o texto abaixo
+  // diz o estado real da loja, sem prometer PIN em todo caso.
+  const sangriaPinRequired = managerPinRequired(storeSettings, "sangria");
+  const suprimentoPinRequired = managerPinRequired(storeSettings, "suprimento");
 
   // Form states
   const [editing, setEditing] = useState<Operator | null>(null);
@@ -329,16 +335,16 @@ export function PdvOperatorsManager({ storeId, storeSlug, storeSettings, operato
         />
       )}
 
-      {/* Item 1 (reteste): regra única da sangria — sempre PIN do
-          gerente, qualquer valor (diálogo, servidor e Auditoria dizem
-          o mesmo). O antigo campo "sangria sem PIN até R$ X" saiu:
-          ele prometia uma alçada que a regra vigente não tem. */}
+      {/* QA2: o PIN de sangria/suprimento é configurável pelo gerente
+          (padrão recomendado: sangria ligada, suprimento desligado);
+          a frase reflete a configuração vigente da loja. */}
       <div className="bg-card rounded-2xl border border-border p-4">
         <p className="text-sm font-black">Sangria e suprimento</p>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Sangria e suprimento sempre pedem o PIN do gerente, qualquer
-          valor. Toda movimentação fica registrada na Auditoria com
-          operador, valor, motivo e quem autorizou.
+          Nesta loja, a sangria{" "}
+          {sangriaPinRequired ? "pede" : "não pede"} o PIN do gerente e o
+          suprimento {suprimentoPinRequired ? "pede" : "não pede"}, conforme a configuração do gerente. Toda movimentação fica registrada na
+          Auditoria com operador, valor, motivo e quem autorizou, quando houver.
         </p>
       </div>
 

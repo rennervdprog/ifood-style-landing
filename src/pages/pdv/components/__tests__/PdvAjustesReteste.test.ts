@@ -15,10 +15,11 @@ import { nextFreeShortCode } from "@/pages/pdv/components/PdvCreateWeightProduct
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
-describe("item 1 — sangria sempre com PIN, sem contradição", () => {
+describe("item 1 — sangria/suprimento conforme configuração do gerente (QA 30/12)", () => {
   it("Operadores mostra a regra, sem campo de alçada", () => {
     const mgr = read("src/pages/pdv/components/PdvOperatorsManager.tsx");
-    expect(mgr).toContain("sempre pedem o PIN do gerente, qualquer");
+    expect(mgr).toContain("conforme a configuração do gerente");
+    expect(mgr).not.toContain("sempre pedem o PIN");
     expect(mgr).not.toContain("Sangria sem PIN");
     expect(mgr).not.toContain("DEFAULT_SANGRIA_MANAGER_LIMIT");
     expect(mgr).not.toContain("pdv_set_sangria_limit");
@@ -33,6 +34,7 @@ describe("item 1 — sangria sempre com PIN, sem contradição", () => {
   it("diálogo de sangria promete o mesmo que a regra", () => {
     const dialog = read("src/pages/pdv/components/PdvMovementDialog.tsx");
     expect(dialog).toContain("O PIN do gerente será pedido");
+    expect(dialog).toContain("Não pede PIN do gerente nesta loja");
   });
 });
 

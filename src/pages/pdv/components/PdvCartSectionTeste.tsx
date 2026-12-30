@@ -1,9 +1,10 @@
 import { useState } from "react";
 import {
-  X, RotateCcw, ShoppingCart, Tag, ChevronDown, Loader2, Send,
+  X, RotateCcw, ShoppingCart, Tag, ChevronDown, Loader2, Send, Minus, Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatBRL } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 import type { CartItem, SaleSnapshot } from "@/pages/pdv/types";
 import { PdvTableSelector } from "./PdvTableSelector";
 import { cancelEmptyTab } from "@/pages/pdv/state/usePdvTables";
@@ -31,7 +32,32 @@ import {
  * O carrinho em si já é um só componente; a unificação desktop/mobile
  * vive no PdvPageTeste, que define esta seção uma única vez e a usa
  * nos dois ramos (antes, a lista de props era duplicada no PdvPage).
+ * QA 30/12: item 4 (+/− por linha, − atrás do gate do gerente),
+ * item 5 (cancelar o gate de desconto restaura o desconto anterior)
+ * e item 7 (plural de totalItems via @/lib/plural).
  */
+
+/** Desconto como estado completo (valor digitado + tipo). */
+export interface PdvDiscountState {
+  input: string;
+  type: "R$" | "%";
+}
+
+/**
+ * O desconto candidato passa do limite sem PIN? Nos DOIS modos: em R$,
+ * converte para % do subtotal e compara com o mesmo limite (desconto
+ * alto em R$ não burla a autorização). Puro, para teste focado.
+ */
+export function discountExceedsManagerLimit(
+  candidate: PdvDiscountState,
+  subtotal: number,
+  limitPct: number,
+): boolean {
+  const v = parseFloat(candidate.input.replace(",", "."));
+  if (isNaN(v)) return false;
+  const pct = candidate.type === "%" ? v : subtotal > 0 ? (v / subtotal) * 100 : 0;
+  return pct > limitPct + 1e-9;
+}
 
 interface Props {
   cart: CartItem[];
@@ -57,6 +83,24 @@ interface Props {
   setDiscountInput: (v: string) => void;
   /** Recebe o índice da linha (permite remover linhas diferentes do mesmo produto). */
   removeItem: (index: number) => void;
+  /**
+   * Item 4 (QA 30/12): +1 na linha `index`. Livre — sem gate nem
+   * auditoria neste componente; estoque/limites são decisão do pai
+   * dentro do handler (recusar = não mudar o carrinho; aqui não há
+   * otimismo, a quantidade exibida vem sempre da prop `cart`).
+   * Ausente = botão "+" não aparece (sem fallback interno: este
+   * componente não tem setCart). Linha por peso nunca mostra +/−.
+   */
+  onIncItem?: (index: number) => void;
+  /**
+   * Item 4: −1 na linha `index`, chamado SOMENTE depois do gate do
+   * gerente deste componente (gatePurpose "dec", auditando a linha);
+   * cancelar o gate mantém a linha intacta. Na última unidade o
+   * handler do pai (decItemAt) remove a linha. Ausente = botão "−"
+   * não aparece. Exige `storeId` (como remover/limpar/desconto: sem
+   * ele o diálogo do gate não abre).
+   */
+  onDecItem?: (index: number) => void;
   loading: boolean;
   orderDone: boolean;
   mobileScroll?: boolean;
@@ -84,7 +128,7 @@ export const PdvCartSectionTeste = ({
   subtotal, discountAmount, finalTotal,
   showDiscount, setShowDiscount, discountType, setDiscountType,
   discountInput, setDiscountInput,
-  removeItem, loading, orderDone,
+  removeItem, onIncItem, onDecItem, loading, orderDone,
   mobileScroll = false,
   onGoToPayment,
   onDiscountManagerPin,
@@ -98,40 +142,62 @@ export const PdvCartSectionTeste = ({
   // Proteção de desconto: acima do limite da loja exige PIN do gerente
   const discountLimitLabel = formatDiscountLimitPct(discountLimitPct);
   const [showManagerGate, setShowManagerGate] = useState(false);
-  const [pendingDiscount, setPendingDiscount] = useState<string | null>(null);
+  // Item 5 (QA 30/12): pendente e snapshot são estado completo
+  // (input + tipo). O snapshot é o desconto anterior à abertura do
+  // gate — cancelar restaura ele inteiro, aprovar aplica o pendente.
+  // Antes, cancelar deixava o campo limpo e o desconto anterior sumia.
+  const [pendingDiscount, setPendingDiscount] = useState<PdvDiscountState | null>(null);
+  const [discountSnapshot, setDiscountSnapshot] = useState<PdvDiscountState | null>(null);
 
-  // Limpar a venda e remover item também exigem PIN do gerente
-  const [gatePurpose, setGatePurpose] = useState<"clear" | "remove" | null>(null);
+  // Limpar a venda, remover item e diminuir quantidade (item 4)
+  // também exigem PIN do gerente
+  const [gatePurpose, setGatePurpose] = useState<"clear" | "remove" | "dec" | null>(null);
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(null);
+  const [pendingDecIndex, setPendingDecIndex] = useState<number | null>(null);
 
+  // Abre o gate guardando o desconto anterior (snapshot) e o candidato
+  // (pendente); limpa o campo para não deixar desconto parcial
+  // aplicado atrás do modal.
+  const openDiscountGate = (candidate: PdvDiscountState) => {
+    setDiscountSnapshot({ input: discountInput, type: discountType });
+    setPendingDiscount(candidate);
+    setDiscountInput("");
+    setShowManagerGate(true);
+  };
 
   const handleDiscountChange = (raw: string) => {
     const clean = raw.replace(/[^\d,]/g, "");
-    // Proteção nos DOIS modos: no modo R$, converte o valor pra % do subtotal
-    // e aplica o mesmo limite (antes, desconto alto em R$ burlava a autorização).
-    const v = parseFloat(clean.replace(",", "."));
-    if (!isNaN(v)) {
-      const pct = discountType === "%" ? v : subtotal > 0 ? (v / subtotal) * 100 : 0;
-      if (discountPinEnabled && pct > discountLimitPct + 1e-9) {
-        // Guarda o valor pendente, limpa o campo (não deixa desconto parcial
-        // aplicado atrás do modal) e pede autorização do gerente
-        setPendingDiscount(clean);
-        setDiscountInput("");
-        setShowManagerGate(true);
-        return;
-      }
+    const candidate: PdvDiscountState = { input: clean, type: discountType };
+    if (discountPinEnabled && discountExceedsManagerLimit(candidate, subtotal, discountLimitPct)) {
+      openDiscountGate(candidate);
+      return;
     }
     setDiscountInput(clean);
   };
 
+  // Trocar R$ ↔ % com valor já digitado também passa pelo limite:
+  // 50 (R$) virando 50% não pode aplicar sem PIN. Snapshot = estado
+  // anterior à troca; cancelar volta input + tipo anteriores.
+  const handleDiscountTypeChange = (next: "R$" | "%") => {
+    if (next === discountType) return;
+    const candidate: PdvDiscountState = { input: discountInput, type: next };
+    if (discountPinEnabled && discountExceedsManagerLimit(candidate, subtotal, discountLimitPct)) {
+      openDiscountGate(candidate);
+      return;
+    }
+    setDiscountType(next);
+  };
+
   const handleManagerApproved = (mgr: { id: string; name: string }, pin?: string) => {
     if (pendingDiscount !== null) {
-      setDiscountInput(pendingDiscount);
+      // Item 5: aprovar aplica o pendente inteiro (input + tipo).
+      setDiscountType(pendingDiscount.type);
+      setDiscountInput(pendingDiscount.input);
       onDiscountManagerPin?.(pin ?? null);
       // Item 2: desconto acima do limite autorizado entra na auditoria
       // com operador, autorizador e valor (antes não registrava nada).
-      const v = parseFloat(pendingDiscount.replace(",", "."));
-      const amount = discountType === "%" ? (subtotal * v) / 100 : v;
+      const v = parseFloat(pendingDiscount.input.replace(",", "."));
+      const amount = pendingDiscount.type === "%" ? (subtotal * v) / 100 : v;
       if (storeId) {
         void logPdvAuditEvent({
           storeId,
@@ -141,18 +207,26 @@ export const PdvCartSectionTeste = ({
           authorizedById: mgr.id,
           authorizedByName: mgr.name,
           amount: Number.isFinite(amount) ? amount : null,
-          detail: `Desconto de ${pendingDiscount}${discountType === "%" ? "%" : " (R$)"} sobre ${formatBRL(subtotal)} (limite sem PIN: ${discountLimitLabel})`,
+          detail: `Desconto de ${pendingDiscount.input}${pendingDiscount.type === "%" ? "%" : " (R$)"} sobre ${formatBRL(subtotal)} (limite sem PIN: ${discountLimitLabel})`,
           sessionId: sessionId ?? null,
         });
       }
       toast.success("Desconto autorizado pelo gerente");
     }
     setPendingDiscount(null);
+    setDiscountSnapshot(null);
     setShowManagerGate(false);
   };
 
   const handleManagerClosed = () => {
+    // Item 5: cancelar restaura o desconto anterior ao gate
+    // (input + tipo) — nada do candidato fica aplicado.
+    if (discountSnapshot !== null) {
+      setDiscountType(discountSnapshot.type);
+      setDiscountInput(discountSnapshot.input);
+    }
     setPendingDiscount(null);
+    setDiscountSnapshot(null);
     setShowManagerGate(false);
     toast.info(`Desconto acima de ${discountLimitLabel} precisa de autorização do gerente`);
   };
@@ -199,7 +273,7 @@ export const PdvCartSectionTeste = ({
           />
         )}
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{totalItems} itens</span>
+          <span className="text-xs text-muted-foreground whitespace-nowrap">{plural(totalItems, "item", "itens")}</span>
           {/* 2a: o botão aparece também com a venda vazia quando há comanda
               selecionada — sem ele, a mesa ocupada só pela seleção ficava presa. */}
           {(!cartEmpty || selectedTabId) && (
@@ -226,16 +300,25 @@ export const PdvCartSectionTeste = ({
           </div>
           <p className="text-xs text-muted-foreground">Selecione os produtos</p>
         </div>
-      ) : cart.map((item, idx) => (
+      ) : cart.map((item, idx) => {
+        // Item 4 (QA 30/12): − qtd + por linha. Peso nunca tem
+        // stepper (cada pesagem é uma linha); sem handler do pai o
+        // botão correspondente não aparece e o selo de quantidade
+        // continua como antes.
+        const isWeightItem = !!item.metadata?.weight_grams;
+        const showStepper = !isWeightItem && (!!onIncItem || !!onDecItem);
+        return (
         <div key={`${item.id}__${(item.addons||[]).map(a=>a.name).join(",")}__${item.metadata?.weight_grams ?? ""}__${idx}`} className="px-2.5 py-2 rounded-xl hover:bg-muted/30 group transition-colors">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0">
-              <span className="text-xs font-black text-primary">
-                {item.metadata?.weight_grams
-                  ? `${item.metadata.weight_grams}g`
-                  : item.quantity}
-              </span>
-            </div>
+            {!showStepper && (
+              <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                <span className="text-xs font-black text-primary">
+                  {isWeightItem
+                    ? `${item.metadata?.weight_grams}g`
+                    : item.quantity}
+                </span>
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               {/* Item 4 (boutique 20/12): nome quebra em vez de truncar
                   e a variante (tamanho/cor/SKU) tem linha própria —
@@ -272,6 +355,33 @@ export const PdvCartSectionTeste = ({
                 <p className="text-xs text-muted-foreground italic truncate">"{item.observations}"</p>
               )}
             </div>
+            {showStepper && (
+              <div className="flex items-center shrink-0">
+                {onDecItem && (
+                  <button
+                    onClick={() => { setPendingDecIndex(idx); setGatePurpose("dec"); }}
+                    disabled={loading || orderDone}
+                    aria-label={`Diminuir quantidade de ${item.name}`}
+                    title="Diminuir quantidade (pede PIN do gerente)"
+                    className="min-w-11 min-h-11 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                )}
+                <span className="min-w-6 text-center text-xs font-black text-foreground pdv-mono">{item.quantity}</span>
+                {onIncItem && (
+                  <button
+                    onClick={() => onIncItem(idx)}
+                    disabled={loading || orderDone}
+                    aria-label={`Aumentar quantidade de ${item.name}`}
+                    title="Aumentar quantidade"
+                    className="min-w-11 min-h-11 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            )}
             <p className="text-xs font-black text-foreground shrink-0 pdv-mono">{formatBRL(item.price * item.quantity)}</p>
             {/* removeItem(idx) — índice da linha, não do produto */}
             <button onClick={() => { setPendingRemoveIndex(idx); setGatePurpose("remove"); }} aria-label="Remover item"
@@ -280,7 +390,8 @@ export const PdvCartSectionTeste = ({
             </button>
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
 
     {/* Rodapé: desconto, totais e ação */}
@@ -313,8 +424,8 @@ export const PdvCartSectionTeste = ({
         {showDiscount && (
           <div className="mt-2 flex items-center gap-1.5">
             <div className="flex rounded-lg overflow-hidden border border-border shrink-0">
-              <button onClick={() => setDiscountType("R$")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "R$" ? "bg-primary text-primary-foreground" : "bg-muted/50 text-muted-foreground"}`}>R$</button>
-              <button onClick={() => setDiscountType("%")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "%" ? "bg-primary text-primary-foreground" : "bg-muted/50 text-muted-foreground"}`}>%</button>
+              <button onClick={() => handleDiscountTypeChange("R$")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "R$" ? "bg-primary text-primary-foreground" : "bg-muted/50 text-muted-foreground"}`}>R$</button>
+              <button onClick={() => handleDiscountTypeChange("%")} className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${discountType === "%" ? "bg-primary text-primary-foreground" : "bg-muted/50 text-muted-foreground"}`}>%</button>
             </div>
             <input type="text" inputMode="decimal"
               placeholder={discountType === "%" ? "10" : "5,00"}
@@ -360,7 +471,7 @@ export const PdvCartSectionTeste = ({
               className="w-full h-12 border border-border bg-card text-foreground font-bold text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50"
             >
               {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Enviando...</>
-                : <><Send className="h-4 w-4" /> Enviar {totalItems} {totalItems === 1 ? "item" : "itens"} à comanda</>}
+                : <><Send className="h-4 w-4" /> Enviar {plural(totalItems, "item", "itens")} à comanda</>}
             </button>
           </>
         ) : (
@@ -388,17 +499,34 @@ export const PdvCartSectionTeste = ({
       />
     )}
 
-    {/* Autorização do gerente para limpar a venda / remover item */}
+    {/* Autorização do gerente para limpar a venda / remover item /
+        diminuir quantidade (item 4). Cancelar mantém tudo intacto:
+        a mutação só acontece no onLogin aprovado. */}
     {gatePurpose !== null && storeId && (
       <PdvOperatorLoginDialog
         open
         storeId={storeId}
-        onClose={() => { setGatePurpose(null); setPendingRemoveIndex(null); }}
+        onClose={() => { setGatePurpose(null); setPendingRemoveIndex(null); setPendingDecIndex(null); }}
         onLogin={(mgr) => {
           // Item 2: limpar venda / remover item autorizados na auditoria.
+          // Item 4: diminuir quantidade audita a linha (antes → depois),
+          // mesmo eventType do "−" do catálogo ("remover_item").
           if (storeId) {
             const removed = gatePurpose === "remove" && pendingRemoveIndex !== null
               ? cart[pendingRemoveIndex] : null;
+            const decreased = gatePurpose === "dec" && pendingDecIndex !== null
+              ? cart[pendingDecIndex] : null;
+            const decreasedDetail = decreased
+              ? [
+                  `Quantidade diminuída pelo botão "-": ${decreased.quantity}x ${decreased.name} → ${decreased.quantity - 1}x`,
+                  apparelVariantLabel(apparelVariantFromLine(decreased as any)),
+                  decreased.addons && decreased.addons.length > 0
+                    ? decreased.addons.map((a) => a.name).join(", ")
+                    : null,
+                  decreased.observations ? `"${decreased.observations}"` : null,
+                  decreased.quantity <= 1 ? "(linha removida)" : null,
+                ].filter(Boolean).join(" · ")
+              : null;
             void logPdvAuditEvent({
               storeId,
               eventType: gatePurpose === "clear" ? "limpar_venda" : "remover_item",
@@ -406,17 +534,23 @@ export const PdvCartSectionTeste = ({
               operatorName: currentOperator?.name ?? null,
               authorizedById: mgr.id,
               authorizedByName: mgr.name,
-              amount: removed ? removed.price * removed.quantity : subtotal,
+              amount: removed
+                ? removed.price * removed.quantity
+                : decreased
+                  ? decreased.price
+                  : subtotal,
               detail: removed
                 ? `${removed.quantity}x ${removed.name}`
-                : `Venda com ${cart.length} item(ns) limpa`,
+                : decreasedDetail ?? `Venda com ${cart.length} item(ns) limpa`,
               sessionId: sessionId ?? null,
             });
           }
           if (gatePurpose === "clear") executeClearSale();
           else if (gatePurpose === "remove" && pendingRemoveIndex !== null) removeItem(pendingRemoveIndex);
+          else if (gatePurpose === "dec" && pendingDecIndex !== null) onDecItem?.(pendingDecIndex);
           setGatePurpose(null);
           setPendingRemoveIndex(null);
+          setPendingDecIndex(null);
         }}
         requiredRole="gerente"
         title="Autorização do gerente"
