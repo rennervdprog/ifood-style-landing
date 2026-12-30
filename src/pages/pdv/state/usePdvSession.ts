@@ -234,7 +234,7 @@ export function usePdvSession(params: {
       /** Destino da divergência (obrigatório se diferença ≠ 0). */
       disposition?: "quebra_caixa" | "proximo_turno" | null;
     }) => {
-      if (!currentSession || !storeId) return false;
+      if (!currentSession || !storeId) return { ok: false, error: "session_not_found" };
       const {
         countedAmount, blindClose, denominationCounts, managerPin,
         justification, manager, operator, operatorName, disposition,
@@ -297,6 +297,11 @@ export function usePdvSession(params: {
             await checkSession();
           } else if (r?.error === "pin_locked") {
             toast.error(`PIN bloqueado por ${Math.max(1, Math.ceil((r?.retry_after_seconds ?? 900) / 60))} minuto(s) após tentativas erradas. Tente novamente depois.`);
+          } else if (r?.error === "pin_required") {
+            // Configuração da tela divergiu do servidor: o erro volta
+            // estruturado para a tela mostrar o campo de PIN ali mesmo,
+            // nunca fechar o modal em silêncio (pós-teste PR 3).
+            toast.error("A configuração da loja pede PIN do gerente para fechar com diferença.");
           } else if (r?.error === "pin_mismatch" || r?.error === "not_manager") {
             void logPdvAuditEvent({
               storeId,
@@ -324,7 +329,7 @@ export function usePdvSession(params: {
           } else {
             toast.error("Erro ao fechar caixa.");
           }
-          return false;
+          return { ok: false, error: r?.error || "close_failed" };
         }
         // Fechamento divergente pelo caminho antigo (sem a migration
         // da justificativa): registra justificativa + autorizador na
@@ -374,10 +379,10 @@ export function usePdvSession(params: {
             "Fechamento não confirmado (conexão lenta). O turno " +
             "continua aberto: toque em fechar de novo, sem recarregar.",
           );
-          return false;
+          return { ok: false, error: "close_unconfirmed" };
         }
         toast.error(pdvErrorMessage(e, "Erro ao fechar caixa."));
-        return false;
+        return { ok: false, error: "close_failed", message: pdvErrorMessage(e, "Erro ao fechar caixa.") };
       } finally {
         setLoading(false);
       }

@@ -45,7 +45,7 @@ interface Props {
     justification?: string,
     manager?: { id: string; name: string },
     disposition?: ClosingDisposition,
-  ) => void;
+  ) => Promise<{ ok: boolean; error?: string; message?: string } | void> | void;
   /** Trava de recontagem guardada no pai: voltar e reentrar não
    * destrava a contagem já confirmada nesta sessão da página. */
   countLock?: { sessionId: string; amount: string } | null;
@@ -99,7 +99,13 @@ export const PdvFechamentoScreen = ({
   const justificationOk = isValidClosingJustification(closing, justification);
   const dispositionOk = isValidClosingDisposition(closing, disposition);
   // Mesma regra do servidor: PIN só com divergência + interruptor ligado.
-  const pinRequired = closingManagerPinRequired(closing, managerPinForDifference);
+  // Servidor pode exigir PIN mesmo com a tela achando que não
+  // (configuração divergiu): o campo aparece ali mesmo.
+  const [serverPinRequired, setServerPinRequired] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
+  const pinRequired =
+    closingManagerPinRequired(closing, managerPinForDifference) ||
+    serverPinRequired;
   const pinOk = !pinRequired || isValidManagerPin(managerPin);
   const { confirm, ConfirmDialog } = useConfirmDialog();
 
@@ -137,21 +143,42 @@ export const PdvFechamentoScreen = ({
     if (!ok) return;
     // PIN (quando exigido) já foi coletado no passo 3, antes do modal;
     // o servidor revalida e identifica o autorizador na Auditoria.
-    onConfirm(
+    setCloseError(null);
+    const result = await onConfirm(
       pinRequired ? managerPin.trim() : "",
       justification.trim() || undefined,
       undefined,
       closing.requiresJustification ? disposition ?? undefined : undefined,
     );
+    if (result && !result.ok) {
+      // Nunca voltar em silêncio: erro fica na tela até fechar.
+      if (result.error === "pin_required") {
+        setServerPinRequired(true);
+        setCloseError(
+          "A configuração da loja pede PIN do gerente para fechar com diferença. Digite o PIN no passo 3 para continuar.",
+        );
+        document.getElementById("fechamento-pin-gerente")?.focus();
+      } else if (result.error === "pin_mismatch" || result.error === "not_manager") {
+        setCloseError("PIN de gerente incorreto. O caixa continua aberto.");
+      } else if (result.error === "pin_locked") {
+        setCloseError("PIN bloqueado por tentativas erradas. Tente novamente depois.");
+      } else if (result.error === "disposition_required") {
+        setCloseError("Escolha o destino da diferença para fechar.");
+      } else if (result.error === "justification_required") {
+        setCloseError("Escreva a justificativa da diferença para fechar.");
+      } else {
+        setCloseError(result.message || "Não foi possível fechar o caixa. O turno continua aberto — tente de novo.");
+      }
+    }
   };
 
   const handleRecount = async () => {
-    if (!isValidManagerPin(recountPin)) {
-      toast.error("Digite o PIN do gerente para recontar.");
+    if (recountReason.trim().length < 3) {
+      toast.error("Selecione o motivo para continuar");
       return;
     }
-    if (recountReason.trim().length < 3) {
-      toast.error("Escreva o motivo da recontagem.");
+    if (!isValidManagerPin(recountPin)) {
+      toast.error("Digite o PIN do gerente para recontar.");
       return;
     }
     if (!storeId || !currentSession) return;
@@ -718,6 +745,11 @@ export const PdvFechamentoScreen = ({
         className="fixed bottom-0 left-0 right-0 p-4 bg-card/95 backdrop-blur-sm border-t border-border"
         style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
       >
+        {closeError && (
+          <p role="alert" className="mb-3 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm font-bold text-destructive">
+            {closeError}
+          </p>
+        )}
         <button
           onClick={handleContinue}
           disabled={loading || !hasAmount || !countConfirmed || !justificationOk || !dispositionOk || !pinOk}
