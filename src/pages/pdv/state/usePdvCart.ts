@@ -4,6 +4,11 @@ import { parseBRL } from "@/hooks/useBRLInput";
 import type { CartAddon } from "@/contexts/CartContext";
 import type { CartItem, Product, SaleSnapshot } from "../types";
 import type { SplitPayment } from "@/components/pdv/PdvSplitPayment";
+import {
+  EMPTY_DISCOUNT_REASON,
+  isDiscountReasonCategory,
+  type PdvDiscountReason,
+} from "./pdvDiscountReason";
 
 /** Chave de agrupamento de carrinho por addons normalizada. */
 function addonKeyOf(addons?: CartAddon[]): string {
@@ -65,6 +70,9 @@ export function usePdvCart() {
   const [discountType, setDiscountType] = useState<"R$" | "%">("R$");
   const [discountInput, setDiscountInput] = useState("");
   const [showDiscount, setShowDiscount] = useState(false);
+  // Motivo do desconto (P0 PR2): obrigatório com desconto > 0.
+  const [discountReason, setDiscountReason] =
+    useState<PdvDiscountReason>(EMPTY_DISCOUNT_REASON);
   const [cashReceived, setCashReceived] = useState("");
   const [orderDone, setOrderDone] = useState(false);
   const [splitMode, setSplitMode] = useState(false);
@@ -292,6 +300,7 @@ export function usePdvCart() {
     setDiscountType("R$");
     setDiscountInput("");
     setShowDiscount(false);
+    setDiscountReason(EMPTY_DISCOUNT_REASON);
     setCashReceived("");
     setOrderDone(false);
     setSplitMode(false);
@@ -307,6 +316,12 @@ export function usePdvCart() {
     setSelectedTabId(snapshot.selectedTabId);
     setDiscountType(snapshot.discountType);
     setDiscountInput(snapshot.discountInput);
+    setDiscountReason({
+      category: isDiscountReasonCategory(snapshot.discountReasonCategory)
+        ? snapshot.discountReasonCategory
+        : null,
+      text: snapshot.discountReasonText ?? "",
+    });
     setShowDiscount(!!snapshot.discountInput);
     setCashReceived(snapshot.cashReceived);
     setSplitMode(snapshot.splitMode);
@@ -370,6 +385,8 @@ export function usePdvCart() {
         selectedTabId: d.selectedTabId ?? null,
         discountType: d.discountType === "%" ? "%" : "R$",
         discountInput: d.discountInput ?? "",
+        discountReasonCategory: d.discountReasonCategory ?? null,
+        discountReasonText: d.discountReasonText ?? "",
         cashReceived: d.cashReceived ?? "",
         splitMode: !!d.splitMode,
         splitPayments: Array.isArray(d.splitPayments) ? d.splitPayments : [],
@@ -401,6 +418,8 @@ export function usePdvCart() {
         selectedTabId,
         discountType,
         discountInput,
+        discountReasonCategory: discountReason.category,
+        discountReasonText: discountReason.text,
         cashReceived,
         splitMode,
         splitPayments,
@@ -412,7 +431,8 @@ export function usePdvCart() {
     } catch {}
   }, [
     cartScope, cart, paymentMethod, tableId, selectedTable, selectedTabId,
-    discountType, discountInput, cashReceived, splitMode, splitPayments,
+    discountType, discountInput, discountReason,
+    cashReceived, splitMode, splitPayments,
   ]);
 
   return {
@@ -433,6 +453,8 @@ export function usePdvCart() {
     setDiscountInput,
     showDiscount,
     setShowDiscount,
+    discountReason,
+    setDiscountReason,
     cashReceived,
     setCashReceived,
     orderDone,

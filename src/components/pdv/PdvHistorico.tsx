@@ -11,6 +11,7 @@ import {
 import { isMissingRpcError } from "@/pages/pdv/state/pdvRpcFallback";
 import { PdvCancelSaleDialog } from "./PdvCancelSaleDialog";
 import { managerPinRequired } from "@/pages/pdv/state/pdvManagerPinActions";
+import { discountReasonLabel } from "@/pages/pdv/state/pdvDiscountReason";
 import { PdvRefundItemsDialog } from "./PdvRefundItemsDialog";
 import { ApparelReturnDialog } from "@/pages/pdv/apparel/ApparelReturnDialog";
 import { apparelLineLabel, apparelVariantFromLine, apparelVariantLabel, apparelColorDot } from "@/pages/pdv/apparel/apparelVariant";
@@ -920,7 +921,17 @@ const MovementRow = ({
 
 const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { session: any; storeId: string; operatorId?: string | null; operatorName?: string | null }) => {
   const queryClient = useQueryClient();
-  const [cancelTarget, setCancelTarget] = useState<{ id: string; total: number } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; total: number; number?: string | number | null } | null>(null);
+  // Aba do gerente: cancelar pelo detalhe do turno respeita o mesmo
+  // interruptor do histórico principal (P0 PR2).
+  const { data: managerPinSettings } = useQuery({
+    queryKey: ["pdv-manager-pin-settings", storeId],
+    enabled: !!storeId,
+    queryFn: async () => {
+      const { data } = await supabase.from("stores").select("settings").eq("id", storeId!).maybeSingle();
+      return (data as any)?.settings || null;
+    },
+  });
 
   const movementsQuery = usePdvSessionMovements(session.id);
   const movements = movementsQuery.data ?? [];
@@ -929,7 +940,7 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
     queryKey: ["pdv-session-orders", session.id],
     queryFn: async () => {
        const { data } = await (supabase as any).from("orders")
-        .select("id, total_price, subtotal, pdv_discount, payment_method, payments, created_at, status, metadata, table_identifier, pdv_tab_id, order_items(quantity, unit_price, addons, observations, metadata, variant_id, products(name), product_variants(size,color,sku))")
+        .select("id, order_number, total_price, subtotal, pdv_discount, pdv_discount_reason_category, pdv_discount_reason_text, payment_method, payments, created_at, status, metadata, table_identifier, pdv_tab_id, order_items(quantity, unit_price, addons, observations, metadata, variant_id, products(name), product_variants(size,color,sku))")
         .eq("pdv_session_id" as any, session.id).in("status", ["finalizado", "cancelado"])
         .order("created_at", { ascending: false });
       return (data || []) as any[];
@@ -1072,7 +1083,7 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
                   {canceled ? (
                     <span className="inline-flex items-center gap-1 text-xs font-black text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded"><Ban className="h-2.5 w-2.5" />CANCELADA</span>
                   ) : (
-                    <button onClick={() => setCancelTarget({ id: o.id, total: Number(o.total_price) })}
+                    <button onClick={() => setCancelTarget({ id: o.id, total: Number(o.total_price), number: o.order_number ?? null })}
                       className="p-1 rounded hover:bg-red-500/10 text-red-500" title="Cancelar venda">
                       <XCircle className="h-3.5 w-3.5" />
                     </button>
@@ -1086,7 +1097,7 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
                 <p className="text-xs text-muted-foreground mt-0.5 ml-5">
                   Subtotal {formatBRL(Number(o.subtotal ?? o.total_price ?? 0))}
                   {Number(o.pdv_discount) > 0 && (
-                    <span className="text-emerald-600"> · Desconto −{formatBRL(Number(o.pdv_discount))}</span>
+                    <span className="text-emerald-600"> · Desconto −{formatBRL(Number(o.pdv_discount))}{discountReasonLabel(o.pdv_discount_reason_category) ? ` (${discountReasonLabel(o.pdv_discount_reason_category)}${o.pdv_discount_reason_text ? `: ${o.pdv_discount_reason_text}` : ""})` : ""}</span>
                   )}
                   {Number(o.metadata?.service_fee) > 0 && (
                     <span> · Taxa de serviço +{formatBRL(Number(o.metadata.service_fee))}</span>
@@ -1111,8 +1122,10 @@ const PdvSessionDetail = ({ session, storeId, operatorId, operatorName }: { sess
         open={!!cancelTarget}
         orderId={cancelTarget?.id ?? null}
         orderTotal={cancelTarget?.total ?? 0}
+        orderNumber={cancelTarget?.number ?? null}
         operatorId={operatorId ?? null}
         operatorName={operatorName ?? null}
+        managerPinRequired={managerPinRequired(managerPinSettings, "cancelar_venda")}
         onClose={() => setCancelTarget(null)}
         onDone={() => {
           queryClient.invalidateQueries({ queryKey: ["pdv-session-orders", session.id] });

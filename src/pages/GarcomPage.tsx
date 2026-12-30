@@ -23,6 +23,13 @@ import {
   type WaiterDraftItem,
   type WaiterProduct,
 } from "@/pages/pdv/waiter/waiterLogic";
+import {
+  EMPTY_DISCOUNT_REASON,
+  discountReasonPayload,
+  isDiscountReasonValid,
+  type PdvDiscountReason,
+} from "@/pages/pdv/state/pdvDiscountReason";
+import { PdvReasonPicker } from "@/pages/pdv/components/PdvReasonPicker";
 
 interface WaiterTable {
   id: string;
@@ -122,6 +129,8 @@ export default function GarcomPage() {
   const sendKeyRef = useRef<string | null>(null);
   const [removing, setRemoving] = useState<WaiterTabItem | null>(null);
   const [managerPin, setManagerPin] = useState("");
+  const [removalReason, setRemovalReason] =
+    useState<PdvDiscountReason>(EMPTY_DISCOUNT_REASON);
   const [tabMode, setTabMode] = useState<"mesas" | "nome" | null>(null);
   const [namedSearch, setNamedSearch] = useState("");
   const [showNewNamed, setShowNewNamed] = useState(false);
@@ -424,17 +433,24 @@ export default function GarcomPage() {
       toast.error("Item já enviado pede o PIN do gerente.");
       return;
     }
+    if (removing.sent_to_kitchen_at && !isDiscountReasonValid(removalReason)) {
+      toast.error("Escolha o motivo do cancelamento.");
+      return;
+    }
     setLoading(true);
     try {
       const { error } = await supabase.rpc("pdv_waiter_remove_item" as any, {
         _token: session.token,
         _item_id: removing.id,
         _manager_pin: managerPin || null,
+        _reason_category: discountReasonPayload(removalReason).category,
+        _reason_text: discountReasonPayload(removalReason).text,
       } as any);
       if (error) throw error;
       toast.success("Item cancelado.");
       setRemoving(null);
       setManagerPin("");
+      setRemovalReason(EMPTY_DISCOUNT_REASON);
       await loadSnapshot(session.token, true);
     } catch (e: any) {
       toast.error(pdvErrorMessage(e, "Não foi possível cancelar o item"));
@@ -1151,6 +1167,15 @@ export default function GarcomPage() {
                 : " ainda não foi enviado."}
             </p>
             {removing.sent_to_kitchen_at && (
+              <div className="mt-4">
+                <PdvReasonPicker
+                  value={removalReason}
+                  onChange={setRemovalReason}
+                  label="Motivo do cancelamento"
+                />
+              </div>
+            )}
+            {removing.sent_to_kitchen_at && (
               <input
                 value={managerPin}
                 onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
@@ -1162,7 +1187,7 @@ export default function GarcomPage() {
             )}
             <div className="mt-4 flex gap-2">
               <button
-                onClick={() => { setRemoving(null); setManagerPin(""); }}
+                onClick={() => { setRemoving(null); setManagerPin(""); setRemovalReason(EMPTY_DISCOUNT_REASON); }}
                 className="h-11 flex-1 rounded-xl border border-border font-bold"
               >
                 Voltar

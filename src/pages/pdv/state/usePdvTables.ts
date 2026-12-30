@@ -93,6 +93,8 @@ export interface PdvTabRow {
   checkout_discount_authorized_by_name?: string | null;
   checkout_discount_authorized_subtotal?: number | null;
   checkout_discount_authorized_discount?: number | null;
+  checkout_discount_reason_category?: string | null;
+  checkout_discount_reason_text?: string | null;
   /** Snapshot da taxa na abertura (null = comanda pré-migration). */
   service_fee_enabled?: boolean | null;
   service_fee_percent?: number | null;
@@ -145,7 +147,7 @@ export function usePdvTables(storeId: string | undefined | null) {
     refetchOnWindowFocus: "always",
     queryFn: async () => {
       const baseCols =
-        "id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,waiter_operator_id,waiter_operator_name,opened_by_cashier_operator_name,closed_by_cashier_operator_name,checkout_discount,checkout_discount_pct,checkout_discount_authorized_by_operator_id,checkout_discount_authorized_by_name,checkout_discount_authorized_subtotal,checkout_discount_authorized_discount";
+        "id,store_id,table_id,code,customer_name,status,opened_at,closed_at,opened_by_operator_id,opened_by_operator_name,waiter_operator_id,waiter_operator_name,opened_by_cashier_operator_name,closed_by_cashier_operator_name,checkout_discount,checkout_discount_pct,checkout_discount_authorized_by_operator_id,checkout_discount_authorized_by_name,checkout_discount_authorized_subtotal,checkout_discount_authorized_discount,checkout_discount_reason_category,checkout_discount_reason_text";
       const run = (cols: string) => (supabase as any)
         .from("pdv_tabs")
         .select(cols)
@@ -290,14 +292,6 @@ export async function rpcAddTabItem(args: {
   return data as string;
 }
 
-export async function rpcRemoveTabItem(itemId: string, managerPin?: string | null) {
-  const { error } = await (supabase as any).rpc("pdv_remove_tab_item", {
-    _item_id: itemId,
-    _manager_pin: managerPin ?? null,
-  });
-  if (error) throw error;
-}
-
 export interface RemoveTabItemResult {
   ok: boolean;
   replayed?: boolean;
@@ -429,6 +423,9 @@ export async function rpcCloseTab(args: {
   cashReceived?: number | null;
   cashManagerPin?: string | null;
   operatorId?: string | null; operatorName?: string | null;
+  /** Motivo do desconto do fechamento (P0 PR2). */
+  discountReasonCategory?: string | null;
+  discountReasonText?: string | null;
 }) {
   const baseParams = {
     _tab_id: args.tabId,
@@ -446,6 +443,8 @@ export async function rpcCloseTab(args: {
       ...baseParams,
       _cash_received: args.cashReceived ?? null,
       _cash_manager_pin: args.cashManagerPin ?? null,
+      _discount_reason_category: args.discountReasonCategory ?? null,
+      _discount_reason_text: args.discountReasonText ?? null,
     }),
     "o fechamento da comanda",
   );
@@ -461,7 +460,9 @@ export async function rpcCloseTab(args: {
       /could not find the function|schema cache/i.test(
         String((error as any)?.message ?? error),
       );
-    if (!missingNewParams) throw error;
+    // Com desconto, o retry legado perderia motivo/autorizador:
+    // recusa em vez de fechar sem auditoria (P0 PR2).
+    if (!missingNewParams || (args.pdvDiscount ?? 0) > 0) throw error;
     const { _operator_id, _operator_name, ...legacyParams } = baseParams;
     const retry = await (supabase as any).rpc("pdv_close_tab", legacyParams);
     if (retry.error) throw retry.error;
@@ -626,6 +627,7 @@ export function usePdvTabsPaid(tabIds: string[]) {
 export async function rpcTabSetDiscount(args: {
   tabId: string; discount: number; managerPin?: string | null;
   operatorId?: string | null; operatorName?: string | null;
+  reasonCategory?: string | null; reasonText?: string | null;
 }): Promise<PdvTabAccount> {
   const { data, error } = await (supabase as any).rpc("pdv_tab_set_discount", {
     _tab_id: args.tabId,
@@ -633,6 +635,8 @@ export async function rpcTabSetDiscount(args: {
     _manager_pin: args.managerPin ?? null,
     _operator_id: args.operatorId ?? null,
     _operator_name: args.operatorName ?? null,
+    _reason_category: args.reasonCategory ?? null,
+    _reason_text: args.reasonText ?? null,
   });
   if (error) throw error;
   return data as PdvTabAccount;
