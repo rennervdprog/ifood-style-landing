@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,8 +10,8 @@ import { brl } from "@/components/finance/financeExport";
 import { planLabel } from "@/lib/plansInfo";
 import { toast } from "sonner";
 import FailedChargesCard from "../components/FailedChargesCard";
-
-type ReceivableKind = "mensalidade" | "comissao" | "entrega_fee" | "pdv_fee";
+import MarkPaidConfirmDialog, { type PendingMarkPaid } from "../components/MarkPaidConfirmDialog";
+import type { ReceivableKind, StoreReceivable } from "@/lib/superAdminAReceber";
 
 const KIND_META: Record<ReceivableKind, { label: string; icon: typeof Crown; color: string }> = {
   mensalidade: { label: "Mensalidade", icon: Crown, color: "text-primary" },
@@ -20,23 +20,14 @@ const KIND_META: Record<ReceivableKind, { label: string; icon: typeof Crown; col
   pdv_fee: { label: "PDV (R$1)", color: "text-emerald-500", icon: ShoppingCart },
 };
 
-interface StoreReceivable {
-  store_id: string;
-  name: string;
-  plan_type: string;
-  phone?: string | null;
-  mensalidade: number;
-  mensalidade_overdue_days: number;
-  comissao: number;
-  entrega_fee: number;
-  pdv_fee: number;
-  total: number;
-  pending_invoice_reference?: string | null;
-}
-
 const AReceberTab = () => {
   const qc = useQueryClient();
   const [paying, setPaying] = useState<string | null>(null);
+  // Baixa aguardando confirmação no modal (null = modal fechado).
+  // "Pago" só abre o modal; quem baixa é o "Confirmar baixa".
+  const [pending, setPending] = useState<PendingMarkPaid | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["areceber-platform"],
@@ -147,11 +138,31 @@ const AReceberTab = () => {
       toast.success(`${KIND_META[kind].label} de ${row.name} marcada como paga`);
       qc.invalidateQueries({ queryKey: ["areceber-platform"] });
       qc.invalidateQueries({ queryKey: ["historico-repasses"] });
-    } catch (e: any) {
-      toast.error("Falha ao marcar pago", { description: e.message });
     } finally {
       setPaying(null);
     }
+  }
+
+  async function confirmMarkPaid() {
+    if (!pending || submittingRef.current) return;
+    submittingRef.current = true;
+    setConfirmError(null);
+    try {
+      await markPaid(pending.row, pending.kind, pending.amount);
+      setPending(null);
+    } catch (e: any) {
+      setConfirmError(
+        `Não deu para baixar: ${e.message}. Nada foi baixado — confira e tente de novo.`,
+      );
+    } finally {
+      submittingRef.current = false;
+    }
+  }
+
+  function closeConfirm() {
+    if (submittingRef.current) return;
+    setPending(null);
+    setConfirmError(null);
   }
 
   function cobrarWhatsApp(row: StoreReceivable) {
@@ -238,7 +249,7 @@ const AReceberTab = () => {
                           size="sm"
                           variant="outline"
                           disabled={paying === key}
-                          onClick={() => markPaid(r, k, v)}
+                          onClick={() => { setConfirmError(null); setPending({ row: r, kind: k, amount: v }); }}
                           className="h-7 text-[11px] gap-1"
                         >
                           <CheckCircle2 className="w-3 h-3" /> Pago
@@ -261,6 +272,15 @@ const AReceberTab = () => {
 
       {/* Fase 5 do pacote Repasse — cobranças com falha (antes invisíveis). */}
       <FailedChargesCard />
+
+      {/* Confirmação antes da baixa manual (preview aprovado 30/12/2026). */}
+      <MarkPaidConfirmDialog
+        pending={pending}
+        submitting={paying !== null}
+        error={confirmError}
+        onClose={closeConfirm}
+        onConfirm={confirmMarkPaid}
+      />
     </div>
   );
 };
