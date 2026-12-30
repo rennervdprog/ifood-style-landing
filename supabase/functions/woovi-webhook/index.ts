@@ -165,6 +165,21 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: "monthly_settlement_failed" }, 500);
       }
       if (settlement?.already_applied) {
+        // Pix pago após baixa manual/duplicada: a RPC transforma o
+        // valor em crédito da loja (uma vez só) em vez de reaplicar
+        // a liquidação. Sinaliza no retorno e no log.
+        const credited = Number(settlement?.credited_amount || 0);
+        if (credited > 0) {
+          console.warn(
+            `[woovi-webhook] Pix ${tx.reference_code} pago após baixa manual; R$ ${credited.toFixed(2)} viraram crédito da loja ${tx.store_id}`,
+          );
+          return json({
+            ok: true,
+            idempotent: true,
+            duplicate_credit: credited,
+            transaction_id: tx.id,
+          });
+        }
         return json({ ok: true, idempotent: true, transaction_id: tx.id });
       }
     } else {
