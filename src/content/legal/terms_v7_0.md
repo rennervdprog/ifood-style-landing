@@ -2,8 +2,11 @@
 
 **Versão 7.0 — publicada em 19 de dezembro de 2026, vigente a partir de 18 de janeiro de 2027.** Para cadastros novos, esta versão vale desde o aceite no cadastro. Para quem já usa a plataforma, ela entra em vigor na data acima, com aviso prévio no painel; até lá, valem as condições da versão anterior nos pontos em que houver diferença.
 
-> Resumo honesto: hoje o ItaSuper vende o **Somente PDV** (ponto de venda de
-> balcão) por R$ 120/mês, com 7 dias de teste grátis sem cartão. O delivery
+> Resumo honesto: hoje o ItaSuper vende o **PDV ItaSuper — frente de caixa
+> completa** (nome de apresentação do plano **Somente PDV**, ponto de venda de
+> balcão) por R$ 120/mês, com 7 dias de teste grátis sem cartão. É o mesmo
+> plano, com o mesmo preço e as mesmas condições; só o nome de apresentação
+> mudou. O delivery
 > (plano Essencial) está **em breve**, com lista de espera — ainda não está
 > à venda. Pix, cartão e dinheiro no PDV são **registro manual** do que a
 > loja recebeu. O ItaSuper emite **cupom não fiscal**; não emite NFC-e,

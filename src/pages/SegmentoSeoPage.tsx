@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
   PRECO_MENSAL,
+  PAGINAS_DOR_SEO,
   SEGMENTOS_SEO,
   WHATSAPP_URL,
   segmentoPorSlug,
@@ -466,7 +467,7 @@ export default function SegmentoSeoPage({ slug }: { slug: string }) {
   const url = `${SITE}${segmento.path}`;
   const ogImage = `${SITE}${segmento.ogImage}`;
   const whatsapp = `${WHATSAPP_URL}?text=${encodeURIComponent(segmento.whatsappTexto)}`;
-  const outros = SEGMENTOS_SEO.filter((s) => s.slug !== segmento.slug);
+  const outros = [...SEGMENTOS_SEO, ...PAGINAS_DOR_SEO].filter((s) => s.slug !== segmento.slug);
   const [h1Antes, h1Depois] = segmento.h1.split(segmento.h1Destaque);
 
   const softwareLd = {
@@ -492,6 +493,15 @@ export default function SegmentoSeoPage({ slug }: { slug: string }) {
       name: faq.pergunta,
       acceptedAnswer: { "@type": "Answer", text: faq.resposta },
     })),
+  };
+
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Início", item: SITE },
+      { "@type": "ListItem", position: 2, name: segmento.nome, item: url },
+    ],
   };
 
   // Manrope já vem do index.html; Poppins (títulos da home) entra
@@ -760,6 +770,7 @@ export default function SegmentoSeoPage({ slug }: { slug: string }) {
         <meta name="twitter:image" content={ogImage} />
         <script type="application/ld+json">{JSON.stringify(softwareLd)}</script>
         <script type="application/ld+json">{JSON.stringify(faqLd)}</script>
+        <script type="application/ld+json">{JSON.stringify(breadcrumbLd)}</script>
       </Helmet>
 
       <header className={"top" + (menuOpen ? " open" : "")}>
@@ -946,6 +957,24 @@ export default function SegmentoSeoPage({ slug }: { slug: string }) {
           </div>
         </section>
 
+        {/* GUIA — conteúdo próprio do segmento/dor (SEO) */}
+        <section className="alt">
+          <div className="wrap">
+            <div className="sec-head center reveal">
+              <p className="kicker">Guia rápido</p>
+              <h2>{segmento.guiaTitulo}</h2>
+            </div>
+            <div className="guia-grid">
+              {segmento.guia.map((secao) => (
+                <article className="guia-card reveal" key={secao.titulo}>
+                  <h3>{secao.titulo}</h3>
+                  <p>{secao.texto}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* NÚMEROS VERDADEIROS */}
         <section className="alt">
           <div className="wrap">
@@ -1091,7 +1120,7 @@ export default function SegmentoSeoPage({ slug }: { slug: string }) {
                   <p className="hero-note">Sem cartão · sem fidelidade · depois R$ {PRECO_MENSAL}/mês</p>
                 </>
               )}
-              <nav className="outros" aria-label="Outros segmentos">
+              <nav className="outros" aria-label="Páginas relacionadas">
                 <p>Veja também</p>
                 <ul>
                   <li>

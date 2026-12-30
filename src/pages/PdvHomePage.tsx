@@ -210,7 +210,7 @@ function FrenteDeCaixa() {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
     setReady(false);
-    setHint("Sua vez: toque nos produtos");
+    setHint("Sua vez: toque nos produtos — o total e o finalizar ficam aqui embaixo");
   };
 
   const tapProduct = (i: number) => {
@@ -291,7 +291,12 @@ function FrenteDeCaixa() {
           <i></i> Caixa aberto
         </span>
       </div>
-      <div className="pdv-body">
+      {/* Rolagem interna do card: o rodapé (total + finalizar) fica
+          sticky e visível sem rolar a página, inclusive no celular. */}
+      <div
+        className="pdv-body"
+        style={{ maxHeight: "min(600px, 78vh)", overflowY: "auto" }}
+      >
         {!done && (
           <div>
             <p className="pdv-hint">
@@ -371,21 +376,33 @@ function FrenteDeCaixa() {
                 </button>
               ))}
             </div>
-            <div className="pdv-total">
-              <span className="t-label">Total da venda</span>
-              <span className="t-val">{fmt(shownTotal)}</span>
-            </div>
-            <button
-              type="button"
-              className={"btn btn-primary pdv-finish" + (ready ? " ready" : "")}
-              disabled={cartKeys.length === 0}
-              onClick={() => {
-                stopAuto();
-                finishSale();
+            <div
+              style={{
+                position: "sticky",
+                bottom: 0,
+                background: "#fff",
+                paddingTop: 12,
+                paddingBottom: 4,
+                borderTop: "1px solid #e8e8ea",
+                zIndex: 2,
               }}
             >
-              {cartKeys.length ? "Finalizar venda · " + fmt(total) : "Finalizar venda"}
-            </button>
+              <div className="pdv-total">
+                <span className="t-label">Total da venda</span>
+                <span className="t-val">{fmt(shownTotal)}</span>
+              </div>
+              <button
+                type="button"
+                className={"btn btn-primary pdv-finish" + (ready ? " ready" : "")}
+                disabled={cartKeys.length === 0}
+                onClick={() => {
+                  stopAuto();
+                  finishSale();
+                }}
+              >
+                {cartKeys.length ? "Finalizar venda · " + fmt(total) : "Finalizar venda"}
+              </button>
+            </div>
           </div>
         )}
         {done && (
@@ -544,7 +561,7 @@ const SEGMENTS: Array<{ name: string; desc: string; icon: ReactNode; href?: stri
   },
   {
     name: "Boutique e roupas",
-    desc: "Tamanhos e vale-crédito",
+    desc: "Tamanhos e vale da troca",
     href: "/sistema-pdv-para-loja-de-roupa",
     icon: <path d="M8 3 3 7l2.5 3L8 8.5V21h8V8.5L18.5 10 21 7l-5-4a4 4 0 0 1-8 0Z" />,
   },
@@ -654,8 +671,7 @@ const FAQ_GROUPS: Array<{
         q: "Pix e cartão entram onde?",
         a: (
           <>
-            Direto pra sua loja, na <b>sua maquininha ou no seu Pix</b>. É Pix manual e cartão
-            manual, sem conciliação automática: você confere o recebimento lá e o ItaSuper só
+            Direto pra sua loja, na <b>sua maquininha ou no seu Pix</b>. É Pix manual e cartão manual, sem conciliação automática: você confere o recebimento lá e o ItaSuper só
             registra a forma de pagamento — o dinheiro não passa pela gente.
           </>
         ),
@@ -705,8 +721,9 @@ const FAQ_GROUPS: Array<{
         q: "Meu funcionário pode mexer em tudo?",
         a: (
           <>
-            Não. <b>Operador vende;</b> sangria, desconto alto e outras liberações pedem o PIN do
-            gerente — e fica registrado quem autorizou.
+            Não. <b>Cada funcionário (operador) vende com a sua senha;</b> tirar dinheiro da
+            gaveta (sangria), desconto alto e outras liberações pedem a senha do gerente (PIN) —
+            e fica registrado quem autorizou (auditoria).
           </>
         ),
       },
@@ -738,8 +755,8 @@ const FAQ_GROUPS: Array<{
         q: "Boutique: controla tamanho e vale?",
         a: (
           <>
-            Controla a <b>grade (P, M, G…)</b> com estoque por tamanho, e o vale-crédito da troca
-            fica registrado pra resgatar na próxima compra.
+            Controla a <b>grade (P, M, G…)</b> com estoque por tamanho, e o vale da troca
+            (vale-crédito) fica registrado pra resgatar na próxima compra.
           </>
         ),
       },
@@ -799,11 +816,11 @@ const FAQ_GROUPS: Array<{
 
 const PRICE_INCLUDES = [
   "Frente de caixa completa",
-  "Dashboard do dia",
+  "Resumo do dia (dashboard)",
   "Estoque automático",
-  "Fechamento e auditoria",
-  "Operadores com PIN",
-  "Reembolso e vale-crédito",
+  "Fechamento e registro de tudo (auditoria)",
+  "Cada funcionário com sua senha (operadores com PIN)",
+  "Reembolso e vale da troca (vale-crédito)",
 ];
 
 export default function PdvHomePage() {
@@ -1189,6 +1206,29 @@ export default function PdvHomePage() {
                   Sem cartão · depois R$ 120/mês fixos · sem fidelidade
                 </p>
               )}
+              {/* Limitações legíveis perto do CTA, não só no FAQ/preço. */}
+              <div
+                className="reveal in"
+                style={{
+                  "--d": ".34s",
+                  marginTop: 18,
+                  border: "1.5px solid #e8e8ea",
+                  borderRadius: 14,
+                  padding: "12px 16px",
+                  background: "#fff",
+                  maxWidth: 560,
+                } as CSSProperties}
+                aria-label="Limitações importantes"
+              >
+                <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>
+                  <b>Cupom não fiscal</b> — o ItaSuper não emite nota fiscal nem NFC-e. Se a sua
+                  loja é obrigada a emitir, confirma com seu contador antes.
+                </p>
+                <p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: 1.5 }}>
+                  <b>Precisa de internet pra vender</b> (Wi-Fi ou dados do celular). Venda 100%
+                  offline ainda não tem.
+                </p>
+              </div>
               <div className="seals reveal in" style={{ "--d": ".38s" } as CSSProperties}>
                 <span className="seal">
                   <Ico size={18} width={2.4}><path d="M20 6 9 17l-5-5" /></Ico> Sem taxa por venda
@@ -1213,13 +1253,131 @@ export default function PdvHomePage() {
           </div>
         </div>
 
+        {/* DO ZERO À PRIMEIRA VENDA */}
+        <section id="passos">
+          <div className="wrap">
+            <div className="sec-head center reveal">
+              <p className="kicker">Do zero à primeira venda</p>
+              <h2>Como seu produto entra, vende e o caixa fecha</h2>
+              <p>Sem mistério: é esse o caminho inteiro, do primeiro cadastro ao fim do dia.</p>
+            </div>
+            <div
+              style={{
+                display: "grid",
+                gap: 18,
+                marginTop: 24,
+                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+              }}
+            >
+              <article
+                className="reveal"
+                style={{ border: "1.5px solid #e8e8ea", borderRadius: 18, padding: 18, background: "#fff" }}
+              >
+                <span
+                  style={{
+                    display: "flex", width: 30, height: 30, borderRadius: "50%",
+                    background: "#FF6A00", color: "#fff", fontWeight: 900,
+                    alignItems: "center", justifyContent: "center", marginBottom: 10,
+                  }}
+                >
+                  1
+                </span>
+                <h3>Cadastre o produto</h3>
+                <p style={{ marginTop: 6 }}>
+                  Nome e preço. Se tiver código de barras, a câmera do celular lê.{" "}
+                  <b>Comece pelos produtos que mais vendem</b> e já abra o caixa — o resto você
+                  cadastra depois, com calma.
+                </p>
+                <div style={{ border: "1.5px solid #e8e8ea", borderRadius: 14, padding: 14, marginTop: 14, background: "#fff" }}>
+                  <span style={{ display: "inline-block", fontSize: 12, fontWeight: 800, letterSpacing: ".04em", textTransform: "uppercase", border: "1px solid #e8e8ea", borderRadius: 999, padding: "3px 9px", marginBottom: 10 }}>
+                    Ilustração da tela — não é print real
+                  </span>
+                  <div className="mock-row"><div className="m-main"><span>Nome do produto</span><b>Refrigerante lata 350ml</b></div></div>
+                  <div className="mock-row"><div className="m-main"><span>Preço de venda</span><b>R$ 6,00</b></div></div>
+                  <div className="mock-row"><div className="m-main"><span>Código de barras (opcional)</span><b>Ler com a câmera</b></div></div>
+                  <span className="btn btn-primary btn-sm" style={{ display: "block", textAlign: "center", marginTop: 10 }} aria-hidden="true">
+                    Salvar produto
+                  </span>
+                </div>
+              </article>
+
+              <article
+                className="reveal"
+                style={{ border: "1.5px solid #e8e8ea", borderRadius: 18, padding: 18, background: "#fff" }}
+              >
+                <span
+                  style={{
+                    display: "flex", width: 30, height: 30, borderRadius: "50%",
+                    background: "#FF6A00", color: "#fff", fontWeight: 900,
+                    alignItems: "center", justifyContent: "center", marginBottom: 10,
+                  }}
+                >
+                  2
+                </span>
+                <h3>Venda tocando no produto</h3>
+                <p style={{ marginTop: 6 }}>
+                  Tocou, entrou na venda. O total fica sempre visível, você escolhe como o
+                  cliente pagou — dinheiro, Pix ou cartão na sua maquininha — e finaliza. O
+                  estoque baixa sozinho.
+                </p>
+                <div style={{ border: "1.5px solid #e8e8ea", borderRadius: 14, padding: 14, marginTop: 14, background: "#fff" }}>
+                  <span style={{ display: "inline-block", fontSize: 12, fontWeight: 800, letterSpacing: ".04em", textTransform: "uppercase", border: "1px solid #e8e8ea", borderRadius: 999, padding: "3px 9px", marginBottom: 10 }}>
+                    Ilustração da tela — não é print real
+                  </span>
+                  <div className="mock-row"><div className="m-main"><b>2× Refrigerante lata</b></div><span className="m-val">R$ 12,00</span></div>
+                  <div className="mock-row"><div className="m-main"><b>1× Salgado assado</b></div><span className="m-val">R$ 8,50</span></div>
+                  <div className="mock-row"><div className="m-main"><b>Total · Pix</b></div><span className="m-val">R$ 20,50</span></div>
+                  <span className="btn btn-primary btn-sm" style={{ display: "block", textAlign: "center", marginTop: 10 }} aria-hidden="true">
+                    Finalizar venda · R$ 20,50
+                  </span>
+                </div>
+              </article>
+
+              <article
+                className="reveal"
+                style={{ border: "1.5px solid #e8e8ea", borderRadius: 18, padding: 18, background: "#fff" }}
+              >
+                <span
+                  style={{
+                    display: "flex", width: 30, height: 30, borderRadius: "50%",
+                    background: "#FF6A00", color: "#fff", fontWeight: 900,
+                    alignItems: "center", justifyContent: "center", marginBottom: 10,
+                  }}
+                >
+                  3
+                </span>
+                <h3>Feche o caixa sem discussão</h3>
+                <p style={{ marginTop: 6 }}>
+                  No fim do dia, você <b>conta o dinheiro da gaveta sem ver o esperado</b> (é a
+                  contagem cega: ninguém ajusta a conta pra bater). Bateu, fechou. Faltou ou
+                  sobrou, ele mostra a diferença e pede a justificativa.
+                </p>
+                <div style={{ border: "1.5px solid #e8e8ea", borderRadius: 14, padding: 14, marginTop: 14, background: "#fff" }}>
+                  <span style={{ display: "inline-block", fontSize: 12, fontWeight: 800, letterSpacing: ".04em", textTransform: "uppercase", border: "1px solid #e8e8ea", borderRadius: 999, padding: "3px 9px", marginBottom: 10 }}>
+                    Ilustração da tela — não é print real
+                  </span>
+                  <div className="mock-row"><div className="m-main"><span>Quanto você contou na gaveta?</span><b>R$ 412,30</b></div></div>
+                  <div className="mock-row"><div className="m-main"><b>O sistema esperava</b></div><span className="m-val">R$ 412,30</span></div>
+                  <div className="mock-row"><div className="m-main"><b>Diferença</b></div><span className="m-val">R$ 0,00</span></div>
+                  <span className="btn btn-primary btn-sm" style={{ display: "block", textAlign: "center", marginTop: 10 }} aria-hidden="true">
+                    Fechar caixa
+                  </span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
         {/* SEGMENTOS */}
         <section id="segmentos" className="alt">
           <div className="wrap">
             <div className="sec-head center reveal">
               <p className="kicker">Pra quem é</p>
               <h2>Pra sua loja, do seu jeito</h2>
-              <p>Escolhe o segmento e a tela já vem pronta pro seu balcão.</p>
+              <p>
+                Escolhe o tipo de loja e a tela já vem pronta pro seu balcão. Os cartões com
+                seta abrem a página daquele segmento; os outros são só exemplos.
+              </p>
             </div>
           </div>
           <div className="marquee reveal" aria-label="Tipos de loja atendidos">
@@ -1238,14 +1396,44 @@ export default function PdvHomePage() {
                         </span>
                         <h3>{s.name}</h3>
                         <p>{s.desc}</p>
+                        {s.href ? (
+                          <span
+                            style={{
+                              display: "block",
+                              marginTop: 10,
+                              fontWeight: 800,
+                              fontSize: 13,
+                            }}
+                          >
+                            Ver página →
+                          </span>
+                        ) : null}
                       </>
                     );
-                    return s.href && copy === 0 ? (
-                      <Link className="seg-card" key={s.name} to={s.href}>
+                    // Com página: link nas DUAS cópias do marquee (cópia
+                    // coerente), mas a cópia decorativa sai da tabulação.
+                    // Sem página: não parece botão — sem cursor de clique,
+                    // sem hover (transform/sombra anulados) e sem seta.
+                    return s.href ? (
+                      <Link
+                        className="seg-card"
+                        key={s.name}
+                        to={s.href}
+                        tabIndex={copy === 1 ? -1 : undefined}
+                      >
                         {card}
                       </Link>
                     ) : (
-                      <div className="seg-card" key={s.name}>
+                      <div
+                        className="seg-card"
+                        key={s.name}
+                        style={{
+                          cursor: "default",
+                          transform: "none",
+                          boxShadow: "none",
+                          transition: "none",
+                        }}
+                      >
                         {card}
                       </div>
                     );
@@ -1266,16 +1454,16 @@ export default function PdvHomePage() {
           <div className="wrap">
             <article className="feature reveal">
               <div className="f-text">
-                <p className="kicker">Dashboard</p>
+                <p className="kicker">Resumo do dia (dashboard)</p>
                 <h2>O dia inteiro numa olhada</h2>
-                <p>Total, vendas e horário de pico — atualizando a cada venda.</p>
+                <p>Total vendido, número de vendas e horário de pico — atualizando a cada venda.</p>
               </div>
               <div className="f-visual" aria-hidden="true">
                 <div className="mock-title"><b>Vendas de hoje</b><span>atualizado agora</span></div>
                 <div className="kpi-row">
                   <div className="kpi"><small>Total</small><b className="orange" data-count="1284" data-prefix="R$ ">R$ 1.284</b></div>
                   <div className="kpi"><small>Vendas</small><b data-count="47">47</b></div>
-                  <div className="kpi"><small>Ticket médio</small><b data-count="27.32" data-prefix="R$ " data-dec="2">R$ 27,32</b></div>
+                  <div className="kpi"><small>Valor médio por venda</small><b data-count="27.32" data-prefix="R$ " data-dec="2">R$ 27,32</b></div>
                 </div>
                 <div className="bars">
                   {[32, 45, 58, 42, 66, 82, 100, 54].map((h, i) => (
@@ -1388,13 +1576,16 @@ export default function PdvHomePage() {
               <div className="f-text">
                 <p className="kicker">Financeiro</p>
                 <h2>Fecha e bate. Sem discussão</h2>
-                <p>Sangria com PIN, contagem cega e cada movimento registrado.</p>
+                <p>
+                  Tirar dinheiro da gaveta (sangria) só com a senha do gerente (PIN), contagem
+                  cega — você conta sem ver o esperado — e cada movimento registrado (auditoria).
+                </p>
               </div>
               <div className="f-visual seq" aria-hidden="true">
                 <div className="mock-title"><b>Fechamento do caixa</b><span>hoje · 22h14</span></div>
                 <div className="mock-row"><div className="m-main"><b>Abertura</b><span>fundo de troco</span></div><span className="m-val">R$ 150,00</span></div>
                 <div className="mock-row"><div className="m-main"><b>Vendas em dinheiro</b><span>19 vendas</span></div><span className="m-val">+ R$ 512,40</span></div>
-                <div className="mock-row"><div className="m-main"><b>Sangria</b><span>autorizada com PIN</span></div><span className="m-val">− R$ 400,00</span></div>
+                <div className="mock-row"><div className="m-main"><b>Sangria (saída da gaveta)</b><span>autorizada com a senha do gerente</span></div><span className="m-val">− R$ 400,00</span></div>
                 <div className="mock-row"><div className="m-main"><b>Esperado na gaveta</b><span>contagem conferida ✓</span></div><span className="m-val orange" data-count="262.40" data-prefix="R$ " data-dec="2">R$ 262,40</span></div>
               </div>
             </article>
@@ -1462,7 +1653,10 @@ export default function PdvHomePage() {
             </div>
 
             <div className="price-card reveal">
-              <span className="price-tag">Somente PDV</span>
+              <span className="price-tag">PDV ItaSuper</span>
+              <p style={{ fontWeight: 800, margin: "10px 0 0" }}>
+                PDV ItaSuper — frente de caixa completa
+              </p>
               <div className="price-big">
                 <span className="cur">R$</span>
                 <span className="val" data-count="120">120</span>
@@ -1505,29 +1699,27 @@ export default function PdvHomePage() {
                 <path d="M9 7h6M9 11h6" />
               </Ico>
               <span>
-                <b>Sem nota fiscal:</b> só cupom não fiscal. Você recebe na sua maquininha ou no seu Pix, direto.
-                Pix manual e cartão manual, sem conciliação automática — e o ItaSuper não emite nota fiscal nem NFC-e.
+                <b>Sem nota fiscal:</b> só cupom não fiscal — o ItaSuper não emite nota fiscal nem NFC-e.
+                Você recebe na sua maquininha ou no seu Pix, direto. Sem conciliação automática.{" "}
+                <b>Precisa de internet pra vender</b> (Wi-Fi ou dados do celular); venda 100% offline ainda não tem.
               </span>
             </p>
 
-            <div className="essencial-strip reveal">
+            {/* Essencial rebaixado: nota discreta abaixo do preço, sem
+                lista de benefícios nem botão — o foco da home é o PDV. */}
+            <div
+              className="essencial-strip reveal"
+              style={{ opacity: 0.85, padding: "16px 20px" }}
+            >
               <span className="soon-tag">Em breve</span>
-              <h3>Essencial — delivery</h3>
-              <p>
-                Delivery com a sua entrega, sem pagar por promessa. Ainda estamos preparando —
-                quando abrir, quem está na lista fica sabendo primeiro.
+              <h3 style={{ fontSize: 16, margin: "8px 0 4px" }}>Essencial — delivery</h3>
+              <p style={{ fontSize: 14.5, margin: 0 }}>
+                Delivery com a sua entrega, ainda em preparação. Pix Direto: 100% na conta da loja. Quando abrir, será
+                R$ 89,90/mês + R$ 0,99 por entrega, paga pelo cliente.{" "}
+                <a href={WAITLIST_WHATSAPP_URL} target="_blank" rel="noreferrer">
+                  Entrar na lista de espera
+                </a>
               </p>
-              <ul>
-                <li><CheckIco />Cardápio online e link da sua loja</li>
-                <li><CheckIco />Pedidos com entregador próprio</li>
-                <li><CheckIco />Pix Direto: 100% na conta da loja</li>
-              </ul>
-              <p className="soon-price">
-                R$ 89,90/mês <span>+ R$ 0,99 por entrega</span>, paga pelo cliente.
-              </p>
-              <a className="btn btn-ghost btn-sm" href={WAITLIST_WHATSAPP_URL} target="_blank" rel="noreferrer">
-                Entrar na lista de espera
-              </a>
             </div>
           </div>
         </section>
@@ -1617,6 +1809,9 @@ export default function PdvHomePage() {
               <Link to="/sistema-pdv-para-loja-de-roupa">PDV para loja de roupa</Link>
               <Link to="/sistema-pdv-para-marmitaria">PDV para marmitaria</Link>
               <Link to="/sistema-pdv-para-varejo">PDV para varejo</Link>
+              <Link to="/fechamento-de-caixa-cego">Fechamento de caixa cego</Link>
+              <Link to="/controle-de-grade-tamanho-cor">Controle de grade tamanho e cor</Link>
+              <Link to="/pdv-sem-nota-fiscal">PDV sem nota fiscal</Link>
               <Link to="/termos-de-uso">Termos</Link>
               <Link to="/politica-de-privacidade">Privacidade</Link>
               <Link to="/cookies">Cookies</Link>

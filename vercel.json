@@ -12,13 +12,23 @@
     { "source": "/planos/", "destination": "/planos", "permanent": true },
     { "source": "/sistema-pdv-para-loja-de-roupa/", "destination": "/sistema-pdv-para-loja-de-roupa", "permanent": true },
     { "source": "/sistema-pdv-para-marmitaria/", "destination": "/sistema-pdv-para-marmitaria", "permanent": true },
-    { "source": "/sistema-pdv-para-varejo/", "destination": "/sistema-pdv-para-varejo", "permanent": true }
+    { "source": "/sistema-pdv-para-varejo/", "destination": "/sistema-pdv-para-varejo", "permanent": true },
+    { "source": "/pdv/", "destination": "/pdv", "permanent": true },
+    { "source": "/blog/", "destination": "/blog", "permanent": true },
+    { "source": "/fechamento-de-caixa-cego/", "destination": "/fechamento-de-caixa-cego", "permanent": true },
+    { "source": "/controle-de-grade-tamanho-cor/", "destination": "/controle-de-grade-tamanho-cor", "permanent": true },
+    { "source": "/pdv-sem-nota-fiscal/", "destination": "/pdv-sem-nota-fiscal", "permanent": true }
   ],
   "rewrites": [
     { "source": "/planos", "destination": "/planos/index.html" },
     { "source": "/sistema-pdv-para-loja-de-roupa", "destination": "/sistema-pdv-para-loja-de-roupa/index.html" },
     { "source": "/sistema-pdv-para-marmitaria", "destination": "/sistema-pdv-para-marmitaria/index.html" },
     { "source": "/sistema-pdv-para-varejo", "destination": "/sistema-pdv-para-varejo/index.html" },
+    { "source": "/pdv", "destination": "/pdv/index.html" },
+    { "source": "/blog", "destination": "/blog/index.html" },
+    { "source": "/fechamento-de-caixa-cego", "destination": "/fechamento-de-caixa-cego/index.html" },
+    { "source": "/controle-de-grade-tamanho-cor", "destination": "/controle-de-grade-tamanho-cor/index.html" },
+    { "source": "/pdv-sem-nota-fiscal", "destination": "/pdv-sem-nota-fiscal/index.html" },
     { "source": "/api/store/:slug", "destination": "/api/store?slug=:slug" },
     {
       "source": "/:slug((?!api/|assets/|icon-|favicon|robots|sitemap|manifest|sw\\.js|registerSW\\.js|firebase-messaging-sw\\.js)[a-z0-9-]+)",
@@ -33,13 +43,6 @@
         { "type": "header", "key": "user-agent", "value": "(?i).*(facebookexternalhit|WhatsApp|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|redditbot|Embedly|Applebot|Pinterest|Googlebot|bingbot|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|ClaudeBot|PerplexityBot).*" }
       ],
       "destination": "/api/og-blog?slug=:slug"
-    },
-    {
-      "source": "/blog",
-      "has": [
-        { "type": "header", "key": "user-agent", "value": "(?i).*(facebookexternalhit|WhatsApp|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|redditbot|Embedly|Applebot|Pinterest|Googlebot|bingbot|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|ClaudeBot|PerplexityBot).*" }
-      ],
-      "destination": "/api/og-blog?type=index"
     },
     { "source": "/((?!api/|assets/|icon-|favicon|robots|sitemap|manifest|sw\\.js|registerSW\\.js|firebase-messaging-sw\\.js).*)", "destination": "/index.html" }
   ],
@@ -145,6 +148,46 @@
     },
     {
       "source": "/sistema-pdv-para-varejo",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/pdv",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/blog",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/fechamento-de-caixa-cego",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/controle-de-grade-tamanho-cor",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
+      ]
+    },
+    {
+      "source": "/pdv-sem-nota-fiscal",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
         { "key": "Pragma", "value": "no-cache" },

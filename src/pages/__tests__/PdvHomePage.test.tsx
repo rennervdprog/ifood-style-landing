@@ -178,21 +178,18 @@ describe("PdvHomePage — links internos para os segmentos", () => {
     const { container } = renderHome();
 
     // Cards da seção #segmentos: só os equivalentes têm página própria
-    // (marmitaria não tem card) e só na 1ª cópia do marquee — a 2ª é
-    // aria-hidden para o loop, sem link focável escondido.
+    // (marmitaria não tem card). As duas cópias do marquee linkam igual
+    // (cópia coerente), mas a 2ª é aria-hidden e fora da tabulação.
     const segmentos = container.querySelector("#segmentos") as HTMLElement;
-    expect(
-      within(segmentos).getByRole("link", { name: /Mercado e varejo/ }),
-    ).toHaveAttribute("href", "/sistema-pdv-para-varejo");
-    expect(
-      within(segmentos).getByRole("link", { name: /Boutique e roupas/ }),
-    ).toHaveAttribute("href", "/sistema-pdv-para-loja-de-roupa");
-    expect(
-      segmentos.querySelectorAll('a[href="/sistema-pdv-para-varejo"]'),
-    ).toHaveLength(1);
-    expect(
-      segmentos.querySelectorAll('a[href="/sistema-pdv-para-loja-de-roupa"]'),
-    ).toHaveLength(1);
+    const varejo = segmentos.querySelectorAll('a[href="/sistema-pdv-para-varejo"]');
+    const roupa = segmentos.querySelectorAll('a[href="/sistema-pdv-para-loja-de-roupa"]');
+    expect(varejo).toHaveLength(2);
+    expect(roupa).toHaveLength(2);
+    expect(varejo[0].textContent).toContain("Mercado e varejo");
+    expect(roupa[0].textContent).toContain("Boutique e roupas");
+    // Cópia decorativa do marquee não é focável.
+    expect(varejo[1]).toHaveAttribute("tabindex", "-1");
+    expect(roupa[1]).toHaveAttribute("tabindex", "-1");
     expect(
       segmentos.querySelectorAll('a[href="/sistema-pdv-para-marmitaria"]'),
     ).toHaveLength(0);

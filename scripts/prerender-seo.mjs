@@ -5,7 +5,8 @@
 // renderiza JS até lia, mas crawler de IA e robô sem JS viam as
 // páginas de segmento e /planos como cópia da home.
 //
-// O que faz: para home, /planos e as 3 páginas de segmento, gera
+// O que faz: para home, /planos, /pdv, /blog, as 3 páginas de
+// segmento e as 3 páginas de dor, gera
 // dist/<rota>/index.html a partir do shell buildado, com title,
 // description, canonical, Open Graph/Twitter e JSON-LD da própria
 // rota no HTML inicial, mais um <noscript> semântico com o mesmo
@@ -61,6 +62,9 @@ function lerSegmentos() {
     "sistema-pdv-para-loja-de-roupa",
     "sistema-pdv-para-marmitaria",
     "sistema-pdv-para-varejo",
+    "fechamento-de-caixa-cego",
+    "controle-de-grade-tamanho-cor",
+    "pdv-sem-nota-fiscal",
   ];
   return slugs.map((slug, i) => {
     const ini = fonte.indexOf(`slug: "${slug}"`);
@@ -72,6 +76,11 @@ function lerSegmentos() {
     const faqs = [...trecho.matchAll(/pergunta:\s*"([^"]*)",\s*resposta:\s*"([^"]*)"/g)].map(
       (m) => ({ q: norm(m[1]), a: norm(m[2]) }),
     );
+    // Passos, blocos e guia compartilham titulo/texto: viram as
+    // seções do <noscript>, com o mesmo conteúdo visível da página.
+    const secoes = [...trecho.matchAll(/titulo:\s*"([^"]*)",\s*texto:\s*"([^"]*)"/g)].map(
+      (m) => ({ titulo: norm(m[1]), texto: norm(m[2]) }),
+    );
     const seg = {
       path: `/${slug}`,
       nome: campo(trecho, "nome"),
@@ -82,12 +91,14 @@ function lerSegmentos() {
       ogImage: campo(trecho, "ogImage"),
       incluido: lista(trecho, "incluido"),
       naoFaz: lista(trecho, "naoFaz"),
+      secoes,
       faqs,
     };
     for (const k of ["nome", "title", "description", "h1", "intro", "ogImage"]) {
       if (!seg[k]) fail(`segmento ${slug}: campo ${k} não extraído`);
     }
-    if (faqs.length < 4) fail(`segmento ${slug}: só ${faqs.length} FAQs extraídas`);
+    if (faqs.length < 6) fail(`segmento ${slug}: só ${faqs.length} FAQs extraídas`);
+    if (secoes.length < 8) fail(`segmento ${slug}: só ${secoes.length} seções extraídas`);
     if (!seg.incluido.length || !seg.naoFaz.length) {
       fail(`segmento ${slug}: incluido/naoFaz vazios`);
     }
@@ -130,10 +141,40 @@ function lerFaqHome() {
   return faqs;
 }
 
+// ---------- FAQ de /pdv: PdvLandingPage.tsx ----------
+function lerFaqPdv() {
+  const fonte = readFileSync("src/pages/PdvLandingPage.tsx", "utf8");
+  const faqs = [...fonte.matchAll(/q:\s*"([^"]*)",\s*a:\s*"([^"]*)"/g)].map((m) => ({
+    q: norm(m[1]),
+    a: norm(m[2].replace(/\*\*/g, "")),
+  }));
+  if (faqs.length < 6) fail(`/pdv: só ${faqs.length} FAQs extraídas de PdvLandingPage.tsx`);
+  return faqs;
+}
+
+// ---------- posts do blog: slugs do sitemap gerado ----------
+function lerPostsBlog() {
+  const sitemap = readFileSync("public/sitemap.xml", "utf8");
+  const posts = [...sitemap.matchAll(/<loc>https:\/\/www\.itasuper\.com\.br(\/blog\/[^<]+)<\/loc>/g)].map(
+    (m) => ({
+      href: m[1],
+      rotulo: m[1]
+        .replace("/blog/", "")
+        .replace(/-/g, " ")
+        .replace(/^./, (c) => c.toUpperCase()),
+    }),
+  );
+  if (posts.length < 1) fail("/blog: nenhum post no sitemap para o prerender");
+  return posts;
+}
+
 // ---------- rotas ----------
 function rotas() {
   const segmentos = lerSegmentos();
-  const linksSegmentos = segmentos.map((s) => ({ href: s.path, rotulo: `PDV para ${s.nome.toLowerCase()}` }));
+  const linksSegmentos = segmentos.map((s) => ({
+    href: s.path,
+    rotulo: s.path.startsWith("/sistema-") ? `PDV para ${s.nome.toLowerCase()}` : s.nome,
+  }));
   const home = {
     path: "/",
     nome: "ItaSuper PDV",
@@ -192,12 +233,56 @@ function rotas() {
     links: [
       { href: "/", rotulo: "ItaSuper PDV" },
       { href: "/planos", rotulo: "Planos e preços" },
-      ...segmentos
-        .filter((o) => o.path !== s.path)
-        .map((o) => ({ href: o.path, rotulo: `PDV para ${o.nome.toLowerCase()}` })),
+      ...linksSegmentos.filter((o) => o.href !== s.path),
     ],
   }));
-  return [home, planos, ...segs];
+  const pdv = {
+    path: "/pdv",
+    nome: "Sistema PDV",
+    // Espelha ROUTE_META de /pdv em src/routes/meta.tsx.
+    title: "Sistema PDV para Restaurante e Comércio | R$ 120/mês",
+    description:
+      "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque automático e fechamento de caixa em 1 clique. R$ 120/mês fixos, sem taxa por venda. 7 dias grátis, sem cartão.",
+    h1: "O caixa da sua loja sob controle por R$ 120/mês. Sem taxa por venda: vendeu R$ 100, fica R$ 100.",
+    intro:
+      "Frente de caixa no navegador, estoque que baixa sozinho e fechamento de caixa à prova de desvio. Venda em segundos, do jeito que o balcão pede, com 7 dias grátis e sem cartão para testar.",
+    ogImage: "/og-cover.webp",
+    incluido: [
+      "Frente de caixa completa no navegador",
+      "Estoque com baixa automática e ficha técnica de ingredientes",
+      "Fechamento de caixa cego, com diferença apontada",
+      "Operadores com PIN e auditoria",
+      "Mesas e comandas",
+      "Relatórios de venda por operador e forma de pagamento",
+    ],
+    naoFaz: [
+      "Não emite nota fiscal nem NFC-e: o cupom é não fiscal.",
+      "Pix e cartão são manuais, na conta e na maquininha da loja, sem conciliação automática.",
+      "Fiado ainda não tem na tela e a venda 100% offline ainda não existe.",
+      "Hoje é um turno de caixa por vez, com revezamento de operadores por PIN.",
+    ],
+    faqs: lerFaqPdv(),
+    links: [{ href: "/", rotulo: "ItaSuper PDV" }, { href: "/planos", rotulo: "Planos e preços" }, ...linksSegmentos],
+  };
+  const blog = {
+    path: "/blog",
+    nome: "Blog",
+    // Espelha ROUTE_META de /blog e o Helmet de BlogIndex.tsx.
+    title: "Blog ItaSuper — gestão, PDV e delivery para lojistas",
+    description:
+      "Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery.",
+    h1: "Ideias práticas pra sua loja vender mais — sem enrolação.",
+    intro:
+      "Guias, comparativos honestos e bastidores de quem vende comida de bairro, escritos pra quem tem pouco tempo e muito boleto.",
+    ogImage: "/og-cover.webp",
+    incluido: [],
+    naoFaz: [],
+    faqs: [],
+    preco: false,
+    posts: lerPostsBlog(),
+    links: [{ href: "/", rotulo: "ItaSuper PDV" }, { href: "/planos", rotulo: "Planos e preços" }, ...linksSegmentos],
+  };
+  return [home, planos, pdv, blog, ...segs];
 }
 
 // ---------- JSON-LD ----------
@@ -252,7 +337,9 @@ function jsonLd(rota) {
       },
       publisher: { "@id": `${SITE}/#organization` },
     },
-    {
+  ];
+  if (rota.faqs.length) {
+    graph.push({
       "@type": "FAQPage",
       "@id": `${url}#faq`,
       isPartOf: { "@id": `${url}#webpage` },
@@ -261,8 +348,18 @@ function jsonLd(rota) {
         name: f.q,
         acceptedAnswer: { "@type": "Answer", text: f.a },
       })),
-    },
-  ];
+    });
+  }
+  if (rota.path !== "/") {
+    graph.push({
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Início", item: SITE },
+        { "@type": "ListItem", position: 2, name: rota.nome, item: url },
+      ],
+    });
+  }
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }, null, 2);
 }
 
@@ -275,16 +372,26 @@ function noscript(rota) {
   const links = rota.links
     .map((l) => `<li><a href="${esc(l.href)}">${esc(l.rotulo)}</a></li>`)
     .join("");
+  const secoes = (rota.secoes ?? [])
+    .map((sec) => `<h2>${esc(sec.titulo)}</h2><p>${esc(sec.texto)}</p>`)
+    .join("");
+  const posts = (rota.posts ?? [])
+    .map((post) => `<li><a href="${esc(post.href)}">${esc(post.rotulo)}</a></li>`)
+    .join("");
   return [
     `<noscript><main style="background:#ffffff;color:#1c1c21;font-family:system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:2rem 1.25rem;line-height:1.55">`,
     `<p><img src="/itasuper-logo-horizontal.webp" alt="ItaSuper" width="160" /></p>`,
     `<h1>${esc(rota.h1)}</h1>`,
     `<p>${esc(rota.intro)}</p>`,
-    `<p><strong>R$ 120/mês fixos, sem taxa por venda. Teste 7 dias grátis, sem cartão.</strong></p>`,
-    `<p><a href="/cadastro-lojista">Testar 7 dias grátis</a> · <a href="/planos">Ver planos e preços</a></p>`,
-    `<h2>O que está incluído</h2><ul>${li(rota.incluido)}</ul>`,
-    `<h2>O que ele ainda não faz</h2><ul>${li(rota.naoFaz)}</ul>`,
-    `<h2>Perguntas frequentes</h2>${faq}`,
+    rota.preco === false
+      ? ""
+      : `<p><strong>R$ 120/mês fixos, sem taxa por venda. Teste 7 dias grátis, sem cartão.</strong></p>` +
+        `<p><a href="/cadastro-lojista">Testar 7 dias grátis</a> · <a href="/planos">Ver planos e preços</a></p>`,
+    secoes,
+    posts ? `<h2>Artigos do blog</h2><ul>${posts}</ul>` : "",
+    rota.incluido.length ? `<h2>O que está incluído</h2><ul>${li(rota.incluido)}</ul>` : "",
+    rota.naoFaz.length ? `<h2>O que ele ainda não faz</h2><ul>${li(rota.naoFaz)}</ul>` : "",
+    rota.faqs.length ? `<h2>Perguntas frequentes</h2>${faq}` : "",
     `<nav aria-label="Páginas relacionadas"><h2>Veja também</h2><ul>${links}</ul></nav>`,
     `</main></noscript>`,
   ].join("");
