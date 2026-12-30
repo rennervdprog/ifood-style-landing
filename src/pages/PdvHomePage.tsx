@@ -671,8 +671,7 @@ const FAQ_GROUPS: Array<{
         q: "Pix e cartão entram onde?",
         a: (
           <>
-            Direto pra sua loja, na <b>sua maquininha ou no seu Pix</b>. É Pix manual e cartão
-            manual, sem conciliação automática: você confere o recebimento lá e o ItaSuper só
+            Direto pra sua loja, na <b>sua maquininha ou no seu Pix</b>. É Pix manual e cartão manual, sem conciliação automática: você confere o recebimento lá e o ItaSuper só
             registra a forma de pagamento — o dinheiro não passa pela gente.
           </>
         ),
@@ -1715,7 +1714,7 @@ export default function PdvHomePage() {
               <span className="soon-tag">Em breve</span>
               <h3 style={{ fontSize: 16, margin: "8px 0 4px" }}>Essencial — delivery</h3>
               <p style={{ fontSize: 14.5, margin: 0 }}>
-                Delivery com a sua entrega, ainda em preparação. Quando abrir, será
+                Delivery com a sua entrega, ainda em preparação. Pix Direto: 100% na conta da loja. Quando abrir, será
                 R$ 89,90/mês + R$ 0,99 por entrega, paga pelo cliente.{" "}
                 <a href={WAITLIST_WHATSAPP_URL} target="_blank" rel="noreferrer">
                   Entrar na lista de espera
