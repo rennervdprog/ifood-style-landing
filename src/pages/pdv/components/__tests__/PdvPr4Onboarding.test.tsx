@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -273,6 +273,230 @@ describe("PR 4 — migration e gates da Auditoria (estático)", () => {
       const src = readFileSync(join(process.cwd(), file), "utf8");
       expect(src).not.toMatch(/amber|yellow|orange-50|bg-primary\/10/i);
       expect(src).not.toMatch(/iFood|99Food|Anota|Brendi/i);
+    }
+  });
+});
+
+// Correção mobile dos modais (preview aprovado pelo Renner em
+// 30/12/2026): folha de baixo até 92% da altura visível, título
+// fixo, miolo rolando, botões fixos no rodapé, campos de 52px com
+// fonte de 16px e checklist no fluxo, sem rolagem interna.
+// Comportamento e textos iguais aos do PR 4.
+describe("correção mobile — estrutura da folha e do checklist", () => {
+  const renderModal = (isBoutique = false) =>
+    render(
+      <PdvOnboardingModal
+        storeName="Coxinharia da Ana"
+        isBoutique={isBoutique}
+        loading={false}
+        error={null}
+        onSubmit={vi.fn()}
+        onSkip={vi.fn()}
+      />,
+    );
+
+  it("folha largura toda até 92dvh, alça, título fixo, miolo rolando, rodapé fixo", () => {
+    renderModal();
+    const dialog = screen.getByRole("dialog");
+    // Mobile encostado embaixo sem respiro lateral; PC centrado.
+    expect(dialog.classList.contains("items-end")).toBe(true);
+    expect(dialog.classList.contains("sm:items-center")).toBe(true);
+    expect(dialog.classList.contains("p-4")).toBe(false);
+
+    const sheet = screen.getByTestId("onboarding-sheet");
+    for (const cls of [
+      "w-full",
+      "max-h-[92dvh]",
+      "rounded-t-3xl",
+      "flex",
+      "flex-col",
+      "sm:max-w-md",
+      "sm:rounded-3xl",
+    ]) {
+      expect(sheet.classList.contains(cls), cls).toBe(true);
+    }
+    // Sem o cartão antigo que estourava a tela.
+    expect(sheet.classList.contains("max-w-sm")).toBe(false);
+
+    const handle = screen.getByTestId("onboarding-handle");
+    expect(handle.classList.contains("sm:hidden")).toBe(true);
+
+    // Título e ícone numa linha, fora do miolo que rola.
+    const title = screen.getByText("Começar a vender agora");
+    const scroll = screen.getByTestId("onboarding-scroll");
+    expect(scroll.contains(title)).toBe(false);
+    expect(scroll.classList.contains("overflow-y-auto")).toBe(true);
+    expect(scroll.classList.contains("min-h-0")).toBe(true);
+    expect(scroll.classList.contains("flex-1")).toBe(true);
+    // Respiro final do miolo.
+    expect(scroll.classList.contains("pb-6")).toBe(true);
+
+    // Botões no rodapé fixo (fundo do cartão + borda superior),
+    // fora do miolo: nunca cobrem campo.
+    const footer = screen.getByTestId("onboarding-footer");
+    expect(footer.classList.contains("shrink-0")).toBe(true);
+    expect(footer.classList.contains("border-t")).toBe(true);
+    expect(footer.classList.contains("bg-card")).toBe(true);
+    const comecar = screen.getByRole("button", { name: "Começar a vender" });
+    const pular = screen.getByRole("button", { name: "Pular por agora" });
+    expect(footer.contains(comecar)).toBe(true);
+    expect(footer.contains(pular)).toBe(true);
+    expect(scroll.contains(comecar)).toBe(false);
+    // Campos dentro do miolo rolável.
+    expect(scroll.contains(screen.getByLabelText("Nome da loja"))).toBe(true);
+    expect(scroll.contains(screen.getByLabelText("Produto que mais vende"))).toBe(true);
+    expect(scroll.contains(screen.getByLabelText("Preço do produto"))).toBe(true);
+  });
+
+  it("campos empilhados 52px, fonte 16px (sem zoom), R$ dentro do preço", () => {
+    renderModal();
+    for (const label of [
+      "Nome da loja",
+      "Produto que mais vende",
+      "Preço do produto",
+    ]) {
+      const input = screen.getByLabelText(label);
+      expect(input.classList.contains("text-base"), label).toBe(true);
+      expect(input.classList.contains("text-sm"), label).toBe(false);
+      // Campo de 52px: no próprio input ou na caixa que o envolve.
+      const box = input.closest("label")!;
+      expect(box.innerHTML).toContain("h-[52px]");
+    }
+    expect(screen.getByText("R$")).toBeTruthy();
+    // 16px entre grupos de campos.
+    const groups = screen.getByLabelText("Nome da loja").closest("div.space-y-4");
+    expect(groups).toBeTruthy();
+  });
+
+  it("teclado aberto: folha encolhe para a área visível (visualViewport)", () => {
+    const listeners: Record<string, Array<() => void>> = {};
+    const vv = {
+      height: 740,
+      offsetTop: 0,
+      addEventListener: (type: string, fn: () => void) => {
+        (listeners[type] ??= []).push(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        listeners[type] = (listeners[type] ?? []).filter((f) => f !== fn);
+      },
+    };
+    Object.defineProperty(window, "visualViewport", {
+      value: vv,
+      configurable: true,
+    });
+    try {
+      renderModal();
+      const dialog = screen.getByRole("dialog") as HTMLElement;
+      const sheet = screen.getByTestId("onboarding-sheet") as HTMLElement;
+      expect(dialog.style.height).toBe("740px");
+      expect(sheet.style.maxHeight).toBe("681px"); // 92% de 740
+
+      // Teclado abre: área visível cai, folha acompanha e o rodapé
+      // (botão principal) continua dentro dela.
+      act(() => {
+        vv.height = 420;
+        listeners["resize"]?.forEach((fn) => fn());
+      });
+      expect(dialog.style.height).toBe("420px");
+      expect(sheet.style.maxHeight).toBe("386px"); // 92% de 420
+      expect(
+        screen
+          .getByTestId("onboarding-footer")
+          .contains(screen.getByRole("button", { name: "Começar a vender" })),
+      ).toBe(true);
+    } finally {
+      Object.defineProperty(window, "visualViewport", {
+        value: undefined,
+        configurable: true,
+      });
+    }
+  });
+
+  it("validações intactas e pular nunca trava", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const onSkip = vi.fn();
+    render(
+      <PdvOnboardingModal
+        storeName="Ab"
+        isBoutique={false}
+        loading={false}
+        error={null}
+        onSubmit={onSubmit}
+        onSkip={onSkip}
+      />,
+    );
+    const comecar = screen.getByRole("button", { name: "Começar a vender" });
+    const pular = screen.getByRole("button", { name: "Pular por agora" });
+    // Nome < 3: não começa, mas pular está livre.
+    expect(comecar).toHaveProperty("disabled", true);
+    expect(pular).toHaveProperty("disabled", false);
+
+    const nome = screen.getByLabelText("Nome da loja");
+    await user.clear(nome);
+    await user.type(nome, "Coxinharia da Ana");
+    // Produto < 2 e preço 0: ainda não começa.
+    await user.type(screen.getByLabelText("Produto que mais vende"), "C");
+    expect(comecar).toHaveProperty("disabled", true);
+    await user.type(screen.getByLabelText("Produto que mais vende"), "oxinha");
+    expect(comecar).toHaveProperty("disabled", true); // preço segue 0
+    await user.type(screen.getByLabelText("Preço do produto"), "750");
+    expect(comecar).toHaveProperty("disabled", false);
+    await user.click(comecar);
+    expect(onSubmit).toHaveBeenCalledWith({
+      storeName: "Coxinharia da Ana",
+      productName: "Coxinha",
+      price: 7.5,
+    });
+    await user.click(pular);
+    expect(onSkip).toHaveBeenCalledTimes(1);
+  });
+
+  it("boutique: mesma folha, sem produto/preço, rodapé fixo", () => {
+    renderModal(true);
+    expect(screen.queryByLabelText("Produto que mais vende")).toBeNull();
+    expect(screen.queryByLabelText("Preço do produto")).toBeNull();
+    const footer = screen.getByTestId("onboarding-footer");
+    expect(
+      footer.contains(screen.getByRole("button", { name: "Começar a vender" })),
+    ).toBe(true);
+    expect(
+      screen.getByTestId("onboarding-sheet").classList.contains("max-h-[92dvh]"),
+    ).toBe(true);
+    const nome = screen.getByLabelText("Nome da loja");
+    expect(nome.classList.contains("text-base")).toBe(true);
+  });
+
+  it("checklist no fluxo: sem altura máxima nem rolagem interna, alvo 44px", () => {
+    const items = buildImplantacaoChecklist(
+      { productCount: 1, hasPixKey: false, hasOperator: false, hasFirstSale: false },
+      {},
+    );
+    render(
+      <PdvImplantacaoChecklist
+        items={items}
+        onToggle={vi.fn()}
+        onAction={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const section = screen.getByLabelText("Checklist de implantação");
+    expect(section.className).not.toMatch(/max-h-|overflow-y-auto/);
+    // Título, selo com contador e fechar numa linha só.
+    const title = screen.getByText("Primeiros passos da sua loja");
+    const header = title.parentElement!;
+    expect(header.classList.contains("flex")).toBe(true);
+    expect(header.contains(screen.getByText("0/4"))).toBe(true);
+    expect(header.contains(screen.getByLabelText("Esconder checklist"))).toBe(true);
+    // Alvo de toque de 44px no marcar e no fechar.
+    for (const name of [
+      "Marcar: Cadastrar mais produtos",
+      "Marcar: Conferir o Pix da loja",
+      "Esconder checklist",
+    ]) {
+      const btn = screen.getByLabelText(name);
+      expect(btn.classList.contains("h-11"), name).toBe(true);
+      expect(btn.classList.contains("w-11"), name).toBe(true);
     }
   });
 });
