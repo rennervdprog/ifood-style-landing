@@ -59,7 +59,7 @@ const FILTER_KINDS: Record<Exclude<AuditFilter, "todos">, string[]> = {
     "alterar_preco", "ajustar_estoque", "produto_criado", "produto_editado",
     "produto_excluido", "operador_criado", "operador_editado", "barcode_link", "barcode_change",
     "operador_desativado", "operador_ativado", "backoffice_liberado", "segmento_alterado",
-    "gerente_pin_config_alterada",
+    "gerente_pin_config_alterada", "onboarding_concluido",
   ],
   pin: ["pin_recusado"],
 };
@@ -122,6 +122,7 @@ const AUDIT_ICONS: Record<string, LucideIcon> = {
   vale_credito_estornado: Wallet,
   vale_credito_cancelado: XCircle,
   vale_credito_expirado: Wallet,
+  onboarding_concluido: ShoppingBag,
 };
 
 const auditIcon = (kind: string): LucideIcon =>
