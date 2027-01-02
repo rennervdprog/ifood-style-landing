@@ -115,6 +115,30 @@ interface BlogPostRow {
   updated_at?: string | null;
 }
 
+
+// Meta description única de 140–160 chars, mesma regra do prerender
+// (scripts/prerender-seo.mjs): completa com o próprio conteúdo.
+function descricaoPost(post: BlogPostRow): string {
+  const norm = (v: string) => v.replace(/\s+/g, " ").trim();
+  let desc = norm(
+    post.seo_description ||
+      post.excerpt ||
+      post.title ||
+      "Blog ItaSuper — guias práticos para lojistas venderem mais.",
+  );
+  if (desc.length < 140) {
+    const extra = norm(
+      String(post.content_md ?? "")
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/[#>*`_~-]+/g, " "),
+    );
+    if (extra && !desc.includes(extra.slice(0, 40))) desc = norm(`${desc} ${extra}`);
+  }
+  if (desc.length > 160) desc = desc.slice(0, 161).replace(/\s+\S*$/, "").trim();
+  return desc;
+}
+
 async function supabaseGet(path: string): Promise<unknown[] | null> {
   try {
     const upstream = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -173,11 +197,7 @@ async function postHtml(slug: string): Promise<Response> {
 
   const pageUrl = `${SITE}/blog/${slug}`;
   const title = (post.seo_title || post.title).trim();
-  const description = (
-    post.seo_description ||
-    post.excerpt ||
-    "Blog ItaSuper — guias e dicas para vender mais no delivery."
-  ).trim();
+  const description = descricaoPost(post);
   const image = post.og_image || post.cover_url || DEFAULT_IMAGE;
   const author = (post.author || "Equipe ItaSuper").trim();
   const published = post.published_at || undefined;
@@ -266,7 +286,7 @@ async function indexHtml(): Promise<Response> {
   const pageUrl = `${SITE}/blog`;
   const title = "Blog ItaSuper — gestão, PDV e delivery para lojistas";
   const description =
-    "Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery.";
+    "Guias práticos do Blog ItaSuper para lojistas organizarem caixa, estoque, vendas e delivery próprio, com contas claras e sem promessa milagrosa toda semana.";
 
   const html = `<!doctype html>
 <html lang="pt-BR">
@@ -277,8 +297,8 @@ async function indexHtml(): Promise<Response> {
 <link rel="canonical" href="${pageUrl}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ItaSuper">
-<meta property="og:title" content="Blog ItaSuper">
-<meta property="og:description" content="Guias, comparativos e dicas para vender mais no delivery.">
+<meta property="og:title" content="Blog ItaSuper — gestão, PDV e delivery para lojistas">
+<meta property="og:description" content="Guias práticos do Blog ItaSuper para lojistas organizarem caixa, estoque, vendas e delivery próprio, com contas claras e sem promessa milagrosa toda semana.">
 <meta property="og:url" content="${pageUrl}">
 <meta property="og:image" content="${DEFAULT_IMAGE}">
 <meta name="twitter:card" content="summary_large_image">

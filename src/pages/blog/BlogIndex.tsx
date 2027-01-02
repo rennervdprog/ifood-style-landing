@@ -190,13 +190,13 @@ export default function BlogIndex() {
         <title>Blog ItaSuper — gestão, PDV e delivery para lojistas</title>
         <meta
           name="description"
-          content="Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery."
+          content="Guias práticos do Blog ItaSuper para lojistas organizarem caixa, estoque, vendas e delivery próprio, com contas claras e sem promessa milagrosa toda semana."
         />
         <link rel="canonical" href={`${SITE_URL}/blog`} />
-        <meta property="og:title" content="Blog ItaSuper" />
+        <meta property="og:title" content="Blog ItaSuper — gestão, PDV e delivery para lojistas" />
         <meta
           property="og:description"
-          content="Guias e dicas para organizar caixa, vendas e delivery da sua loja."
+          content="Guias práticos do Blog ItaSuper para lojistas organizarem caixa, estoque, vendas e delivery próprio, com contas claras e sem promessa milagrosa toda semana."
         />
         <meta property="og:url" content={`${SITE_URL}/blog`} />
         <meta property="og:type" content="website" />

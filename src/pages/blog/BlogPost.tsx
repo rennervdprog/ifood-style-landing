@@ -77,6 +77,30 @@ function estimateMinutes(md: string) {
   return Math.max(1, Math.round(words / 200));
 }
 
+
+// Meta description única de 140–160 chars, mesma regra do prerender
+// (scripts/prerender-seo.mjs): completa com o próprio conteúdo.
+function descricaoPost(post: {
+  seo_description: string | null;
+  excerpt: string | null;
+  title: string;
+  content_md: string | null;
+}): string {
+  const norm = (v: string) => v.replace(/\s+/g, " ").trim();
+  let desc = norm(post.seo_description || post.excerpt || post.title);
+  if (desc.length < 140) {
+    const extra = norm(
+      String(post.content_md ?? "")
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/[#>*`_~-]+/g, " "),
+    );
+    if (extra && !desc.includes(extra.slice(0, 40))) desc = norm(`${desc} ${extra}`);
+  }
+  if (desc.length > 160) desc = desc.slice(0, 161).replace(/\s+\S*$/, "").trim();
+  return desc;
+}
+
 export default function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
   const [post, setPost] = useState<BlogPost | null>(null);
@@ -241,7 +265,7 @@ export default function BlogPostPage() {
 
   const url = `${SITE_URL}/blog/${post.slug}`;
   const title = post.seo_title || post.title;
-  const description = post.seo_description || post.excerpt || post.title;
+  const description = descricaoPost(post);
   const minutes = post.reading_minutes ?? estimateMinutes(post.content_md);
 
   const articleLd = {
