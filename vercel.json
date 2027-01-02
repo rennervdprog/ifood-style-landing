@@ -11,16 +11,8 @@
       "destination": "https://www.itasuper.com.br/:path*",
       "permanent": true
     },
-    {
-      "source": "/cadastro",
-      "destination": "/cadastro-lojista",
-      "permanent": true
-    },
-    {
-      "source": "/cadastro/",
-      "destination": "/cadastro-lojista",
-      "permanent": true
-    },
+    { "source": "/cadastro", "destination": "/cadastro-lojista", "permanent": true },
+    { "source": "/cadastro/", "destination": "/cadastro-lojista", "permanent": true },
     {
       "source": "/planos/",
       "destination": "/planos",

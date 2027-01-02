@@ -48,7 +48,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.planos]: {
     title: "Planos e Preços — ItaSuper",
     description:
-      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
+      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
   },
   [ROUTES.lojista.cadastroLojista]: {
     title: "Cadastro de lojista — ItaSuper PDV",
@@ -99,7 +99,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.pdvMarmitaria]: {
     title: "Sistema PDV para marmitaria | ItaSuper",
     description:
-      "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês fixos, 7 dias grátis sem cartão.",
+      "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês, 7 dias grátis sem cartão.",
   },
   [ROUTES.public.pdvVarejo]: {
     title: "Sistema PDV para loja pequena | ItaSuper",
@@ -121,7 +121,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.pdvSemNotaFiscal]: {
     title: "PDV sem nota fiscal: cupom não fiscal | ItaSuper",
     description:
-      "PDV com cupom não fiscal para quem não emite NFC-e: entenda o limite, confirme com seu contador e teste 7 dias grátis. R$ 120/mês fixos, sem taxa por venda.",
+      "PDV com cupom não fiscal para quem não emite NFC-e: entenda o limite, confirme com seu contador e teste 7 dias grátis. R$ 120/mês, sem taxa por venda.",
   },
 };
 

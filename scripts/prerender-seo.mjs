@@ -338,7 +338,7 @@ async function rotas() {
     // Espelha ROUTE_META de /planos em src/routes/meta.tsx.
     title: "Planos e Preços — ItaSuper",
     description:
-      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
+      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
     h1: "Planos e preços do ItaSuper",
     intro:
       "O plano disponível hoje é o PDV ItaSuper: 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda e sem fidelidade. O plano Essencial, de delivery, está em breve, com lista de espera.",
