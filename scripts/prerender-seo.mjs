@@ -222,6 +222,11 @@ function markdownToHtml(md) {
       continue;
     }
     const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    if (heading && heading[1].length === 1 && out.length === 0 && paragraph.length === 0) {
+      // H1 inicial do content_md repete o título do post (33/33):
+      // o H1 da página já é o título, não duplicar no corpo.
+      continue;
+    }
     if (heading) {
       flushParagraph();
       flushList();
@@ -235,6 +240,7 @@ function markdownToHtml(md) {
       out.push("<hr>");
       continue;
     }
+    if (/^\|[\s:|-]+\|$/.test(line)) continue;
     const bullet = line.match(/^[-*]\s+(.*)$/);
     const numbered = line.match(/^\d+[.)]\s+(.*)$/);
     if (bullet || numbered) {
@@ -668,6 +674,13 @@ function aplicarRota(shell, rota) {
     `<link rel="canonical" href="${url}" />`,
     "canonical",
   );
+  if (rota.artigo) {
+    trocar(
+      /<meta property="og:type" content="[^"]*"\s*\/?>/,
+      `<meta property="og:type" content="article" />`,
+      "og:type",
+    );
+  }
   trocar(
     /<meta property="og:url" content="[^"]*"\s*\/?>/,
     `<meta property="og:url" content="${url}" />`,

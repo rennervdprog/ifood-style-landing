@@ -56,12 +56,14 @@ describe("SEO 02/01/2027 — soft-404, blog e metas", () => {
         ),
       ).toBe(true);
     }
+    // Sem rewrite explícito de post: filesystem serve o prerender
+    // e post novo sem deploy segue na SPA/edge, sem 404 para humano.
     expect(
       vercel.rewrites.some(
         (r: { source: string; destination: string }) =>
           r.source === "/blog/:slug" && r.destination === "/blog/:slug/index.html",
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       vercel.redirects.some(
         (r: { source: string; destination: string; permanent: boolean }) =>

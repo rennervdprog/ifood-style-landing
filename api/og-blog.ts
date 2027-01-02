@@ -69,7 +69,10 @@ function markdownToHtml(md: string): string {
       flushList();
       continue;
     }
-    const heading = line.match(/^(#{2,4})\s+(.*)$/);
+    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    if (heading && heading[1].length === 1 && out.length === 0 && paragraph.length === 0) {
+      continue;
+    }
     if (heading) {
       flushParagraph();
       flushList();
@@ -83,6 +86,7 @@ function markdownToHtml(md: string): string {
       out.push("<hr>");
       continue;
     }
+    if (/^\|[\s:|-]+\|$/.test(line)) continue;
     const bullet = line.match(/^[-*]\s+(.*)$/);
     const numbered = line.match(/^\d+[.)]\s+(.*)$/);
     if (bullet || numbered) {

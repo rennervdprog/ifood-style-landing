@@ -227,6 +227,7 @@ async function postExiste(slug: string): Promise<boolean | null> {
 }
 
 export default async function middleware(request: Request): Promise<Response> {
+  if (!["GET", "HEAD"].includes(request.method)) return continuar(false);
   const url = new URL(request.url);
   let path = url.pathname;
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);

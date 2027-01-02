@@ -52,7 +52,6 @@
       ],
       "destination": "/api/og-blog?slug=:slug"
     },
-    { "source": "/blog/:slug", "destination": "/blog/:slug/index.html" },
     { "source": "/((?!api/|assets/|icon-|favicon|robots|sitemap|manifest|sw\\.js|registerSW\\.js|firebase-messaging-sw\\.js).*)", "destination": "/index.html" }
   ],
   "headers": [
