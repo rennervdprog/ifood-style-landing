@@ -3,160 +3,57 @@
     {
       "source": "/:path*",
       "has": [
-        {
-          "type": "host",
-          "value": "itasuper.com.br"
-        }
+        { "type": "host", "value": "itasuper.com.br" }
       ],
       "destination": "https://www.itasuper.com.br/:path*",
       "permanent": true
-    },
+    }
+,
     { "source": "/cadastro", "destination": "/cadastro-lojista", "permanent": true },
     { "source": "/cadastro/", "destination": "/cadastro-lojista", "permanent": true },
-    {
-      "source": "/planos/",
-      "destination": "/planos",
-      "permanent": true
-    },
-    {
-      "source": "/sistema-pdv-para-loja-de-roupa/",
-      "destination": "/sistema-pdv-para-loja-de-roupa",
-      "permanent": true
-    },
-    {
-      "source": "/sistema-pdv-para-marmitaria/",
-      "destination": "/sistema-pdv-para-marmitaria",
-      "permanent": true
-    },
-    {
-      "source": "/sistema-pdv-para-varejo/",
-      "destination": "/sistema-pdv-para-varejo",
-      "permanent": true
-    },
-    {
-      "source": "/pdv/",
-      "destination": "/pdv",
-      "permanent": true
-    },
-    {
-      "source": "/blog/",
-      "destination": "/blog",
-      "permanent": true
-    },
-    {
-      "source": "/fechamento-de-caixa-cego/",
-      "destination": "/fechamento-de-caixa-cego",
-      "permanent": true
-    },
-    {
-      "source": "/controle-de-grade-tamanho-cor/",
-      "destination": "/controle-de-grade-tamanho-cor",
-      "permanent": true
-    },
-    {
-      "source": "/pdv-sem-nota-fiscal/",
-      "destination": "/pdv-sem-nota-fiscal",
-      "permanent": true
-    },
-    {
-      "source": "/termos-de-uso/",
-      "destination": "/termos-de-uso",
-      "permanent": true
-    },
-    {
-      "source": "/politica-de-privacidade/",
-      "destination": "/politica-de-privacidade",
-      "permanent": true
-    },
-    {
-      "source": "/cadastro-lojista/",
-      "destination": "/cadastro-lojista",
-      "permanent": true
-    }
+    { "source": "/planos/", "destination": "/planos", "permanent": true },
+    { "source": "/sistema-pdv-para-loja-de-roupa/", "destination": "/sistema-pdv-para-loja-de-roupa", "permanent": true },
+    { "source": "/sistema-pdv-para-marmitaria/", "destination": "/sistema-pdv-para-marmitaria", "permanent": true },
+    { "source": "/sistema-pdv-para-varejo/", "destination": "/sistema-pdv-para-varejo", "permanent": true },
+    { "source": "/pdv/", "destination": "/pdv", "permanent": true },
+    { "source": "/blog/", "destination": "/blog", "permanent": true },
+    { "source": "/fechamento-de-caixa-cego/", "destination": "/fechamento-de-caixa-cego", "permanent": true },
+    { "source": "/controle-de-grade-tamanho-cor/", "destination": "/controle-de-grade-tamanho-cor", "permanent": true },
+    { "source": "/pdv-sem-nota-fiscal/", "destination": "/pdv-sem-nota-fiscal", "permanent": true },
+    { "source": "/termos-de-uso/", "destination": "/termos-de-uso", "permanent": true },
+    { "source": "/politica-de-privacidade/", "destination": "/politica-de-privacidade", "permanent": true },
+    { "source": "/cadastro-lojista/", "destination": "/cadastro-lojista", "permanent": true }
   ],
   "rewrites": [
-    {
-      "source": "/cadastro-lojista",
-      "destination": "/cadastro-lojista/index.html"
-    },
-    {
-      "source": "/politica-de-privacidade",
-      "destination": "/politica-de-privacidade/index.html"
-    },
-    {
-      "source": "/termos-de-uso",
-      "destination": "/termos-de-uso/index.html"
-    },
-    {
-      "source": "/planos",
-      "destination": "/planos/index.html"
-    },
-    {
-      "source": "/sistema-pdv-para-loja-de-roupa",
-      "destination": "/sistema-pdv-para-loja-de-roupa/index.html"
-    },
-    {
-      "source": "/sistema-pdv-para-marmitaria",
-      "destination": "/sistema-pdv-para-marmitaria/index.html"
-    },
-    {
-      "source": "/sistema-pdv-para-varejo",
-      "destination": "/sistema-pdv-para-varejo/index.html"
-    },
-    {
-      "source": "/pdv",
-      "destination": "/pdv/index.html"
-    },
-    {
-      "source": "/blog",
-      "destination": "/blog/index.html"
-    },
-    {
-      "source": "/fechamento-de-caixa-cego",
-      "destination": "/fechamento-de-caixa-cego/index.html"
-    },
-    {
-      "source": "/controle-de-grade-tamanho-cor",
-      "destination": "/controle-de-grade-tamanho-cor/index.html"
-    },
-    {
-      "source": "/pdv-sem-nota-fiscal",
-      "destination": "/pdv-sem-nota-fiscal/index.html"
-    },
-    {
-      "source": "/api/store/:slug",
-      "destination": "/api/store?slug=:slug"
-    },
+    { "source": "/termos-de-uso", "destination": "/termos-de-uso/index.html" },
+    { "source": "/politica-de-privacidade", "destination": "/politica-de-privacidade/index.html" },
+    { "source": "/cadastro-lojista", "destination": "/cadastro-lojista/index.html" },
+    { "source": "/planos", "destination": "/planos/index.html" },
+    { "source": "/sistema-pdv-para-loja-de-roupa", "destination": "/sistema-pdv-para-loja-de-roupa/index.html" },
+    { "source": "/sistema-pdv-para-marmitaria", "destination": "/sistema-pdv-para-marmitaria/index.html" },
+    { "source": "/sistema-pdv-para-varejo", "destination": "/sistema-pdv-para-varejo/index.html" },
+    { "source": "/pdv", "destination": "/pdv/index.html" },
+    { "source": "/blog", "destination": "/blog/index.html" },
+    { "source": "/fechamento-de-caixa-cego", "destination": "/fechamento-de-caixa-cego/index.html" },
+    { "source": "/controle-de-grade-tamanho-cor", "destination": "/controle-de-grade-tamanho-cor/index.html" },
+    { "source": "/pdv-sem-nota-fiscal", "destination": "/pdv-sem-nota-fiscal/index.html" },
+    { "source": "/api/store/:slug", "destination": "/api/store?slug=:slug" },
     {
       "source": "/:slug((?!api/|assets/|icon-|favicon|robots|sitemap|manifest|sw\\.js|registerSW\\.js|firebase-messaging-sw\\.js)[a-z0-9-]+)",
       "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": "(?i).*(facebookexternalhit|WhatsApp|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|redditbot|Embedly|Applebot|Pinterest).*"
-        }
+        { "type": "header", "key": "user-agent", "value": "(?i).*(facebookexternalhit|WhatsApp|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|redditbot|Embedly|Applebot|Pinterest).*" }
       ],
       "destination": "/api/og?slug=:slug"
     },
     {
       "source": "/blog/:slug",
       "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": "(?i).*(facebookexternalhit|WhatsApp|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|redditbot|Embedly|Applebot|Pinterest|Googlebot|bingbot|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|ClaudeBot|PerplexityBot).*"
-        }
+        { "type": "header", "key": "user-agent", "value": "(?i).*(facebookexternalhit|WhatsApp|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|redditbot|Embedly|Applebot|Pinterest|Googlebot|bingbot|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|ClaudeBot|PerplexityBot).*" }
       ],
       "destination": "/api/og-blog?slug=:slug"
     },
-    {
-      "source": "/blog/:slug",
-      "destination": "/blog/:slug/index.html"
-    },
-    {
-      "source": "/((?!api/|assets/|icon-|favicon|robots|sitemap|manifest|sw\\.js|registerSW\\.js|firebase-messaging-sw\\.js).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/blog/:slug", "destination": "/blog/:slug/index.html" },
+    { "source": "/((?!api/|assets/|icon-|favicon|robots|sitemap|manifest|sw\\.js|registerSW\\.js|firebase-messaging-sw\\.js).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -166,356 +63,178 @@
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; img-src 'self' data: blob: https://qkjhguziuchqsbxzruea.supabase.co https://tile.openstreetmap.org https://images.unsplash.com https://images.pexels.com https://instadelivery-public.nyc3.cdn.digitaloceanspaces.com https://itasuper.lovable.app https://instadelivery.com.br https://www.transparenttextures.com https://api.qrserver.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://qkjhguziuchqsbxzruea.supabase.co wss://qkjhguziuchqsbxzruea.supabase.co https://lktzrqjvqoojlrhqnxuz.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org https://viacep.com.br https://brasilapi.com.br https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://itasuper-c71a1.firebaseapp.com https://itasuper-c71a1.firebasestorage.app https://o4511668424998912.ingest.us.sentry.io https://vitals.vercel-insights.com; frame-src 'self' blob: https://qkjhguziuchqsbxzruea.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        }
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
     },
     {
       "source": "/api/store/(.*)",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=600"
-        }
+        { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=600" }
       ]
     },
     {
       "source": "/assets/(.*)",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
       "source": "/(.*)\\.(js|css|woff2|woff|ttf|otf|svg|png|jpg|jpeg|webp|ico|gif)",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
       "source": "/icon-(.*)",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
       "source": "/registerSW.js",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/sw.js",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/manifest.webmanifest",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400"
-        }
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
     },
     {
       "source": "/index.html",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
-    },
+    }
+,
     {
       "source": "/planos",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/sistema-pdv-para-loja-de-roupa",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/sistema-pdv-para-marmitaria",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/sistema-pdv-para-varejo",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/pdv",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/blog",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/fechamento-de-caixa-cego",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/controle-de-grade-tamanho-cor",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/pdv-sem-nota-fiscal",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
-    },
+    }
+    ,
     {
       "source": "/termos-de-uso",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/politica-de-privacidade",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     },
     {
       "source": "/cadastro-lojista",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, follow"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" },
+        { "key": "X-Robots-Tag", "value": "noindex, follow" }
       ]
     },
     {
       "source": "/blog/:slug",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "Expires", "value": "0" }
       ]
     }
   ]
