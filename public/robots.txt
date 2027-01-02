@@ -1,12 +1,13 @@
 # ItaSuper — robots.txt
 # Permite indexação por buscadores tradicionais e crawlers de IA generativa
-# nas páginas públicas. Área logada e interna fica fora para todo mundo:
+# nas páginas públicas. Loja/cidade fora enquanto o delivery está em
+# breve (SEO 02/01/2027); cadastro é noindex por header/meta, por isso
+# segue rastreável aqui. Área logada e interna fica fora para todo mundo:
 # grupo específico de robô NÃO herda o Disallow do grupo * (regra do
 # robots.txt), por isso cada grupo repete os bloqueios abaixo.
 
 User-agent: *
 Allow: /
-Allow: /loja/
 Allow: /blog
 Disallow: /admin
 Disallow: /super-admin
@@ -22,6 +23,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # ===== Buscadores tradicionais =====
 
@@ -42,6 +53,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Google Imagens
 User-agent: Googlebot-Image
@@ -60,6 +81,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Bing
 User-agent: Bingbot
@@ -78,6 +109,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # DuckDuckGo
 User-agent: DuckDuckBot
@@ -96,6 +137,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Yandex
 User-agent: Yandex
@@ -114,6 +165,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Baidu
 User-agent: Baiduspider
@@ -132,6 +193,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # ===== Crawlers de IA generativa (treino + busca em tempo real) =====
 
@@ -152,6 +223,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # OpenAI / ChatGPT (busca)
 User-agent: OAI-SearchBot
@@ -170,6 +251,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # ChatGPT (visita a pedido do usuário)
 User-agent: ChatGPT-User
@@ -188,6 +279,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Google AI (Gemini, AI Overviews)
 User-agent: Google-Extended
@@ -206,6 +307,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Anthropic / Claude
 User-agent: ClaudeBot
@@ -224,6 +335,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Claude (web)
 User-agent: Claude-Web
@@ -242,6 +363,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Anthropic
 User-agent: anthropic-ai
@@ -260,6 +391,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Perplexity
 User-agent: PerplexityBot
@@ -278,6 +419,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Perplexity (visita a pedido do usuário)
 User-agent: Perplexity-User
@@ -296,6 +447,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Apple
 User-agent: Applebot
@@ -314,6 +475,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Apple Intelligence
 User-agent: Applebot-Extended
@@ -332,6 +503,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Meta AI
 User-agent: Meta-ExternalAgent
@@ -350,6 +531,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Meta / Facebook
 User-agent: FacebookBot
@@ -368,6 +559,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Common Crawl (usado por vários LLMs)
 User-agent: CCBot
@@ -386,6 +587,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Amazon
 User-agent: Amazonbot
@@ -404,6 +615,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # ByteDance
 User-agent: Bytespider
@@ -422,6 +643,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # DuckAssist
 User-agent: DuckAssistBot
@@ -440,6 +671,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # Cohere
 User-agent: cohere-ai
@@ -458,6 +699,16 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 # You.com
 User-agent: YouBot
@@ -476,5 +727,15 @@ Disallow: /suporte
 Disallow: /parceiro
 Disallow: /portal-parceiro
 Disallow: /kds/
+Disallow: /loja/
+Disallow: /lojas/
+Disallow: /garcom/
+Disallow: /afiliado
+Disallow: /revendedor
+Disallow: /cliente
+Disallow: /pedidos
+Disallow: /pix-direto/
+Disallow: /p/
+Disallow: /convite-rede/
 
 Sitemap: https://www.itasuper.com.br/sitemap.xml

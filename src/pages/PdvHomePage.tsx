@@ -844,7 +844,7 @@ export default function PdvHomePage() {
       if (!element) { element = document.createElement("meta"); element.setAttribute(attr, name); document.head.appendChild(element); }
       element.setAttribute("content", content);
     };
-    const description = "PDV online para restaurante, lanchonete e loja física: frente de caixa no navegador, estoque que baixa sozinho e fechamento de caixa anti-desvio. 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Delivery (plano Essencial) em breve.";
+    const description = "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque que baixa sozinho e fechamento anti-desvio. R$ 120/mês, 7 dias grátis.";
     setMeta("description", description);
     setMeta("og:title", "ItaSuper PDV — O caixa da sua loja sob controle", "property");
     setMeta("og:description", description, "property");

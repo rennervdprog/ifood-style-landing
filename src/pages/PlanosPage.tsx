@@ -131,7 +131,7 @@ const faqs = [
       if (!el) { el = document.createElement("meta"); el.setAttribute(attr, name); document.head.appendChild(el); }
       el.setAttribute("content", content);
     };
-    const desc = "Planos do ItaSuper: PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.";
+    const desc = "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.";
     setMeta("description", desc);
     setMeta("og:title", "Planos e Preços — ItaSuper", "property");
     setMeta("og:description", desc, "property");

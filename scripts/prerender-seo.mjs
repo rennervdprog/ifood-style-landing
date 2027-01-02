@@ -5,8 +5,9 @@
 // renderiza JS até lia, mas crawler de IA e robô sem JS viam as
 // páginas de segmento e /planos como cópia da home.
 //
-// O que faz: para home, /planos, /pdv, /blog, as 3 páginas de
-// segmento e as 3 páginas de dor, gera
+// O que faz: para home, /planos, /pdv, /blog e cada post, as 3
+// páginas de segmento, as 3 páginas de dor, termos, privacidade e
+// o cadastro (noindex), gera
 // dist/<rota>/index.html a partir do shell buildado, com title,
 // description, canonical, Open Graph/Twitter e JSON-LD da própria
 // rota no HTML inicial, mais um <noscript> semântico com o mesmo
@@ -152,24 +153,158 @@ function lerFaqPdv() {
   return faqs;
 }
 
-// ---------- posts do blog: slugs do sitemap gerado ----------
-function lerPostsBlog() {
-  const sitemap = readFileSync("public/sitemap.xml", "utf8");
-  const posts = [...sitemap.matchAll(/<loc>https:\/\/www\.itasuper\.com\.br(\/blog\/[^<]+)<\/loc>/g)].map(
-    (m) => ({
-      href: m[1],
-      rotulo: m[1]
-        .replace("/blog/", "")
-        .replace(/-/g, " ")
-        .replace(/^./, (c) => c.toUpperCase()),
-    }),
+// ---------- posts do blog: banco, mesma fonte do sitemap ----------
+// SEO 02/01/2027: post no sitemap tem que entregar conteúdo próprio
+// sem JavaScript para QUALQUER leitor, não só para UA de robô
+// conhecido (api/og-blog.ts segue para preview social). Fonte é a
+// tabela blog_posts via REST anon, igual ao generate-sitemap.mjs.
+function textoPuro(md) {
+  return norm(
+    String(md ?? "")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[#>*`_~-]+/g, " "),
   );
-  if (posts.length < 1) fail("/blog: nenhum post no sitemap para o prerender");
-  return posts;
+}
+
+// Meta description única de 140–160 chars: base é seo_description/
+// excerpt do post; se curta, completa com o começo do próprio
+// conteúdo (nunca promessa nova); se longa, corta em palavra inteira.
+function descricaoPost(post) {
+  let desc = norm(post.seo_description || post.excerpt || post.title);
+  if (desc.length < 140) {
+    const extra = textoPuro(post.content_md);
+    if (extra && !desc.includes(extra.slice(0, 40))) {
+      desc = norm(`${desc} ${extra}`);
+    }
+  }
+  if (desc.length > 160) {
+    desc = desc.slice(0, 161).replace(/\s+\S*$/, "").trim();
+  }
+  return desc;
+}
+
+function inlineMd(escaped) {
+  return escaped
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
+}
+
+// Markdown enxuto -> HTML, espelhando api/og-blog.ts: escapa antes
+// de converter, texto do post nunca vira HTML cru.
+function markdownToHtml(md) {
+  const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let paragraph = [];
+  let list = [];
+  let listOrdered = false;
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      out.push(`<p>${inlineMd(esc(paragraph.join(" ")))}</p>`);
+      paragraph = [];
+    }
+  };
+  const flushList = () => {
+    if (list.length) {
+      const tag = listOrdered ? "ol" : "ul";
+      out.push(
+        `<${tag}>` + list.map((i) => `<li>${inlineMd(esc(i))}</li>`).join("") + `</${tag}>`,
+      );
+      list = [];
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    if (heading && heading[1].length === 1 && out.length === 0 && paragraph.length === 0) {
+      // H1 inicial do content_md repete o título do post (33/33):
+      // o H1 da página já é o título, não duplicar no corpo.
+      continue;
+    }
+    if (heading) {
+      flushParagraph();
+      flushList();
+      const level = Math.min(Math.max(heading[1].length, 2), 3);
+      out.push(`<h${level}>${inlineMd(esc(heading[2]))}</h${level}>`);
+      continue;
+    }
+    if (/^(-{3,}|\*{3,})$/.test(line)) {
+      flushParagraph();
+      flushList();
+      out.push("<hr>");
+      continue;
+    }
+    if (/^\|[\s:|-]+\|$/.test(line)) continue;
+    const bullet = line.match(/^[-*]\s+(.*)$/);
+    const numbered = line.match(/^\d+[.)]\s+(.*)$/);
+    if (bullet || numbered) {
+      flushParagraph();
+      const ordered = !bullet;
+      if (list.length && ordered !== listOrdered) flushList();
+      listOrdered = ordered;
+      list.push((bullet || numbered)[1]);
+      continue;
+    }
+    flushList();
+    paragraph.push(line.replace(/^>\s?/, ""));
+  }
+  flushParagraph();
+  flushList();
+  return out.join("\n");
+}
+
+async function lerPostsBlog() {
+  const client = readFileSync("src/integrations/supabase/client.ts", "utf8");
+  const url = client.match(/"(https:\/\/[a-z0-9]+\.supabase\.co)"/)?.[1];
+  const anon = client.match(/"(eyJ[A-Za-z0-9_.-]+)"/)?.[1];
+  if (!url || !anon) fail("blog: URL/anon key não encontrados em client.ts");
+  const agora = encodeURIComponent(new Date().toISOString());
+  const select =
+    "slug,title,seo_title,seo_description,excerpt,content_md,cover_url,og_image,author,published_at,updated_at,category";
+  let ultimoErro = null;
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+    try {
+      const res = await fetch(
+        `${url}/rest/v1/blog_posts?select=${select}&published=eq.true&published_at=lte.${agora}&order=published_at.desc&limit=500`,
+        { headers: { apikey: anon, Authorization: `Bearer ${anon}` } },
+      );
+      if (!res.ok) throw new Error(`REST ${res.status}`);
+      const posts = await res.json();
+      if (!Array.isArray(posts) || posts.length === 0) {
+        throw new Error("0 posts publicados");
+      }
+      // O sitemap (gerado antes, na mesma build) e o prerender têm
+      // que falar dos mesmos posts: divergência quebra a build em
+      // vez de publicar URL do sitemap entregando a home.
+      const sitemap = readFileSync("public/sitemap.xml", "utf8");
+      const slugsSitemap = new Set(
+        [...sitemap.matchAll(/<loc>https:\/\/www\.itasuper\.com\.br\/blog\/([^<]+)<\/loc>/g)].map(
+          (m) => m[1],
+        ),
+      );
+      for (const slug of slugsSitemap) {
+        if (!posts.some((post) => post.slug === slug)) {
+          fail(`blog: post ${slug} está no sitemap mas não veio do banco`);
+        }
+      }
+      return posts;
+    } catch (e) {
+      ultimoErro = e;
+      if (tentativa < 3) await new Promise((r) => setTimeout(r, tentativa * 2000));
+    }
+  }
+  fail(`blog: não consegui ler os posts do banco (${ultimoErro?.message})`);
 }
 
 // ---------- rotas ----------
-function rotas() {
+async function rotas() {
+  const postsBlog = await lerPostsBlog();
   const segmentos = lerSegmentos();
   const linksSegmentos = segmentos.map((s) => ({
     href: s.path,
@@ -181,7 +316,7 @@ function rotas() {
     // Espelha ROUTE_META da home em src/routes/meta.tsx.
     title: "ItaSuper PDV — Sistema de frente de caixa para sua loja | R$ 120/mês",
     description:
-      "PDV online para restaurante, lanchonete e loja física: frente de caixa no navegador, estoque que baixa sozinho e fechamento de caixa anti-desvio. R$ 120/mês fixos, sem taxa por venda. Delivery (plano Essencial) em breve.",
+      "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque que baixa sozinho e fechamento anti-desvio. R$ 120/mês, 7 dias grátis.",
     h1: "Vendeu. Registrou. O caixa bateu.",
     intro:
       "Frente de caixa no navegador para restaurante, lanchonete, adega, mercado e loja física: vendeu, o estoque baixa sozinho e o fechamento aponta a diferença. R$ 120/mês fixos, sem taxa por venda, com 7 dias grátis e sem cartão para testar.",
@@ -209,7 +344,7 @@ function rotas() {
     // Espelha ROUTE_META de /planos em src/routes/meta.tsx.
     title: "Planos e Preços — ItaSuper",
     description:
-      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
+      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
     h1: "Planos e preços do ItaSuper",
     intro:
       "O plano disponível hoje é o PDV ItaSuper: 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda e sem fidelidade. O plano Essencial, de delivery, está em breve, com lista de espera.",
@@ -242,7 +377,7 @@ function rotas() {
     // Espelha ROUTE_META de /pdv em src/routes/meta.tsx.
     title: "Sistema PDV para Restaurante e Comércio | R$ 120/mês",
     description:
-      "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque automático e fechamento de caixa em 1 clique. R$ 120/mês fixos, sem taxa por venda. 7 dias grátis, sem cartão.",
+      "Sistema PDV para restaurante e comércio no navegador: venda rápida, estoque automático, operadores com PIN e fechamento cego. R$ 120/mês, sem taxa por venda.",
     h1: "O caixa da sua loja sob controle por R$ 120/mês. Sem taxa por venda: vendeu R$ 100, fica R$ 100.",
     intro:
       "Frente de caixa no navegador, estoque que baixa sozinho e fechamento de caixa à prova de desvio. Venda em segundos, do jeito que o balcão pede, com 7 dias grátis e sem cartão para testar.",
@@ -270,7 +405,7 @@ function rotas() {
     // Espelha ROUTE_META de /blog e o Helmet de BlogIndex.tsx.
     title: "Blog ItaSuper — gestão, PDV e delivery para lojistas",
     description:
-      "Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery.",
+      "Guias práticos do Blog ItaSuper para lojistas organizarem caixa, estoque, vendas e delivery próprio, com contas claras e sem promessa milagrosa toda semana.",
     h1: "Ideias práticas pra sua loja vender mais — sem enrolação.",
     intro:
       "Guias, comparativos honestos e bastidores de quem vende comida de bairro, escritos pra quem tem pouco tempo e muito boleto.",
@@ -279,10 +414,97 @@ function rotas() {
     naoFaz: [],
     faqs: [],
     preco: false,
-    posts: lerPostsBlog(),
+    posts: postsBlog.map((post) => ({ href: `/blog/${post.slug}`, rotulo: post.title })),
     links: [{ href: "/", rotulo: "ItaSuper PDV" }, { href: "/planos", rotulo: "Planos e preços" }, ...linksSegmentos],
   };
-  return [home, planos, pdv, blog, ...segs];
+  const termos = {
+    path: "/termos-de-uso",
+    nome: "Termos de Uso",
+    title: "Termos de Uso — ItaSuper",
+    description:
+      "Termos de Uso do ItaSuper: planos, mensalidade, trial, Pix Direto, limites do PDV e responsabilidades de lojistas, clientes e entregadores na plataforma.",
+    h1: "Termos de Uso do ItaSuper",
+    intro:
+      "As regras de uso da plataforma: planos e mensalidade, período de teste, Pix Direto, limites do PDV (cupom não fiscal, sem emissão de NFC-e) e responsabilidades de cada parte.",
+    ogImage: "/og-cover.webp",
+    incluido: [],
+    naoFaz: [],
+    faqs: [],
+    preco: false,
+    links: [
+      { href: "/", rotulo: "ItaSuper PDV" },
+      { href: "/planos", rotulo: "Planos e preços" },
+      { href: "/politica-de-privacidade", rotulo: "Política de Privacidade" },
+    ],
+  };
+  const privacidade = {
+    path: "/politica-de-privacidade",
+    nome: "Política de Privacidade",
+    title: "Política de Privacidade — ItaSuper",
+    description:
+      "Política de Privacidade do ItaSuper: quais dados pessoais são tratados, para quê, por quanto tempo ficam guardados e como exercer seus direitos de titular.",
+    h1: "Política de Privacidade do ItaSuper",
+    intro:
+      "Quais dados pessoais o ItaSuper trata, com qual finalidade, por quanto tempo eles ficam guardados e como você exerce seus direitos de titular dos dados.",
+    ogImage: "/og-cover.webp",
+    incluido: [],
+    naoFaz: [],
+    faqs: [],
+    preco: false,
+    links: [
+      { href: "/", rotulo: "ItaSuper PDV" },
+      { href: "/planos", rotulo: "Planos e preços" },
+      { href: "/termos-de-uso", rotulo: "Termos de Uso" },
+    ],
+  };
+  const cadastro = {
+    path: "/cadastro-lojista",
+    nome: "Cadastro de lojista",
+    // Espelha ROUTE_META de /cadastro-lojista em src/routes/meta.tsx.
+    title: "Cadastro de lojista — ItaSuper PDV",
+    description:
+      "Cadastre sua loja no ItaSuper: PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos. O delivery (plano Essencial) está em breve, com lista de espera.",
+    h1: "Cadastre sua loja no ItaSuper",
+    intro:
+      "Crie a conta da sua loja e teste o PDV ItaSuper por 7 dias grátis, sem cadastrar cartão. Depois do teste, são R$ 120/mês fixos, sem taxa por venda.",
+    ogImage: "/og-cover.webp",
+    incluido: [],
+    naoFaz: [],
+    faqs: [],
+    preco: false,
+    robots: "noindex, follow",
+    links: [
+      { href: "/", rotulo: "ItaSuper PDV" },
+      { href: "/planos", rotulo: "Planos e preços" },
+    ],
+  };
+  const posts = postsBlog.map((post) => ({
+    path: `/blog/${post.slug}`,
+    nome: post.title,
+    title: `${norm(post.seo_title || post.title)} — Blog ItaSuper`,
+    description: descricaoPost(post),
+    h1: post.title,
+    intro: norm(post.excerpt || descricaoPost(post)),
+    ogImage: post.og_image || post.cover_url || "/og-cover.webp",
+    ogImageAbsoluta: Boolean(post.og_image || post.cover_url),
+    incluido: [],
+    naoFaz: [],
+    faqs: [],
+    preco: false,
+    artigo: {
+      autor: norm(post.author || "Equipe ItaSuper"),
+      publicadoEm: post.published_at || undefined,
+      atualizadoEm: post.updated_at || post.published_at || undefined,
+      categoria: post.category || undefined,
+    },
+    conteudoHtml: markdownToHtml(post.content_md),
+    links: [
+      { href: "/blog", rotulo: "Blog ItaSuper" },
+      { href: "/planos", rotulo: "Planos e preços do ItaSuper" },
+      { href: "/pdv", rotulo: "Sistema PDV para restaurante e comércio" },
+    ],
+  }));
+  return [home, planos, pdv, blog, termos, privacidade, cadastro, ...segs, ...posts];
 }
 
 // ---------- JSON-LD ----------
@@ -338,6 +560,22 @@ function jsonLd(rota) {
       publisher: { "@id": `${SITE}/#organization` },
     },
   ];
+  if (rota.artigo) {
+    graph.push({
+      "@type": "Article",
+      "@id": `${url}#article`,
+      headline: rota.h1,
+      description: rota.description,
+      image: [rota.ogImageAbsoluta ? rota.ogImage : SITE + rota.ogImage],
+      author: { "@type": "Person", name: rota.artigo.autor },
+      publisher: { "@id": `${SITE}/#organization` },
+      datePublished: rota.artigo.publicadoEm,
+      dateModified: rota.artigo.atualizadoEm,
+      articleSection: rota.artigo.categoria,
+      inLanguage: "pt-BR",
+      mainEntityOfPage: { "@id": `${url}#webpage` },
+    });
+  }
   if (rota.faqs.length) {
     graph.push({
       "@type": "FAQPage",
@@ -354,10 +592,16 @@ function jsonLd(rota) {
     graph.push({
       "@type": "BreadcrumbList",
       "@id": `${url}#breadcrumb`,
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Início", item: SITE },
-        { "@type": "ListItem", position: 2, name: rota.nome, item: url },
-      ],
+      itemListElement: rota.artigo
+        ? [
+            { "@type": "ListItem", position: 1, name: "Início", item: SITE },
+            { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE}/blog` },
+            { "@type": "ListItem", position: 3, name: rota.nome, item: url },
+          ]
+        : [
+            { "@type": "ListItem", position: 1, name: "Início", item: SITE },
+            { "@type": "ListItem", position: 2, name: rota.nome, item: url },
+          ],
     });
   }
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }, null, 2);
@@ -387,6 +631,7 @@ function noscript(rota) {
       ? ""
       : `<p><strong>R$ 120/mês fixos, sem taxa por venda. Teste 7 dias grátis, sem cartão.</strong></p>` +
         `<p><a href="/cadastro-lojista">Testar 7 dias grátis</a> · <a href="/planos">Ver planos e preços</a></p>`,
+    rota.conteudoHtml ?? "",
     secoes,
     posts ? `<h2>Artigos do blog</h2><ul>${posts}</ul>` : "",
     rota.incluido.length ? `<h2>O que está incluído</h2><ul>${li(rota.incluido)}</ul>` : "",
@@ -400,7 +645,7 @@ function noscript(rota) {
 // ---------- transformação do shell ----------
 function aplicarRota(shell, rota) {
   const url = SITE + rota.path;
-  const imagem = SITE + rota.ogImage;
+  const imagem = rota.ogImageAbsoluta ? rota.ogImage : SITE + rota.ogImage;
   let html = shell;
 
   const trocar = (re, novo, rotulo) => {
@@ -420,10 +665,22 @@ function aplicarRota(shell, rota) {
     "meta description",
   );
   trocar(
+    /<meta name="robots" content="[^"]*"\s*\/?>/,
+    `<meta name="robots" content="${esc(rota.robots ?? "index, follow")}" />`,
+    "meta robots",
+  );
+  trocar(
     /<link rel="canonical" href="[^"]*"\s*\/?>/,
     `<link rel="canonical" href="${url}" />`,
     "canonical",
   );
+  if (rota.artigo) {
+    trocar(
+      /<meta property="og:type" content="[^"]*"\s*\/?>/,
+      `<meta property="og:type" content="article" />`,
+      "og:type",
+    );
+  }
   trocar(
     /<meta property="og:url" content="[^"]*"\s*\/?>/,
     `<meta property="og:url" content="${url}" />`,
@@ -480,9 +737,9 @@ function aplicarRota(shell, rota) {
   return html;
 }
 
-function main() {
+async function main() {
   const shell = readFileSync(join(DIST, "index.html"), "utf8");
-  for (const rota of rotas()) {
+  for (const rota of await rotas()) {
     const html = aplicarRota(shell, rota);
     const destino =
       rota.path === "/"
@@ -496,4 +753,7 @@ function main() {
   }
 }
 
-main();
+main().catch((e) => {
+  console.error(e.message);
+  process.exit(1);
+});

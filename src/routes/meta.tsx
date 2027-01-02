@@ -19,7 +19,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
     // (StoreDirectory), restaurar título/descrição de delivery aqui.
     title: "ItaSuper PDV — Sistema de frente de caixa para sua loja | R$ 120/mês",
     description:
-      "PDV online para restaurante, lanchonete e loja física: frente de caixa no navegador, estoque que baixa sozinho e fechamento de caixa anti-desvio. R$ 120/mês fixos, sem taxa por venda. Delivery (plano Essencial) em breve.",
+      "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque que baixa sozinho e fechamento anti-desvio. R$ 120/mês, 7 dias grátis.",
   },
   [ROUTES.cliente.home]: {
     title: "Início — ItaSuper",
@@ -48,17 +48,17 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.planos]: {
     title: "Planos e Preços — ItaSuper",
     description:
-      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês fixos, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
+      "PDV ItaSuper com 7 dias grátis sem cartão, depois R$ 120/mês, sem taxa por venda. Plano Essencial (delivery) em breve — entre na lista de espera.",
   },
   [ROUTES.lojista.cadastroLojista]: {
     title: "Cadastro de lojista — ItaSuper PDV",
     description:
-      "Cadastre sua loja no ItaSuper: PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos. O delivery (plano Essencial) está em breve.",
+      "Cadastre sua loja no ItaSuper: PDV com 7 dias grátis sem cartão, depois R$ 120/mês fixos. O delivery (plano Essencial) está em breve, com lista de espera.",
   },
   [ROUTES.public.blog]: {
     title: "Blog ItaSuper — gestão, PDV e delivery para lojistas",
     description:
-      "Guias e dicas para restaurantes, lanchonetes e lojas organizarem caixa, vendas e delivery.",
+      "Guias práticos do Blog ItaSuper para lojistas organizarem caixa, estoque, vendas e delivery próprio, com contas claras e sem promessa milagrosa toda semana.",
   },
   [ROUTES.public.links]: {
     title: "ItaSuper · Todos os Links",
@@ -68,12 +68,12 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.termos]: {
     title: "Termos de Uso — ItaSuper",
     description:
-      "Termos de Uso do ItaSuper: planos, taxas, Pix Direto, responsabilidades de lojistas, clientes e motoboys.",
+      "Termos de Uso do ItaSuper: planos, mensalidade, trial, Pix Direto, limites do PDV e responsabilidades de lojistas, clientes e entregadores na plataforma.",
   },
   [ROUTES.public.privacidade]: {
     title: "Política de Privacidade — ItaSuper",
     description:
-      "Como o ItaSuper trata dados pessoais: finalidade, retenção, compartilhamento e direitos do titular.",
+      "Política de Privacidade do ItaSuper: quais dados pessoais são tratados, para quê, por quanto tempo ficam guardados e como exercer seus direitos de titular.",
   },
   "/cookies": {
     title: "Política de Cookies — ItaSuper",
@@ -87,24 +87,24 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.pdv]: {
     title: "Sistema PDV para Restaurante e Comércio | R$ 120/mês",
     description:
-      "PDV online para restaurante, lanchonete e loja: frente de caixa no navegador, estoque automático e fechamento de caixa em 1 clique. R$ 120/mês fixos, sem taxa por venda. 7 dias grátis, sem cartão.",
+      "Sistema PDV para restaurante e comércio no navegador: venda rápida, estoque automático, operadores com PIN e fechamento cego. R$ 120/mês, sem taxa por venda.",
   },
   // Paginas de segmento (SEO 21/12/2026). Title/description espelham
   // src/pages/seo/segmentosSeo.ts — o teste-guarda confere os dois lados.
   [ROUTES.public.pdvLojaDeRoupa]: {
     title: "Sistema PDV para loja de roupa | ItaSuper",
     description:
-      "PDV para boutique no navegador: grade tamanho e cor, etiqueta, troca, vale-crédito e fechamento de caixa. R$ 120/mês, sem taxa por venda.",
+      "PDV para boutique no navegador: grade tamanho e cor, etiqueta, troca, vale-crédito e fechamento de caixa. R$ 120/mês, sem taxa por venda, 7 dias grátis.",
   },
   [ROUTES.public.pdvMarmitaria]: {
     title: "Sistema PDV para marmitaria | ItaSuper",
     description:
-      "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês fixos.",
+      "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês, 7 dias grátis sem cartão.",
   },
   [ROUTES.public.pdvVarejo]: {
     title: "Sistema PDV para loja pequena | ItaSuper",
     description:
-      "PDV para varejo no navegador: venda, estoque e fechamento de caixa num lugar só, sem instalar programa. R$ 120/mês, sem taxa por venda.",
+      "PDV para varejo no navegador: venda, estoque e fechamento de caixa num lugar só, sem instalar programa. R$ 120/mês, sem taxa por venda, 7 dias grátis.",
   },
   // Paginas de dor (SEO 29/12/2026). Title/description espelham
   // src/pages/seo/segmentosSeo.ts — o teste-guarda confere os dois lados.
@@ -121,7 +121,7 @@ export const ROUTE_META: Record<string, RouteMetaEntry> = {
   [ROUTES.public.pdvSemNotaFiscal]: {
     title: "PDV sem nota fiscal: cupom não fiscal | ItaSuper",
     description:
-      "PDV com cupom não fiscal para quem não emite NFC-e: entenda o limite, confirme com seu contador e teste 7 dias grátis. R$ 120/mês fixos.",
+      "PDV com cupom não fiscal para quem não emite NFC-e: entenda o limite, confirme com seu contador e teste 7 dias grátis. R$ 120/mês, sem taxa por venda.",
   },
 };
 

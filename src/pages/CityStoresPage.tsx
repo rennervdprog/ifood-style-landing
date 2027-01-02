@@ -23,7 +23,7 @@ interface StoreRow {
   address_neighborhood: string | null;
 }
 
-const BASE_URL = "https://itasuper.lovable.app";
+const BASE_URL = "https://www.itasuper.com.br";
 
 function cityNameFromSlug(slug: string) {
   const parts = slug.split("-").filter(Boolean);
@@ -176,6 +176,7 @@ export default function CityStoresPage() {
       <Helmet>
         <title>{title}</title>
         <meta name="description" content={description} />
+        <meta name="robots" content="noindex, follow" />
         <link rel="canonical" href={canonical} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />

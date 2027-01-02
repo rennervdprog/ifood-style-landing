@@ -76,7 +76,24 @@ export default async function handler(req: Request): Promise<Response> {
     // segue com fallback
   }
 
-  const title = pageTitle ?? `${name} — Cardápio Digital`;
+  // SEO 02/01/2027: slug sem loja pública (inventado ou loja de
+  // teste/invisível, fora do store_bootstrap) é 404, não OG
+  // genérico com 200 — era soft-404 para robô de preview/busca.
+  if (!pageTitle) {
+    return new Response(
+      `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Loja não encontrada | ItaSuper</title><meta name="robots" content="noindex"></head><body><h1>Loja não encontrada</h1><p>Veja o <a href="${SITE}/">ItaSuper PDV</a>.</p></body></html>`,
+      {
+        status: 404,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "X-Robots-Tag": "noindex, follow",
+          "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=600",
+        },
+      },
+    );
+  }
+
+  const title = pageTitle;
   const desc = description.length > 200 ? description.slice(0, 197) + "..." : description;
 
   const html = `<!doctype html>

@@ -52,6 +52,16 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "controle-de-grade-tamanho-cor",
   "pdv-sem-nota-fiscal",
   "vaga",
+  // SEO 02/01/2027: primeiros segmentos reais que faltavam.
+  "admin-teste",
+  "afiliado",
+  "cadastro",
+  "convite-rede",
+  "cookies",
+  "matriz-v2",
+  "politica-de-cookies",
+  "politica-de-privacidad",
+  "super-admin-teste",
   // aliases/redirects legados
   "admin2",
   "entregador1",
