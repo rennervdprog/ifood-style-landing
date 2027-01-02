@@ -89,7 +89,7 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
     nome: "Loja de roupa e boutique",
     title: "Sistema PDV para loja de roupa | ItaSuper",
     description:
-      "PDV para boutique no navegador: grade tamanho e cor, etiqueta, troca, vale-crédito e fechamento de caixa. R$ 120/mês, sem taxa por venda.",
+      "PDV para boutique no navegador: grade tamanho e cor, etiqueta, troca, vale-crédito e fechamento de caixa. R$ 120/mês, sem taxa por venda, 7 dias grátis.",
     badge: "PDV pra loja de roupa e boutique",
     h1: "Sistema PDV para loja de roupa: a grade certa, sem caderno",
     h1Destaque: "loja de roupa",
@@ -240,7 +240,7 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
     nome: "Marmitaria e balcão",
     title: "Sistema PDV para marmitaria | ItaSuper",
     description:
-      "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês fixos.",
+      "PDV para marmitaria e restaurante de balcão: venda rápida, troco automático e fechamento por forma de pagamento. R$ 120/mês, 7 dias grátis sem cartão.",
     badge: "PDV pra marmitaria e balcão",
     h1: "Sistema PDV para marmitaria: o pico do almoço sem travar",
     h1Destaque: "marmitaria",
@@ -398,7 +398,7 @@ export const SEGMENTOS_SEO: SegmentoSeo[] = [
     nome: "Varejo e loja pequena",
     title: "Sistema PDV para loja pequena | ItaSuper",
     description:
-      "PDV para varejo no navegador: venda, estoque e fechamento de caixa num lugar só, sem instalar programa. R$ 120/mês, sem taxa por venda.",
+      "PDV para varejo no navegador: venda, estoque e fechamento de caixa num lugar só, sem instalar programa. R$ 120/mês, sem taxa por venda, 7 dias grátis.",
     badge: "PDV pra varejo e loja pequena",
     h1: "Sistema PDV para loja pequena: sair do caderno de vez",
     h1Destaque: "loja pequena",
@@ -860,7 +860,7 @@ export const PAGINAS_DOR_SEO: SegmentoSeo[] = [
     nome: "PDV sem nota fiscal",
     title: "PDV sem nota fiscal: cupom não fiscal | ItaSuper",
     description:
-      "PDV com cupom não fiscal para quem não emite NFC-e: entenda o limite, confirme com seu contador e teste 7 dias grátis. R$ 120/mês fixos.",
+      "PDV com cupom não fiscal para quem não emite NFC-e: entenda o limite, confirme com seu contador e teste 7 dias grátis. R$ 120/mês, sem taxa por venda.",
     badge: "Cupom não fiscal, dito na frente",
     h1: "PDV sem nota fiscal: cupom não fiscal, sem promessa falsa",
     h1Destaque: "sem nota fiscal",
